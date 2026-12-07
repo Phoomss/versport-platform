@@ -27,6 +27,7 @@ import { VenuesModule } from './modules/venues/venues.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: ['.env', '../../.env'],
       validate: validateApiEnv,
     }),
     // Infrastructure

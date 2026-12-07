@@ -3,7 +3,7 @@
 // Reference: docs/SRS_BASELINE_v1.1.0/01_SRS/06_Data_Requirements.md
 //
 // Standards enforced across all 25 tables:
-// - Primary Keys: UUID v7 (DEC-DB-002)
+// - Primary Keys: UUID v7 (DEC-DB-002) via `@default(uuid(7))`
 // - Tenant Isolation: event_id NOT NULL + Composite Tenant FK (ref_id, event_id)
 //   + PostgreSQL RLS via app.current_event_id (DEC-DB-001 Option A)
 // - Delete Policy: ON DELETE RESTRICT for competition/audit/medal data;
@@ -12,19 +12,871 @@
 // =============================================================================
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DATABASE_MIGRATION_URL")
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DATABASE_MIGRATION_URL")
+  extensions = [citext]
 }
 
-// TODO (Phase 1): Implement all 25 tables per SRS v1.1.0 §6.3–6.4:
-// Core Platform & Auth:   events, users, event_memberships, refresh_tokens
-// Event Configuration:    venues, sports, divisions, teams, athletes
-// Competition & Scoring:  entries, entry_athletes, matches, match_entries, match_rosters
-// Disputes & Results:     disputes, dispute_attachments, placements, certificates
-// Content & Assignments:  news, media_assets, scorekeeper_assignments
-// System & Outbox:        audit_logs, push_subscriptions, idempotency_keys, notification_logs
+// =============================================================================
+// Enums
+// =============================================================================
+
+enum EventStatus {
+  draft
+  active
+  archived
+
+  @@map("event_status")
+}
+
+enum EventRole {
+  event_admin
+  team_manager
+  scorekeeper
+
+  @@map("event_role")
+}
+
+enum SportCategory {
+  team
+  individual
+
+  @@map("sport_category")
+}
+
+enum DivisionFormat {
+  knockout
+  round_robin
+  group_knockout
+  ranking
+  esports
+
+  @@map("division_format")
+}
+
+enum ThirdPlaceRule {
+  single
+  shared
+
+  @@map("third_place_rule")
+}
+
+enum ScoreType {
+  points
+  sets
+  time
+  esports
+
+  @@map("score_type")
+}
+
+enum EntryStatus {
+  active
+  withdrawn
+  disqualified
+
+  @@map("entry_status")
+}
+
+enum EntryAthleteStatus {
+  active
+  withdrawn
+  disqualified
+
+  @@map("entry_athlete_status")
+}
+
+enum MatchStatus {
+  scheduled
+  live
+  finished
+  postponed
+  cancelled
+
+  @@map("match_status")
+}
+
+enum ResultStatus {
+  pending
+  live_provisional
+  submitted
+  verified
+  official
+  disputed
+
+  @@map("result_status")
+}
+
+enum MatchOutcome {
+  win
+  loss
+  draw
+  bye
+  walkover
+  dq
+  cancelled
+
+  @@map("match_outcome")
+}
+
+enum MedalType {
+  gold
+  silver
+  bronze
+  none
+
+  @@map("medal_type")
+}
+
+enum CertificateStatus {
+  active
+  revoked
+
+  @@map("certificate_status")
+}
+
+enum NewsStatus {
+  draft
+  scheduled
+  published
+  archived
+
+  @@map("news_status")
+}
+
+enum NotificationChannel {
+  web_push
+  line
+
+  @@map("notification_channel")
+}
+
+enum DisputeStatus {
+  open
+  under_review
+  upheld
+  dismissed
+
+  @@map("dispute_status")
+}
+
+enum NotificationStatus {
+  queued
+  sent
+  failed
+
+  @@map("notification_status")
+}
+
+// =============================================================================
+// 1. Core Platform & Auth (events, users, event_memberships, refresh_tokens)
+// =============================================================================
+
+model Event {
+  id                  String      @id @default(uuid(7)) @db.Uuid
+  slug                String      @unique @db.VarChar(100)
+  institutionName     String      @map("institution_name") @db.VarChar(255)
+  name                String      @db.VarChar(255)
+  description         String?     @db.Text
+  teamLabel           String      @default("ทีม") @map("team_label") @db.VarChar(100)
+  logoUrl             String?     @map("logo_url") @db.VarChar(512)
+  heroBannerUrl       String?     @map("hero_banner_url") @db.VarChar(512)
+  faviconUrl          String?     @map("favicon_url") @db.VarChar(512)
+  themeConfig         Json        @default("{\"schema_version\":1}") @map("theme_config") @db.JsonB
+  status              EventStatus @default(draft)
+  isPublic            Boolean     @default(true) @map("is_public")
+  startDate           DateTime?   @map("start_date") @db.Date
+  endDate             DateTime?   @map("end_date") @db.Date
+  timezone            String      @default("Asia/Bangkok") @db.VarChar(64)
+  registrationOpenAt  DateTime?   @map("registration_open_at") @db.Timestamptz(6)
+  registrationCloseAt DateTime?   @map("registration_close_at") @db.Timestamptz(6)
+  approvedBy          String?     @map("approved_by") @db.Uuid
+  approvedAt          DateTime?   @map("approved_at") @db.Timestamptz(6)
+  clonedFromEventId   String?     @map("cloned_from_event_id") @db.Uuid
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  approver               User?                   @relation("EventApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
+  clonedFromEvent        Event?                  @relation("EventClone", fields: [clonedFromEventId], references: [id], onDelete: SetNull)
+  clonedEvents           Event[]                 @relation("EventClone")
+  memberships            EventMembership[]
+  venues                 Venue[]
+  sports                 Sport[]
+  divisions              Division[]
+  teams                  Team[]
+  athletes               Athlete[]
+  entries                Entry[]
+  entryAthletes          EntryAthlete[]
+  matches                Match[]
+  matchEntries           MatchEntry[]
+  matchRosters           MatchRoster[]
+  disputes               Dispute[]
+  disputeAttachments     DisputeAttachment[]
+  placements             Placement[]
+  certificates           Certificate[]
+  news                   News[]
+  mediaAssets            MediaAsset[]
+  scorekeeperAssignments ScorekeeperAssignment[]
+  auditLogs              AuditLog[]
+  pushSubscriptions      PushSubscription[]
+  idempotencyKeys        IdempotencyKey[]
+  notificationLogs       NotificationLog[]
+
+  @@index([status])
+  @@index([approvedBy])
+  @@index([clonedFromEventId])
+  @@map("events")
+}
+
+model User {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  username           String    @unique @db.Citext
+  email              String    @unique @db.Citext
+  passwordHash       String    @map("password_hash") @db.VarChar(255)
+  fullName           String    @map("full_name") @db.VarChar(255)
+  isSuperAdmin       Boolean   @default(false) @map("is_super_admin")
+  isActive           Boolean   @default(true) @map("is_active")
+  failedLoginCount   Int       @default(0) @map("failed_login_count")
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz(6)
+  passwordChangedAt  DateTime? @map("password_changed_at") @db.Timestamptz(6)
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(6)
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  mfaSecret          String?   @map("mfa_secret") @db.VarChar(255)
+  mfaEnabled         Boolean   @default(false) @map("mfa_enabled")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  approvedEvents             Event[]             @relation("EventApprovedBy")
+  memberships                EventMembership[]
+  refreshTokens              RefreshToken[]
+  reportedMatches            Match[]             @relation("MatchReportedBy")
+  verifiedMatches            Match[]             @relation("MatchVerifiedBy")
+  unlockedMatches            Match[]             @relation("MatchUnlockedBy")
+  checkedInRosters           MatchRoster[]       @relation("MatchRosterCheckedInBy")
+  submittedDisputes          Dispute[]           @relation("DisputeSubmittedBy")
+  reviewedDisputes           Dispute[]           @relation("DisputeReviewedBy")
+  uploadedDisputeAttachments DisputeAttachment[] @relation("DisputeAttachmentUploadedBy")
+  authoredNews               News[]              @relation("NewsAuthor")
+  uploadedMediaAssets        MediaAsset[]        @relation("MediaAssetUploadedBy")
+  auditLogs                  AuditLog[]          @relation("AuditLogUser")
+  idempotencyKeys            IdempotencyKey[]    @relation("IdempotencyKeyUser")
+
+  @@map("users")
+}
+
+model EventMembership {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  eventId   String    @map("event_id") @db.Uuid
+  role      EventRole
+  teamId    String?   @map("team_id") @db.Uuid
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user                   User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  event                  Event                   @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  team                   Team?                   @relation(fields: [teamId, eventId], references: [id, eventId], onDelete: Restrict)
+  scorekeeperAssignments ScorekeeperAssignment[]
+
+  @@unique([id, eventId])
+  @@index([eventId])
+  @@index([userId])
+  @@index([eventId, userId])
+  @@index([teamId, eventId])
+  @@map("event_memberships")
+}
+
+model RefreshToken {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash") @db.VarChar(255)
+  tokenFamilyId String    @map("token_family_id") @db.Uuid
+  replacedById  String?   @map("replaced_by_id") @db.Uuid
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replacedBy     RefreshToken?  @relation("RefreshTokenReplacement", fields: [replacedById], references: [id], onDelete: SetNull)
+  replacedTokens RefreshToken[] @relation("RefreshTokenReplacement")
+
+  @@index([userId])
+  @@index([tokenFamilyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+// =============================================================================
+// 2. Event Configuration (venues, sports, divisions, teams, athletes)
+// =============================================================================
+
+model Venue {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  eventId      String   @map("event_id") @db.Uuid
+  name         String   @db.VarChar(255)
+  locationNote String?  @map("location_note") @db.Text
+  mapLat       Decimal? @map("map_lat") @db.Decimal(9, 6)
+  mapLng       Decimal? @map("map_lng") @db.Decimal(9, 6)
+  mapImageUrl  String?  @map("map_image_url") @db.VarChar(512)
+  qrCodeToken  String   @unique @map("qr_code_token") @db.VarChar(128)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event            Event   @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  defaultForSports Sport[]
+  matches          Match[]
+
+  @@unique([id, eventId])
+  @@index([eventId])
+  @@map("venues")
+}
+
+model Sport {
+  id                      String        @id @default(uuid(7)) @db.Uuid
+  eventId                 String        @map("event_id") @db.Uuid
+  name                    String        @db.VarChar(255)
+  slug                    String        @db.VarChar(100)
+  sportCategory           SportCategory @default(team) @map("sport_category")
+  iconUrl                 String?       @map("icon_url") @db.VarChar(512)
+  coverImage              String?       @map("cover_image") @db.VarChar(512)
+  description             String?       @db.Text
+  rulesContent            String?       @map("rules_content") @db.Text
+  rulebookUrl             String?       @map("rulebook_url") @db.VarChar(512)
+  defaultVenueId          String?       @map("default_venue_id") @db.Uuid
+  contactInfo             String?       @map("contact_info") @db.VarChar(255)
+  minAthletesPerTeam      Int?          @map("min_athletes_per_team")
+  maxAthletesPerTeam      Int?          @map("max_athletes_per_team")
+  defaultMatchDurationMin Int           @default(60) @map("default_match_duration_min")
+  isActive                Boolean       @default(true) @map("is_active")
+  deletedAt               DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  createdAt               DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event                  Event                   @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  defaultVenue           Venue?                  @relation(fields: [defaultVenueId, eventId], references: [id, eventId], onDelete: Restrict)
+  divisions              Division[]
+  scorekeeperAssignments ScorekeeperAssignment[]
+
+  @@unique([id, eventId])
+  @@index([eventId])
+  @@index([eventId, slug])
+  @@index([defaultVenueId, eventId])
+  @@map("sports")
+}
+
+model Division {
+  id                  String         @id @default(uuid(7)) @db.Uuid
+  eventId             String         @map("event_id") @db.Uuid
+  sportId             String         @map("sport_id") @db.Uuid
+  name                String         @db.VarChar(255)
+  format              DivisionFormat
+  thirdPlaceRule      ThirdPlaceRule @default(single) @map("third_place_rule")
+  scoreType           ScoreType      @default(points) @map("score_type")
+  tieBreakerRules     Json           @default("{\"schema_version\":1,\"criteria\":[\"points\",\"head_to_head\",\"goal_difference\",\"goals_for\",\"coin_toss\"]}") @map("tie_breaker_rules") @db.JsonB
+  scoringConfig       Json?          @map("scoring_config") @db.JsonB
+  qualificationConfig Json?          @map("qualification_config") @db.JsonB
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event      Event       @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  sport      Sport       @relation(fields: [sportId, eventId], references: [id, eventId], onDelete: Restrict)
+  entries    Entry[]
+  matches    Match[]
+  placements Placement[]
+
+  @@unique([id, eventId])
+  @@unique([sportId, name])
+  @@index([eventId])
+  @@index([sportId])
+  @@index([eventId, sportId])
+  @@map("divisions")
+}
+
+model Team {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  eventId   String   @map("event_id") @db.Uuid
+  name      String   @db.VarChar(255)
+  shortName String?  @map("short_name") @db.VarChar(50)
+  colorHex  String?  @map("color_hex") @db.Char(7)
+  logoUrl   String?  @map("logo_url") @db.VarChar(512)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event             Event              @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  memberships       EventMembership[]
+  athletes          Athlete[]
+  entries           Entry[]
+  disputes          Dispute[]
+  pushSubscriptions PushSubscription[]
+
+  @@unique([id, eventId])
+  @@unique([eventId, name])
+  @@index([eventId])
+  @@map("teams")
+}
+
+model Athlete {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  eventId        String    @map("event_id") @db.Uuid
+  teamId         String    @map("team_id") @db.Uuid
+  identifierType String    @default("student_code") @map("identifier_type") @db.VarChar(32)
+  studentCode    String    @map("student_code") @db.VarChar(64)
+  fullName       String    @map("full_name") @db.VarChar(255)
+  photoUrl       String?   @map("photo_url") @db.VarChar(512)
+  eIdQrToken     String    @unique @map("e_id_qr_token") @db.Text
+  isVerified     Boolean   @default(false) @map("is_verified")
+  consentAt      DateTime? @map("consent_at") @db.Timestamptz(6)
+  anonymizedAt   DateTime? @map("anonymized_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event             Event          @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  team              Team           @relation(fields: [teamId, eventId], references: [id, eventId], onDelete: Restrict)
+  individualEntries Entry[]
+  entryAthletes     EntryAthlete[]
+  matchRosters      MatchRoster[]
+  certificates      Certificate[]
+
+  @@unique([id, eventId])
+  @@unique([eventId, teamId, studentCode])
+  @@index([eventId])
+  @@index([teamId, eventId])
+  @@map("athletes")
+}
+
+// =============================================================================
+// 3. Competition & Scoring
+//    (entries, entry_athletes, matches, match_entries, match_rosters)
+// =============================================================================
+
+model Entry {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  eventId    String      @map("event_id") @db.Uuid
+  divisionId String      @map("division_id") @db.Uuid
+  teamId     String      @map("team_id") @db.Uuid
+  athleteId  String?     @map("athlete_id") @db.Uuid
+  groupName  String?     @map("group_name") @db.VarChar(64)
+  seedNumber Int?        @map("seed_number")
+  status     EntryStatus @default(active)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event         Event          @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  division      Division       @relation(fields: [divisionId, eventId], references: [id, eventId], onDelete: Restrict)
+  team          Team           @relation(fields: [teamId, eventId], references: [id, eventId], onDelete: Restrict)
+  athlete       Athlete?       @relation(fields: [athleteId, eventId], references: [id, eventId], onDelete: Restrict)
+  entryAthletes EntryAthlete[]
+  matchEntries  MatchEntry[]
+  matchRosters  MatchRoster[]
+  placements    Placement[]
+
+  @@unique([id, eventId])
+  @@index([eventId])
+  @@index([divisionId, eventId])
+  @@index([teamId])
+  @@index([teamId, eventId])
+  @@index([athleteId, eventId])
+  @@map("entries")
+}
+
+model EntryAthlete {
+  id          String             @id @default(uuid(7)) @db.Uuid
+  eventId     String             @map("event_id") @db.Uuid
+  entryId     String             @map("entry_id") @db.Uuid
+  athleteId   String             @map("athlete_id") @db.Uuid
+  roleInEntry String?            @map("role_in_entry") @db.VarChar(64)
+  status      EntryAthleteStatus @default(active)
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  entry   Entry   @relation(fields: [entryId, eventId], references: [id, eventId], onDelete: Restrict)
+  athlete Athlete @relation(fields: [athleteId, eventId], references: [id, eventId], onDelete: Restrict)
+
+  @@unique([entryId, athleteId])
+  @@index([eventId, entryId])
+  @@index([athleteId, eventId])
+  @@map("entry_athletes")
+}
+
+model Match {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  eventId         String       @map("event_id") @db.Uuid
+  divisionId      String       @map("division_id") @db.Uuid
+  venueId         String?      @map("venue_id") @db.Uuid
+  roundNumber     Int          @map("round_number")
+  matchNumber     Int          @map("match_number")
+  stage           String?      @db.VarChar(64)
+  groupName       String?      @map("group_name") @db.VarChar(64)
+  startAt         DateTime?    @map("start_at") @db.Timestamptz(6)
+  durationMinutes Int          @default(60) @map("duration_minutes")
+  scheduledEndAt  DateTime?    @map("scheduled_end_at") @db.Timestamptz(6)
+  status          MatchStatus  @default(scheduled)
+  isBye           Boolean      @default(false) @map("is_bye")
+  nextMatchId     String?      @map("next_match_id") @db.Uuid
+  nextSlot        Int?         @map("next_slot")
+  loserNextMatchId String?     @map("loser_next_match_id") @db.Uuid
+  loserNextSlot   Int?         @map("loser_next_slot")
+  resultStatus    ResultStatus @default(pending) @map("result_status")
+  obsOverlayToken String       @unique @map("obs_overlay_token") @db.VarChar(128)
+  reportedBy      String?      @map("reported_by") @db.Uuid
+  verifiedBy      String?      @map("verified_by") @db.Uuid
+  isUnlocked      Boolean      @default(false) @map("is_unlocked")
+  unlockedBy      String?      @map("unlocked_by") @db.Uuid
+  unlockedAt      DateTime?    @map("unlocked_at") @db.Timestamptz(6)
+  version         Int          @default(1)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event                Event             @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  division             Division          @relation(fields: [divisionId, eventId], references: [id, eventId], onDelete: Restrict)
+  venue                Venue?            @relation(fields: [venueId, eventId], references: [id, eventId], onDelete: Restrict)
+  nextMatch            Match?            @relation("MatchNext", fields: [nextMatchId, eventId], references: [id, eventId], onDelete: Restrict)
+  previousMatches      Match[]           @relation("MatchNext")
+  loserNextMatch       Match?            @relation("MatchLoserNext", fields: [loserNextMatchId, eventId], references: [id, eventId], onDelete: Restrict)
+  previousLoserMatches Match[]           @relation("MatchLoserNext")
+  reporter             User?             @relation("MatchReportedBy", fields: [reportedBy], references: [id], onDelete: Restrict)
+  verifier             User?             @relation("MatchVerifiedBy", fields: [verifiedBy], references: [id], onDelete: Restrict)
+  unlocker             User?             @relation("MatchUnlockedBy", fields: [unlockedBy], references: [id], onDelete: Restrict)
+  matchEntries         MatchEntry[]
+  matchRosters         MatchRoster[]
+  disputes             Dispute[]
+  mediaAssets          MediaAsset[]
+  notificationLogs     NotificationLog[]
+
+  @@unique([id, eventId])
+  @@index([eventId])
+  @@index([divisionId, eventId])
+  @@index([venueId, startAt])
+  @@index([nextMatchId])
+  @@index([loserNextMatchId])
+  @@index([eventId, status, startAt])
+  @@map("matches")
+}
+
+model MatchEntry {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  eventId      String        @map("event_id") @db.Uuid
+  matchId      String        @map("match_id") @db.Uuid
+  entryId      String        @map("entry_id") @db.Uuid
+  slot         Int
+  scoreNumeric Decimal?      @map("score_numeric") @db.Decimal(12, 3)
+  scoreDisplay String?       @map("score_display") @db.VarChar(64)
+  scoreDetail  Json?         @map("score_detail") @db.JsonB
+  outcome      MatchOutcome?
+  rankPosition Int?          @map("rank_position")
+  version      Int           @default(1)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  match Match @relation(fields: [matchId, eventId], references: [id, eventId], onDelete: Restrict)
+  entry Entry @relation(fields: [entryId, eventId], references: [id, eventId], onDelete: Restrict)
+
+  @@unique([matchId, slot])
+  @@index([eventId])
+  @@index([entryId])
+  @@index([matchId, eventId])
+  @@index([entryId, eventId])
+  @@map("match_entries")
+}
+
+model MatchRoster {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  eventId     String    @map("event_id") @db.Uuid
+  matchId     String    @map("match_id") @db.Uuid
+  athleteId   String    @map("athlete_id") @db.Uuid
+  entryId     String    @map("entry_id") @db.Uuid
+  checkedInAt DateTime? @map("checked_in_at") @db.Timestamptz(6)
+  checkedInBy String?   @map("checked_in_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  event           Event   @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  match           Match   @relation(fields: [matchId, eventId], references: [id, eventId], onDelete: Restrict)
+  athlete         Athlete @relation(fields: [athleteId, eventId], references: [id, eventId], onDelete: Restrict)
+  entry           Entry   @relation(fields: [entryId, eventId], references: [id, eventId], onDelete: Restrict)
+  checkedInByUser User?   @relation("MatchRosterCheckedInBy", fields: [checkedInBy], references: [id], onDelete: Restrict)
+
+  @@unique([matchId, athleteId])
+  @@index([eventId])
+  @@index([athleteId])
+  @@index([entryId, eventId])
+  @@map("match_rosters")
+}
+
+// =============================================================================
+// 4. Disputes & Results (disputes, dispute_attachments, placements, certificates)
+// =============================================================================
+
+model Dispute {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  eventId      String        @map("event_id") @db.Uuid
+  matchId      String        @map("match_id") @db.Uuid
+  teamId       String        @map("team_id") @db.Uuid
+  submittedBy  String        @map("submitted_by") @db.Uuid
+  reason       String        @db.Text
+  status       DisputeStatus @default(open)
+  reviewedBy   String?       @map("reviewed_by") @db.Uuid
+  decisionNote String?       @map("decision_note") @db.Text
+  submittedAt  DateTime      @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  resolvedAt   DateTime?     @map("resolved_at") @db.Timestamptz(6)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event       Event               @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  match       Match               @relation(fields: [matchId, eventId], references: [id, eventId], onDelete: Restrict)
+  team        Team                @relation(fields: [teamId, eventId], references: [id, eventId], onDelete: Restrict)
+  submitter   User                @relation("DisputeSubmittedBy", fields: [submittedBy], references: [id], onDelete: Restrict)
+  reviewer    User?               @relation("DisputeReviewedBy", fields: [reviewedBy], references: [id], onDelete: Restrict)
+  attachments DisputeAttachment[]
+
+  @@unique([id, eventId])
+  @@index([eventId, status])
+  @@index([matchId, eventId])
+  @@index([teamId, eventId])
+  @@map("disputes")
+}
+
+model DisputeAttachment {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  eventId       String   @map("event_id") @db.Uuid
+  disputeId     String   @map("dispute_id") @db.Uuid
+  fileUrl       String   @map("file_url") @db.VarChar(512)
+  mimeType      String   @map("mime_type") @db.VarChar(128)
+  fileSizeBytes Int      @map("file_size_bytes")
+  uploadedBy    String   @map("uploaded_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  event    Event   @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  dispute  Dispute @relation(fields: [disputeId, eventId], references: [id, eventId], onDelete: Cascade)
+  uploader User    @relation("DisputeAttachmentUploadedBy", fields: [uploadedBy], references: [id], onDelete: Restrict)
+
+  @@index([eventId])
+  @@index([disputeId, eventId])
+  @@map("dispute_attachments")
+}
+
+model Placement {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  eventId    String    @map("event_id") @db.Uuid
+  divisionId String    @map("division_id") @db.Uuid
+  entryId    String    @map("entry_id") @db.Uuid
+  rank       Int
+  medalType  MedalType @default(none) @map("medal_type")
+  points     Int       @default(0)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event        Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  division     Division      @relation(fields: [divisionId, eventId], references: [id, eventId], onDelete: Restrict)
+  entry        Entry         @relation(fields: [entryId, eventId], references: [id, eventId], onDelete: Restrict)
+  certificates Certificate[]
+
+  @@unique([id, eventId])
+  @@unique([divisionId, entryId])
+  @@index([eventId])
+  @@index([entryId])
+  @@index([divisionId, eventId])
+  @@map("placements")
+}
+
+model Certificate {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  eventId       String            @map("event_id") @db.Uuid
+  placementId   String            @map("placement_id") @db.Uuid
+  athleteId     String?           @map("athlete_id") @db.Uuid
+  verifyCode    String            @unique @map("verify_code") @db.VarChar(32)
+  pdfUrl        String?           @map("pdf_url") @db.VarChar(512)
+  status        CertificateStatus @default(active)
+  issuedAt      DateTime          @default(now()) @map("issued_at") @db.Timestamptz(6)
+  revokedAt     DateTime?         @map("revoked_at") @db.Timestamptz(6)
+  revokedReason String?           @map("revoked_reason") @db.Text
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event     Event     @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  placement Placement @relation(fields: [placementId, eventId], references: [id, eventId], onDelete: Restrict)
+  athlete   Athlete?  @relation(fields: [athleteId, eventId], references: [id, eventId], onDelete: Restrict)
+
+  @@index([eventId])
+  @@index([placementId])
+  @@index([athleteId, eventId])
+  @@map("certificates")
+}
+
+// =============================================================================
+// 5. Content & Assignments (news, media_assets, scorekeeper_assignments)
+// =============================================================================
+
+model News {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  eventId     String     @map("event_id") @db.Uuid
+  authorId    String     @map("author_id") @db.Uuid
+  title       String     @db.VarChar(255)
+  slug        String     @db.VarChar(120)
+  category    String     @default("general") @db.VarChar(64)
+  content     String     @db.Text
+  coverImage  String?    @map("cover_image") @db.VarChar(512)
+  isPinned    Boolean    @default(false) @map("is_pinned")
+  isTicker    Boolean    @default(false) @map("is_ticker")
+  status      NewsStatus @default(draft)
+  publishedAt DateTime?  @map("published_at") @db.Timestamptz(6)
+  deletedAt   DateTime?  @map("deleted_at") @db.Timestamptz(6)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  author      User         @relation("NewsAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  mediaAssets MediaAsset[]
+
+  @@unique([id, eventId])
+  @@index([eventId, status, publishedAt])
+  @@index([authorId])
+  @@map("news")
+}
+
+model MediaAsset {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  eventId       String    @map("event_id") @db.Uuid
+  matchId       String?   @map("match_id") @db.Uuid
+  newsId        String?   @map("news_id") @db.Uuid
+  fileUrl       String    @map("file_url") @db.VarChar(512)
+  caption       String?   @db.VarChar(500)
+  mimeType      String?   @map("mime_type") @db.VarChar(128)
+  fileSizeBytes Int?      @map("file_size_bytes")
+  uploadedBy    String    @map("uploaded_by") @db.Uuid
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  event    Event  @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  match    Match? @relation(fields: [matchId, eventId], references: [id, eventId], onDelete: Restrict)
+  news     News?  @relation(fields: [newsId, eventId], references: [id, eventId], onDelete: Restrict)
+  uploader User   @relation("MediaAssetUploadedBy", fields: [uploadedBy], references: [id], onDelete: Restrict)
+
+  @@index([eventId])
+  @@index([matchId, eventId])
+  @@index([newsId, eventId])
+  @@index([uploadedBy])
+  @@map("media_assets")
+}
+
+model ScorekeeperAssignment {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  eventId      String   @map("event_id") @db.Uuid
+  membershipId String   @map("membership_id") @db.Uuid
+  sportId      String   @map("sport_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  event      Event           @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  membership EventMembership @relation(fields: [membershipId, eventId], references: [id, eventId], onDelete: Cascade)
+  sport      Sport           @relation(fields: [sportId, eventId], references: [id, eventId], onDelete: Restrict)
+
+  @@unique([membershipId, sportId])
+  @@index([eventId])
+  @@index([sportId])
+  @@index([sportId, eventId])
+  @@map("scorekeeper_assignments")
+}
+
+// =============================================================================
+// 6. System & Outbox
+//    (audit_logs, push_subscriptions, idempotency_keys, notification_logs)
+// =============================================================================
+
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  eventId     String?  @map("event_id") @db.Uuid
+  userId      String?  @map("user_id") @db.Uuid
+  action      String   @db.VarChar(128)
+  targetTable String   @map("target_table") @db.VarChar(64)
+  targetId    String?  @map("target_id") @db.Uuid
+  oldValue    Json?    @map("old_value") @db.JsonB
+  newValue    Json?    @map("new_value") @db.JsonB
+  disputeNote String?  @map("dispute_note") @db.Text
+  reason      String?  @db.Text
+  ipAddress   String?  @map("ip_address") @db.Inet
+  userAgent   String?  @map("user_agent") @db.VarChar(512)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  event Event? @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  user  User?  @relation("AuditLogUser", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([eventId, createdAt])
+  @@index([userId, createdAt])
+  @@index([targetTable, targetId])
+  @@map("audit_logs")
+}
+
+model PushSubscription {
+  id                String              @id @default(uuid(7)) @db.Uuid
+  eventId           String              @map("event_id") @db.Uuid
+  teamId            String?             @map("team_id") @db.Uuid
+  channel           NotificationChannel
+  endpointOrLineId  String?             @map("endpoint_or_line_id") @db.Text
+  webPushEndpoint   String?             @unique @map("web_push_endpoint") @db.Text
+  p256dh            String?             @db.VarChar(255)
+  auth              String?             @db.VarChar(255)
+  lineUserId        String?             @map("line_user_id") @db.VarChar(128)
+  notificationTypes Json                @default("[]") @map("notification_types") @db.JsonB
+  isActive          Boolean             @default(true) @map("is_active")
+  lastErrorAt       DateTime?           @map("last_error_at") @db.Timestamptz(6)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  event            Event             @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  team             Team?             @relation(fields: [teamId, eventId], references: [id, eventId], onDelete: Restrict)
+  notificationLogs NotificationLog[]
+
+  @@unique([id, eventId])
+  @@index([eventId, channel, isActive])
+  @@index([teamId, eventId])
+  @@map("push_subscriptions")
+}
+
+model IdempotencyKey {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  eventId         String?  @map("event_id") @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  clientRequestId String   @map("client_request_id") @db.VarChar(128)
+  endpoint        String   @db.VarChar(255)
+  requestHash     String   @map("request_hash") @db.VarChar(128)
+  responseStatus  Int?     @map("response_status")
+  responseBody    Json?    @map("response_body") @db.JsonB
+  expiresAt       DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  event Event? @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  user  User   @relation("IdempotencyKeyUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clientRequestId])
+  @@index([eventId])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}
+
+model NotificationLog {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  eventId        String             @map("event_id") @db.Uuid
+  subscriptionId String             @map("subscription_id") @db.Uuid
+  matchId        String?            @map("match_id") @db.Uuid
+  eventType      String             @map("event_type") @db.VarChar(64)
+  dedupKey       String             @unique @map("dedup_key") @db.VarChar(255)
+  status         NotificationStatus @default(queued)
+  providerError  String?            @map("provider_error") @db.Text
+  sentAt         DateTime?          @map("sent_at") @db.Timestamptz(6)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  event        Event            @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  subscription PushSubscription @relation(fields: [subscriptionId, eventId], references: [id, eventId], onDelete: Restrict)
+  match        Match?           @relation(fields: [matchId, eventId], references: [id, eventId], onDelete: Restrict)
+
+  @@index([eventId, status, createdAt])
+  @@index([subscriptionId, eventId])
+  @@index([matchId, eventId])
+  @@map("notification_logs")
+}
