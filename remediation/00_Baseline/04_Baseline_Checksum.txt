@@ -1,0 +1,19 @@
+# Baseline SHA-256 Checksums — Generated 2026-12-07 (Phase 0: Project Discovery & Baseline Verification)
+# Working Directory: /Users/mac/Desktop/versport-platform
+# Policy: Original Excel and audit/core-specification/*.md are IMMUTABLE baseline artifacts.
+# Original Core Specification Excel
+b024f240079204623bc247c97acc39dd776fda1d728a09797f7e59e6ced178d3  Final Core Spec (FR _ NFR _ RBAC _ Database) - ระบบจัดการแข่งขันกีฬาส่วนกลาง.xlsx
+# Initial Audit Reports (13 files)
+c5e1020cf6518583fc3d6133e1540119a4f61e643984cd2dd208825963a7f004  audit/core-specification/00_Executive_Summary.md
+52463539272d95095fbc60251bfa91276e279d7fbfb7e2cf31220bee7ed9925e  audit/core-specification/01_Source_Inventory.md
+0290200b17d94e059477e5bc48e40cd43f7bb594e394b79281fec4a3ebbf0490  audit/core-specification/02_FR_Audit.md
+0347823713e10e0ed99836f94b060133f03dbd741153efd99105d100a80c8466  audit/core-specification/03_NFR_Audit.md
+335a0c46dcd6fc42f9d658cd47b820260376ae88f04c885993085460795b15c6  audit/core-specification/04_RBAC_Security_Audit.md
+dfb268de35c96e5494b92ba56b625f971721e598f8470eeec274ece886aec35d  audit/core-specification/05_Database_Audit.md
+db1fd5a5449aa05c34d9e6b11a73cd9a0f3f62e54848a5fef11c4c86a096e81f  audit/core-specification/06_Sports_Business_Rules_Audit.md
+3a6d159517ea2b458b67bbeead03b3d7cccb5fc2c3c07df56ebddb8517a7ba4f  audit/core-specification/07_Cross_Domain_Consistency.md
+ae7f3b4d428c7c9a6f742bdbb16c27cc6bde38686bab476ba41c953b62d73e85  audit/core-specification/08_Gap_Analysis.md
+7dd382c47d7efe87490e611293b3abb3b712cb40b8b08aa2f9600b7a039d139f  audit/core-specification/09_Risk_Register.md
+70677b6b17dfdb0cd5fa27549aa548ea0eae05a6c28ecce82b4c35c78590c749  audit/core-specification/10_Improvement_Proposal.md
+d76db3b5102342d00e6c37a8bbb65ab3bb33f2b42effe39e23f8b7a3333c50df  audit/core-specification/11_Final_Audit_Report.md
+3bf332dfdeb646ef90839ee033d6c819e0b7623bea1fe1ce69a96eba76347644  audit/core-specification/12_Audit_Traceability_Matrix.md
