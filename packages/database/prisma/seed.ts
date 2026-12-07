@@ -98,8 +98,8 @@ async function main(): Promise<void> {
         eventId: sampleEvent.id,
         name: 'สนามกีฬากลาง',
         locationNote: 'สนามฟุตบอลหลัก อาคารพลศึกษา',
-        mapLat: 13.836700,
-        mapLng: 100.025600,
+        mapLat: 13.8367,
+        mapLng: 100.0256,
         qrCodeToken: 'seed_demo_venue_main_stadium_token_v1',
       },
     });
@@ -174,7 +174,9 @@ async function main(): Promise<void> {
     }
   });
 
-  console.log(`[seed] Completed successfully (event=${sampleEvent.slug}, admin=${superAdmin.username}).`);
+  console.log(
+    `[seed] Completed successfully (event=${sampleEvent.slug}, admin=${superAdmin.username}).`,
+  );
 }
 
 main()

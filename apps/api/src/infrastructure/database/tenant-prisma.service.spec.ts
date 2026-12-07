@@ -44,10 +44,7 @@ describe('Database Infrastructure', () => {
         ping: jest.fn().mockResolvedValue(true),
       } as unknown as TenantPrismaService;
 
-      const indicator = new DatabaseHealthIndicator(
-        new HealthIndicatorService(),
-        mockTenantPrisma,
-      );
+      const indicator = new DatabaseHealthIndicator(new HealthIndicatorService(), mockTenantPrisma);
 
       const res = await indicator.isHealthy('database');
       expect(res).toEqual({ database: { status: 'up' } });
@@ -58,10 +55,7 @@ describe('Database Infrastructure', () => {
         ping: jest.fn().mockRejectedValue(new Error('Connection refused')),
       } as unknown as TenantPrismaService;
 
-      const indicator = new DatabaseHealthIndicator(
-        new HealthIndicatorService(),
-        mockTenantPrisma,
-      );
+      const indicator = new DatabaseHealthIndicator(new HealthIndicatorService(), mockTenantPrisma);
 
       const res = await indicator.isHealthy('database');
       expect(res).toEqual({
