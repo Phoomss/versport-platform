@@ -26,10 +26,14 @@
 | **Entry (`entries`)** | ระเบียนการลงทะเบียนทีม (หรือตัวแทนนักกีฬา) เข้าแข่งขันใน 1 รุ่น (`division`) |
 | **Final Review Candidate** | สถานะเอกสาร SRS ฉบับรวมเล่มที่สมบูรณ์ด้านโครงสร้างและพร้อมส่งตรวจอนุมัติอย่างเป็นทางการ แต่ยังไม่ได้รับการลงนามเป็น `APPROVED SRS BASELINE` |
 | **Idempotency (`RULE-04`)** | คุณสมบัติที่การส่ง Request เดิมซ้ำด้วย `client_request_id` เดียวกันให้ผลลัพธ์เดิมโดยไม่สร้างข้อมูลซ้ำ (`idempotency_keys`) |
+| **Modular Monolith** | สถาปัตยกรรม Backend (`apps/api` บน `NestJS`) ที่ Deploy เป็นบริการเดียวแต่แบ่งขอบเขต Domain Modules ชัดเจน ห้ามเรียกข้าม Repository เพื่อรักษา PostgreSQL ACID Transaction/RLS และคุมการใช้ทรัพยากรบนเครื่อง `4 GB RAM` (`CR-001`) |
+| **Monorepo (`pnpm` + `Turborepo`)** | โครงสร้างคลังโค้ดเดียวที่รวม `apps/web`, `apps/api`, `apps/worker` และ `packages/shared` เพื่อแชร์ Zod Schemas, Types, Error Codes และฟังก์ชันวันที่ พ.ศ. ร่วมกัน (`CR-001`) |
 | **OBS Overlay** | หน้าเว็บพื้นหลังโปร่งใส (`/obs/overlay/:token`) สำหรับโหลดเข้า OBS Studio Browser Source เพื่อแสดงสกอร์สด (`FR-07.2`) |
 | **Optimistic Locking** | การควบคุมการแก้ไขพร้อมกันด้วยคอลัมน์ `version` บน `matches` และ `match_entries` หาก `version` ไม่ตรงให้คืน `409 Conflict` (`DEC-TECH-003`) |
 | **Path-Based Multi-Tenancy** | การแยกงานแข่งขันของแต่ละสถาบันผ่าน URL `/e/:slug` และแปลงเป็น `resolved_event_id` ใน Middleware Layer 2 (`RULE-01`) |
 | **PDPA** | พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (`NFR-10`, `DEC-BIZ-014`) |
 | **Provisional vs Official** | สถานะผลคะแนนชั่วคราวที่แสดงระหว่างแข่ง/รอตรวจ เทียบกับผลทางการที่ผ่านการรับรองแล้ว (`DEC-BIZ-007`) |
 | **Shared 3rd Place** | อันดับ 3 ร่วม (`third_place_rule='shared'`) — ผู้แพ้รอบรองชนะเลิศทั้ง 2 ทีมได้เหรียญทองแดงร่วมกัน (`placements.rank` ไม่ตั้ง UNIQUE) |
+| **Standalone Background Worker** | Process แยก (`apps/worker` บน `NestJS` + `@nestjs/bullmq`) สำหรับงานเบื้องหลังที่ใช้เวลานานหรือกิน CPU (Outbox Notification, `PDFKit`/`pdf-lib`, `sharp`, PDPA Cron) เพื่อไม่ให้บล็อก Event Loop ของคะแนนสดและ WebSocket (`CR-001`) |
+| **TenantPrismaService** | บริการกลางใน `NestJS` ที่หุ้ม Prisma Interactive `$transaction` เพื่อรัน `SET LOCAL app.current_event_id` อัตโนมัติทุกคำขอระดับ Tenant ควบคู่กับ PostgreSQL RLS (`DEC-DB-001`, `CR-001`) |
 | **Unlock Cascade (`DEC-BIZ-009`)** | กระบวนการรีเซ็ตแมตช์ปลายทาง คำนวณเหรียญใหม่ และเพิกถอน E-Certificate เดิมใน ACID Transaction เมื่อ Event Admin ปลดล็อกเปลี่ยนผู้ชนะ |

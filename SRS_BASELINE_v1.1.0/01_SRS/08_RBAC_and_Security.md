@@ -25,13 +25,13 @@
 
 ## 8.3 สถาปัตยกรรม NestJS Guards 4.5 ชั้น (`CR-001` + `DEC-SEC-006`)
 1. **ชั้นที่ 1 (`JwtAuthGuard` + `ActiveUserGuard`):** ตรวจ JWT Access Token (`15 นาที`), Refresh Token Rotation (`7 วัน`, `HttpOnly; Secure; SameSite=Lax`), ตรวจ `users.is_active` และเพิกถอนทันทีเมื่อบัญชีถูกระงับ (`DEC-SEC-003`)
-2. **ชั้นที่ 2 (`EventSlugGuard` + `EventLifecycleGuard` + RLS Context):** แปลง `:slug → resolved_event_id`, ตรวจวงจรชีวิต `draft → active → archived`, และตั้งค่า PostgreSQL Session `app.current_event_id` ทุกคำขอ (`DEC-DB-001 Option A`)
+2. **ชั้นที่ 2 (`EventSlugGuard` + `EventLifecycleGuard` + `TenantPrismaService` RLS Context):** แปลง `:slug → resolved_event_id`, ตรวจวงจรชีวิต `draft → active → archived`, และตั้งค่า PostgreSQL Session `SET LOCAL app.current_event_id` อัตโนมัติในทุก Interactive `$transaction` ผ่าน **`TenantPrismaService`** (`DEC-DB-001 Option A`)
 3. **ชั้นที่ 3 (`EventRoleGuard`):** ตรวจ `event_memberships(user_id, event_id, role, is_active=true)` และบังคับโหมด Break-Glass + Audit Reason สำหรับแอดมินกลาง (`DEC-SEC-002`)
 4. **ชั้นที่ 4 (`SportScopeGuard` / `TeamScopeGuard`):** ตรวจสิทธิ์ระดับชนิดกีฬา (`scorekeeper_assignments`) หรือทีม (`team_id`)
 5. **ชั้นที่ 4.5 (`ObjectTenantGuard` ใน Service/Repository):** ตรวจ `resource.event_id === req.event.id` ทุก Service/Repository ควบคู่ PostgreSQL RLS (`DEC-SEC-006`)
 
 ## 8.4 มาตรฐานการยืนยันตัวตน โทเค็น และ PDPA (`SRS-AUTH-01`–`04`, `SRS-AUTHZ-01`–`05`)
-- **รหัสผ่านและการป้องกันการเดารหัส (`DEC-TECH-001`, `DEC-SEC-004`):** เข้ารหัสด้วย **`Argon2id`**, ความยาวขั้นต่ำ `10` ตัวอักษร, Rate Limit `5` ครั้ง / `15` นาที + Lockout `15` นาที, Helmet Headers, ตรวจ Magic Bytes ของไฟล์อัปโหลด, MFA (TOTP) ทางเลือกสำหรับแอดมินกลาง
+- **รหัสผ่านและการป้องกันการเดารหัส (`DEC-TECH-001`, `DEC-SEC-004`):** เข้ารหัสด้วย **`Argon2id`** (`argon2`), ความยาวขั้นต่ำ `10` ตัวอักษร, Rate Limit `5` ครั้ง / `15` นาที (`@nestjs/throttler` + Redis Store) + Lockout `15` นาที, `helmet` Headers, ตรวจ Magic Bytes ของไฟล์อัปโหลดด้วย `file-type`, MFA (TOTP ผ่าน `otplib`) ทางเลือกสำหรับแอดมินกลาง
 - **มาตรฐานโทเค็นสาธารณะ (`DEC-SEC-005`):** `obs_overlay_token` และ `qr_code_token` = **256-bit Random Base64URL**; `e_id_qr_token` = **Signed JWT**; `verify_code` = **12 ตัวอักษรสุ่ม**
 - **ลิงก์เปิดใช้งาน/รีเซ็ตรหัสผ่าน (`DEC-SEC-001 Option A`):** ใช้ One-Time Token อายุไม่เกิน `24 ชั่วโมง`
 - **การคุ้มครองข้อมูลส่วนบุคคล (`DEC-BIZ-014`, `NFR-10`):** เก็บข้อมูลส่วนบุคคล `365 วัน` หลังปิดงานแล้วทำ Anonymize; หน้าตรวจ E-Cert แสดงเฉพาะ `ชื่อ-สกุล, ทีม, กีฬา/รุ่น, รางวัล, วันที่`; บังคับเก็บ Consent ก่อนลงทะเบียนนักกีฬา

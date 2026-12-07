@@ -8,13 +8,13 @@
 
 ---
 
-## 6.1 มาตรฐานสถาปัตยกรรมฐานข้อมูล (`PostgreSQL 16` + `Prisma ORM` บน `NestJS`)
-- **ระบบจัดการฐานข้อมูล:** `PostgreSQL 16` ร่วมกับ `Redis 7+` และจัดการ Schema/Migration ผ่าน **Prisma ORM** ใน `NestJS`
-- **มาตรฐานคีย์หลัก (`DEC-DB-002`):** ใช้ **`UUID v7`** ทุกตารางทั้ง 25 ตาราง
-- **การแยกข้อมูลข้ามสถาบัน (`DEC-DB-001 Option A`):** เพิ่ม `event_id NOT NULL` ใน 7 ตารางลูก + Composite Tenant FK `(ref_id, event_id)` + **PostgreSQL RLS** โดย NestJS Guard ชั้นที่ 2 ตั้งค่า `SET LOCAL app.current_event_id` ทุกคำขอ คู่กับชั้นที่ 4.5 (`resource.event_id === req.event.id`)
+## 6.1 มาตรฐานสถาปัตยกรรมฐานข้อมูล (`PostgreSQL 16` + `Prisma ORM` บน `NestJS` Modular Monolith)
+- **ระบบจัดการฐานข้อมูล:** `PostgreSQL 16` ร่วมกับ `Redis 7+` (ตัวเดียวทำ 4 หน้าที่: Cache / Socket.IO Pub-Sub / Rate Limit / `BullMQ`) และจัดการ Schema/Migration ผ่าน **Prisma ORM** ภายใน `apps/api` และ `apps/worker`
+- **มาตรฐานคีย์หลัก (`DEC-DB-002`):** ใช้ **`UUID v7`** (`uuidv7`) ทุกตารางทั้ง 25 ตาราง
+- **การแยกข้อมูลข้ามสถาบัน (`DEC-DB-001 Option A`):** เพิ่ม `event_id NOT NULL` ใน 7 ตารางลูก + Composite Tenant FK `(ref_id, event_id)` + **PostgreSQL RLS** โดยออกแบบ **`TenantPrismaService`** ตั้งแต่ระยะที่ 1 เพื่อหุ้ม Interactive `$transaction` และรัน `SET LOCAL app.current_event_id` อัตโนมัติทุกคำขอหลังผ่าน NestJS Guard ชั้นที่ 2 คู่กับชั้นที่ 4.5 (`resource.event_id === req.event.id`)
 - **นโยบายการลบและคงความสมบูรณ์ (`DEC-DB-003`):** ใช้ `ON DELETE RESTRICT` สำหรับข้อมูลแข่งขัน คะแนน เหรียญ เกียรติบัตร และ Audit; ใช้ Soft Delete (`deleted_at`) สำหรับ `news`, `sports`, `media_assets`; ใช้ `archived` สำหรับ `events`
 - **รหัสนักศึกษาหลายสถาบัน (`DEC-DB-004`):** บังคับ **`UNIQUE(event_id, team_id, student_code)`**
-- **PDPA และ Audit (`DEC-BIZ-014`):** ทำ Anonymize ข้อมูลส่วนบุคคลหลังปิดงาน `365 วัน` และจำกัดสิทธิ์ Application DB Role ให้เพิ่มแถวได้อย่างเดียวบน `audit_logs`
+- **PDPA และ Audit (`DEC-BIZ-014`):** ทำ Anonymize ข้อมูลส่วนบุคคลหลังปิดงาน `365 วัน` ผ่าน `@nestjs/schedule` ใน `apps/worker` และจำกัดสิทธิ์ Application DB Role ให้เพิ่มแถวได้อย่างเดียวบน `audit_logs`
 
 ## 6.2 แผนภาพความสัมพันธ์ข้อมูล (25 ตาราง)
 

@@ -34,6 +34,7 @@
 | **RPO / RTO** | Recovery Point Objective / Recovery Time Objective | เป้าหมายจุดกู้คืนข้อมูล / ระยะเวลากู้คืนระบบ |
 | **RTM** | Requirements Traceability Matrix | ตารางตรวจสอบย้อนกลับข้อกำหนด |
 | **SLA** | Service Level Agreement | ข้อตกลงระดับการให้บริการ |
-| **SSE / WS** | Server-Sent Events / WebSocket | โปรโตคอลส่งข้อมูลแบบ Real-Time (`DEC-TECH-002`) |
+| **SSE / WS** | Server-Sent Events / WebSocket | โปรโตคอลส่งข้อมูลแบบ Real-Time (`DEC-TECH-002` ล็อกใช้ WebSocket ผ่าน Socket.IO + `@socket.io/redis-adapter`) |
 | **TBD / TBC** | To Be Determined / To Be Confirmed | รอการกำหนดค่า/ตัดสินใจ / รอการยืนยันหลักฐาน |
+| **VAPID** | Voluntary Application Server Identification | มาตรฐานกุญแจยืนยันตัวตนเซิร์ฟเวอร์สำหรับการส่ง Web Push (`web-push`) |
 | **WCAG** | Web Content Accessibility Guidelines | มาตรฐานการเข้าถึงเนื้อหาเว็บ (Contrast `>= 4.5:1`) |

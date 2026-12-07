@@ -4,7 +4,7 @@
 > **เวอร์ชันเอกสาร:** **`v1.1.0-RC`** *(ฉบับรวมเล่มภาษาไทยเต็มรูปแบบ พร้อมแปลงเป็น `.docx`)*
 > **ฐานข้อมูลอ้างอิง:** สืบทอดข้อกำหนดที่ได้รับอนุมัติครบทั้ง 8 Gates จาก **`APPROVED SRS BASELINE (v1.0.0)`** (`SRS_BASELINE/`, `VERSPORT-BASELINE-V1.0.0`) และปรับปรุงชุดเทคโนโลยีเป็น **`NestJS` + `Next.js`** พร้อมแปลเอกสารเป็นภาษาไทยทั้งชุดภายใต้คำขอเปลี่ยนแปลง **`CR-001`**
 > **สถานะเอกสาร:** **`v1.0.0 BASELINED (APPROVED)` · `CR-001 (v1.1.0) PENDING SIGN-OFF`**
-> **ชุดเทคโนโลยีหลัก:** **Frontend: `Next.js 14+` (React 18+ / TypeScript / PWA) · Backend: `NestJS` (Node.js 20 LTS / TypeScript) · Database: `PostgreSQL 16` (`UUID v7` + Prisma ORM + RLS) + `Redis 7+`**
+> **สถาปัตยกรรมและชุดเทคโนโลยีหลัก (`CR-001`):** **`pnpm` + `Turborepo` Monorepo** · **Frontend (`apps/web`):** `Next.js 14+` (`Tailwind CSS` + `shadcn/ui` + `TanStack Query` + `Zustand` + `Serwist` + `Dexie.js` PWA) · **Backend (`apps/api` Modular Monolith + `apps/worker` Standalone Worker):** `NestJS` (Node.js 20 LTS / TypeScript / `nestjs-zod` / `BullMQ` / `PDFKit` หรือ `pdf-lib` / `sharp` / `exceljs`) · **Data & Infra:** `PostgreSQL 16` (`UUID v7` + `Prisma ORM` + `TenantPrismaService` RLS) + `Redis 7+` + `Caddy`/`Nginx` + `Docker Compose`
 
 ---
 
@@ -31,7 +31,7 @@
 | `v0.0-ORIG` | *(ต้นฉบับ Excel)* | สเปกต้นทาง `Final Core Spec` (`32 FR`, `7 NFR`, `10 TCs`, `20 ตาราง / 162 คอลัมน์`, `4 กฎ`) | ทีมโครงการ | แหล่งอ้างอิงต้นฉบับ |
 | `v0.9-FRC` | `2026-12-07` | รวมเล่มหลังผ่าน Audit (`134 Findings`) และ Remediation (`CHG-001`–`108`) | นายนรงศ์ศักดิ์ ภูมิประเสริฐ, นายสมหมาย สุภาวงศ์ | ถูกแทนที่โดย `v1.0.0` |
 | `v1.0.0` | `2026-12-07` | ผ่านครบ **8 / 8 Mandatory Gates** และลงนามอนุมัติครบ 7 บทบาท (`VERSPORT-BASELINE-V1.0.0`, แช่แข็งใน `SRS_BASELINE/`) | นายนรงศ์ศักดิ์ ภูมิประเสริฐ, นายสมหมาย สุภาวงศ์ | **`APPROVED SRS BASELINE` (แช่แข็ง)** |
-| `v1.1.0-RC` | `2026-12-07` | คำขอเปลี่ยนแปลง **`CR-001`**: ล็อกชุดเทคโนโลยีเป็น **`NestJS` + `Next.js`** (ตัด Express) และปรับเอกสารทั้งชุดเป็นภาษาไทยพร้อมรวมเป็นไฟล์เดียวสำหรับแปลง `.docx` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ, นายสมหมาย สุภาวงศ์ | **`PENDING APPROVAL (CR-001)`** |
+| `v1.1.0-RC` | `2026-12-07` | คำขอเปลี่ยนแปลง **`CR-001`**: ล็อกสถาปัตยกรรม **NestJS Modular Monolith + Standalone Worker (`pnpm`/`Turborepo` Monorepo)** และฐานเทคโนโลยีระดับ Production ครบทุกชั้น (ตัด Express/Puppeteer) พร้อมปรับเอกสารทั้งชุดเป็นภาษาไทยและรวมไฟล์เดียวสำหรับแปลง `.docx` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ, นายสมหมาย สุภาวงศ์ | **`PENDING APPROVAL (CR-001)`** |
 
 ---
 
@@ -77,11 +77,10 @@
 
 ---
 
-
 ## บทที่ 1 — บทนำ ขอบเขต และบทบาทผู้มีส่วนได้ส่วนเสีย
 
 ### 1.1 วัตถุประสงค์ของเอกสาร
-เอกสารข้อกำหนดความต้องการซอฟต์แวร์ (Software Requirements Specification: SRS) ฉบับภาษาไทย **`v1.1.0-RC`** นี้จัดทำขึ้นเพื่อเป็นข้อกำหนดกลางของโครงการ **Versport — ระบบบริหารจัดการการแข่งขันกีฬาส่วนกลาง** โดยสืบทอดข้อกำหนดทั้งหมดที่ผ่านการอนุมัติใน Baseline `v1.0.0` และปรับปรุงภายใต้คำขอเปลี่ยนแปลง **`CR-001`** เพื่อล็อกชุดเทคโนโลยีมาตรฐานเป็น **`NestJS` (Backend) + `Next.js` (Frontend)** และเรียบเรียงเอกสารทั้งชุดเป็นภาษาไทยอย่างสมบูรณ์
+เอกสารข้อกำหนดความต้องการซอฟต์แวร์ (Software Requirements Specification: SRS) ฉบับภาษาไทย **`v1.1.0-RC`** นี้จัดทำขึ้นเพื่อเป็นข้อกำหนดกลางและ **ฐานเทคโนโลยี (Technology Baseline)** ของโครงการ **Versport — ระบบบริหารจัดการการแข่งขันกีฬาส่วนกลาง** โดยสืบทอดข้อกำหนดทั้งหมดที่ผ่านการอนุมัติใน Baseline `v1.0.0` และปรับปรุงภายใต้คำขอเปลี่ยนแปลง **`CR-001`** เพื่อล็อกสถาปัตยกรรมหลักแบบ **`NestJS` Modular Monolith + Standalone Worker** คู่กับ **`Next.js 14+` PWA** ในโครงสร้าง **`pnpm` + `Turborepo` Monorepo** พร้อมชุดไลบรารีมาตรฐานครบทุกชั้น และเรียบเรียงเอกสารทั้งชุดเป็นภาษาไทยอย่างสมบูรณ์
 
 ### 1.2 ขอบเขตและบริบทการใช้งานจริง
 ระบบเป็นแพลตฟอร์มจัดการแข่งขันกีฬาแบบ **Multi-Tenant** ที่แยกข้อมูลแต่ละงานแข่งขันด้วยเส้นทาง URL (`/e/:slug`) และคีย์ `event_id` พัฒนาในรูปแบบ **Mobile-First PWA** รองรับทั้งการติดตั้งแบบพอร์ทัลส่วนกลาง (Centralized Portal) และการติดตั้งแยกเฉพาะสถาบัน (Self-Host) ผ่าน Docker Compose ภายใน `<= 15 นาที` (`NFR-07`) ครอบคลุม 4 บริบทหลัก:
@@ -112,68 +111,119 @@
 
 ---
 
-
-## บทที่ 2 — ภาพรวมระบบและสถาปัตยกรรม (NestJS + Next.js)
+## บทที่ 2 — ภาพรวมระบบและสถาปัตยกรรม (NestJS Modular Monolith + Next.js)
 
 ### 2.1 มุมมองผลิตภัณฑ์และสถาปัตยกรรมหลัก (`CR-001`)
-ระบบ Versport ใช้สถาปัตยกรรมเว็บแอปพลิเคชันแยกฝั่งชัดเจนระหว่าง **Frontend (`Next.js 14+` App Router PWA)** และ **Backend (`NestJS` บน Node.js 20 LTS / TypeScript)** เชื่อมต่อกับฐานข้อมูลส่วนกลาง `PostgreSQL 16` และ `Redis 7+` โดยบังคับแยกข้อมูลข้ามสถาบันแบบหลายชั้นด้วย `event_id NOT NULL` + Composite Tenant FK + PostgreSQL RLS (`DEC-DB-001 Option A`) ร่วมกับ NestJS Guards 4.5 ชั้น (`DEC-SEC-006`)
+ระบบ Versport ใช้สถาปัตยกรรมแบบ **Modular Monolith + Standalone Background Worker** ภายใต้โครงสร้าง **`pnpm` + `Turborepo` Monorepo** แยกโปรเจกต์อย่างเป็นระบบออกเป็น 4 ส่วน ได้แก่ **`apps/web`** (`Next.js 14+` App Router PWA), **`apps/api`** (**`NestJS` Modular Monolith**), **`apps/worker`** (**`NestJS` Standalone Worker** บน `BullMQ`) และ **`packages/shared`** (แชร์ Zod Schemas, TypeScript Types, Error Codes และฟังก์ชันวันที่ พ.ศ.) เชื่อมต่อผ่าน Reverse Proxy (`Caddy` หรือ `Nginx`) ไปยังฐานข้อมูลส่วนกลาง **`PostgreSQL 16`** และ **`Redis 7+`** โดยบังคับแยกข้อมูลข้ามสถาบันแบบหลายชั้นด้วย `event_id NOT NULL` + Composite Tenant FK + PostgreSQL RLS ผ่าน **`TenantPrismaService`** (`DEC-DB-001 Option A`) ร่วมกับ NestJS Guards 4.5 ชั้น (`DEC-SEC-006`)
 
 ```mermaid
 flowchart TD
-    PUB["ผู้ชมทั่วไปและฝ่ายประชาสัมพันธ์ (Next.js Mobile PWA - ไม่ต้องล็อกอิน)"]
-    SK["ผู้บันทึกคะแนนหน้าสนาม (Next.js Offline-First PWA)"]
+    PUB["ผู้ชมทั่วไปและฝ่ายประชาสัมพันธ์ (Mobile PWA - ไม่ต้องล็อกอิน)"]
+    SK["ผู้บันทึกคะแนนหน้าสนาม (Offline-First PWA: Serwist + Dexie.js)"]
     TM["ผู้จัดการทีม (หน้าเว็บจัดการทีม)"]
     EA["แอดมินสถาบัน (หน้าเว็บบริหารงานกีฬา)"]
     SA["แอดมินกลาง (หน้าเว็บควบคุมแพลตฟอร์ม)"]
     OBS["ทีมถ่ายทอดสด OBS (หน้าซ้อนทับโปร่งใสผ่านโทเค็นอ่านอย่างเดียว)"]
 
-    FE["ส่วนหน้าบ้าน: Next.js 14+ (App Router / React 18+ / TypeScript / Tailwind CSS PWA)"]
-    BE["ส่วนหลังบ้าน: NestJS (Node.js 20 LTS / TypeScript / REST + WebSocket Gateway)"]
-    MW["NestJS Guards 4.5 ชั้น + ตั้งค่า PostgreSQL RLS (app.current_event_id)"]
-    DB["ฐานข้อมูลหลัก: PostgreSQL 16 (25 ตาราง, คีย์หลัก UUID v7, WAL Archiving)"]
-    RD["แคชและคิวสด: Redis 7+ (Cache, WebSocket Pub/Sub, Rate Limit, Token Revoke)"]
-    S3["พื้นที่เก็บไฟล์: Cloudflare R2 / AWS S3 (ภาพ WebP ไม่เกิน 300KB)"]
-    OUT["ระบบส่งแจ้งเตือน Outbox: Web Push (VAPID) และ LINE Messaging API"]
-    MAIL["ระบบส่งอีเมล: ลิงก์เปิดใช้งานและตั้งรหัสผ่านใหม่ (อายุไม่เกิน 24 ชั่วโมง)"]
+    RP["Reverse Proxy: Caddy (Auto-HTTPS/TLS + WebSocket) หรือ Nginx"]
+    FE["apps/web: Next.js 14+ (App Router / Tailwind + shadcn/ui / TanStack Query / Zustand / PWA)"]
+    SH["packages/shared: Zod Schemas + TS Types + Error Codes + dayjs (พ.ศ.)"]
+    API["apps/api: NestJS Modular Monolith (Domain Modules + REST + Socket.IO Gateway)"]
+    WRK["apps/worker: NestJS Standalone Worker (BullMQ Outbox / PDFKit-pdf-lib / sharp / exceljs / Cron)"]
+    MW["NestJS Guards 4.5 ชั้น + TenantPrismaService (PostgreSQL RLS app.current_event_id)"]
+    DB["ฐานข้อมูลหลัก: PostgreSQL 16 (25 ตาราง, UUID v7, Composite FK, WAL Archiving)"]
+    RD["Redis 7+ ตัวเดียว 4 หน้าที่ (Cache / Socket.IO Pub-Sub / Rate Limit / BullMQ Queue)"]
+    S3["Object Storage: Cloudflare R2 / AWS S3 (Dev: MinIO) ผ่าน @aws-sdk/client-s3"]
+    OUT["แจ้งเตือนภายนอก: LINE Messaging API (@line/bot-sdk) และ Web Push (web-push VAPID)"]
+    MAIL["ระบบส่งอีเมล: nodemailer / Resend (One-Time Token อายุไม่เกิน 24 ชั่วโมง)"]
 
-    PUB -->|"HTTPS /e/:slug"| FE
-    SK -->|"HTTPS + คิว IndexedDB"| FE
-    TM -->|"HTTPS"| FE
-    EA -->|"HTTPS"| FE
-    SA -->|"HTTPS"| FE
-    OBS -->|"HTTPS /obs/overlay/:token"| FE
+    PUB -->|"HTTPS /e/:slug"| RP
+    SK -->|"HTTPS + คิว Dexie.js"| RP
+    TM -->|"HTTPS"| RP
+    EA -->|"HTTPS"| RP
+    SA -->|"HTTPS"| RP
+    OBS -->|"HTTPS /obs/overlay/:token"| RP
 
-    FE -->|"REST API + WebSocket (สำรองด้วย Polling)"| BE
-    BE --> MW
+    RP --> FE
+    RP -->|"REST API + Socket.IO"| API
+    FE -.->|"ใช้ร่วมกัน"| SH
+    API -.->|"ใช้ร่วมกัน"| SH
+    WRK -.->|"ใช้ร่วมกัน"| SH
+    FE -->|"REST (TanStack Query Polling Fallback) + socket.io-client"| API
+    API --> MW
     MW --> DB
-    MW --> RD
-    BE --> S3
-    BE --> OUT
-    BE --> MAIL
+    API --> RD
+    API --> S3
+    RD -->|"BullMQ Jobs"| WRK
+    WRK --> DB
+    WRK --> S3
+    WRK --> OUT
+    WRK --> MAIL
 ```
 
-### 2.2 ชุดเทคโนโลยีและสภาพแวดล้อมการทำงานที่กำหนด (`CR-001`, `DEC-TECH-001..006`, `NFRA-09`)
+### 2.2 ฐานเทคโนโลยีและสภาพแวดล้อมการทำงานที่กำหนด (`CR-001`, `DEC-TECH-001..006`, `NFRA-09`)
 
-| ชั้นสถาปัตยกรรม | เทคโนโลยีมาตรฐานที่กำหนด (`NestJS + Next.js`) | ไลบรารีและกลไกสำคัญ |
+#### 2.2.1 โครงสร้าง Monorepo และโค้ดที่ใช้ร่วมกัน
+| ส่วนประกอบ | เทคโนโลยีมาตรฐานที่กำหนด | หน้าที่และขอบเขต |
 |---|---|---|
-| **ฝั่งหน้าบ้าน (Frontend / PWA)** | **`Next.js 14+` (App Router / React 18+ / TypeScript)** | Tailwind CSS + Dynamic CSS Theme Engine, Service Worker + IndexedDB Offline Queue, HTML5 Canvas Social Card |
-| **ฝั่งหลังบ้าน (Backend Framework)** | **`NestJS` (Node.js 20 LTS / TypeScript)** *(ล็อกตาม `CR-001`)* | Modular Architecture, NestJS Guards 4.5 ชั้น, Pipes/Zod DTO Validation (`DEC-TECH-005`), `@nestjs/swagger` (OpenAPI 3.1) |
-| **การสื่อสารเวลาจริง (Real-Time)** | **NestJS WebSocket Gateway (`@nestjs/websockets` + Socket.IO)** | เชื่อมต่อ `Redis 7+` Pub/Sub Adapter พร้อม REST Polling Fallback (`<= 1 วินาที` — `DEC-TECH-002`) |
-| **การเข้าถึงข้อมูลและฐานข้อมูล** | **Prisma ORM + `PostgreSQL 16` + `Redis 7+`** | คีย์หลัก `UUID v7`, Composite Tenant FK + PostgreSQL RLS (`app.current_event_id`), WAL Archiving (`RPO <= 15 นาที`) |
-| **ความปลอดภัยและการยืนยันตัวตน** | **`Argon2id` + JWT / Refresh Token + Helmet** | Access `15 นาที` + Refresh Rotation `7 วัน` (`HttpOnly; Secure; SameSite=Lax`), Rate Limit `5 ครั้ง/15 นาที` + Lockout `15 นาที`, ตรวจ Magic Bytes ไฟล์อัปโหลด, MFA (TOTP) ทางเลือกสำหรับแอดมินกลาง |
-| **การแจ้งเตือนภายนอก** | **NestJS Outbox Worker** | Transactional Outbox ส่งผ่าน Web Push (VAPID) และ LINE Messaging API (Timeout `5 วินาที`, Retry `3` ครั้ง — ไม่ใช้ LINE Notify) |
-| **การเฝ้าระวังและคุณภาพโค้ด** | **`nestjs-pino` + `@nestjs/terminus` (`/health`)** | Structured JSON Logs (เก็บ `90 วัน`), Prometheus/Sentry Alert (`5xx > 2%` หรือ `p95 > 1s` นาน `5 นาที`), ESLint + Prettier + Typecheck + Test Coverage `>= 70%` บน Core Logic |
-| **อุปกรณ์และเบราว์เซอร์ที่รองรับ** | **Mobile-First + Desktop + OBS** | iOS `16+` (Safari), Android `11+` (Chrome `110+`), Desktop Chrome/Edge/Firefox 2 เวอร์ชันล่าสุด, OBS Studio `29+` · Breakpoints: มือถือ `360–430px`, แท็บเล็ต `768px`, เดสก์ท็อป `1280px+` |
-| **สภาพแวดล้อมติดตั้งมาตรฐาน (`T08`)** | **Docker Compose (`NFRA-09` ครบ 8/8)** | `2 vCPU (x86_64/ARM64)`, `4 GB RAM`, อินเทอร์เน็ต `>= 50 Mbps`, รวม `docker compose pull/build` + Seed + Smoke Test เสร็จใน `<= 15 นาที` ทั้ง 2 รอบ |
+| **Monorepo & Package Manager** | **`pnpm` + `Turborepo`** | บริหารจัดการ Workspace, Dependency Cache และ Pipeline Build/Test ให้ผ่านเกณฑ์ติดตั้ง `<= 15 นาที` (`NFR-07`) |
+| **Shared Package (`packages/shared`)** | **TypeScript + `Zod` + `dayjs`** | แชร์ DTO/JSONB Schemas (`schema_version`), TypeScript Types, รหัส Error มาตรฐาน และฟังก์ชันแปลงวันที่ พ.ศ. ระหว่าง `apps/web`, `apps/api`, `apps/worker` |
+
+#### 2.2.2 ฝั่งหน้าบ้าน (`apps/web` — `Next.js 14+` App Router / TypeScript / PWA)
+| หน้าที่ | เทคโนโลยีและไลบรารีมาตรฐาน | เหตุผลและข้อกำหนดที่รองรับ |
+|---|---|---|
+| **Framework หลัก** | **`Next.js 14+` (App Router / React 18+ / TypeScript)** | รองรับ SSR/CSR, Mobile-First PWA (`360–430px`), Tablet (`768px`), Desktop (`1280px+`) และ OBS Overlay (`NFR-01`, `NFR-12`) |
+| **UI & Styling** | **`Tailwind CSS` + `shadcn/ui`** | ปรับแต่ง Dynamic CSS Variables Theme Engine ได้ยืดหยุ่น และคุมมาตรฐาน `WCAG 2.1 Level AA` / Auto-Contrast `>= 4.5:1` (`FR-01.3`, `NFR-05`) |
+| **Server State & Fallback** | **`TanStack Query`** | จัดการ REST Caching, Auto-Retry และ **REST Polling Fallback** อัตโนมัติเมื่อ WebSocket ขาดการเชื่อมต่อ (`DEC-TECH-002`) |
+| **Client State** | **`Zustand`** | น้ำหนักเบา เหมาะสำหรับ State หน้ากรอกคะแนนสด, โหมดแฟนกีฬา และการติดตามสถานะคิวออฟไลน์ |
+| **Form & Validation** | **`React Hook Form` + `Zod`** | ตรวจสอบข้อมูลฝั่ง Client โดยใช้ Schema ร่วมจาก `packages/shared` |
+| **PWA & Offline Queue** | **`Serwist` + `Dexie.js`** | `Serwist` จัดการ Service Worker แทน `next-pwa` ที่หยุดพัฒนาแล้ว และ `Dexie.js` หุ้ม IndexedDB สำหรับคิวส่งคะแนนออฟไลน์แบบ FIFO (TTL `24 ชั่วโมง`, Retry `5` ครั้ง — `FR-06.3`, `DEC-TECH-003`) |
+| **Real-Time Client** | **`socket.io-client`** | เชื่อมต่อ NestJS WebSocket Gateway พร้อม Auto-Reconnect และ Full State Resync (`<= 1 วินาที` — `FR-07.1`, `FR-07.2`) |
+| **QR & Social Card** | **`html5-qrcode`, `qrcode`, `html-to-image` (หรือ `html2canvas`)** | สแกน E-ID Check-in หน้าสนาม (`FR-06.1`), สร้าง Venue/Verify QR (`FR-05.1`, `FR-15.4`) และเรนเดอร์ Social Card PNG (`FR-09.2`) |
+| **วันที่ภาษาไทย (พ.ศ.)** | **`dayjs` (`buddhistEra` + `timezone`)** | แปลงวันเวลา ISO-8601 UTC จากฐานข้อมูลเป็นรูปแบบ พ.ศ. ภาษาไทย (`DEC-BIZ-018`, `NFR-14`) |
+
+#### 2.2.3 ฝั่งหลังบ้าน (`apps/api` Modular Monolith + `apps/worker` Standalone Worker — `NestJS`)
+| หน้าที่ | เทคโนโลยีและไลบรารีมาตรฐาน | เหตุผลและข้อกำหนดที่รองรับ |
+|---|---|---|
+| **Runtime & Framework** | **`NestJS` (Node.js 20 LTS / TypeScript)** *(ล็อกตัด `Express` ออกตาม `CR-001`)* | สถาปัตยกรรม Modular Monolith แบ่ง Domain Modules ชัดเจน พร้อม NestJS Guards 4.5 ชั้น (`DEC-TECH-001`, `DEC-SEC-006`) |
+| **ORM & Database** | **`Prisma ORM` + `PostgreSQL 16` + `uuidv7`** | คีย์หลัก `UUID v7` ทุก 25 ตาราง, Composite Tenant FK, WAL Archiving (`RPO <= 15 นาที`) และ **`TenantPrismaService`** รัน `SET LOCAL app.current_event_id` ทุก Transaction (`DEC-DB-001`, `DEC-DB-002`) |
+| **Validation & API Docs** | **`nestjs-zod`** *(หรือ `class-validator` + `Zod`)* + **`@nestjs/swagger`** | ตรวจ `schema_version` ในทุก JSONB (`DEC-TECH-005`) และสร้างเอกสาร OpenAPI 3.1 อัตโนมัติ (`NFR-13`) |
+| **Auth & Security** | **`argon2`, `@nestjs/jwt`, `helmet`, `@nestjs/throttler` (Redis Store), `otplib`, `file-type`** | เข้ารหัสรหัสผ่าน `Argon2id`, Access `15 นาที` + Refresh Rotation `7 วัน` (`HttpOnly; Secure; SameSite=Lax`), Rate Limit `5 ครั้ง/15 นาที` + Lockout `15 นาที`, MFA (TOTP) สำหรับแอดมินกลาง และตรวจ Magic Bytes ไฟล์อัปโหลด (`NFR-03`, `DEC-SEC-003/004`) |
+| **Real-Time Gateway** | **`@nestjs/websockets` + `@nestjs/platform-socket.io` + `@socket.io/redis-adapter` + `ioredis`** | รองรับ `100+` concurrent connections ต่อแมตช์ (`<= 1 วินาที`) และขยาย Horizontal Scaling ข้าม Instance ผ่าน Redis Pub/Sub (`NFR-02`, `NFR-06`, `DEC-TECH-002`) |
+| **Queue & Background Jobs** | **`@nestjs/bullmq` (`BullMQ`) + `@nestjs/schedule`** | รันใน **`apps/worker`** โดยใช้ **`Redis 7+` ตัวเดิม** (ไม่เพิ่ม RabbitMQ/Kafka) สำหรับ Outbox Notification, สร้าง PDF/บีบอัดภาพ, PDPA Anonymize 365 วัน และล้าง `idempotency_keys` (`DEC-TECH-004`, `NFR-10`) |
+| **Media & Document Engine** | **`sharp` (WebP `<= 300KB`), `PDFKit` หรือ `pdf-lib` + `@pdf-lib/fontkit`, `exceljs`** | ประมวลผลภาพเร็วและใช้ RAM น้อย; **สร้าง E-Certificate PDF ภาษาไทย (ฝังฟอนต์ Sarabun/Prompt) โดยไม่ใช้ Puppeteer/Chromium** เพื่อคุม RAM ให้อยู่ใน `4 GB` (`NFR-02`, `NFR-07`, `FR-08.4`, `FR-12.2`) |
+| **Notifications & Email** | **`@line/bot-sdk`, `web-push` (VAPID), `nodemailer` / `Resend`** | ส่งแจ้งเตือนผ่าน LINE Messaging API (ตัด LINE Notify), Web Push และอีเมล One-Time Activation/Reset Token อายุไม่เกิน 24 ชม. (`DEC-TECH-004`, `DEC-SEC-001`, `NFR-14`) |
+| **Object Storage** | **`@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`** | ใช้โค้ดชุดเดียวเชื่อม **Cloudflare R2 / AWS S3** (Production) และ **MinIO** (Development/Docker Compose) พร้อมตั้งค่า CORS Allowlist และ Signed URL สำหรับข้อมูล PII (`SRS-IF-SW-03`) |
+| **Observability & Health** | **`nestjs-pino`, `@nestjs/terminus` (`/health`), `prom-client`, `@sentry/nestjs`** | Structured JSON Logs (เก็บ `90 วัน`, ห้ามรั่ว Secret/PII), Health Probe ตรวจ DB/Redis, Prometheus/Sentry Alert (`5xx > 2%` หรือ `p95 > 1s` ต่อเนื่อง `5 นาที` — `NFR-11`, `DEC-TECH-006`) |
+
+#### 2.2.4 โครงสร้างพื้นฐาน การทดสอบ และ CI/CD
+| หน้าที่ | เทคโนโลยีและเครื่องมือมาตรฐาน | เกณฑ์การตรวจสอบ |
+|---|---|---|
+| **Container & Reverse Proxy** | **`Docker Compose` + `Caddy`** *(Auto-HTTPS/TLS + HTTP/2 + WS)* หรือ **`Nginx`** | ชุด Service มาตรฐาน: `caddy`, `web`, `api`, `worker`, `postgres:16`, `redis:7` (+ `minio` ใน dev/staging) ติดตั้งเครื่องเปล่า (`2 vCPU / 4 GB RAM / >= 50 Mbps`) รวม Build + Migrate + Seed + Smoke Test เสร็จใน **`<= 15 นาที`** ทั้ง 2 รอบ (`NFR-07`, `T08`) |
+| **Unit & Integration Test** | **`Jest` + `@nestjs/testing` + `Supertest`** | Coverage **`>= 70%`** บน Core Logic (Bracket, RBAC, Tenant Isolation, Cascade — `NFR-13`, `T06`) |
+| **E2E, PWA & Accessibility** | **`Playwright` + `@axe-core/playwright`** | ทดสอบ Flow หลัก, Offline Queue, และตรวจสอบ `WCAG 2.1 Level AA` อัตโนมัติ (`NFR-05`, `T04`, `T09`, `T10`) |
+| **Load & Stress Test** | **`k6`** | จำลอง `500` concurrent users, `100+` WebSocket/แมตช์, `p95 <= 500ms`, Error Rate `< 1%` (`NFR-02`, `NFR-06`, `T30`) |
+| **CI/CD Pipeline** | **`GitHub Actions`** | บังคับผ่าน ESLint + Prettier + `tsc --noEmit` + Unit/Integration Tests + Docker Build (`NFR-13`) |
 
 ### 2.3 ข้อจำกัดด้านการออกแบบและสมมติฐานที่ยืนยันแล้ว
-1. **การแยกข้อมูลข้ามสถาบันอย่างเด็ดขาด (`DEC-DB-001 Option A`, `DEC-SEC-006`):** ทุกคำขอภายใต้ `/e/:slug` ต้องตั้งค่า `app.current_event_id` ใน PostgreSQL Session หลังผ่าน NestJS Guard ชั้นที่ 2 และตรวจสอบ `resource.event_id === req.event.id` ในทุก Service/Repository
+1. **การแยกข้อมูลข้ามสถาบันอย่างเด็ดขาด (`DEC-DB-001 Option A`, `DEC-SEC-006`):** ทุกคำขอภายใต้ `/e/:slug` ต้องตั้งค่า `app.current_event_id` ใน PostgreSQL Session ผ่าน **`TenantPrismaService`** หลังผ่าน NestJS Guard ชั้นที่ 2 และตรวจสอบ `resource.event_id === req.event.id` ในทุก Service/Repository
 2. **การคำนวณตารางเหรียญและคะแนนสด (`RULE-02`):** คำนวณตารางเหรียญจาก `placements` (เรียงแบบ Olympic ทอง→เงิน→ทองแดง รองรับอันดับ 3 ร่วม) และคำนวณตารางคะแนนจาก `match_entries` ไม่เก็บยอดสะสมซ้ำซ้อนในตาราง `teams`
 3. **การคุ้มครองบัญชีผู้ใช้ร่วมข้ามงาน (`DEC-SEC-001 Option A`):** บัญชีกลางใน `users` เข้าร่วมได้หลายงาน แต่แอดมินสถาบันจัดการได้เฉพาะ `event_memberships` ของงานตนเอง การตั้ง/รีเซ็ตรหัสผ่านใช้ One-Time Token อายุไม่เกิน `24 ชั่วโมง`
-4. **การคุ้มครองข้อมูลส่วนบุคคลและภาษาไทย (`DEC-BIZ-014`, `DEC-BIZ-018`):** เก็บข้อมูลส่วนบุคคล `365 วัน` หลังปิดงานแล้วทำ Anonymize โดยไม่กระทบยอดเหรียญ บังคับเก็บ Consent ก่อนบันทึกนักกีฬา แสดงวันที่บนหน้าเว็บเป็น พ.ศ. และจัดเก็บในฐานข้อมูลเป็น ISO-8601 UTC
+4. **การคุ้มครองข้อมูลส่วนบุคคลและภาษาไทย (`DEC-BIZ-014`, `DEC-BIZ-018`):** เก็บข้อมูลส่วนบุคคล `365 วัน` หลังปิดงานแล้วทำ Anonymize โดยไม่กระทบยอดเหรียญ บังคับเก็บ Consent ก่อนบันทึกนักกีฬา แสดงวันที่บนหน้าเว็บเป็น พ.ศ. (`dayjs`) และจัดเก็บในฐานข้อมูลเป็น ISO-8601 UTC
+
+### 2.4 เหตุผลการเลือกสถาปัตยกรรม Modular Monolith + Worker และข้อกำหนดควบคุมเชิงวิศวกรรม (`CR-001`)
+1. **เหตุผลที่ไม่แยกเป็น Microservices เต็มรูปแบบ:**
+   - **ความผูกพันของข้อมูลและ ACID Transaction:** 25 ตารางใน `PostgreSQL 16` เชื่อมโยงด้วย Composite FK `(ref_id, event_id)` และ PostgreSQL RLS โดยกระบวนการยืนยันผล→เลื่อนสาย→คำนวณเหรียญ→เพิกถอนเกียรติบัตร→บันทึก Audit/Outbox ต้องสำเร็จหรือ Rollback พร้อมกันใน Transaction เดียว (`NFR-04`, `DEC-BIZ-009`)
+   - **ข้อจำกัดทรัพยากรเครื่องเป้าหมาย (`NFR-07`):** สเปกมาตรฐาน `2 vCPU / 4 GB RAM` พร้อมเวลาติดตั้ง `<= 15 นาที` ไม่เหมาะกับการรัน Node.js Microservices หลาย Container + Message Broker แยก
+   - **ความเหมาะสมกับขนาดโหลดและทีมพัฒนา (`NFR-06`):** โหลด `500` concurrent users / `20` แมตช์สด สามารถรองรับได้ด้วย `apps/api` เดียว และรองรับการขยายแนวนอน (Horizontal Scaling) ผ่าน `@socket.io/redis-adapter` ได้ทันทีเมื่อโหลดเติบโต
+2. **ขอบเขต Domain Modules ภายใน `apps/api` (Modular Monolith Boundaries):**
+   - แบ่งโมดูลชัดเจน ได้แก่ `auth`, `tenant-context`, `events`, `venues`, `sports-divisions`, `teams-athletes`, `entries`, `matches-scoring`, `realtime`, `disputes`, `placements-certificates`, `news-media` และ `audit` โดยห้ามเรียกข้าม Prisma Repository ของโมดูลอื่นโดยตรง (ต้องสื่อสารผ่าน Public Service Interface ของโมดูลเท่านั้น) เพื่อรองรับการแยก Service ในอนาคตหากมีความจำเป็น
+3. **ข้อกำหนดควบคุมเชิงวิศวกรรมที่บังคับใช้ตั้งแต่ระยะที่ 1 (3 Architectural Guardrails):**
+   - **ห้ามใช้ Puppeteer / Headless Chromium สำหรับสร้าง E-Certificate PDF:** ใช้ **`PDFKit` หรือ `pdf-lib` + `@pdf-lib/fontkit`** ฝังฟอนต์ไทยบน Template เพื่อประหยัด RAM และลดขนาด Docker Image ให้ผ่านเกณฑ์ `NFR-07`
+   - **ใช้ `Redis 7+` ตัวเดียวทำ 4 หน้าที่:** Cache เหรียญ/ตารางคะแนน + Socket.IO Pub/Sub + Rate Limiting (`@nestjs/throttler`) + `BullMQ` Queue โดยไม่เพิ่ม Message Broker อื่น
+   - **บังคับใช้ `TenantPrismaService` ตั้งแต่ระยะที่ 1:** หุ้ม Interactive `$transaction` เพื่อยิง `SET LOCAL app.current_event_id` อัตโนมัติทุกคำขอระดับ Tenant ควบคู่ Guard ชั้นที่ 4.5 (`DEC-DB-001`, `DEC-SEC-006`)
 
 ---
-
 
 ## บทที่ 3 — ข้อกำหนดเชิงหน้าที่ (Functional Requirements — 43 ข้อ)
 
@@ -584,7 +634,7 @@ flowchart TD
 | **รายละเอียด** | **ต้นฉบับ (`FR!E22`):** Live Scoreboard ผ่าน WebSocket/SSE อัปเดตคะแนนบนจอมือถือผู้ชมทันทีโดยไม่ต้อง Refresh · **ข้อกำหนดที่รับรอง:** ส่งข้อมูลผ่าน **NestJS WebSocket Gateway + Redis Pub/Sub** พร้อม REST Polling Fallback (`<= 1 วินาที`) แสดงป้าย 'ผลไม่เป็นทางการ' ก่อนถึงสถานะ `official` และแยกรหัสจาก `B-F09` ชัดเจน (`DEC-BIZ-019`) |
 | **ผู้ใช้งานหลัก** | Public / System |
 | **ลำดับความสำคัญและระยะ** | **ควรจะมี (Should Have)** (ระยะที่ 2 · ฝั่งพัฒนา: Fullstack (`Next.js` + `NestJS`)) |
-| **เงื่อนไขก่อนดำเนินการ** | งานเปิดสาธารณะและมีระบบ Real-Time (`WebSocket` หรือ `SSE` ตาม `DEC-TECH-002`) + Redis Pub/Sub |
+| **เงื่อนไขก่อนดำเนินการ** | งานเปิดสาธารณะและมีระบบ Real-Time (`@nestjs/websockets` + Socket.IO + `@socket.io/redis-adapter` ตาม `DEC-TECH-002`) + Redis Pub/Sub |
 | **เหตุการณ์กระตุ้น** | Server Commit การอัปเดตคะแนนของแมตช์สำเร็จ |
 | **ขั้นตอนหลัก** | 1) Backend Publish Event ผ่าน Redis Pub/Sub เฉพาะ Channel ของ `event_id`/`match_id` 2) Push ข้อมูลไปยังผู้ชมที่เชื่อมต่อ 3) หน้าจอมือถืออัปเดตคะแนนทันที `<= 1 วินาที` (`NFR-02`) โดยไม่ Refresh พร้อมป้าย Provisional/Official (`DEC-BIZ-007`) |
 | **ขั้นตอนทางเลือก** | Client เน็ตหลุดชั่วคราว → Reconnect อัตโนมัติและดึง Full State Resync |
@@ -694,7 +744,7 @@ flowchart TD
 | **ลำดับความสำคัญและระยะ** | **เพิ่มเติมได้ (Could Have)** (ระยะที่ 3 · ฝั่งพัฒนา: Fullstack (`NestJS` + `Next.js`)) |
 | **เงื่อนไขก่อนดำเนินการ** | มี `placements` ที่ได้รับการรับรอง (`official`) และมีรายชื่อนักกีฬาใน `entry_athletes` |
 | **เหตุการณ์กระตุ้น** | Event Admin สั่งออกเกียรติบัตรออนไลน์ หรือ Team Manager/ผู้มีสิทธิ์ดาวน์โหลด |
-| **ขั้นตอนหลัก** | 1) สร้างระเบียน `certificates` พร้อม `verify_code` ไม่ซ้ำ (ป้องกันออกซ้ำด้วย Partial Unique) 2) สร้างไฟล์ PDF (PDFKit/Puppeteer) พร้อม QR Code ชี้ไปยังหน้าตรวจสอบ (`FR-15.4`) และเก็บใน Object Storage 3) อนุญาตดาวน์โหลดตามสิทธิ์ `PERM-CRT-01/02` (`DEC-BIZ-014`) |
+| **ขั้นตอนหลัก** | 1) สร้างระเบียน `certificates` พร้อม `verify_code` ไม่ซ้ำ (ป้องกันออกซ้ำด้วย Partial Unique) 2) สร้างไฟล์ PDF (`PDFKit` หรือ `pdf-lib` + `@pdf-lib/fontkit` ฝังฟอนต์ไทยใน `apps/worker` — งดใช้ Puppeteer) พร้อม QR Code ชี้ไปยังหน้าตรวจสอบ (`FR-15.4`) และเก็บใน Object Storage 3) อนุญาตดาวน์โหลดตามสิทธิ์ `PERM-CRT-01/02` (`DEC-BIZ-014`) |
 | **ขั้นตอนทางเลือก** | เพิกถอน (`status='revoked'`) และออกใหม่เมื่อผลแข่งถูกเปลี่ยนจาก Cascade (`DEC-BIZ-009`) |
 | **การจัดการข้อยกเว้น** | ยังไม่มีรายชื่อนักกีฬาใน `entry_athletes` หรือผลยังไม่ `official` → ปฏิเสธ (`409`) |
 | **ผลลัพธ์หลังดำเนินการ** | ออก E-Certificate PDF พร้อม QR ตรวจสอบได้ครบถ้วนและเพิกถอนได้เมื่อผลเปลี่ยน |
@@ -739,7 +789,7 @@ flowchart TD
 | **ลำดับความสำคัญและระยะ** | **เพิ่มเติมได้ (Could Have)** (ระยะที่ 3 · ฝั่งพัฒนา: Frontend (`Next.js`)) |
 | **เงื่อนไขก่อนดำเนินการ** | ผู้ใช้งานมีสิทธิ์ตาม Role ที่อนุมัติ (`DEC-BIZ-012`) และ Object Storage ตั้งค่า CORS ถูกต้อง |
 | **เหตุการณ์กระตุ้น** | ผู้ใช้เลือกแมตช์ที่จบแล้วหรือตารางเหรียญแล้วกดสร้าง Social Card |
-| **ขั้นตอนหลัก** | 1) โหลดชื่อทีม โลโก้ สีทีม และคะแนน/เหรียญ 2) เรนเดอร์ด้วย HTML5 Canvas (`html2canvas`) ตามธีมงาน 3) ดาวน์โหลดเป็นไฟล์ PNG สำหรับแชร์ Facebook/LINE |
+| **ขั้นตอนหลัก** | 1) โหลดชื่อทีม โลโก้ สีทีม และคะแนน/เหรียญ 2) เรนเดอร์ด้วย HTML5 Canvas (`html-to-image` หรือ `html2canvas`) ตามธีมงาน 3) ดาวน์โหลดเป็นไฟล์ PNG สำหรับแชร์ Facebook/LINE |
 | **ขั้นตอนทางเลือก** | เลือก Template แนวตั้ง (Story) หรือสี่เหลี่ยมจัตุรัส (Post) หากกำหนดใน UI |
 | **การจัดการข้อยกเว้น** | รูปโลโก้ติดปัญหา CORS → แสดง Fallback Badge สีทีม+ชื่อย่อแทนไม่ให้ Export ค้าง |
 | **ผลลัพธ์หลังดำเนินการ** | ได้ไฟล์ภาพ PNG ครบถ้วนพร้อมใช้งานประชาสัมพันธ์ |
@@ -1129,28 +1179,26 @@ flowchart TD
 
 ---
 
-
 ## บทที่ 4 — ข้อกำหนดเชิงคุณภาพ (Non-Functional Requirements — 14 ข้อ)
 
 | รหัส NFR | หมวดหมู่ | รายละเอียดข้อกำหนด | เกณฑ์ชี้วัดที่ได้รับอนุมัติ | วิธีการตรวจสอบ | ลำดับความสำคัญ | หลักฐานอ้างอิง |
 |---|---|---|---|---|---|---|
-| `NFR-01` | ความง่ายในการใช้งาน | พัฒนาด้วย `Next.js` แบบ Mobile-First PWA สำหรับผู้ชมและผู้บันทึกคะแนน พร้อมหน้าหลังบ้านแบบ Responsive | มือถือ `360–430px`, แท็บเล็ต `768px`, เดสก์ท็อป `1280px+`; ปุ่มกด `>= 44px`; กรอกผลใน `<= 3` ขั้นตอน (เลือกแมตช์→กด +/-→บันทึก); อัตราทำสำเร็จ `>= 95%`; ติดตั้ง PWA ได้ | ทดสอบใช้งานจริง + Lighthouse PWA (`T04`, `AC-NFR-01`) | จำเป็นต้องมี | `DEC-BIZ-018` |
-| `NFR-02` | ประสิทธิภาพ | ความเร็วโหลดหน้าเว็บ, การตอบสนอง API ของ `NestJS`, คะแนนสด และการบีบอัดภาพ | โหลดหน้าหลัก 4G `<= 2 วินาที`; REST API `p95 <= 500ms` (`p99 <= 1000ms`) ที่ `500` ผู้ใช้พร้อมกัน; WebSocket `<= 1 วินาที`; รูปแสดงผล WebP `<= 300KB` (รับต้นฉบับ `<= 2MB`) | Lighthouse 4G + k6 Load Test (`T04`, `T30`, `AC-NFR-02`) | จำเป็นต้องมี | `DEC-BIZ-016` |
-| `NFR-03` | ความปลอดภัย | การป้องกันข้อมูล การยืนยันตัวตน และการแยกข้อมูลข้ามสถาบัน | HTTPS; `Argon2id`; JWT Access `15 นาที` + Refresh Rotation `7 วัน` (`HttpOnly; Secure; SameSite=Lax`); NestJS Guards 4.5 ชั้น + PostgreSQL RLS; รหัสผ่าน `>= 10` ตัว; Rate Limit `5 ครั้ง/15 นาที` + Lockout `15 นาที`; ตรวจ Magic Bytes ไฟล์; Helmet Headers; MFA (TOTP) ทางเลือกสำหรับแอดมินกลาง; กรอง XSS | ชุดทดสอบความปลอดภัยอัตโนมัติ (`T06`, `AC-NFR-03`) | จำเป็นต้องมี | `DEC-SEC-001`–`006` |
-| `NFR-04` | ความเชื่อถือได้ | การทำงานโหมดออฟไลน์และความสมบูรณ์ของ Transaction | คิวออฟไลน์ IndexedDB (TTL `24 ชั่วโมง`, ลองซ้ำสูงสุด `5` ครั้งแบบ Exponential Backoff); Optimistic Locking `version` + `client_request_id` (Server-wins พร้อมแจ้ง Conflict); ACID Transaction สำหรับยืนยันผล/เลื่อนสาย/Cascade; `0` บันทึกซ้ำ / `0` ข้อมูลหาย | ทดสอบตัดเน็ตและจำลอง Error กลาง Transaction (`T05a`, `T07`, `T10`, `AC-NFR-04`) | จำเป็นต้องมี | `DEC-TECH-003`, `DEC-BIZ-009` |
-| `NFR-05` | การเข้าถึงได้ | มาตรฐานการเข้าถึงเนื้อหาและความต่างสีอัตโนมัติ | **WCAG 2.1 Level AA**; ค่าความต่างสี `>= 4.5:1` อัตโนมัติทุกสีธีม; แสดงข้อความ/ไอคอนคู่สีเสมอ; รองรับ Keyboard Navigation และ Screen Reader บนหน้าสาธารณะและฟอร์มกรอกผล | Lighthouse Accessibility `>= 90` + WAVE + ทดสอบ Tab/ARIA (`T09`, `AC-NFR-05`) | จำเป็นต้องมี | `VERSPORT-NFR-05` |
-| `NFR-06` | การรองรับการขยายตัว | รองรับหลายสถาบันและผู้ชมพร้อมกันบนฐานข้อมูลเดียว | รองรับ **`500` ผู้ใช้พร้อมกันทั้งแพลตฟอร์ม** (`100+` การเชื่อมต่อ WebSocket ต่อแมตช์), สูงสุด **`5` งานที่เปิดพร้อมกัน**, **`20` แมตช์สดพร้อมกัน**, และ **`32` ทีมต่อรุ่น** (ค่าเริ่มต้น `4–6` ทีม) | k6 Stress Test (`Error Rate < 1%`) + `EXPLAIN ANALYZE` (`T30`, `AC-NFR-06`) | จำเป็นต้องมี | `VERSPORT-NFR-06` |
-| `NFR-07` | ความสะดวกในการติดตั้ง | ติดตั้งเครื่องใหม่ด้วย Docker Compose (`Next.js` + `NestJS` + `PostgreSQL 16` + `Redis 7+`) | `.env` + Docker Compose (รวม `pull`/`build`) + Prisma Migration + Seed (1 งาน, 4–6 ทีม, 3 กีฬา, 10 แมตช์, 2 แอดมิน) + Smoke Test (`Login→หน้าแรก→/health`) เสร็จใน **`<= 15 นาที`** ทั้ง `2` รอบ บน `2 vCPU / 4 GB RAM / >= 50 Mbps` | ซ้อมติดตั้งบนเครื่องเปล่า 2 รอบ (`T08`, `AC-NFR-07`) | ควรจะมี | `NFRA-09` (8/8) |
+| `NFR-01` | ความง่ายในการใช้งาน | พัฒนาด้วย `Next.js` (`Tailwind CSS` + `shadcn/ui`) แบบ Mobile-First PWA (`Serwist`) สำหรับผู้ชมและผู้บันทึกคะแนน พร้อมหน้าหลังบ้านแบบ Responsive | มือถือ `360–430px`, แท็บเล็ต `768px`, เดสก์ท็อป `1280px+`; ปุ่มกด `>= 44px`; กรอกผลใน `<= 3` ขั้นตอน (เลือกแมตช์→กด +/-→บันทึก); อัตราทำสำเร็จ `>= 95%`; ติดตั้ง PWA ได้ | ทดสอบใช้งานจริง + Lighthouse PWA (`T04`, `AC-NFR-01`) | จำเป็นต้องมี | `DEC-BIZ-018` |
+| `NFR-02` | ประสิทธิภาพ | ความเร็วโหลดหน้าเว็บ, การตอบสนอง API ของ `NestJS` Modular Monolith, คะแนนสด (Socket.IO + Redis) และการบีบอัดภาพ (`sharp`) | โหลดหน้าหลัก 4G `<= 2 วินาที`; REST API `p95 <= 500ms` (`p99 <= 1000ms`) ที่ `500` ผู้ใช้พร้อมกัน; WebSocket `<= 1 วินาที`; รูปแสดงผล WebP `<= 300KB` (รับต้นฉบับ `<= 2MB`) | Lighthouse 4G + k6 Load Test (`T04`, `T30`, `AC-NFR-02`) | จำเป็นต้องมี | `DEC-BIZ-016` |
+| `NFR-03` | ความปลอดภัย | การป้องกันข้อมูล การยืนยันตัวตน และการแยกข้อมูลข้ามสถาบัน (`argon2`, `@nestjs/jwt`, `helmet`, `@nestjs/throttler`, `otplib`, `file-type`) | HTTPS (`Caddy`/`Nginx`); `Argon2id`; JWT Access `15 นาที` + Refresh Rotation `7 วัน` (`HttpOnly; Secure; SameSite=Lax`); NestJS Guards 4.5 ชั้น + `TenantPrismaService` PostgreSQL RLS; รหัสผ่าน `>= 10` ตัว; Rate Limit `5 ครั้ง/15 นาที` + Lockout `15 นาที`; ตรวจ Magic Bytes ไฟล์; Helmet Headers; MFA (TOTP) ทางเลือกสำหรับแอดมินกลาง; กรอง XSS | ชุดทดสอบความปลอดภัยอัตโนมัติ (`T06`, `AC-NFR-03`) | จำเป็นต้องมี | `DEC-SEC-001`–`006` |
+| `NFR-04` | ความเชื่อถือได้ | การทำงานโหมดออฟไลน์ (`Serwist` + `Dexie.js`) และความสมบูรณ์ของ Transaction | คิวออฟไลน์ IndexedDB (`Dexie.js`, TTL `24 ชั่วโมง`, ลองซ้ำสูงสุด `5` ครั้งแบบ Exponential Backoff); Optimistic Locking `version` + `client_request_id` (Server-wins พร้อมแจ้ง Conflict); ACID Transaction สำหรับยืนยันผล/เลื่อนสาย/Cascade; `0` บันทึกซ้ำ / `0` ข้อมูลหาย | ทดสอบตัดเน็ตและจำลอง Error กลาง Transaction (`T05a`, `T07`, `T10`, `AC-NFR-04`) | จำเป็นต้องมี | `DEC-TECH-003`, `DEC-BIZ-009` |
+| `NFR-05` | การเข้าถึงได้ | มาตรฐานการเข้าถึงเนื้อหาและความต่างสีอัตโนมัติ | **WCAG 2.1 Level AA**; ค่าความต่างสี `>= 4.5:1` อัตโนมัติทุกสีธีม; แสดงข้อความ/ไอคอนคู่สีเสมอ; รองรับ Keyboard Navigation และ Screen Reader บนหน้าสาธารณะและฟอร์มกรอกผล | Lighthouse Accessibility `>= 90` + `@axe-core/playwright` + WAVE + ทดสอบ Tab/ARIA (`T09`, `AC-NFR-05`) | จำเป็นต้องมี | `VERSPORT-NFR-05` |
+| `NFR-06` | การรองรับการขยายตัว | รองรับหลายสถาบันและผู้ชมพร้อมกันบนฐานข้อมูลเดียว (ขยายแนวนอนด้วย `@socket.io/redis-adapter`) | รองรับ **`500` ผู้ใช้พร้อมกันทั้งแพลตฟอร์ม** (`100+` การเชื่อมต่อ WebSocket ต่อแมตช์), สูงสุด **`5` งานที่เปิดพร้อมกัน**, **`20` แมตช์สดพร้อมกัน**, และ **`32` ทีมต่อรุ่น** (ค่าเริ่มต้น `4–6` ทีม) | k6 Stress Test (`Error Rate < 1%`) + `EXPLAIN ANALYZE` (`T30`, `AC-NFR-06`) | จำเป็นต้องมี | `VERSPORT-NFR-06` |
+| `NFR-07` | ความสะดวกในการติดตั้ง | ติดตั้งเครื่องใหม่ด้วย Docker Compose (`Caddy`/`Nginx` + `apps/web` + `apps/api` + `apps/worker` + `PostgreSQL 16` + `Redis 7+` + `MinIO` dev) ผ่าน `pnpm`/`Turborepo` | `.env` + Docker Compose (รวม `pull`/`build` โดยไม่ใช้ Puppeteer/Chromium) + Prisma Migration + Seed (1 งาน, 4–6 ทีม, 3 กีฬา, 10 แมตช์, 2 แอดมิน) + Smoke Test (`Login→หน้าแรก→/health`) เสร็จใน **`<= 15 นาที`** ทั้ง `2` รอบ บน `2 vCPU / 4 GB RAM / >= 50 Mbps` | ซ้อมติดตั้งบนเครื่องเปล่า 2 รอบ (`T08`, `AC-NFR-07`) | ควรจะมี | `NFRA-09` (8/8) |
 | `NFR-08` | ความพร้อมใช้งาน | ความต่อเนื่องในการให้บริการช่วงวันแข่งขัน | **`>= 99.5%` uptime** ในช่วงวันจัดงาน (`07:00–21:00 น.`); ปิดปรับปรุงระบบได้เฉพาะช่วง `01:00–05:00 น.` เท่านั้น | ระบบเฝ้าระวัง Uptime + `@nestjs/terminus` `/health` (`T30`, `AC-NFR-08`) | จำเป็นต้องมี | `VERSPORT-NFR-08` |
 | `NFR-09` | การสำรองและกู้คืน | ระบบสำรองข้อมูลและการกู้คืนเมื่อเกิดเหตุขัดข้อง | WAL Archiving รายวัน + **RPO `<= 15 นาที`**, **RTO `<= 60 นาที`**, เก็บ Off-site Backup `30 วัน`, ซ้อมกู้คืนลง Staging อย่างน้อย `1` ครั้งก่อนวันแข่งขัน | ซ้อมกู้คืนบน Staging จับเวลา `<= 60 นาที` (`T30`, `AC-NFR-09`) | จำเป็นต้องมี | `VERSPORT-NFR-09` |
-| `NFR-10` | ความเป็นส่วนตัว (PDPA) | การคุ้มครองข้อมูลส่วนบุคคลตามกฎหมาย PDPA | เก็บข้อมูลส่วนบุคคล **`365 วัน`** หลังปิดงานแล้วทำ Anonymize โดยไม่กระทบยอดเหรียญ; หน้าตรวจ E-Cert แสดงเฉพาะ Whitelist (`ชื่อ-สกุล, ทีม, กีฬา/รุ่น, รางวัล, วันที่`) ห้ามแสดงรหัสนักศึกษาเต็ม; บังคับเก็บ Consent ก่อนบันทึกนักกีฬา | ตรวจรายการ PDPA และตรวจสอบ Payload ของ Public API (`T05b`, `T30`, `AC-NFR-10`) | จำเป็นต้องมี | `VERSPORT-NFR-10` |
-| `NFR-11` | การเฝ้าระวังและบันทึก Log | บันทึก Log มาตรฐานและการแจ้งเตือนความผิดปกติ | Structured JSON Logs (`nestjs-pino` เก็บ `90 วัน`, ห้ามรั่ว Secret/PII), `/health`, แจ้งเตือนผ่าน Prometheus/Sentry เมื่อ `5xx > 2%` หรือ `p95 > 1s` ต่อเนื่อง `5 นาที`, ตอบสนองใน `<= 15 นาที` วันแข่งขัน | จำลองเหตุขัดข้องและตรวจการตัดข้อมูลลับใน Log (`T30`, `AC-NFR-11`) | ควรจะมี | `DEC-TECH-006` |
+| `NFR-10` | ความเป็นส่วนตัว (PDPA) | การคุ้มครองข้อมูลส่วนบุคคลตามกฎหมาย PDPA | เก็บข้อมูลส่วนบุคคล **`365 วัน`** หลังปิดงานแล้วทำ Anonymize ผ่าน `@nestjs/schedule` ใน `apps/worker` โดยไม่กระทบยอดเหรียญ; หน้าตรวจ E-Cert แสดงเฉพาะ Whitelist (`ชื่อ-สกุล, ทีม, กีฬา/รุ่น, รางวัล, วันที่`) ห้ามแสดงรหัสนักศึกษาเต็ม; บังคับเก็บ Consent ก่อนบันทึกนักกีฬา | ตรวจรายการ PDPA และตรวจสอบ Payload ของ Public API (`T05b`, `T30`, `AC-NFR-10`) | จำเป็นต้องมี | `VERSPORT-NFR-10` |
+| `NFR-11` | การเฝ้าระวังและบันทึก Log | บันทึก Log มาตรฐานและการแจ้งเตือนความผิดปกติ | Structured JSON Logs (`nestjs-pino` เก็บ `90 วัน`, ห้ามรั่ว Secret/PII), `/health` (`@nestjs/terminus`), Metrics (`prom-client`), แจ้งเตือนผ่าน Prometheus/`@sentry/nestjs` เมื่อ `5xx > 2%` หรือ `p95 > 1s` ต่อเนื่อง `5 นาที`, ตอบสนองใน `<= 15 นาที` วันแข่งขัน | จำลองเหตุขัดข้องและตรวจการตัดข้อมูลลับใน Log (`T30`, `AC-NFR-11`) | ควรจะมี | `DEC-TECH-006` |
 | `NFR-12` | ความเข้ากันได้ | ความเข้ากันได้ของอุปกรณ์และเบราว์เซอร์ | iOS `16+` (Safari), Android `11+` (Chrome `110+`), เดสก์ท็อป Chrome/Edge/Firefox 2 เวอร์ชันล่าสุด, OBS Studio `29+` | ทดสอบบนอุปกรณ์จริงตามตาราง Device Matrix (`T04`, `T10`, `AC-NFR-12`) | ควรจะมี | `DEC-BIZ-018` |
-| `NFR-13` | ความสามารถในการดูแลรักษา | คุณภาพโค้ด เอกสาร API และ CI Pipeline | Unit/Integration Test Coverage **`>= 70%`** บน Core Logic (Bracket, RBAC, Tenant Isolation) ด้วย `@nestjs/testing`; CI ผ่าน ESLint + Prettier + Typecheck + Tests; สร้าง OpenAPI 3.1 อัตโนมัติผ่าน `@nestjs/swagger` | เกณฑ์คุณภาพ CI/CD Pipeline (`CI Gate`, `AC-NFR-13`) | ควรจะมี | `DEC-TECH-006`, `CR-001` |
-| `NFR-14` | การเชื่อมต่อและภาษาไทย | การเชื่อมต่อบริการแจ้งเตือนและการแสดงผลภาษาไทย | Transactional Outbox ส่ง LINE Messaging API (ตัด LINE Notify) และ Web Push VAPID (Timeout `5 วินาที`, Retry `3` ครั้ง, ไม่ส่งซ้ำ); UI แสดงวันที่ พ.ศ. และจัดเก็บใน DB เป็น ISO-8601 UTC | ทดสอบความผิดพลาดของ Provider และตรวจรูปแบบวันเวลา (`T25`, `AC-NFR-14`) | เพิ่มเติมได้ | `DEC-TECH-004`, `DEC-BIZ-018` |
+| `NFR-13` | ความสามารถในการดูแลรักษา | คุณภาพโค้ด เอกสาร API และ CI Pipeline (`GitHub Actions`) | Unit/Integration Test Coverage **`>= 70%`** บน Core Logic (Bracket, RBAC, Tenant Isolation) ด้วย `Jest` + `@nestjs/testing` + `Supertest` และ E2E ด้วย `Playwright`; CI ผ่าน ESLint + Prettier + `tsc --noEmit` + Tests; สร้าง OpenAPI 3.1 อัตโนมัติผ่าน `@nestjs/swagger` | เกณฑ์คุณภาพ CI/CD Pipeline (`CI Gate`, `AC-NFR-13`) | ควรจะมี | `DEC-TECH-006`, `CR-001` |
+| `NFR-14` | การเชื่อมต่อและภาษาไทย | การเชื่อมต่อบริการแจ้งเตือนและการแสดงผลภาษาไทย | Transactional Outbox (`@nestjs/bullmq` ใน `apps/worker`) ส่ง LINE Messaging API (`@line/bot-sdk`, ตัด LINE Notify) และ Web Push VAPID (`web-push`, Timeout `5 วินาที`, Retry `3` ครั้ง, ไม่ส่งซ้ำ); UI แสดงวันที่ พ.ศ. (`dayjs`) และจัดเก็บใน DB เป็น ISO-8601 UTC | ทดสอบความผิดพลาดของ Provider และตรวจรูปแบบวันเวลา (`T25`, `AC-NFR-14`) | เพิ่มเติมได้ | `DEC-TECH-004`, `DEC-BIZ-018` |
 
 ---
-
 
 ## บทที่ 5 — ข้อกำหนดส่วนเชื่อมต่อภายนอกและการจัดการข้อผิดพลาด
 
@@ -1158,34 +1206,34 @@ flowchart TD
 
 | รหัสส่วนเชื่อมต่อ | หมวดหมู่ | รายละเอียดข้อกำหนด (`NestJS` + `Next.js`) | วิธีการตรวจสอบ |
 |---|---|---|---|
-| `SRS-IF-UI-01` | ส่วนติดต่อผู้ใช้ (`Next.js`) | หน้าสาธารณะสำหรับผู้ชมและ Fan Mode ต้องออกแบบแบบ Mobile-First (Viewport `360px–430px` confirmed จาก `NFR-01`), รองรับ Dynamic CSS Theme Engine ตาม `events.theme_config`, Auto-Contrast `>= 4.5:1` (`NFR-05`), และติดตั้งเป็น PWA ได้ | Responsive Browser Test + Lighthouse PWA & Accessibility Audit |
-| `SRS-IF-UI-02` | ส่วนติดต่อผู้ใช้ (`Next.js`) | หน้าบันทึกคะแนนสำหรับ Scorekeeper ต้องมีปุ่มกด `+/-` ขนาด `>= 44px`, ออกแบบให้กรอกผลได้ใน `<= 3 ขั้นตอน`, มี High-Contrast ใช้งานกลางแจ้งได้, มีตัวบ่งชี้สถานะ Online/Offline Queue และรองรับกล้องสแกน QR Check-in (`FR-06.1..06.3`) | Field Usability Test on Physical iOS/Android Devices (`T04`, `T10`) |
-| `SRS-IF-UI-03` | ส่วนติดต่อผู้ใช้ (`Next.js`) | หน้าหลังบ้านสำหรับตั้งค่างาน/Theme Studio (พร้อม Live Mobile Preview), CMS, จัดการนักกีฬา, จัดตาราง/Bracket, ยืนยัน/ปลดล็อกผล, จัดการข้อพิพาท และดู Audit Log ต้องรองรับ Desktop/Tablet Viewport *(Breakpoints ขั้นต่ำ = ตามเกณฑ์ Baseline)* | Cross-Browser Desktop UI Functional Test |
-| `SRS-IF-UI-04` | ส่วนติดต่อผู้ใช้ (`Next.js`) | หน้าเว็บสำหรับ OBS Browser Source (`/obs/overlay/:token`) ต้องมีพื้นหลังโปร่งใส (Transparent Background), แสดงชื่อทีม โลโก้ สีประจำทีม เวลา และสกอร์สด, อนุญาต Framing เฉพาะ Route นี้ และอัปเดตคะแนน `<= 1 วินาที` (`FR-07.2`) | OBS Studio Browser Source Integration & Latency Test (`T04`) |
+| `SRS-IF-UI-01` | ส่วนติดต่อผู้ใช้ (`Next.js`) | หน้าสาธารณะสำหรับผู้ชมและ Fan Mode ต้องออกแบบแบบ Mobile-First (`Tailwind CSS` + `shadcn/ui`, Viewport `360px–430px` confirmed จาก `NFR-01`), รองรับ Dynamic CSS Theme Engine ตาม `events.theme_config`, Auto-Contrast `>= 4.5:1` (`NFR-05`), และติดตั้งเป็น PWA ได้ด้วย `Serwist` | Responsive Browser Test + Lighthouse PWA & `@axe-core/playwright` Accessibility Audit |
+| `SRS-IF-UI-02` | ส่วนติดต่อผู้ใช้ (`Next.js`) | หน้าบันทึกคะแนนสำหรับ Scorekeeper ต้องมีปุ่มกด `+/-` ขนาด `>= 44px`, ออกแบบให้กรอกผลได้ใน `<= 3 ขั้นตอน`, มี High-Contrast ใช้งานกลางแจ้งได้, มีตัวบ่งชี้สถานะ Online/Offline Queue (`Zustand` + `Dexie.js`) และรองรับกล้องสแกน QR Check-in (`html5-qrcode` — `FR-06.1..06.3`) | Field Usability Test on Physical iOS/Android Devices (`T04`, `T10`) |
+| `SRS-IF-UI-03` | ส่วนติดต่อผู้ใช้ (`Next.js`) | หน้าหลังบ้านสำหรับตั้งค่างาน/Theme Studio (พร้อม Live Mobile Preview), CMS, จัดการนักกีฬา, จัดตาราง/Bracket, ยืนยัน/ปลดล็อกผล, จัดการข้อพิพาท และดู Audit Log (`React Hook Form` + `Zod` + `TanStack Query`) ต้องรองรับ Desktop/Tablet Viewport *(Breakpoints ขั้นต่ำ = ตามเกณฑ์ Baseline)* | Cross-Browser Desktop UI Functional Test |
+| `SRS-IF-UI-04` | ส่วนติดต่อผู้ใช้ (`Next.js`) | หน้าเว็บสำหรับ OBS Browser Source (`/obs/overlay/:token`) ต้องมีพื้นหลังโปร่งใส (Transparent Background), แสดงชื่อทีม โลโก้ สีประจำทีม เวลา และสกอร์สด, อนุญาต Framing เฉพาะ Route นี้ และอัปเดตคะแนน `<= 1 วินาที` ผ่าน `socket.io-client` (`FR-07.2`) | OBS Studio Browser Source Integration & Latency Test (`T04`) |
 | `SRS-IF-UI-05` | ส่วนติดต่อผู้ใช้ (`Next.js`) | หน้า Landing สาธารณะจากการสแกน Venue QR (`FR-05.1`) และ QR ตรวจสอบ E-Certificate (`FR-08.4`, `FR-15.4`) ต้องเปิดใช้งานได้แบบ Zero-Login โดยแสดงเฉพาะข้อมูลที่ผ่าน PDPA Whitelist และระบุสถานะ `VALID` หรือ `REVOKED` ชัดเจน | Public QR Scan, Revocation & PII Redaction Audit (`T05b`, `T18`) |
-| `SRS-IF-SW-01` | ส่วนเชื่อมต่อซอฟต์แวร์ (`NestJS`) | Backend เชื่อมต่อ PostgreSQL 16 (JSONB, ACID Transactions, Composite FKs และ PostgreSQL RLS หากอนุมัติ `DEC-DB-001`) ผ่าน ORM/Query Builder ที่เลือกใน `DEC-TECH-001` โดยบังคับ Parameterized Queries 100% | DB Integration Test + Fault Injection + SQL Injection Security Check |
-| `SRS-IF-SW-02` | ส่วนเชื่อมต่อซอฟต์แวร์ (`NestJS`) | Backend ใช้ Redis 7+ สำหรับ Real-Time Score Pub/Sub (`FR-07.1`), Real-Time Medal/Standings Cache + Invalidation (`RULE-02`), Rate Limiting Counters (`DEC-SEC-004`) และ Token Version / Active User Cache (`DEC-SEC-003`) | Redis Pub/Sub Latency & Cache Invalidation Integration Test |
-| `SRS-IF-SW-03` | ส่วนเชื่อมต่อซอฟต์แวร์ (`NestJS`) | ระบบจัดเก็บโลโก้, Banner, รูปข่าว/แกลเลอรี (WebP `<= 2MB`), ระเบียบการ PDF, รูปนักกีฬา, ไฟล์หลักฐาน Dispute และ E-Certificate PDF บน S3-Compatible Storage พร้อมตั้งค่า CORS Allowlist รองรับ `html2canvas` (`FR-09.2`) และจำกัดสิทธิ์เข้าถึง PII (`athletes.photo_url`) | Object Storage Upload Validation, CORS & Signed URL Security Test |
-| `SRS-IF-SW-04` | ส่วนเชื่อมต่อซอฟต์แวร์ (`NestJS`) | ระบบใช้ PDFKit/Puppeteer สำหรับสร้าง Verified E-Certificate PDF (`FR-08.4`) และ Official Export PDF/Excel (`FR-12.2`) รองรับฟอนต์ภาษาไทยและรูปแบบวันที่/ปฏิทินตาม `DEC-BIZ-018` | Document Rendering & Data Reconciliation Test (`T05b`, `T27`) |
-| `SRS-IF-API-01` | ส่วนเชื่อมต่อ API (`NestJS`) | แยก Namespace ชัดเจนระหว่าง Public Tenant API (`/api/v1/public/e/:slug/*`), Authenticated Tenant API (`/api/v1/e/:slug/*`), Platform Admin API (`/api/v1/admin/*`) และ Auth API (`/api/v1/auth/*`); **ห้ามรับ `event_id` จาก Request Body** (`RULE-01`); OpenAPI 3.1 Contract ละเอียด = ตามเกณฑ์ Baseline หลังตัดสิน `DEC-TECH-001` | API Contract & Cross-Tenant Parameter Tampering Test (`T06`) |
-| `SRS-IF-API-02` | ส่วนเชื่อมต่อ API (`NestJS`) | รองรับ Login, Refresh (HttpOnly Cookie + CSRF Protection), Logout, Logout All Devices และ Change/Reset Password โดยออก Access Token (15–30 นาที) + Refresh Token Rotation (`DEC-SEC-003`, `DEC-SEC-004`) | Auth Session Security & CSRF Test (`T06`) |
+| `SRS-IF-SW-01` | ส่วนเชื่อมต่อซอฟต์แวร์ (`NestJS`) | Backend (`apps/api` + `apps/worker`) เชื่อมต่อ PostgreSQL 16 (JSONB, ACID Transactions, Composite FKs และ PostgreSQL RLS ตาม `DEC-DB-001`) ผ่าน **Prisma ORM + `TenantPrismaService`** (`DEC-TECH-001`) โดยบังคับ Parameterized Queries 100% | DB Integration Test + Fault Injection + SQL Injection Security Check |
+| `SRS-IF-SW-02` | ส่วนเชื่อมต่อซอฟต์แวร์ (`NestJS`) | Backend ใช้ **`Redis 7+` ตัวเดียวทำ 4 หน้าที่** ผ่าน `ioredis`: 1) Real-Time Score Pub/Sub (`@socket.io/redis-adapter`, `FR-07.1`) 2) Real-Time Medal/Standings Cache + Invalidation (`RULE-02`) 3) Rate Limiting Counters (`@nestjs/throttler`) + Token Revocation Cache (`DEC-SEC-003/004`) และ 4) Job Queue (`@nestjs/bullmq`) สำหรับ `apps/worker` | Redis Pub/Sub Latency, Queue & Cache Invalidation Integration Test |
+| `SRS-IF-SW-03` | ส่วนเชื่อมต่อซอฟต์แวร์ (`NestJS`) | ระบบจัดเก็บโลโก้, Banner, รูปข่าว/แกลเลอรี (แปลง WebP `<= 300KB` ด้วย `sharp`, รับต้นฉบับ `<= 2MB`), ระเบียบการ PDF, รูปนักกีฬา, ไฟล์หลักฐาน Dispute และ E-Certificate PDF ผ่าน **`@aws-sdk/client-s3`** + Presigner บน **Cloudflare R2 / AWS S3** (Production) และ **MinIO** (Dev/Docker Compose) พร้อมตั้งค่า CORS Allowlist รองรับ `html-to-image`/`html2canvas` (`FR-09.2`) และจำกัดสิทธิ์เข้าถึง PII (`athletes.photo_url`) | Object Storage Upload Validation, CORS & Signed URL Security Test |
+| `SRS-IF-SW-04` | ส่วนเชื่อมต่อซอฟต์แวร์ (`NestJS Worker`) | ระบบใช้ **`PDFKit` หรือ `pdf-lib` + `@pdf-lib/fontkit`** *(งดใช้ Puppeteer/Chromium เพื่อประหยัด RAM บนเครื่อง `4 GB`)* ใน `apps/worker` สำหรับสร้าง Verified E-Certificate PDF (`FR-08.4`) พร้อมฝังฟอนต์ไทย (Sarabun/Prompt) และใช้ **`exceljs`** สำหรับ Official Export XLSX (`FR-12.2`) ตามรูปแบบวันที่ พ.ศ. (`dayjs` — `DEC-BIZ-018`) | Document Rendering & Data Reconciliation Test (`T05b`, `T27`) |
+| `SRS-IF-API-01` | ส่วนเชื่อมต่อ API (`NestJS`) | แยก Namespace ชัดเจนระหว่าง Public Tenant API (`/api/v1/public/e/:slug/*`), Authenticated Tenant API (`/api/v1/e/:slug/*`), Platform Admin API (`/api/v1/admin/*`) และ Auth API (`/api/v1/auth/*`); **ห้ามรับ `event_id` จาก Request Body** (`RULE-01`); สร้าง OpenAPI 3.1 Contract อัตโนมัติด้วย `@nestjs/swagger` + `nestjs-zod` | API Contract & Cross-Tenant Parameter Tampering Test (`T06`) |
+| `SRS-IF-API-02` | ส่วนเชื่อมต่อ API (`NestJS`) | รองรับ Login, Refresh (HttpOnly Cookie + CSRF Protection), Logout, Logout All Devices และ Change/Reset Password โดยออก Access Token (`15 นาที`) + Refresh Token Rotation (`7 วัน`) ด้วย `@nestjs/jwt` และ `argon2` (`DEC-SEC-003`, `DEC-SEC-004`) | Auth Session Security & CSRF Test (`T06`) |
 | `SRS-IF-API-03` | ส่วนเชื่อมต่อ API (`NestJS`) | Endpoint บันทึก/ส่งคะแนน (`/api/v1/e/:slug/matches/:id/score`, `/submit`, `/verify`, `/unlock`) ต้องรองรับ `Idempotency-Key` / `client_request_id` (`RULE-04`) และ `version` / `If-Match` สำหรับ Optimistic Locking ทั้ง Online และ Offline (`DEC-TECH-003`) | Idempotency Replay & Concurrent 409 Conflict Test (`T10`) |
 | `SRS-IF-API-04` | ส่วนเชื่อมต่อ API (`NestJS`) | API ทุก Endpoint ต้องคืน Error Response เป็น JSON รูปแบบมาตรฐาน (`code`, `message`, `details`, `request_id`) โดย **ห้ามเปิดเผย Stack Trace, SQL Error หรือข้อมูลภายใน** ใน Production (`RBA-17`) | Negative API Error Fuzzing & Security Review |
-| `SRS-IF-API-05` | ส่วนเชื่อมต่อ API (`NestJS`) | จัดเตรียม Endpoint ตรวจสอบสถานะแอปพลิเคชันและการเชื่อมต่อ PostgreSQL/Redis สำหรับ Container Orchestration และ Monitoring (`NFR-11`) | Health Probe & Fault Simulation Test |
-| `SRS-IF-COM-01` | ส่วนเชื่อมต่อการสื่อสาร | การสื่อสารทุกช่องทางระหว่าง Client, OBS, Webhook และ Backend ต้องเข้ารหัสผ่าน HTTPS/TLS (`NFR-03`) พร้อม HSTS Header (`DEC-SEC-004`) | TLS/SSL Security Scan |
-| `SRS-IF-COM-02` | ส่วนเชื่อมต่อการสื่อสาร | ช่องทางส่งคะแนนสดไปยัง Spectator PWA และ OBS Overlay ผ่าน WebSocket (Socket.io) หรือ Server-Sent Events (SSE) *(รอเลือกโปรโตคอลเดียวใน `DEC-TECH-002`)* พร้อม Auto-Reconnect + Full State Resync และรองรับ `100+` concurrent connections ต่อแมตช์ (`NFR-06`) | Real-Time Latency & Reconnect Stress Test (`T04`, `T30`) |
-| `SRS-IF-COM-03` | ส่วนเชื่อมต่อการสื่อสาร | สื่อสารระหว่าง UI, Service Worker และ IndexedDB สำหรับคิวส่งคะแนนออฟไลน์ (`FR-06.3`) พร้อมตรวจจับสถานะเครือข่าย (`online`/`offline`) และจัดการ Re-Auth เมื่อ `401` (`DEC-TECH-003`) | Offline Fault Injection & Browser Restart Persistence Test (`T10`) |
-| `SRS-IF-INT-01` | การเชื่อมต่อบริการภายนอก | เชื่อมต่อ **LINE Messaging API** (LINE Official Account) สำหรับส่งแจ้งเตือนก่อนแข่ง 15 นาที เลื่อนสนาม และผลแข่งออก (`FR-10.1`) — **ห้ามใช้ LINE Notify** (`SRC-07`); รองรับ Feature Flag เปิด/ปิดต่อ Event ตามโควตาข้อความและควบคุมการส่งซ้ำผ่าน `notification_logs.dedup_key` (`DEC-TECH-004`) | LINE Messaging API Sandbox & Timeout/Dedup Integration Test (`T25`) |
-| `SRS-IF-INT-02` | การเชื่อมต่อบริการภายนอก | ส่ง Web Push ผ่าน VAPID โดยจัดเก็บ `web_push_endpoint`, `p256dh`, `auth` แยกคอลัมน์ใน `push_subscriptions` (`DBA-15`), จัดการ `410 Gone` อัตโนมัติ และระบุข้อจำกัด iOS Safari (ต้องติดตั้ง PWA ลง Home Screen ก่อน) | Web Push End-to-End & Subscription Expiry Test (`T25`) |
-| `SRS-IF-INT-03` | การเชื่อมต่อบริการภายนอก | แสดงตำแหน่งสนามจากพิกัด `map_lat`/`map_lng` หรือภาพแผนที่สถาบัน (`venues.map_image_url`) พร้อมลิงก์นำทางภายนอก (เช่น Google Maps Deep Link) — การระบุ Phase ระหว่าง Venue Map P1 กับ Campus Map P2 รอ `DEC-BIZ-015` | Mobile Map Rendering & Deep-Link Test (`T18`) |
-| `SRS-IF-INT-04` | การเชื่อมต่อบริการภายนอก | หาก `DEC-SEC-001` เลือก Option A (Global `users` + Self-Activation) และ `FR-13.2` (Password Reset) ระบบต้องเชื่อมต่อ SMTP / Transactional Email Service สำหรับส่ง One-Time Token อายุจำกัด *(Provider = ตามเกณฑ์ Baseline)* | Email Delivery & One-Time Token Expiry Security Test (`T06`) |
+| `SRS-IF-API-05` | ส่วนเชื่อมต่อ API (`NestJS`) | จัดเตรียม Endpoint `/health` (`@nestjs/terminus`) ตรวจสอบสถานะแอปพลิเคชันและการเชื่อมต่อ PostgreSQL/Redis และ Metrics (`prom-client`) สำหรับ Container Orchestration และ Monitoring (`NFR-11`) | Health Probe & Fault Simulation Test |
+| `SRS-IF-COM-01` | ส่วนเชื่อมต่อการสื่อสาร | การสื่อสารทุกช่องทางระหว่าง Client, OBS, Webhook และ Backend ต้องเข้ารหัสผ่าน HTTPS/TLS ผ่าน Reverse Proxy (`Caddy` Auto-HTTPS หรือ `Nginx` — `NFR-03`) พร้อม HSTS Header (`helmet` — `DEC-SEC-004`) | TLS/SSL Security Scan |
+| `SRS-IF-COM-02` | ส่วนเชื่อมต่อการสื่อสาร | ช่องทางส่งคะแนนสดไปยัง Spectator PWA และ OBS Overlay ล็อกใช้ **WebSocket (`@nestjs/websockets` + Socket.IO + `@socket.io/redis-adapter`)** พร้อม Auto-Reconnect, Full State Resync และ **REST Polling Fallback** (`TanStack Query`) รองรับ `100+` concurrent connections ต่อแมตช์ (`DEC-TECH-002`, `NFR-06`) | Real-Time Latency & Reconnect Stress Test (`T04`, `T30`) |
+| `SRS-IF-COM-03` | ส่วนเชื่อมต่อการสื่อสาร | สื่อสารระหว่าง UI, Service Worker (`Serwist`) และ IndexedDB (`Dexie.js`) สำหรับคิวส่งคะแนนออฟไลน์ (`FR-06.3`) พร้อมตรวจจับสถานะเครือข่าย (`online`/`offline`) และจัดการ Re-Auth เมื่อ `401` (`DEC-TECH-003`) | Offline Fault Injection & Browser Restart Persistence Test (`T10`) |
+| `SRS-IF-INT-01` | การเชื่อมต่อบริการภายนอก | เชื่อมต่อ **LINE Messaging API** (`@line/bot-sdk`, LINE Official Account) ใน `apps/worker` สำหรับส่งแจ้งเตือนก่อนแข่ง 15 นาที เลื่อนสนาม และผลแข่งออก (`FR-10.1`) — **ห้ามใช้ LINE Notify** (`SRC-07`); รองรับ Feature Flag เปิด/ปิดต่อ Event ตามโควตาข้อความและควบคุมการส่งซ้ำผ่าน `notification_logs.dedup_key` (`DEC-TECH-004`) | LINE Messaging API Sandbox & Timeout/Dedup Integration Test (`T25`) |
+| `SRS-IF-INT-02` | การเชื่อมต่อบริการภายนอก | ส่ง Web Push ผ่าน VAPID (`web-push`) ใน `apps/worker` โดยจัดเก็บ `web_push_endpoint`, `p256dh`, `auth` แยกคอลัมน์ใน `push_subscriptions` (`DBA-15`), จัดการ `410 Gone` อัตโนมัติ และระบุข้อจำกัด iOS Safari (ต้องติดตั้ง PWA ลง Home Screen ก่อน) | Web Push End-to-End & Subscription Expiry Test (`T25`) |
+| `SRS-IF-INT-03` | การเชื่อมต่อบริการภายนอก | แสดงตำแหน่งสนามจากพิกัด `map_lat`/`map_lng` หรือภาพแผนที่สถาบัน (`venues.map_image_url`) พร้อมลิงก์นำทางภายนอก (เช่น Google Maps Deep Link) — ระยะที่ 1 ใช้ Venue Map และขยาย Campus Map ในระยะที่ 2 (`DEC-BIZ-015`) | Mobile Map Rendering & Deep-Link Test (`T18`) |
+| `SRS-IF-INT-04` | การเชื่อมต่อบริการภายนอก | รองรับ `DEC-SEC-001 Option A` (Global `users` + Self-Activation) และ `FR-13.2` (Password Reset) โดยเชื่อมต่อ SMTP / Transactional Email Service (`nodemailer` หรือ `Resend`) ใน `apps/worker` สำหรับส่ง One-Time Token อายุไม่เกิน 24 ชั่วโมง | Email Delivery & One-Time Token Expiry Security Test (`T06`) |
 
 #### 5.1.1 มาตรฐานการเชื่อมต่อของ `NestJS` และ `Next.js` (`CR-001`)
-- **เส้นทาง REST API (`NestJS` Controllers + `@nestjs/swagger`):** `/api/v1/auth/*`, `/api/v1/admin/*`, `/api/v1/e/:slug/public/*`, `/api/v1/e/:slug/*`, `/obs/overlay/:token`, `/verify/:verify_code`, `/health` (`@nestjs/terminus`)
-- **ช่องทางเวลาจริง (`@nestjs/websockets` + Socket.IO + Redis Pub/Sub):** ส่งคะแนนสดจาก `NestJS` ไปยัง `Next.js` Live Scoreboard และ OBS Overlay ภายใน `<= 1 วินาที` พร้อม REST Polling Fallback และแสดงป้าย "ผลไม่เป็นทางการ" ก่อนถึงสถานะ `official`
-- **การซิงค์ออฟไลน์และกันซ้ำ (`DEC-TECH-003`):** `Next.js` PWA จัดเก็บคิวใน IndexedDB (TTL `24 ชั่วโมง`, Retry สูงสุด `5` ครั้งแบบ Exponential Backoff) และส่ง `client_request_id` + `version` มายัง `NestJS` (Server-wins เป็นค่าเริ่มต้นพร้อมแจ้งเตือน Conflict)
-- **ระบบแจ้งเตือน Transactional Outbox (`DEC-TECH-004`):** NestJS Outbox Worker ส่งผ่าน Web Push (VAPID) และ LINE Messaging API (Timeout `5 วินาที`, Retry `3` ครั้ง, ใช้ `notification_logs.dedup_key` ป้องกันส่งซ้ำ — ไม่ใช้ LINE Notify)
-- **การตรวจสอบ JSONB (`DEC-TECH-005`):** ใช้ NestJS Validation Pipe + Zod/DTO ตรวจสอบ `schema_version` ทุกฟิลด์ JSONB ก่อนบันทึกผ่าน Prisma ORM
+- **เส้นทาง REST API (`apps/api` — `NestJS` Controllers + `nestjs-zod` + `@nestjs/swagger`):** `/api/v1/auth/*`, `/api/v1/admin/*`, `/api/v1/e/:slug/public/*`, `/api/v1/e/:slug/*`, `/obs/overlay/:token`, `/verify/:verify_code`, `/health` (`@nestjs/terminus`)
+- **ช่องทางเวลาจริง (`@nestjs/websockets` + Socket.IO + `@socket.io/redis-adapter`):** ส่งคะแนนสดจาก `apps/api` ไปยัง `apps/web` Live Scoreboard และ OBS Overlay ภายใน `<= 1 วินาที` พร้อม REST Polling Fallback (`TanStack Query`) และแสดงป้าย "ผลไม่เป็นทางการ" ก่อนถึงสถานะ `official`
+- **การซิงค์ออฟไลน์และกันซ้ำ (`DEC-TECH-003`):** `apps/web` PWA (`Serwist` + `Dexie.js`) จัดเก็บคิวใน IndexedDB (TTL `24 ชั่วโมง`, Retry สูงสุด `5` ครั้งแบบ Exponential Backoff) และส่ง `client_request_id` + `version` มายัง `apps/api` (Server-wins เป็นค่าเริ่มต้นพร้อมแจ้งเตือน Conflict)
+- **ระบบงานเบื้องหลังและแจ้งเตือน Transactional Outbox (`DEC-TECH-004`):** `apps/worker` (`@nestjs/bullmq` บน `Redis 7+` + `@nestjs/schedule`) ประมวลผล Outbox ส่งผ่าน `web-push` (VAPID) และ `@line/bot-sdk` (Timeout `5 วินาที`, Retry `3` ครั้ง, ใช้ `notification_logs.dedup_key` ป้องกันส่งซ้ำ — ไม่ใช้ LINE Notify) รวมถึงงานสร้าง PDF (`PDFKit`/`pdf-lib`) และบีบอัดภาพ (`sharp`)
+- **การตรวจสอบ JSONB (`DEC-TECH-005`):** ใช้ `nestjs-zod` ร่วมกับ Schema ใน `packages/shared` ตรวจสอบ `schema_version` ทุกฟิลด์ JSONB ก่อนบันทึกผ่าน `TenantPrismaService`
 
 ### 5.2 ข้อกำหนดการจัดการข้อผิดพลาดและข้อยกเว้น 12 รายการ (`SRS-ERR-*`)
 
@@ -1199,25 +1247,24 @@ flowchart TD
 | `SRS-ERR-06` | ความขัดแย้งจากการแก้ไขพร้อมกัน | ป้องกัน Duplicate Submission ด้วย `idempotency_keys` (`RULE-04`) และป้องกัน Race Condition (ลงทะเบียนเต็มโควตาพร้อมกัน, 2 รอบรองจบพร้อมกันอัปเดต `next_match_id`, กด Verify พร้อม Dispute) ด้วย DB Row-Level Lock (`SELECT ... FOR UPDATE`) + Unique Constraints | Concurrency Stress & Idempotency Replay Test (`T10`, `T30`) |
 | `SRS-ERR-07` | ความล้มเหลวของ Transaction | Operation ที่เปลี่ยนหลายตารางพร้อมกัน (ยืนยันผล + เลื่อนสาย + บันทึกอันดับ + Unlock Cascade + เพิกถอนเกียรติบัตร + Audit Log) ต้องหุ้มด้วย PostgreSQL ACID Transaction; หากขั้นตอนใดล้มเหลวต้อง Rollback ทั้งหมดและคืน `500` (Standard Envelope) โดยไม่ทิ้งข้อมูลค้างครึ่งกลาง (`NFR-04`) | DB Fault Injection & Atomicity Verification (`T05a`, `T07`) |
 | `SRS-ERR-08` | ความล้มเหลวของ Transaction | การเปลี่ยนสถานะข้ามลำดับ (เช่น บันทึกผลให้แมตช์ `cancelled`, ตัดสิน Dispute ที่ปิดแล้ว) หรือพยายามลบระเบียนที่มีข้อมูลอ้างอิง (`ON DELETE RESTRICT`) ต้องคืน `409 Conflict` พร้อมสถานะปัจจุบันและเหตุผล | State Machine & FK Restrict Negative Test |
-| `SRS-ERR-09` | ความล้มเหลวของบริการภายนอก | ความล้มเหลวของ LINE Messaging API (Timeout, 429 Quota, 5xx) หรือ Web Push (`410 Gone`) ต้องถูกแยกเป็น Asynchronous Worker โดย **ห้ามทำให้ Transaction บันทึกผลแข่งล้มเหลว**; บันทึก Error ใน `notification_logs`, ใช้ Bounded Exponential Backoff Retry และปิด `is_active=false` เมื่อ `410` | External Provider Outage Fault Isolation Test (`T25`) |
-| `SRS-ERR-10` | ความล้มเหลวของบริการภายนอก | หาก R2/S3 หรือ PDFKit/Puppeteer ล้มเหลวระหว่างอัปโหลดสื่อหรือสร้าง E-Certificate ระบบต้องไม่สร้างระเบียนที่ชี้ไปยัง URL เสีย (ใช้ Transactional Outbox หรือ Upload-before-Commit + Cleanup) และรองรับการสั่งสร้างซ้ำแบบ Idempotent | Storage Failure Rollback & Retry Test |
-| `SRS-ERR-11` | พฤติกรรมการกู้คืนระบบ | เมื่อเน็ตหลุดระหว่าง Scorekeeper ส่งผล (`FR-06.3`) ข้อมูลต้องถูกเก็บใน IndexedDB อย่างถาวรจนกว่า Server ตอบรับสำเร็จ; หาก Access Token หมดอายุระหว่างออฟไลน์ (`401`) ห้ามลบคิว ให้แสดงหน้า Re-Login แล้วซิงค์ต่อตามลำดับ FIFO (`DEC-TECH-003`) | Offline + Expired JWT Recovery Test (`T10`) |
-| `SRS-ERR-12` | พฤติกรรมการกู้คืนระบบ | เมื่อ WebSocket/SSE ขาดการเชื่อมต่อ Client ต้อง Reconnect อัตโนมัติพร้อมดึง Full State Resync เพื่อไม่ให้สกอร์/OBS ค้างค่าเก่า; และระดับระบบต้องกู้คืนฐานข้อมูลได้ตาม RPO/RTO ที่อนุมัติใน `NFR-09` (`DEC-BIZ-017`) | Stream Reconnect Resync Test (`T04`) + DB Restore Drill (`T30`) |
+| `SRS-ERR-09` | ความล้มเหลวของบริการภายนอก | ความล้มเหลวของ LINE Messaging API (Timeout, 429 Quota, 5xx) หรือ Web Push (`410 Gone`) ต้องถูกแยกเป็น Asynchronous Worker (`apps/worker` บน `@nestjs/bullmq`) โดย **ห้ามทำให้ Transaction บันทึกผลแข่งล้มเหลว**; บันทึก Error ใน `notification_logs`, ใช้ Bounded Exponential Backoff Retry และปิด `is_active=false` เมื่อ `410` | External Provider Outage Fault Isolation Test (`T25`) |
+| `SRS-ERR-10` | ความล้มเหลวของบริการภายนอก | หาก R2/S3/MinIO หรือตัวสร้างเอกสาร `PDFKit`/`pdf-lib` ล้มเหลวระหว่างอัปโหลดสื่อหรือสร้าง E-Certificate ระบบต้องไม่สร้างระเบียนที่ชี้ไปยัง URL เสีย (ใช้ Transactional Outbox หรือ Upload-before-Commit + Cleanup) และรองรับการสั่งสร้างซ้ำแบบ Idempotent | Storage Failure Rollback & Retry Test |
+| `SRS-ERR-11` | พฤติกรรมการกู้คืนระบบ | เมื่อเน็ตหลุดระหว่าง Scorekeeper ส่งผล (`FR-06.3`) ข้อมูลต้องถูกเก็บใน IndexedDB (`Dexie.js`) อย่างถาวรจนกว่า Server ตอบรับสำเร็จ; หาก Access Token หมดอายุระหว่างออฟไลน์ (`401`) ห้ามลบคิว ให้แสดงหน้า Re-Login แล้วซิงค์ต่อตามลำดับ FIFO (`DEC-TECH-003`) | Offline + Expired JWT Recovery Test (`T10`) |
+| `SRS-ERR-12` | พฤติกรรมการกู้คืนระบบ | เมื่อ WebSocket (`Socket.IO`) ขาดการเชื่อมต่อ Client ต้อง Reconnect อัตโนมัติพร้อมดึง Full State Resync (และสลับ REST Polling ผ่าน `TanStack Query`) เพื่อไม่ให้สกอร์/OBS ค้างค่าเก่า; และระดับระบบต้องกู้คืนฐานข้อมูลได้ตาม RPO/RTO ที่อนุมัติใน `NFR-09` (`DEC-BIZ-017`) | Stream Reconnect Resync Test (`T04`) + DB Restore Drill (`T30`) |
 
 - **รูปแบบ JSON Error มาตรฐาน (`NestJS` Global Exception Filter):** ทุกข้อผิดพลาดต้องคืนโครงสร้างเดียวกัน (`error.code`, `error.message`, `error.details[]`, `request_id`, `timestamp`) โดยห้ามเปิดเผย Stack Trace หรือข้อความ SQL ใน Production
 
 ---
 
-
 ## บทที่ 6 — ข้อกำหนดข้อมูลและโครงสร้างฐานข้อมูล (25 ตาราง)
 
-### 6.1 มาตรฐานสถาปัตยกรรมฐานข้อมูล (`PostgreSQL 16` + `Prisma ORM` บน `NestJS`)
-- **ระบบจัดการฐานข้อมูล:** `PostgreSQL 16` ร่วมกับ `Redis 7+` และจัดการ Schema/Migration ผ่าน **Prisma ORM** ใน `NestJS`
-- **มาตรฐานคีย์หลัก (`DEC-DB-002`):** ใช้ **`UUID v7`** ทุกตารางทั้ง 25 ตาราง
-- **การแยกข้อมูลข้ามสถาบัน (`DEC-DB-001 Option A`):** เพิ่ม `event_id NOT NULL` ใน 7 ตารางลูก + Composite Tenant FK `(ref_id, event_id)` + **PostgreSQL RLS** โดย NestJS Guard ชั้นที่ 2 ตั้งค่า `SET LOCAL app.current_event_id` ทุกคำขอ คู่กับชั้นที่ 4.5 (`resource.event_id === req.event.id`)
+### 6.1 มาตรฐานสถาปัตยกรรมฐานข้อมูล (`PostgreSQL 16` + `Prisma ORM` บน `NestJS` Modular Monolith)
+- **ระบบจัดการฐานข้อมูล:** `PostgreSQL 16` ร่วมกับ `Redis 7+` (ตัวเดียวทำ 4 หน้าที่: Cache / Socket.IO Pub-Sub / Rate Limit / `BullMQ`) และจัดการ Schema/Migration ผ่าน **Prisma ORM** ภายใน `apps/api` และ `apps/worker`
+- **มาตรฐานคีย์หลัก (`DEC-DB-002`):** ใช้ **`UUID v7`** (`uuidv7`) ทุกตารางทั้ง 25 ตาราง
+- **การแยกข้อมูลข้ามสถาบัน (`DEC-DB-001 Option A`):** เพิ่ม `event_id NOT NULL` ใน 7 ตารางลูก + Composite Tenant FK `(ref_id, event_id)` + **PostgreSQL RLS** โดยออกแบบ **`TenantPrismaService`** ตั้งแต่ระยะที่ 1 เพื่อหุ้ม Interactive `$transaction` และรัน `SET LOCAL app.current_event_id` อัตโนมัติทุกคำขอหลังผ่าน NestJS Guard ชั้นที่ 2 คู่กับชั้นที่ 4.5 (`resource.event_id === req.event.id`)
 - **นโยบายการลบและคงความสมบูรณ์ (`DEC-DB-003`):** ใช้ `ON DELETE RESTRICT` สำหรับข้อมูลแข่งขัน คะแนน เหรียญ เกียรติบัตร และ Audit; ใช้ Soft Delete (`deleted_at`) สำหรับ `news`, `sports`, `media_assets`; ใช้ `archived` สำหรับ `events`
 - **รหัสนักศึกษาหลายสถาบัน (`DEC-DB-004`):** บังคับ **`UNIQUE(event_id, team_id, student_code)`**
-- **PDPA และ Audit (`DEC-BIZ-014`):** ทำ Anonymize ข้อมูลส่วนบุคคลหลังปิดงาน `365 วัน` และจำกัดสิทธิ์ Application DB Role ให้เพิ่มแถวได้อย่างเดียวบน `audit_logs`
+- **PDPA และ Audit (`DEC-BIZ-014`):** ทำ Anonymize ข้อมูลส่วนบุคคลหลังปิดงาน `365 วัน` ผ่าน `@nestjs/schedule` ใน `apps/worker` และจำกัดสิทธิ์ Application DB Role ให้เพิ่มแถวได้อย่างเดียวบน `audit_logs`
 
 ### 6.2 แผนภาพความสัมพันธ์ข้อมูล (25 ตาราง)
 
@@ -1297,7 +1344,6 @@ erDiagram
 
 ---
 
-
 ## บทที่ 7 — กฎทางธุรกิจการแข่งขันกีฬาและกระบวนการทำงาน (12 กฎ)
 
 ### 7.1 กฎสถาปัตยกรรมและกฎธุรกิจการแข่งขันทั้ง 12 ข้อ (`RULE-01`–`04` และ `BR-001`–`008`)
@@ -1334,7 +1380,6 @@ flowchart TD
 
 ---
 
-
 ## บทที่ 8 — ระบบสิทธิ์และความปลอดภัย (RBAC & NestJS Guards 4.5 ชั้น)
 
 ### 8.1 บทบาทผู้ใช้งานทั้ง 5 ระดับและกลุ่มผู้ใช้เฉพาะ (`DEC-BIZ-012`, `DEC-SEC-001`, `DEC-SEC-002`)
@@ -1354,19 +1399,18 @@ flowchart TD
 
 ### 8.3 สถาปัตยกรรม NestJS Guards 4.5 ชั้น (`CR-001` + `DEC-SEC-006`)
 1. **ชั้นที่ 1 (`JwtAuthGuard` + `ActiveUserGuard`):** ตรวจ JWT Access Token (`15 นาที`), Refresh Token Rotation (`7 วัน`, `HttpOnly; Secure; SameSite=Lax`), ตรวจ `users.is_active` และเพิกถอนทันทีเมื่อบัญชีถูกระงับ (`DEC-SEC-003`)
-2. **ชั้นที่ 2 (`EventSlugGuard` + `EventLifecycleGuard` + RLS Context):** แปลง `:slug → resolved_event_id`, ตรวจวงจรชีวิต `draft → active → archived`, และตั้งค่า PostgreSQL Session `app.current_event_id` ทุกคำขอ (`DEC-DB-001 Option A`)
+2. **ชั้นที่ 2 (`EventSlugGuard` + `EventLifecycleGuard` + `TenantPrismaService` RLS Context):** แปลง `:slug → resolved_event_id`, ตรวจวงจรชีวิต `draft → active → archived`, และตั้งค่า PostgreSQL Session `SET LOCAL app.current_event_id` อัตโนมัติในทุก Interactive `$transaction` ผ่าน **`TenantPrismaService`** (`DEC-DB-001 Option A`)
 3. **ชั้นที่ 3 (`EventRoleGuard`):** ตรวจ `event_memberships(user_id, event_id, role, is_active=true)` และบังคับโหมด Break-Glass + Audit Reason สำหรับแอดมินกลาง (`DEC-SEC-002`)
 4. **ชั้นที่ 4 (`SportScopeGuard` / `TeamScopeGuard`):** ตรวจสิทธิ์ระดับชนิดกีฬา (`scorekeeper_assignments`) หรือทีม (`team_id`)
 5. **ชั้นที่ 4.5 (`ObjectTenantGuard` ใน Service/Repository):** ตรวจ `resource.event_id === req.event.id` ทุก Service/Repository ควบคู่ PostgreSQL RLS (`DEC-SEC-006`)
 
 ### 8.4 มาตรฐานการยืนยันตัวตน โทเค็น และ PDPA (`SRS-AUTH-01`–`04`, `SRS-AUTHZ-01`–`05`)
-- **รหัสผ่านและการป้องกันการเดารหัส (`DEC-TECH-001`, `DEC-SEC-004`):** เข้ารหัสด้วย **`Argon2id`**, ความยาวขั้นต่ำ `10` ตัวอักษร, Rate Limit `5` ครั้ง / `15` นาที + Lockout `15` นาที, Helmet Headers, ตรวจ Magic Bytes ของไฟล์อัปโหลด, MFA (TOTP) ทางเลือกสำหรับแอดมินกลาง
+- **รหัสผ่านและการป้องกันการเดารหัส (`DEC-TECH-001`, `DEC-SEC-004`):** เข้ารหัสด้วย **`Argon2id`** (`argon2`), ความยาวขั้นต่ำ `10` ตัวอักษร, Rate Limit `5` ครั้ง / `15` นาที (`@nestjs/throttler` + Redis Store) + Lockout `15` นาที, `helmet` Headers, ตรวจ Magic Bytes ของไฟล์อัปโหลดด้วย `file-type`, MFA (TOTP ผ่าน `otplib`) ทางเลือกสำหรับแอดมินกลาง
 - **มาตรฐานโทเค็นสาธารณะ (`DEC-SEC-005`):** `obs_overlay_token` และ `qr_code_token` = **256-bit Random Base64URL**; `e_id_qr_token` = **Signed JWT**; `verify_code` = **12 ตัวอักษรสุ่ม**
 - **ลิงก์เปิดใช้งาน/รีเซ็ตรหัสผ่าน (`DEC-SEC-001 Option A`):** ใช้ One-Time Token อายุไม่เกิน `24 ชั่วโมง`
 - **การคุ้มครองข้อมูลส่วนบุคคล (`DEC-BIZ-014`, `NFR-10`):** เก็บข้อมูลส่วนบุคคล `365 วัน` หลังปิดงานแล้วทำ Anonymize; หน้าตรวจ E-Cert แสดงเฉพาะ `ชื่อ-สกุล, ทีม, กีฬา/รุ่น, รางวัล, วันที่`; บังคับเก็บ Consent ก่อนลงทะเบียนนักกีฬา
 
 ---
-
 
 ## บทที่ 9 — เกณฑ์ตรวจรับและกรณีทดสอบ (97 เกณฑ์ + T01–T30)
 
@@ -1394,14 +1438,14 @@ flowchart TD
 | `AC-FR-16` | `FR-06.1` | Scorekeeper ผ่าน Layer 1–4 (`checkSportScope`) และแมตช์อยู่ในช่วงเปิดเช็กอิน | Scorekeeper ใช้กล้องมือถือสแกน QR บนบัตร E-ID ของนักกีฬาหน้าสนาม → 1) อ่าน `e_id_qr_token` 2) Server ตรวจว่านักกีฬาอยู่ `event_id` เดียวกัน, `is_verified=true`, อยู่ใน `entry_athletes` ของทีมคู่แข่งในแมตช์นี้ และยังไม่เคยเช็กอินแมตช์นี้ 3) แสดงรูปถ่ายนักกีฬาขนาดใหญ่ให้กรรมการเทียบตัวจริง 4) ยืนยันบันทึก `match_rosters` | บันทึกการลงสนามจริงของนักกีฬาใน `match_rosters` สำเร็จ | Valid/Invalid/Cross-Team/Unverified QR Scan Test (T04) | Given Scorekeeper ได้รับมอบหมายกีฬานี้ When สแกน QR บัตร E-ID ของนักกีฬาหน้าสนาม Then ระบบตรวจว่า `is_verified = true` และนักกีฬาอยู่ใน `entry_athletes` ของทีมคู่แข่งในแมตช์นี้ แสดงรูปถ่ายเพื่อยืนยัน และบันทึก `match_rosters` ไม่ซ้ำ | `T04` |
 | `AC-FR-17` | `FR-06.2` | Scorekeeper ผ่าน Layer 1–4 (`checkSportScope`) และแมตช์ไม่ถูกล็อก (`RULE-03`) | Scorekeeper เปิดหน้าบันทึกคะแนนแมตช์ในกีฬาที่รับผิดชอบและกดปุ่ม +/- หรือกรอกสกอร์ → 1) แสดงรายการแมตช์เฉพาะกีฬาที่ได้รับมอบหมาย 2) บันทึกคะแนนตาม `score_type` ด้วยปุ่มใหญ่ `>= 44px` ใน `<= 3 ขั้นตอน` (`NFR-01`) 3) ตรวจสอบคะแนนตามกติกาประเภทกีฬา (`DEC-BIZ-002`) 4) อัปเดต `matches`/`match_entries` พร้อม `version` | คะแนนถูกบันทึกและพร้อม Broadcast ไปยัง Live Scoreboard | Mobile Usability + Multi-Score Type Validation + Sport Scope Test (T04, T20) | Given Scorekeeper เข้าหน้าบันทึกผลของกีฬาที่ได้รับมอบหมาย (ไม่ตัดสิทธิ์ดูหน้าสาธารณะตาม `RBAC!C3`) When กดปุ่มใหญ่ +/- (`>= 44px`, `<= 3 ขั้นตอน`) กรอกคะแนนตาม `score_type` แล้วส่งผล Then ระบบตรวจสอบความถูกต้องตามกติกาประเภทคะแนนและบันทึกสถานะผล | `T04`, `T20` |
 | `AC-FR-18` | `FR-06.3` | PWA Service Worker และ IndexedDB พร้อมทำงานบนอุปกรณ์ Scorekeeper | อินเทอร์เน็ตหน้าสนามหลุดระหว่าง Scorekeeper บันทึกหรือส่งคะแนน → 1) PWA เก็บ Payload ลง IndexedDB Queue พร้อม `client_request_id` (UUID) และ `version` 2) แสดงสถานะ 'รอซิงค์' 3) เมื่อเชื่อมต่อเน็ตอีกครั้ง ซิงค์ขึ้น Server ตามลำดับ FIFO 4) Server ตรวจ `idempotency_keys` (`RULE-04`) และ `version` | ไม่มีข้อมูลคะแนนสูญหายหรือบันทึกซ้ำซ้อนหลังกลับมาออนไลน์ | Offline-to-Online Sync, Duplicate Replay & Conflict/401 Test (T10) | Given อุปกรณ์ Scorekeeper ออฟไลน์ When บันทึกผลลง IndexedDB พร้อม `client_request_id` และ `version` แล้วกลับออนไลน์ Then ระบบซิงค์อัตโนมัติแบบ Idempotent ไม่สร้างรายการซ้ำ | `T10` |
-| `AC-FR-19` | `FR-07.1` | งานเปิดสาธารณะและมีระบบ Real-Time (`WebSocket` หรือ `SSE` ตาม `DEC-TECH-002`) + Redis Pub/Sub | Server Commit การอัปเดตคะแนนของแมตช์สำเร็จ → 1) Backend Publish Event ผ่าน Redis Pub/Sub เฉพาะ Channel ของ `event_id`/`match_id` 2) Push ข้อมูลไปยังผู้ชมที่เชื่อมต่อ 3) หน้าจอมือถืออัปเดตคะแนนทันที `<= 1 วินาที` (`NFR-02`) โดยไม่ Refresh พร้อมป้าย Provisional/Official (`DEC-BIZ-007`) | ผู้ชมเห็นสกอร์ล่าสุดสอดคล้องกับฐานข้อมูลภายใน `<= 1 วินาที` | End-to-End Real-Time Latency & Reconnect Test (T04) | Given มีการบันทึกคะแนนแมตช์ When Server commit สำเร็จ Then ผลคะแนนถูกส่งถึงหน้าผู้ชมภายใน `<= 1 วินาที` (`NFR-02`) พร้อม State Resync เมื่อเน็ตหลุด | `T04` |
+| `AC-FR-19` | `FR-07.1` | งานเปิดสาธารณะและมีระบบ Real-Time (`@nestjs/websockets` + Socket.IO + `@socket.io/redis-adapter` ตาม `DEC-TECH-002`) + Redis Pub/Sub | Server Commit การอัปเดตคะแนนของแมตช์สำเร็จ → 1) Backend Publish Event ผ่าน Redis Pub/Sub เฉพาะ Channel ของ `event_id`/`match_id` 2) Push ข้อมูลไปยังผู้ชมที่เชื่อมต่อ 3) หน้าจอมือถืออัปเดตคะแนนทันที `<= 1 วินาที` (`NFR-02`) โดยไม่ Refresh พร้อมป้าย Provisional/Official (`DEC-BIZ-007`) | ผู้ชมเห็นสกอร์ล่าสุดสอดคล้องกับฐานข้อมูลภายใน `<= 1 วินาที` | End-to-End Real-Time Latency & Reconnect Test (T04) | Given มีการบันทึกคะแนนแมตช์ When Server commit สำเร็จ Then ผลคะแนนถูกส่งถึงหน้าผู้ชมภายใน `<= 1 วินาที` (`NFR-02`) พร้อม State Resync เมื่อเน็ตหลุด | `T04` |
 | `AC-FR-20` | `FR-07.2` | แมตช์มี `obs_overlay_token` ที่ยังไม่ถูกเพิกถอน | ทีมไลฟ์สดโหลด URL `/obs/overlay/:token` ใน OBS Browser Source → 1) ตรวจ `obs_overlay_token` (CSPRNG ≥128-bit) 2) เรนเดอร์พื้นหลังโปร่งใสพร้อมชื่อทีม โลโก้ สี เวลา และสกอร์ 3) รับอัปเดตสดผ่าน Real-Time Channel เดียวกับ `FR-07.1` | OBS Overlay แสดงผลโปร่งใสและอัปเดตคะแนนสด `<= 1 วินาที` | OBS Browser Source Render, Latency & Token Rotation Test (T04) | Given มี `obs_overlay_token` ที่ถูกต้อง When OBS โหลด URL พื้นหลังโปร่งใส Then แสดงชื่อทีม โลโก้ สี เวลา และสกอร์อัปเดตสด `<= 1 วินาที` โดยอนุญาต Framing เฉพาะ Route นี้ | `T04` |
 | `AC-FR-21` | `FR-08.1` | รุ่นแข่งเป็น `knockout` หรือช่วง Knockout ของ `group_knockout` และมี `next_match_id` เชื่อมสายแล้ว | แมตช์จบและเข้าเงื่อนไข Trigger เลื่อนสาย (`DEC-BIZ-007`) หรือ Event Admin สั่งปลดล็อก (`RULE-03`) → 1) แสดงแผนผังสายการแข่งขัน (Bracket) 2) เมื่อแมตช์ผ่าน Trigger ใน ACID Transaction ระบบนำผู้ชนะใส่ `next_match_id`/`next_slot` (และผู้แพ้ใส่ `loser_next_match_id` หาก `third_place_rule='single'`) 3) ล็อกไม่ให้ Scorekeeper แก้เมื่อแมตช์ถัดไปเริ่ม/จบ 4) Event Admin ปลดล็อกพร้อมระบุ `audit_logs.reason` และดำเนินการตาม Cascade Policy (`DEC-BIZ-009`) | สายการแข่งขันและประวัติการปลดล็อกถูกต้องสอดคล้องใน ACID Transaction | Auto-Advance + Bracket Lock + Admin Unlock Cascade & Audit Test (T05a, T07) | Given แมตช์ในสาย Knockout ได้รับผลตามเงื่อนไข Trigger When บันทึกใน ACID Transaction Then ระบบเลื่อนผู้ชนะไปยัง `next_match_id` (และผู้แพ้ไปยัง `loser_next_match_id` หาก `third_place_rule='single'`) และล็อกไม่ให้ Scorekeeper แก้เมื่อรอบถัดไปเริ่ม/จบ; Event Admin ปลดล็อกได้พร้อมบันทึก `reason` ใน `audit_logs` | `T05a`, `T07` |
 | `AC-FR-22` | `FR-08.2` | รุ่นแข่งเป็น `round_robin` หรือรอบแบ่งกลุ่มของ `group_knockout` | ผู้ชมเปิดตารางคะแนน หรือมีผลแมตช์ในกลุ่มได้รับการยืนยัน → 1) คำนวณตารางคะแนนสด/แคชจาก `match_entries` ตาม `RULE-02` 2) ใช้ตารางแต้มและลำดับ Tie-breaker ที่ตั้งค่าใน `divisions.scoring_config` / `tie_breaker_rules` (`DEC-BIZ-003`) 3) แสดงคะแนน ผลต่าง และอันดับกลุ่ม | ตารางคะแนนตรงกับ `match_entries` 100% | Standings & Multi-Way Tie-Breaker Unit/Integration Test (T21) | Given รุ่นแข่งแบบ `round_robin` หรือ `group_knockout` When มีผลแมตช์ยืนยัน Then ระบบคำนวณตารางคะแนนจาก `match_entries` (ตาม `RULE-02`) ด้วยกฎแต้มและ Tie-breaker ที่ตั้งค่าต่อ `division` | `T21` |
 | `AC-FR-23` | `FR-08.3` | รุ่นแข่งขันสิ้นสุดและผลเป็นทางการ (`official`) | Event Admin บันทึก/ยืนยันอันดับ 1–3 หรือผู้ชมเปิดตารางสรุปเหรียญรวม → 1) บันทึก `placements` (รองรับ 2 ทีมที่ `rank=3` เมื่อ `third_place_rule='shared'`) 2) ตรวจความสอดคล้อง `rank`↔`medal_type` 3) คำนวณตารางสรุปเหรียญรวมสด/แคชจาก `placements` โดยไม่เก็บยอดใน `teams` (`RULE-02`) เรียงตาม Medal Ordering Rule (`DEC-BIZ-004`) | อันดับรางวัลและตารางสรุปเหรียญรวมอัปเดตถูกต้องสอดคล้องทุกกีฬา | Shared 3rd Place + Real-Time Medal Tally Consistency Test (T05a) | Given รุ่นแข่งขันจบลง When บันทึก/ยืนยันอันดับลง `placements` (รองรับ 2 ทีมที่ rank=3 เมื่อ `third_place_rule='shared'`) Then ตารางสรุปเหรียญรวมคำนวณสด/แคชจาก `placements` โดยไม่เก็บยอดซ้ำใน `teams` | `T05a` |
-| `AC-FR-24` | `FR-08.4` | มี `placements` ที่ได้รับการรับรอง (`official`) และมีรายชื่อนักกีฬาใน `entry_athletes` | Event Admin สั่งออกเกียรติบัตรออนไลน์ หรือ Team Manager/ผู้มีสิทธิ์ดาวน์โหลด → 1) สร้างระเบียน `certificates` พร้อม `verify_code` ไม่ซ้ำ (ป้องกันออกซ้ำด้วย Partial Unique) 2) สร้างไฟล์ PDF (PDFKit/Puppeteer) พร้อม QR Code ชี้ไปยังหน้าตรวจสอบ (`FR-15.4`) และเก็บใน Object Storage 3) อนุญาตดาวน์โหลดตามสิทธิ์ `PERM-CRT-01/02` (`DEC-BIZ-014`) | ออก E-Certificate PDF พร้อม QR ตรวจสอบได้ครบถ้วนและเพิกถอนได้เมื่อผลเปลี่ยน | PDF Generation, Duplicate Guard, QR Verify & Revocation Test (T05b) | Given ผลการแข่งขันเป็น `official` และมีรายชื่อนักกีฬาใน `entry_athletes` When Event Admin สั่งออกเกียรติบัตร Then ระบบสร้าง PDF พร้อม `verify_code` ไม่ซ้ำ (ป้องกันออกซ้ำ) และหากผลถูกเปลี่ยนภายหลังต้องเปลี่ยนสถานะเป็น `revoked` | `T05b` |
+| `AC-FR-24` | `FR-08.4` | มี `placements` ที่ได้รับการรับรอง (`official`) และมีรายชื่อนักกีฬาใน `entry_athletes` | Event Admin สั่งออกเกียรติบัตรออนไลน์ หรือ Team Manager/ผู้มีสิทธิ์ดาวน์โหลด → 1) สร้างระเบียน `certificates` พร้อม `verify_code` ไม่ซ้ำ (ป้องกันออกซ้ำด้วย Partial Unique) 2) สร้างไฟล์ PDF (`PDFKit` หรือ `pdf-lib` + `@pdf-lib/fontkit` ใน `apps/worker` — งดใช้ Puppeteer) พร้อม QR Code ชี้ไปยังหน้าตรวจสอบ (`FR-15.4`) และเก็บใน Object Storage 3) อนุญาตดาวน์โหลดตามสิทธิ์ `PERM-CRT-01/02` (`DEC-BIZ-014`) | ออก E-Certificate PDF พร้อม QR ตรวจสอบได้ครบถ้วนและเพิกถอนได้เมื่อผลเปลี่ยน | PDF Generation, Duplicate Guard, QR Verify & Revocation Test (T05b) | Given ผลการแข่งขันเป็น `official` และมีรายชื่อนักกีฬาใน `entry_athletes` When Event Admin สั่งออกเกียรติบัตร Then ระบบสร้าง PDF พร้อม `verify_code` ไม่ซ้ำ (ป้องกันออกซ้ำ) และหากผลถูกเปลี่ยนภายหลังต้องเปลี่ยนสถานะเป็น `revoked` | `T05b` |
 | `AC-FR-25` | `FR-09.1` | เบราว์เซอร์ผู้ชมรองรับ `localStorage` และงานเปิดสาธารณะ | ผู้ชมกดปุ่ม 'ติดตามทีมโปรด' บนหน้าเว็บ `/e/:slug` → 1) บันทึก `team_id` โปรดลง `localStorage` ผูกกับ `slug` งาน 2) เมื่อเปิดหน้าแรก ระบบปักหมุดส่วน 'แมตช์ถัดไปของคุณ' และลิงก์แผนที่สนามของทีมนั้นโดยไม่ต้องล็อกอิน | ผู้ชมติดตามแมตช์ถัดไปของทีมโปรดได้ทันทีแบบ Zero-Login | Client `localStorage` Persistence & Next-Match Pinning UI Test (T22) | Given ผู้ชมกดติดตามทีมโปรดบนหน้าเว็บ When กลับมาเปิดหน้าแรกบนอุปกรณ์เดิม Then ระบบอ่านจาก `localStorage` ปักหมุด 'แมตช์ถัดไปของคุณ' และลิงก์แผนที่สนามถูกต้อง *(การเชื่อมกับ Push Notification รอ `DEC-BIZ-013`)* | `T22` |
-| `AC-FR-26` | `FR-09.2` | ผู้ใช้งานมีสิทธิ์ตาม Role ที่อนุมัติ (`DEC-BIZ-012`) และ Object Storage ตั้งค่า CORS ถูกต้อง | ผู้ใช้เลือกแมตช์ที่จบแล้วหรือตารางเหรียญแล้วกดสร้าง Social Card → 1) โหลดชื่อทีม โลโก้ สีทีม และคะแนน/เหรียญ 2) เรนเดอร์ด้วย HTML5 Canvas (`html2canvas`) ตามธีมงาน 3) ดาวน์โหลดเป็นไฟล์ PNG สำหรับแชร์ Facebook/LINE | ได้ไฟล์ภาพ PNG ครบถ้วนพร้อมใช้งานประชาสัมพันธ์ | Canvas PNG Export + Cross-Origin Asset CORS Test (T23) | Given ผู้มีสิทธิ์เลือกแมตช์หรือตารางเหรียญ When กดสร้าง Social Card (HTML5 Canvas → PNG) Then ภาพโลโก้/สีทีมเรนเดอร์ครบ (CORS ถูกต้อง) และดาวน์โหลดเป็น PNG ได้ | `T23` |
+| `AC-FR-26` | `FR-09.2` | ผู้ใช้งานมีสิทธิ์ตาม Role ที่อนุมัติ (`DEC-BIZ-012`) และ Object Storage ตั้งค่า CORS ถูกต้อง | ผู้ใช้เลือกแมตช์ที่จบแล้วหรือตารางเหรียญแล้วกดสร้าง Social Card → 1) โหลดชื่อทีม โลโก้ สีทีม และคะแนน/เหรียญ 2) เรนเดอร์ด้วย HTML5 Canvas (`html-to-image` หรือ `html2canvas`) ตามธีมงาน 3) ดาวน์โหลดเป็นไฟล์ PNG สำหรับแชร์ Facebook/LINE | ได้ไฟล์ภาพ PNG ครบถ้วนพร้อมใช้งานประชาสัมพันธ์ | Canvas PNG Export + Cross-Origin Asset CORS Test (T23) | Given ผู้มีสิทธิ์เลือกแมตช์หรือตารางเหรียญ When กดสร้าง Social Card (HTML5 Canvas → PNG) Then ภาพโลโก้/สีทีมเรนเดอร์ครบ (CORS ถูกต้อง) และดาวน์โหลดเป็น PNG ได้ | `T23` |
 | `AC-FR-27` | `FR-09.3` | งานเปิดสาธารณะ | ผู้ชมกดปุ่มแชร์ลิงก์/QR ของงานหรือแมตช์ หรือเปิดหน้าเกี่ยวกับผู้พัฒนา → 1) สร้าง Deep Link URL และ QR Code ของงาน/แมตช์ปัจจุบันให้คัดลอกหรือดาวน์โหลด 2) หน้าเกี่ยวกับผู้พัฒนาแสดงข้อมูล Static (ชื่อ บทบาท หน้าที่) *[ความจำเป็นของ Sub-FR `FR-09.3b` รอ `DEC-BIZ-013`]* | ผู้ชมแชร์ลิงก์/QR ได้ถูกต้องแม่นยำ | Share Link/QR Validity + Static Page Render Test (T24) | Given ผู้ชมกดปุ่มแชร์งานหรือแมตช์ When เลือกคัดลอกลิงก์หรือแสดง QR Then URL ชี้ตรงไปยัง `/e/:slug` หรือแมตช์นั้นถูกต้อง | `T24` |
 | `AC-FR-28` | `FR-10.1` | ผู้ใช้สมัครรับแจ้งเตือนใน `push_subscriptions` (Web Push keys หรือเป็นเพื่อน LINE OA แล้ว) | ถึงเวลา 15 นาทีก่อน `matches.start_at`, มีการเลื่อนสนาม/เวลา หรือผลแมตช์ผ่านเกณฑ์แจ้งเตือน (`DEC-BIZ-007`) → 1) Scheduler/Event Worker สร้าง `dedup_key` ใน `notification_logs` กันส่งซ้ำ 2) ส่งผ่าน Web Push (RFC 8291) และ/หรือ LINE Messaging API *(ไม่ใช้ LINE Notify)* 3) บันทึกสถานะการส่งและจัดการ Retry | ผู้ติดตามได้รับแจ้งเตือนตรงเวลาโดยไม่เกิดการส่งซ้ำซ้อน | Subscription Lifecycle + Dedup Delivery + LINE/Web Push Integration Test (T25) | Given ผู้ใช้สมัครรับแจ้งเตือนผ่าน Web Push (`p256dh`/`auth`) หรือ LINE Messaging API (เป็นเพื่อน OA แล้ว) When ถึงเวลาก่อนแข่ง 15 นาที หรือสถานะสนาม/ผลเปลี่ยน Then ระบบส่งแจ้งเตือนผ่าน `notification_logs` ที่มี `dedup_key` ไม่ส่งซ้ำ | `T25` |
 | `AC-FR-29` | `FR-11.1` | เกิด Mutating Action สำคัญ (คะแนน, ปลดล็อก, สิทธิ์, อนุมัตินักกีฬา, ตาราง, ตั้งค่างาน) | Backend ทำ Transaction ของ Action ที่ต้องตรวจสอบเสร็จสิ้น หรือ Admin เปิดหน้าดูประวัติ → 1) บันทึก `audit_logs` (ผู้ทำ, `event_id` หรือ NULL สำหรับ Platform, `action`, `target_table`, `target_id`, `old_value`/`new_value` JSONB, `reason`, `ip_address` INET, เวลา) แบบ Append-only 2) Event Admin ดูได้เฉพาะงานตน, Super Admin ดูได้ทั้งระบบ | มีหลักฐานตรวจสอบย้อนหลังที่แก้ไขไม่ได้ครบทุกเหตุการณ์สำคัญ | Append-Only DB Privilege Check + Audit Coverage Test (T07) | Given มีการแก้คะแนน ปลดล็อกผล เปลี่ยนสิทธิ์ อนุมัตินักกีฬา แก้ตาราง หรือตั้งค่างาน When Action สำเร็จ Then ระบบบันทึก `audit_logs` (ผู้ทำ, ค่าเดิม/ใหม่ JSONB, `reason`, `ip_address`, เวลา) แบบ Append-only (ห้ามแก้ไข/ลบ) และผู้มีสิทธิ์สืบค้นย้อนหลังได้ตามขอบเขต Tenant | `T07` |
@@ -1429,7 +1473,7 @@ flowchart TD
 | `AC-NFR-03` | `NFR-03` | มีผู้ใช้งานครบ 5 บทบาทและอย่างน้อย 2 งานกีฬา (Event A, Event B) | 1) ทดสอบ Cross-Tenant IDOR, Cross-Sport, Account Escalation 2) ทดสอบ XSS บน CMS 3) ทดสอบ Brute-Force/Token | ปฏิเสธการเข้าถึงผิดสิทธิ์ 100% และ Sanitize XSS สมบูรณ์ | Automated Security Suite + OWASP ASVS Check | 0 Cross-Tenant/Unauthorized Success; Security Controls ผ่านตาม `DEC-SEC-001..006` | `T06` |
 | `AC-NFR-04` | `NFR-04` | Scorekeeper ล็อกอินและโหลดรายการแมตช์ใน PWA แล้ว | 1) ปิดอินเทอร์เน็ตและส่งผลซ้ำ 2) เปิดเน็ตให้ Sync 3) จำลอง DB Error กลาง Transaction ยืนยันผล | ข้อมูลซิงค์ครบไม่ซ้ำและ Transaction ที่ล้มเหลว Rollback 100% | Offline Fault Injection + ACID Rollback Drill | 0 Duplicate / 0 Lost Score; 100% Rollback เมื่อ Error กลาง Transaction | `T05a`, `T07`, `T10` |
 | `AC-NFR-05` | `NFR-05` | Event Admin ตั้งค่าสีธีมหลายเฉด (อ่อน/เข้ม) ใน Theme Studio | 1) เปลี่ยนสีธีมหลัก/รอง/สีทีม 2) ตรวจ Contrast Ratio ด้วย WAVE/Lighthouse 3) ตรวจสถานะแมตช์ | Auto-Contrast ปรับสีตัวอักษรขาว/ดำอัตโนมัติและมีข้อความ/ไอคอนคู่สีทุกสถานะ | Lighthouse Accessibility Audit + WAVE | Contrast >= 4.5:1 ทุกปุ่ม/ป้ายสถานะ (WCAG 2.1 Level AA + Lighthouse Accessibility >= 90 + Keyboard/Screen Reader) | `T09` |
-| `AC-NFR-06` | `NFR-06` | Staging รองรับ Load Generator จำลองผู้ใช้หลายสถาบันพร้อมกัน | 1) เปิด >= 100 concurrent WS/SSE ต่อแมตช์ 2) ตรวจ Latency และ PostgreSQL Query Plan | การสื่อสารเสถียรไม่มี Connection Drop และ Query ไม่ทำ Full Table Scan | WebSocket/SSE Stress Test + `EXPLAIN ANALYZE` | >= 100 concurrent connections/แมตช์ ภายใต้ Latency <= 1s (500 concurrent users, <= 5 active events, <= 20 live matches, Error Rate < 1%) | `T30` |
+| `AC-NFR-06` | `NFR-06` | Staging รองรับ Load Generator (`k6`) จำลองผู้ใช้หลายสถาบันพร้อมกัน | 1) เปิด >= 100 concurrent WebSocket (Socket.IO) ต่อแมตช์ 2) ตรวจ Latency และ PostgreSQL Query Plan | การสื่อสารเสถียรไม่มี Connection Drop และ Query ไม่ทำ Full Table Scan | WebSocket Stress Test (`k6`) + `EXPLAIN ANALYZE` | >= 100 concurrent connections/แมตช์ ภายใต้ Latency <= 1s (500 concurrent users, <= 5 active events, <= 20 live matches, Error Rate < 1%) | `T30` |
 | `AC-NFR-07` | `NFR-07` | เครื่องเปล่าตาม Baseline Environment Spec (ตามเกณฑ์ Baseline v1.0.0 — `NFRA-09`) | 1) ตั้งค่า `.env` 2) รัน Docker Compose 3) รัน Migration + Seed Script และจับเวลาจนระบบพร้อมใช้ | ระบบทำงานครบและเข้าใช้งานได้ตาม Smoke Test | Clean-Machine Deployment Drill | ติดตั้งเสร็จสมบูรณ์ใน <= 15 นาที (2 vCPU, 4 GB RAM, >= 50 Mbps, รวม docker pull/build + Seed + Smoke Test, 2 รอบ <= 15 นาที) | `T08` |
 | `AC-NFR-08` | `NFR-08` | ระบบเชื่อมต่อ Monitoring และ Synthetic Health Checks | 1) เฝ้าระวัง Uptime ตลอดช่วงเวลาแข่งขันจำลอง 2) ตรวจ Policy ห้าม Maintenance ระหว่างแข่ง | ระบบตอบสนอง `/healthz` และ `/readyz` 200 OK ต่อเนื่อง | Uptime Monitoring Report + Health Probe Check | Uptime >= ค่าเป้าหมายที่อนุมัติ (ตามเกณฑ์ Baseline v1.0.0 — `DEC-BIZ-017`) และ 0 Planned Downtime ระหว่างแข่ง | `T30` |
 | `AC-NFR-09` | `NFR-09` | มี Automated Daily Backup ทำงานและมี Staging Server เปล่า | 1) จำลองข้อมูลเสียหาย 2) กู้คืน Backup บน Staging 3) ตรวจความครบถ้วนผลแข่งและ `audit_logs` | กู้คืนระบบสำเร็จข้อมูลผลแข่งและ Audit Log ครบ 100% | Scheduled Restore Drill + Integrity Reconciliation | มี Backup รายวัน (Confirmed) และกู้คืนผ่านค่า RPO/RTO ที่อนุมัติ (ตามเกณฑ์ Baseline v1.0.0 — `DEC-BIZ-017`) | `T30` |
@@ -1478,7 +1522,7 @@ flowchart TD
 | `AC-IF-01` | `SRS-IF-UI-01..05` | ตั้งค่าธีมงานกีฬา, OBS Token, Venue QR และ Verify Code แล้ว | ทดสอบหน้า Mobile Spectator, Scorekeeper PWA, Admin Back-Office, OBS Overlay และ QR Landing | Mobile 360–430px ผ่าน, ปุ่ม >= 44px, OBS โปร่งใส <= 1s, Verify แสดง VALID/REVOKED ตาม PDPA | UI Responsive, OBS & Public QR Integration Test | ผ่านครบทั้ง 5 UI Surfaces (`T01`, `T04`, `T05b`, `T09`, `T18`) | `T01`, `T04`, `T05b`, `T09`, `T18` |
 | `AC-IF-02` | `SRS-IF-SW-01..04` | เชื่อมต่อ PostgreSQL 16, Redis 7+, R2/S3 และ PDF/Excel Engine | ทดสอบ Query/Cache Invalidation, Upload/Download WebP และสร้าง PDF/Excel ภาษาไทย | Cache Invalidate ทันที, รูปบีบอัด WebP <= 2MB, PDF ภาษาไทยไม่เพี้ยน | Software Component Integration Suite | ผ่านครบ 4 Software Interfaces (`T04`, `T05b`, `T27`) | `T04`, `T05b`, `T27` |
 | `AC-IF-03` | `SRS-IF-API-01..05` | Backend API และ `/healthz`, `/readyz` ทำงานบน Staging | ทดสอบ REST Route Prefix, Auth Endpoints, Idempotent Score API, Error Envelope และ Health Probes | Standard Error Envelope 0 Stack Trace, `/readyz` คืน 503 เมื่อ DB ล่ม | API Contract & OpenAPI Conformance Test | ผ่าน OpenAPI Contract 100% (`T06`, `T10`) | `T06`, `T10` |
-| `AC-IF-04` | `SRS-IF-COM-01..03` | เปิด HTTPS/TLS, Real-Time Stream (WS/SSE) และ PWA Offline Storage | 1) ทดสอบ Redirect HTTP→HTTPS 2) จำลองเน็ตหลุดแล้ว Reconnect 3) Sync คิว IndexedDB | HTTPS บังคับ 100%, Reconnect ทำ State Resync ครบ, คิวออฟไลน์ซิงค์ไม่ซ้ำ | Transport Security, Stream Reconnect & Offline Sync Test | Latency <= 1s และ 0 Dropped State (`DEC-TECH-002/003`) | `T04`, `T10`, `T30` |
+| `AC-IF-04` | `SRS-IF-COM-01..03` | เปิด HTTPS/TLS (`Caddy`/`Nginx`), Real-Time Stream (Socket.IO) และ PWA Offline Storage (`Serwist` + `Dexie.js`) | 1) ทดสอบ Redirect HTTP→HTTPS 2) จำลองเน็ตหลุดแล้ว Reconnect 3) Sync คิว IndexedDB | HTTPS บังคับ 100%, Reconnect ทำ State Resync ครบ, คิวออฟไลน์ซิงค์ไม่ซ้ำ | Transport Security, Stream Reconnect & Offline Sync Test | Latency <= 1s และ 0 Dropped State (`DEC-TECH-002/003`) | `T04`, `T10`, `T30` |
 | `AC-IF-05` | `SRS-IF-INT-01..02` | เชื่อมต่อ LINE Messaging API Sandbox และ Web Push VAPID | ส่งแจ้งเตือนก่อนแข่ง 15 นาทีและจำลอง Provider Timeout/Retry | ส่งถึงปลายทางและไม่มีข้อความซ้ำ (`notification_logs.dedup_key`); ไม่มีการเรียก LINE Notify | Notification Delivery & Dedup Integration Test | 0 Duplicate Notification และ 0 LINE Notify Call (`DEC-TECH-004`) | `T25` |
 | `AC-IF-06` | `SRS-IF-INT-03` | บันทึกพิกัด `map_lat`/`map_lng` หรือภาพแผนที่สนามใน `venues` | เปิดหน้าแผนที่สนามสาธารณะและสแกน Venue QR บนมือถือ | แสดงตำแหน่ง/แผนที่สนามและตารางแมตช์ของสนามนั้นถูกต้อง | Venue Map & QR Integration Test | แสดงพิกัด/แผนที่ถูกต้องไม่ Error (`DEC-BIZ-013`, `DEC-BIZ-015`) | `T18` |
 | `AC-IF-07` | `SRS-IF-INT-04` | ตั้งค่า Email/SMTP Provider สำหรับส่ง One-Time Activation/Reset Link | เชิญเจ้าหน้าที่ใหม่หรือกดลืมรหัสผ่านแล้วใช้ลิงก์ตั้งรหัสผ่านใหม่ | ได้รับลิงก์แบบใช้ครั้งเดียว หมดอายุตามกำหนด และลิงก์เดิมใช้ซ้ำไม่ได้ | Email Activation & Password Reset E2E Test | 100% Single-Use Token Enforcement (`DEC-SEC-001`, `DEC-SEC-004`) | `T06` |
@@ -1518,7 +1562,6 @@ flowchart TD
 ---
 
 ---
-
 
 ## บทที่ 10 — ตารางตรวจสอบย้อนกลับข้อกำหนด (Traceability Matrix)
 
@@ -1614,7 +1657,7 @@ flowchart TD
 | `SRS-IF-UI-01..05` | 5 | `FR-01..09`, `NFR-01/05` | `PERM-PUB-01`, `PERM-OBS-01`, `PERM-CRT-02` | `DEC-BIZ-012/014/018`, `DEC-SEC-005` | `NFRA-03`, `FRA-25`, `RBA-07/16` | `AC-IF-01` | `T01`, `T04`, `T05b`, `T09`, `T18` |
 | `SRS-IF-SW-01..04` | 4 | `Overview!C26:F29`, `NFR-04` | `RULE-01`, `RULE-02`, PostgreSQL/Redis/R2-S3 | `DEC-TECH-001/002`, `DEC-DB-001`, `DEC-BIZ-014/018` | `SRC-08`, `DBA-03`, `FRA-31` | `AC-IF-02` | `T04`, `T05b`, `T06`, `T27` |
 | `SRS-IF-API-01..05` | 5 | `FR-06/12`, `RULE-01/04`, `RBA-17` | `L1`–`L4.5`, `idempotency_keys` | `DEC-DB-001`, `DEC-SEC-003/004/006`, `DEC-TECH-003/006` | `DBA-03/09`, `XDA-06`, `RBA-17` | `AC-IF-03` | `T06`, `T10` |
-| `SRS-IF-COM-01..03` | 3 | `FR-06.3/07.1`, `NFR-02/03/04/06` | `RULE-04`, WS/SSE, IndexedDB | `DEC-TECH-002/003`, `DEC-BIZ-016` | `FRA-23/24`, `NFRA-04/08` | `AC-IF-04` | `T04`, `T10`, `T30` |
+| `SRS-IF-COM-01..03` | 3 | `FR-06.3/07.1`, `NFR-02/03/04/06` | `RULE-04`, WebSocket (Socket.IO), IndexedDB (`Dexie.js`) | `DEC-TECH-002/003`, `DEC-BIZ-016` | `FRA-23/24`, `NFRA-04/08` | `AC-IF-04` | `T04`, `T10`, `T30` |
 | `SRS-IF-INT-01..04` | 4 | `FR-05.1/10.1/13.1/13.2` | `push_subscriptions`, `notification_logs`, `venues` | `DEC-TECH-004`, `DEC-SEC-001/004`, `DEC-BIZ-015` | `SRC-06/07`, `FRA-33`, `DBA-15`, `RBA-08` | `AC-IF-05`–`07` | `T06`, `T18`, `T25` |
 | `SRS-AUTH-01..04` | 4 | `FR-12.1/13.2`, `NFR-03`, `RBAC!C16` | `users`, `refresh_tokens`, `L1` | `DEC-SEC-003/004/005`, `DEC-TECH-001` | `FRA-36`, `RBA-09/17/18`, `DBA-24` | `AC-SEC-01`–`04` | `T04`, `T05b`, `T06` |
 | `SRS-AUTHZ-01..05` | 5 | `RBAC!A3:D20`, `RULE-01` | `L2`–`L4.5`, 23 `PERM-*`, `event_memberships` | `DEC-SEC-001/002/006`, `DEC-DB-001`, `DEC-BIZ-005/010` | `RBA-01..08`, `RBA-15`, `DBA-03`, `XDA-06` | `AC-SEC-05`–`09` | `T02`, `T06`, `T11`, `T26` |
@@ -1636,7 +1679,6 @@ flowchart TD
 
 ---
 
-
 ## ภาคผนวก ก — อภิธานศัพท์
 
 ### ก.1 คำศัพท์สำคัญของระบบ
@@ -1657,16 +1699,19 @@ flowchart TD
 | **Entry (`entries`)** | ระเบียนการลงทะเบียนทีม (หรือตัวแทนนักกีฬา) เข้าแข่งขันใน 1 รุ่น (`division`) |
 | **Final Review Candidate** | สถานะเอกสาร SRS ฉบับรวมเล่มที่สมบูรณ์ด้านโครงสร้างและพร้อมส่งตรวจอนุมัติอย่างเป็นทางการ แต่ยังไม่ได้รับการลงนามเป็น `APPROVED SRS BASELINE` |
 | **Idempotency (`RULE-04`)** | คุณสมบัติที่การส่ง Request เดิมซ้ำด้วย `client_request_id` เดียวกันให้ผลลัพธ์เดิมโดยไม่สร้างข้อมูลซ้ำ (`idempotency_keys`) |
+| **Modular Monolith** | สถาปัตยกรรม Backend (`apps/api` บน `NestJS`) ที่ Deploy เป็นบริการเดียวแต่แบ่งขอบเขต Domain Modules ชัดเจน ห้ามเรียกข้าม Repository เพื่อรักษา PostgreSQL ACID Transaction/RLS และคุมการใช้ทรัพยากรบนเครื่อง `4 GB RAM` (`CR-001`) |
+| **Monorepo (`pnpm` + `Turborepo`)** | โครงสร้างคลังโค้ดเดียวที่รวม `apps/web`, `apps/api`, `apps/worker` และ `packages/shared` เพื่อแชร์ Zod Schemas, Types, Error Codes และฟังก์ชันวันที่ พ.ศ. ร่วมกัน (`CR-001`) |
 | **OBS Overlay** | หน้าเว็บพื้นหลังโปร่งใส (`/obs/overlay/:token`) สำหรับโหลดเข้า OBS Studio Browser Source เพื่อแสดงสกอร์สด (`FR-07.2`) |
 | **Optimistic Locking** | การควบคุมการแก้ไขพร้อมกันด้วยคอลัมน์ `version` บน `matches` และ `match_entries` หาก `version` ไม่ตรงให้คืน `409 Conflict` (`DEC-TECH-003`) |
 | **Path-Based Multi-Tenancy** | การแยกงานแข่งขันของแต่ละสถาบันผ่าน URL `/e/:slug` และแปลงเป็น `resolved_event_id` ใน Middleware Layer 2 (`RULE-01`) |
 | **PDPA** | พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (`NFR-10`, `DEC-BIZ-014`) |
 | **Provisional vs Official** | สถานะผลคะแนนชั่วคราวที่แสดงระหว่างแข่ง/รอตรวจ เทียบกับผลทางการที่ผ่านการรับรองแล้ว (`DEC-BIZ-007`) |
 | **Shared 3rd Place** | อันดับ 3 ร่วม (`third_place_rule='shared'`) — ผู้แพ้รอบรองชนะเลิศทั้ง 2 ทีมได้เหรียญทองแดงร่วมกัน (`placements.rank` ไม่ตั้ง UNIQUE) |
+| **Standalone Background Worker** | Process แยก (`apps/worker` บน `NestJS` + `@nestjs/bullmq`) สำหรับงานเบื้องหลังที่ใช้เวลานานหรือกิน CPU (Outbox Notification, `PDFKit`/`pdf-lib`, `sharp`, PDPA Cron) เพื่อไม่ให้บล็อก Event Loop ของคะแนนสดและ WebSocket (`CR-001`) |
+| **TenantPrismaService** | บริการกลางใน `NestJS` ที่หุ้ม Prisma Interactive `$transaction` เพื่อรัน `SET LOCAL app.current_event_id` อัตโนมัติทุกคำขอระดับ Tenant ควบคู่กับ PostgreSQL RLS (`DEC-DB-001`, `CR-001`) |
 | **Unlock Cascade (`DEC-BIZ-009`)** | กระบวนการรีเซ็ตแมตช์ปลายทาง คำนวณเหรียญใหม่ และเพิกถอน E-Certificate เดิมใน ACID Transaction เมื่อ Event Admin ปลดล็อกเปลี่ยนผู้ชนะ |
 
 ---
-
 
 ## ภาคผนวก ข — คำย่อและสัญลักษณ์
 
@@ -1696,12 +1741,12 @@ flowchart TD
 | **RPO / RTO** | Recovery Point Objective / Recovery Time Objective | เป้าหมายจุดกู้คืนข้อมูล / ระยะเวลากู้คืนระบบ |
 | **RTM** | Requirements Traceability Matrix | ตารางตรวจสอบย้อนกลับข้อกำหนด |
 | **SLA** | Service Level Agreement | ข้อตกลงระดับการให้บริการ |
-| **SSE / WS** | Server-Sent Events / WebSocket | โปรโตคอลส่งข้อมูลแบบ Real-Time (`DEC-TECH-002`) |
+| **SSE / WS** | Server-Sent Events / WebSocket | โปรโตคอลส่งข้อมูลแบบ Real-Time (`DEC-TECH-002` ล็อกใช้ WebSocket ผ่าน Socket.IO + `@socket.io/redis-adapter`) |
 | **TBD / TBC** | To Be Determined / To Be Confirmed | รอการกำหนดค่า/ตัดสินใจ / รอการยืนยันหลักฐาน |
+| **VAPID** | Voluntary Application Server Identification | มาตรฐานกุญแจยืนยันตัวตนเซิร์ฟเวอร์สำหรับการส่ง Web Push (`web-push`) |
 | **WCAG** | Web Content Accessibility Guidelines | มาตรฐานการเข้าถึงเนื้อหาเว็บ (Contrast `>= 4.5:1`) |
 
 ---
-
 
 ## ภาคผนวก ค — เอกสารอ้างอิงทั้งหมด
 
@@ -1716,7 +1761,6 @@ flowchart TD
 | `REF-EXT` | เอกสารย่อยภายนอก 23 รหัส (`A-F01..08`, `B-F01..10`, `A-D02/04/07`, `C06`, `B-Scope`) | ได้รับอนุมัติยกเว้นอย่างเป็นทางการ (`VERSPORT-WAIVER-2026-12-07`) |
 
 ---
-
 
 ## ภาคผนวก ง — บันทึกสรุปการตัดสินใจทั้ง 36 ข้อ (อัปเดตตาม CR-001)
 
@@ -1790,12 +1834,12 @@ flowchart TD
 | 14 | `DEC-BIZ-016` | Performance Workload Model, Capacity Targets & Max Team Limits | Business Owner / Infra Lead | รองรับ 500 concurrent users/แพลตฟอร์ม, สูงสุด 5 active events, สูงสุด 32 ทีมต่อรุ่น (ค่าเริ่มต้น 4–6 ทีม) | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Solution Architect) | `2026-12-07` | `VERSPORT-DEC-C14` | สอดคล้อง `NFR-06` |
 | 15 | `DEC-BIZ-017` | Availability SLA, Backup RPO/RTO & Disaster Recovery Policy | Business Owner / Infra Lead | Uptime วันแข่ง >= 99.5%; WAL Backup RPO <= 15 นาที / RTO <= 60 นาที | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Solution Architect) | `2026-12-07` | `VERSPORT-DEC-C15` | สอดคล้อง `NFR-08`, `NFR-09` |
 | 16 | `DEC-BIZ-018` | Usability Acceptance Criteria, WCAG, Browser & Localization | Product Owner / QA Lead | WCAG 2.1 AA; iOS Safari 16+, Android Chrome 110+, Desktop/OBS ล่าสุด; ภาษาไทย (พ.ศ.) เป็นหลัก | `APPROVED` | นายสมหมาย สุภาวงศ์ (Acting QA Lead) | `2026-12-07` | `VERSPORT-DEC-C16` | สอดคล้อง `NFR-05`, `NFR-12` |
-| 17 | `DEC-TECH-001` | Backend Runtime, ORM & Password Hashing Standardization | Solution Architect | **Node.js 20 LTS (TypeScript + `NestJS`)** *(ล็อกตัด Express ออกตาม `CR-001`)*, Prisma ORM, และ `Argon2id` สำหรับ Password Hashing | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Solution Architect) | `2026-12-07` | `VERSPORT-DEC-C17` | Phase 1 |
-| 18 | `DEC-TECH-002` | Real-Time Transport Protocol (WebSocket vs SSE) | Solution Architect | ใช้ WebSocket (Socket.IO/ws) + Redis Pub/Sub สำหรับ Live Scoreboard & OBS Overlay พร้อม REST Polling Fallback | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Solution Architect) | `2026-12-07` | `VERSPORT-DEC-C18` | Phase 2 |
-| 19 | `DEC-TECH-003` | Offline Sync Conflict Resolution, Re-Auth & Optimistic Locking | Solution / DB Architect | ใช้ `version` (Optimistic Locking) + `client_request_id` (Idempotency Key); Server-wins default พร้อมแจ้ง Conflict | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Solution & DB Architect) | `2026-12-07` | `VERSPORT-DEC-C19` | Phase 2 |
-| 20 | `DEC-TECH-004` | Notification Channel Architecture (LINE & Web Push Outbox) | Solution Architect / PO | ใช้ Transactional Outbox Pattern ส่งผ่าน Web Push (VAPID) และ LINE Messaging API | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Solution Architect) | `2026-12-07` | `VERSPORT-DEC-C20` | Phase 3 |
-| 21 | `DEC-TECH-005` | JSONB Schema Versioning & API Validation Standard | Solution / DB Architect | ใส่ `schema_version` ในทุก JSONB (`theme_config`, `score_detail`, `tie_breaker_rules`) และ Validate ด้วย Zod/DTO | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Solution & DB Architect) | `2026-12-07` | `VERSPORT-DEC-C21` | Phase 1 |
-| 22 | `DEC-TECH-006` | Monitoring, Alerting & Maintainability Engineering Standards | Solution Architect | Structured JSON Logs (Pino), `/health`, Prometheus/Sentry Alerting, ESLint + Prettier + CI Pipeline | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Solution Architect) | `2026-12-07` | `VERSPORT-DEC-C22` | Phase 1–2 |
+| 17 | `DEC-TECH-001` | Backend Runtime, Architecture, ORM & Password Hashing Standardization | Solution Architect | **Node.js 20 LTS (TypeScript + `NestJS` Modular Monolith + Standalone Worker ใน `pnpm`/`Turborepo` Monorepo)** *(ล็อกตัด Express และไม่แยก Microservices ตาม `CR-001`)*, Prisma ORM (`TenantPrismaService` RLS), `PDFKit`/`pdf-lib` (ตัด Puppeteer), `sharp`, `exceljs`, และ `Argon2id` (`argon2`) | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Solution Architect) | `2026-12-07` | `VERSPORT-DEC-C17` | Phase 1 |
+| 18 | `DEC-TECH-002` | Real-Time Transport Protocol (WebSocket vs SSE) | Solution Architect | ล็อกใช้ **WebSocket (`@nestjs/websockets` + Socket.IO + `@socket.io/redis-adapter`)** + `socket.io-client` สำหรับ Live Scoreboard & OBS Overlay พร้อม REST Polling Fallback (`TanStack Query`) | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Solution Architect) | `2026-12-07` | `VERSPORT-DEC-C18` | Phase 2 |
+| 19 | `DEC-TECH-003` | Offline Sync Conflict Resolution, Re-Auth & Optimistic Locking | Solution / DB Architect | ใช้ `Serwist` + `Dexie.js` (IndexedDB Queue), `version` (Optimistic Locking) + `client_request_id` (Idempotency Key); Server-wins default พร้อมแจ้ง Conflict | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Solution & DB Architect) | `2026-12-07` | `VERSPORT-DEC-C19` | Phase 2 |
+| 20 | `DEC-TECH-004` | Notification Channel Architecture (LINE & Web Push Outbox) | Solution Architect / PO | ใช้ Transactional Outbox Pattern ผ่าน **`@nestjs/bullmq` บน `Redis 7+`** ใน `apps/worker` ส่งผ่าน `web-push` (VAPID) และ `@line/bot-sdk` (LINE Messaging API) | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Solution Architect) | `2026-12-07` | `VERSPORT-DEC-C20` | Phase 3 |
+| 21 | `DEC-TECH-005` | JSONB Schema Versioning & API Validation Standard | Solution / DB Architect | ใส่ `schema_version` ในทุก JSONB (`theme_config`, `score_detail`, `tie_breaker_rules`) และ Validate ด้วย **`nestjs-zod` + `Zod` Schema ร่วมใน `packages/shared`** | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Solution & DB Architect) | `2026-12-07` | `VERSPORT-DEC-C21` | Phase 1 |
+| 22 | `DEC-TECH-006` | Monitoring, Alerting & Maintainability Engineering Standards | Solution Architect | `nestjs-pino`, `@nestjs/terminus` (`/health`), `prom-client`, `@sentry/nestjs`, `Jest` + `@nestjs/testing` + `Supertest`, `Playwright` + `@axe-core/playwright`, `k6`, ESLint + Prettier + `GitHub Actions` CI | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Solution Architect) | `2026-12-07` | `VERSPORT-DEC-C22` | Phase 1–2 |
 | 23 | `DEC-SEC-002` | Super Admin Scope & Break-Glass Policy on Results | Business Owner / Security Architect | Super Admin แก้ผลแข่งได้เฉพาะโหมด Break-Glass พร้อมกรอกเหตุผลลง `audit_logs` และแจ้งเตือน Event Admin | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Security Architect) | `2026-12-07` | `VERSPORT-DEC-C23` | Phase 1 |
 | 24 | `DEC-SEC-003` | Suspended Account Enforcement & Refresh Token Policy | Security Architect | Access Token 15 นาที + Refresh Token Rotation 7 วัน (`HttpOnly; Secure; SameSite=Lax`); Revoke ทันทีเมื่อระงับบัญชี | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Security Architect) | `2026-12-07` | `VERSPORT-DEC-C24` | Phase 1 |
 | 25 | `DEC-SEC-004` | Security Controls Baseline (Password, Rate Limit, MFA, Upload) | Security Architect | รหัสผ่าน >= 10 ตัว; Rate Limit 5 ครั้ง/15 นาที + Lockout 15 นาที; ตรวจ Magic Bytes ไฟล์; Helmet Headers; MFA Optional | `APPROVED` | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Acting Security Architect) | `2026-12-07` | `VERSPORT-DEC-C25` | Phase 1 |
@@ -1816,9 +1860,3 @@ flowchart TD
 - **Approval Date:** `2026-12-07`
 - **Evidence / Waiver Reference:** `VERSPORT-WAIVER-2026-12-07`
 - **Status:** `APPROVED`
-
----
-
-
-
-*จบเอกสารข้อกำหนดความต้องการซอฟต์แวร์ (SRS) — โครงการ Versport (`v1.1.0-RC` · ฉบับรวมเล่มภาษาไทย · `NestJS + Next.js`)*
