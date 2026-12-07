@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: ['**']
   pull_request:
     branches: [main, develop]
 
@@ -49,3 +49,47 @@ jobs:
 
       - name: Run Unit Tests
         run: pnpm test -- --passWithNoTests
+
+      - name: Notify Discord (CI Result)
+        if: always()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          JOB_STATUS: ${{ job.status }}
+          BRANCH: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "DISCORD_WEBHOOK_URL is not set. Skipping Discord notification."
+            exit 0
+          fi
+
+          if [ "$JOB_STATUS" = "success" ]; then
+            TITLE="✅ CI ผ่านครบทุกด่าน (NFR-13)"
+            COLOR=1096065
+          else
+            TITLE="❌ CI ไม่ผ่าน กรุณาตรวจสอบ Log"
+            COLOR=14427686
+          fi
+
+          PAYLOAD=$(jq -n \
+            --arg title "$TITLE" \
+            --arg url "$RUN_URL" \
+            --arg branch "$BRANCH" \
+            --arg actor "$ACTOR" \
+            --arg status "$JOB_STATUS" \
+            --argjson color "$COLOR" \
+            '{
+              embeds: [{
+                title: $title,
+                url: $url,
+                color: $color,
+                fields: [
+                  { name: "Branch", value: ("`" + $branch + "`"), inline: true },
+                  { name: "Triggered by", value: $actor, inline: true },
+                  { name: "Status", value: $status, inline: true }
+                ]
+              }]
+            }')
+
+          curl -sS -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL"

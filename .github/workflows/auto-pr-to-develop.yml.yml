@@ -1,0 +1,98 @@
+name: Auto PR & Auto-Merge to develop
+
+on:
+  push:
+    branches-ignore:
+      - main
+      - develop
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  create-pr-and-enable-automerge:
+    name: Open PR to develop & Enable Auto-Merge
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create PR to develop and enable auto-merge
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git fetch origin develop
+          AHEAD=$(git rev-list --count origin/develop..HEAD)
+          if [ "$AHEAD" -eq 0 ]; then
+            echo "No new commits ahead of develop. Skipping PR creation."
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          PR_URL=$(gh pr list --head "$BRANCH" --base develop --state open --json url --jq '.[0].url')
+          CREATED="false"
+
+          if [ -z "$PR_URL" ]; then
+            PR_URL=$(gh pr create \
+              --base develop \
+              --head "$BRANCH" \
+              --title "merge: $BRANCH -> develop" \
+              --body "Auto-generated PR from \`$BRANCH\` into \`develop\`. จะ Merge อัตโนมัติเมื่อ CI ผ่านและได้รับการ Approve แล้ว")
+            CREATED="true"
+            echo "Created PR: $PR_URL"
+          else
+            echo "PR already exists: $PR_URL"
+          fi
+
+          gh pr merge "$PR_URL" --auto --squash
+          echo "skipped=false" >> "$GITHUB_OUTPUT"
+          echo "created=$CREATED" >> "$GITHUB_OUTPUT"
+          echo "url=$PR_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Notify Discord (PR Ready for Review)
+        if: steps.pr.outputs.skipped == 'false'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+          IS_NEW: ${{ steps.pr.outputs.created }}
+          BRANCH: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "DISCORD_WEBHOOK_URL is not set. Skipping Discord notification."
+            exit 0
+          fi
+
+          TITLE="🔔 มี PR ใหม่รอ Approve เข้า develop"
+          if [ "$IS_NEW" != "true" ]; then
+            TITLE="🔄 อัปเดต Commit ใหม่ใน PR รอ Approve"
+          fi
+
+          PAYLOAD=$(jq -n \
+            --arg title "$TITLE" \
+            --arg desc "กรุณาตรวจสอบโค้ดและกด **Approve** (หาก CI ผ่านจะ Merge เข้า \`develop\` อัตโนมัติ)" \
+            --arg url "$PR_URL" \
+            --arg branch "$BRANCH" \
+            --arg actor "$ACTOR" \
+            --arg commit "$COMMIT_MSG" \
+            '{
+              embeds: [{
+                title: $title,
+                url: $url,
+                description: $desc,
+                color: 2450411,
+                fields: [
+                  { name: "Branch", value: ("`" + $branch + "` -> `develop`"), inline: true },
+                  { name: "Author", value: $actor, inline: true },
+                  { name: "Latest Commit", value: $commit, inline: false }
+                ]
+              }]
+            }')
+
+          curl -sS -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL"
