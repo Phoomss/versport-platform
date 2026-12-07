@@ -1,0 +1,11 @@
+{
+  "name": "Versport — ระบบจัดการแข่งขันกีฬาส่วนกลาง",
+  "short_name": "Versport",
+  "description": "Central Sports Competition Management System (PWA)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1D4ED8",
+  "lang": "th",
+  "icons": []
+}

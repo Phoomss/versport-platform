@@ -1,0 +1,16 @@
+{
+  "name": "@versport/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Versport E2E, PWA Offline, and WCAG 2.1 AA Accessibility Tests (Playwright + axe-core)",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "test:report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@playwright/test": "^1.49.1",
+    "typescript": "^5.7.2"
+  }
+}

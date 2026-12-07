@@ -1,0 +1,30 @@
+// =============================================================================
+// Versport Platform — Prisma Schema (PostgreSQL 16)
+// Reference: docs/SRS_BASELINE_v1.1.0/01_SRS/06_Data_Requirements.md
+//
+// Standards enforced across all 25 tables:
+// - Primary Keys: UUID v7 (DEC-DB-002)
+// - Tenant Isolation: event_id NOT NULL + Composite Tenant FK (ref_id, event_id)
+//   + PostgreSQL RLS via app.current_event_id (DEC-DB-001 Option A)
+// - Delete Policy: ON DELETE RESTRICT for competition/audit/medal data;
+//   Soft Delete (deleted_at) for news, sports, media_assets; archived for events
+// - Athlete Uniqueness: UNIQUE(event_id, team_id, student_code) (DEC-DB-004)
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_MIGRATION_URL")
+}
+
+// TODO (Phase 1): Implement all 25 tables per SRS v1.1.0 §6.3–6.4:
+// Core Platform & Auth:   events, users, event_memberships, refresh_tokens
+// Event Configuration:    venues, sports, divisions, teams, athletes
+// Competition & Scoring:  entries, entry_athletes, matches, match_entries, match_rosters
+// Disputes & Results:     disputes, dispute_attachments, placements, certificates
+// Content & Assignments:  news, media_assets, scorekeeper_assignments
+// System & Outbox:        audit_logs, push_subscriptions, idempotency_keys, notification_logs

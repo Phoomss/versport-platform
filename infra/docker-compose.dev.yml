@@ -1,0 +1,61 @@
+# ==============================================================================
+# Versport Platform — Local Development Infrastructure
+# Starts PostgreSQL 16, Redis 7, MinIO (S3/R2 dev), and Mailpit (local SMTP UI)
+# Usage: pnpm infra:up
+# ==============================================================================
+name: versport-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-versport_owner}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_owner_password}
+      POSTGRES_DB: ${POSTGRES_DB:-versport}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-versport_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-change_me_app_password}
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-versport_owner} -d ${POSTGRES_DB:-versport}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-change_me_redis_password}"]
+    volumes:
+      - redis_dev_data:/data
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-minioadmin_change_me}
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_dev_data:/data
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI
+
+volumes:
+  postgres_dev_data:
+  redis_dev_data:
+  minio_dev_data:

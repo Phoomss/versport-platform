@@ -1,0 +1,20 @@
+# ==============================================================================
+# Versport Reverse Proxy — Caddy (Auto-HTTPS/TLS + HTTP/2 + WebSocket)
+# Replace `:80` with your production domain (e.g. `versport.example.ac.th`) for Auto-TLS.
+# ==============================================================================
+:80 {
+  encode gzip zstd
+
+  # REST API, Health, and Socket.IO WebSocket Gateway -> apps/api
+  @api {
+    path /api/* /socket.io/* /health
+  }
+  handle @api {
+    reverse_proxy api:4000
+  }
+
+  # Everything else (Next.js App Router, OBS Overlay, Verify Landing) -> apps/web
+  handle {
+    reverse_proxy web:3000
+  }
+}

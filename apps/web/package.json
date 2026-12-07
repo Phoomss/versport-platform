@@ -1,0 +1,46 @@
+{
+  "name": "@versport/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Versport Frontend — Next.js App Router Mobile-First PWA (SRS v1.1.0 / CR-001)",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf .next out"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^3.9.1",
+    "@serwist/next": "^9.0.10",
+    "@tanstack/react-query": "^5.62.7",
+    "@versport/shared": "workspace:*",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "dexie": "^4.0.10",
+    "html-to-image": "^1.11.11",
+    "html5-qrcode": "^2.3.8",
+    "lucide-react": "^0.469.0",
+    "next": "^14.2.21",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-hook-form": "^7.54.2",
+    "serwist": "^9.0.10",
+    "socket.io-client": "^4.8.1",
+    "tailwind-merge": "^2.6.0",
+    "zod": "^3.24.1",
+    "zustand": "^5.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2"
+  }
+}

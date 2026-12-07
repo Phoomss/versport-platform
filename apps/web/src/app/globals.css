@@ -1,0 +1,10 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --versport-primary: #1d4ed8;
+  --versport-secondary: #0f172a;
+  --versport-accent: #f59e0b;
+  --versport-surface: #f8fafc;
+}

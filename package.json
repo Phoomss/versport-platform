@@ -1,0 +1,41 @@
+{
+  "name": "versport-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Versport — Central Sports Competition Management System (pnpm + Turborepo Monorepo)",
+  "packageManager": "pnpm@11.1.1",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:web": "turbo run dev --filter=@versport/web",
+    "dev:api": "turbo run dev --filter=@versport/api",
+    "dev:worker": "turbo run dev --filter=@versport/worker",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:cov": "turbo run test:cov",
+    "test:e2e": "pnpm --filter @versport/e2e test",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,yml,yaml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,yml,yaml}\"",
+    "db:generate": "pnpm --filter @versport/database db:generate",
+    "db:migrate": "pnpm --filter @versport/database db:migrate",
+    "db:migrate:deploy": "pnpm --filter @versport/database db:migrate:deploy",
+    "db:seed": "pnpm --filter @versport/database db:seed",
+    "db:studio": "pnpm --filter @versport/database db:studio",
+    "infra:up": "docker compose -f infra/docker-compose.dev.yml up -d",
+    "infra:down": "docker compose -f infra/docker-compose.dev.yml down",
+    "clean": "turbo run clean && rm -rf node_modules"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "eslint": "^9.17.0",
+    "prettier": "^3.4.2",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.19.0"
+  }
+}
