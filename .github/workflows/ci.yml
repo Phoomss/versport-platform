@@ -63,7 +63,7 @@ jobs:
           fi
 
           if [ "$JOB_STATUS" = "success" ]; then
-            TITLE="✅ CI ผ่านครบทุกด่าน (NFR-13)"
+            TITLE="✅ CI ผ่านครบทุกด่าน"
             COLOR=1096065
           else
             TITLE="❌ CI ไม่ผ่าน กรุณาตรวจสอบ Log"
