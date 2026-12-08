@@ -11,7 +11,15 @@ export const apiEnvSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(16),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   E_ID_JWT_SECRET: z.string().min(16),
+  APP_BASE_URL: z.string().url().default('http://localhost:3000'),
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
+  COOKIE_SECURE: z
+    .union([z.boolean(), z.string()])
+    .transform((val) => (typeof val === 'boolean' ? val : val.toLowerCase() === 'true'))
+    .default(false),
+  COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+  MFA_ISSUER: z.string().min(1).default('Versport'),
+  MFA_ENCRYPTION_KEY: z.string().min(16).optional(),
   S3_ENDPOINT: z.string().optional(),
   S3_REGION: z.string().default('auto'),
   S3_ACCESS_KEY_ID: z.string().optional(),
