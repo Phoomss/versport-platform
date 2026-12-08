@@ -34,6 +34,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         if (Array.isArray(resObj.details)) {
           details = resObj.details as StandardErrorEnvelope['error']['details'];
         }
+        if (typeof resObj.retryAfterSeconds === 'number' && resObj.retryAfterSeconds > 0) {
+          response.setHeader('Retry-After', String(Math.ceil(resObj.retryAfterSeconds)));
+        }
       }
     }
 
