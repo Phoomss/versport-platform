@@ -17,6 +17,7 @@ import { RealtimeModule } from './modules/realtime/realtime.module';
 import { SportsDivisionsModule } from './modules/sports-divisions/sports-divisions.module';
 import { TeamsAthletesModule } from './modules/teams-athletes/teams-athletes.module';
 import { TenantContextModule } from './modules/tenant-context/tenant-context.module';
+import { UsersModule } from './modules/users/users.module';
 import { VenuesModule } from './modules/venues/venues.module';
 
 /**
@@ -38,6 +39,7 @@ import { VenuesModule } from './modules/venues/venues.module';
     // 13 Domain Modules (SRS 02 §2.4)
     AuthModule,
     TenantContextModule,
+    UsersModule,
     EventsModule,
     VenuesModule,
     SportsDivisionsModule,
