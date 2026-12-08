@@ -1,0 +1,539 @@
+# VERSPORT — Frontend Quality Assurance & Testing Specification
+
+> Every Sport. Every Scale. · Requirement-driven QA · Mobile-first · Multi-tenant
+> v0.1.0-RC — Test design & static traceability audit; runtime NOT RUN
+
+## 0. Document control / วิธีใช้
+
+| รายการ | ค่า |
+|---|---|
+| Document ID | QA-VERSPORT-001 (เสนอ) |
+| Version | v0.1.0-RC |
+| Date | 2026-12-07 |
+| Owner | UX/UI & Frontend Developer |
+| Review | FE owner + BE owner; PO/Sports owner/Security/QA ตามประเด็น (บทบาทอาจเป็นคนเดียวกันในทีมขนาดเล็ก) |
+| Repository | `documentation/frontend/VERSPORT_FE_QA.md` |
+| Status | Test plan ready for team review; ไม่ใช่ผลรับรอง implementation, joint sign-off PENDING |
+| Scope | 23 FR Phase 1 ตามรายละเอียดรายข้อ; 20 FR Phase 2–3 เป็น extension register; ทุก NFR/AC รักษา trace ไม่ตัดทิ้ง |
+
+**แหล่งอ้างอิงที่เปิดอ่านจริง**
+
+- [SRS v1.1.0-RC](../../SRS_BASELINE_v1.1.0/Versport_SRS_Final_v1.1.0_TH.md) §3–10, Appendix ง; CR-001 pending ตามเอกสาร. Baseline v1.0.0 ไม่ถูกแก้ในรอบนี้.
+- `Final Core Spec (FR _ NFR _ RBAC _ Database) - ระบบจัดการแข่งขันกีฬาส่วนกลาง.xlsx` — ตรวจ FR!A4:C35, NFR!A14:D23 และอ่าน RBAC!A4:H8; ไม่ใช่ audit ทุกเซลล์.
+- [UX Spec v0.2.0](../design/VERSPORT_UX_SPEC.md) (input filename `VERSPORT_UX_SPEC_v0.2.0.md`) §5–8,10–12.
+- [Design System v0.2.0](../design/VERSPORT_DESIGN_SYSTEM.md) §7–13; [Figma](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform) เป็น visual reference; ไม่ตรวจ Figma สดในรอบนี้.
+- [FE Spec v0.2.0-RC](VERSPORT_FE_SPEC.md) §4–18; conditional technical acceptance; FE/BE sign-off pending.
+- OpenAPI, shared package, repo source, staging URL, actual devices/test accounts: ไม่มี artifact ที่ใช้ทดสอบได้ในรอบนี้. ไม่ถือว่าการทดสอบ API หรือ runtime เสร็จแล้ว.
+
+[SRS] เกณฑ์ต้นทาง; [QA] ขั้นตอน/fixture/coverage ที่เสนอ; [OPEN] ต้องตัดสินก่อนใช้; [TEST] ตรวจจริงเฉพาะหลักฐานที่ระบุ. เกณฑ์ที่ขัดกันต้องใช้ CR/Decision Register เดิม ไม่แก้โดย QA เอง. ให้เอกสารนี้เป็น test design + release evidence index; actual test code ใน repo, CI artifacts สำหรับผลรัน, GitHub Issues สำหรับ defect; ไม่ต้องเขียนรายงานทดสอบใหม่ทุก Module. ห้ามคัดลอก SRS/UX/DS/FE เพื่อสร้าง source of truth ใหม่.
+
+## 1. QA objectives / scope and risk
+
+| เป้าหมาย | หลักการ |
+|---|---|
+| Functional correctness | ทุก P1 FR มี positive + negative path, AC/T เดิม, หน้าจอ/Role และ owner |
+| UX & accessibility | ทำงานกลางสนามบนมือถือ, เข้าใจ match/result status, ไม่พึ่งสีอย่างเดียว |
+| Tenant & security | ไม่รั่วข้อมูล/สิทธิ์เมื่อ switch, logout, stale response หรือ deep link; ตรวจ UI และ API แยก |
+| Result integrity | ไม่มี duplicate/lost score, ไม่ overwrite version, ไม่แสดง official/advance/medal จากการเดา, rollback มีหลักฐาน BE |
+| Quality | อ้างเกณฑ์ NFR ทั้ง 14; split by phase โดยไม่ waive เกณฑ์ |
+| Maintainability | ใช้ reusable test fixture + test ID เดียวต่อ scenario; evidence ต่อ commit; ไม่มีเอกสาร duplicate |
+
+ลำดับ [QA]: P0 critical = auth, tenant, score, official/lock/cascade, event lifecycle, permission; P1 high = schedule, public, theme, responsive, accessibility, media, setup; P2 lower = copy/polish ที่ไม่กระทบ AC. P0/P1/P2 ในบริบท **test priority** ไม่ใช่ Phase 1/2/3. FE test ผ่านไม่ได้พิสูจน์ RLS หรือ ACID; BE ต้องแสดงผล API/DB/worker. P1 mock development อนุญาตตาม FE §18.5; ไม่ใช้ mock เป็น evidence ของ production. ไม่มี feature ใหม่ เช่น Activity Pass ใน scope.
+
+### 1.1 Status / exit definitions
+
+| Status | ความหมาย |
+|---|---|
+| NOT RUN | ยังไม่รัน (ค่าเริ่มต้นทุก runtime case) |
+| BLOCKED | ขาด contract, environment, decision หรือ prerequisite; ระบุ FE-OPEN/issue; ไม่ใช่ PASS |
+| FAIL | actual ไม่ตรง expected; เปิด defect, ระบุ severity, retest หลังแก้ |
+| PASS | รันบน build ที่ระบุและทุก assertion ในขอบเขตผ่าน มี evidence |
+| DEFERRED | อยู่ Phase ถัดไป หรือมี signed disposition; เก็บ ID เดิม; ไม่รวมเป็น PASS |
+| N/A | ใช้เฉพาะข้อที่ไม่เกี่ยวจริงและมีเหตุผล/ผู้อนุมัติ ไม่ใช้แทน test ที่รันไม่ได้ |
+
+Report สถานะตาม **subcase** (เช่น score online vs offline) ไม่ยก PASS ของ subset เป็น PASS ของ T/AC ทั้งชุด. Test completion = executed applicable / applicable planned; pass rate = passed / executed (PASS+FAIL); รายงาน BLOCKED/NOT RUN/DEFERRED แยก. ไม่มีผลให้คำนวณในรอบนี้. Coverage ของ ID ไม่เท่ากับ code coverage หรือการผ่าน requirement.
+
+## 2. Strategy, environments and test data [QA]
+
+| Level | Tool ตาม FE/SRS | จุดประสงค์ / ข้อจำกัด |
+|---|---|---|
+| L0 static | Markdown/Python + ESLint/Prettier/tsc | doc ID mapping, build types; static ไม่เท่ากับ runtime |
+| L1 unit | Jest | pure theme resolver, score presentation, status mapping, path/key factory, date/validation, retry/reconcile state; mock clock |
+| L2 component/integration | Jest + browser/Playwright fixtures | UI states, focus/keyboard, form, query invalidation; mock API เทียบ approved schema; ไม่อ้าง security |
+| L3 contract/API | OpenAPI 3.1, Zod, BE Jest/Supertest | method/path/status/schema/errors, real guards/RLS, transaction, worker, upload |
+| L4 E2E | Playwright + real API | role journey, tenant, published data, score submission/verification, failure recovery; isolated fixtures |
+| L5 visual/a11y/device | Figma + Playwright screenshot + axe + Lighthouse/WAVE + real devices | actual composited colors, layout, keyboard, screen reader, no blur fallback |
+| L6 nonfunctional | Lighthouse/DevTools + k6 + Compose + monitoring | staging 4G/500 users; real device usability, backup/restore, fault drill (joint) |
+
+| Environment | Use / guard |
+|---|---|
+| Local mock | UI iteration and deterministic negative responses; clearly mark mock, no real credentials |
+| Local integration | Compose + test DB/Redis/storage/worker; migrate + synthetic seed; no production access |
+| CI | isolated test DB, reproducible lockfile, test accounts, fake clock and sandbox email, sanitized evidence |
+| Staging | release candidate same proxy/HTTPS/config shape, synthetic data and controlled load; validate actual OpenAPI and security policies |
+| Field device | physical phone/tablet at simulated venue conditions; permission to test; synthetic matches, no real competition mutation |
+
+Fixtures (เสนอ, not real persons): Event A (`qa-a`, public, 6 teams), Event B (`qa-b`, public, same team/sport names but different IDs/brand), Event C private/draft; archived/suspended/pending according approved access matrix. R1 anonymous; R2 assigned A/sport1, R2 second writer, R3 own team, R4 A-only, R4 B-only, user with A/B memberships, R5 regular and approved break-glass path; disabled account, revoked membership and revoked sport. Seed 3 sports, points/sets/time/esports divisions as applicable, 4–6/5/32 entries, two venues, matching/mismatched object IDs, scheduled/live/finished/postponed/cancelled, six result states when phase allows, unlocked/locked, zero/null score, rank3 single/shared, pending/official, long Thai/English team/event names, missing assets, published/draft/scheduled/soft-deleted news, valid and forged file content. Keep data sets reproducible; oracle for expected scores/placements computed from fixture rules reviewed by Sports owner, never from FE output itself.
+
+Generate test IDs dynamically, seed per worker/test, reset DB/Redis/object storage between suites; one isolated pair of browser contexts for concurrency. Do not run destructive SQL, lockout stress, provider faults or k6 against production. Use sandbox SMTP/LINE/Web Push when enabled. Record timezone, test time/clock, seed version, commit, environment, browser OS and feature flags. Never log passwords, JWT, cookies, reset links or personal info; sanitize trace/HAR/screenshots.
+
+## 3. Quality gates and test cadence
+
+| Gate | Entry evidence | Exit / responsible |
+|---|---|---|
+| G0 Scope-ready | FR/AC/phase + applicable FE-OPEN disposition + expected outcomes | no unresolved scope ambiguity for slice; PO/Sports+FE/BE |
+| G1 Design-ready | UX screen+flow+states, DS component states, accessibility/viewport evidence, Figma node | high-risk states/roles represented; UX/FE, BE data feasibility |
+| G2 Dev-ready | approved OpenAPI/schema/errors + fixtures + auth/tenant rules + G1 | signed contract for slice; no unapproved protected integration; FE+BE |
+| G3 Implementation QA | PR/build on actual integration, unit/contract/E2E/visual/a11y tests, defect retest | all applicable AC/NFR evidenced, no unresolved Blocker/Major affecting them; FE+BE + PO/QA |
+| Release/UAT | G3 all release slices; NFR and security/infra evidence; signed scope/defer list | team approval; unresolved mandatory requirements block release; no self-signing as external reviewer |
+
+| Cadence | Suite |
+|---|---|
+| Each commit/PR | lint/format check, typecheck, unit, changed component/contract tests, relevant regression smoke, static link IDs |
+| Merge/integration | real API E2E critical flows, negative permission and score cases, public smoke for all applicable routes |
+| Nightly / RC (when CI exists) | all applicable E2E, browser matrix, accessibility/visual, cache/revoke, replay/rollback, performance trend |
+| Before event / release | physical device & field UAT, 4G/load, fresh install 2 runs, recovery/backup, monitoring/availability plan, final sign-off |
+
+[QA] Commands are **proposed scripts**, not verified existing: `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:e2e`, `pnpm test:a11y`, `pnpm test:contract`. Wire to actual workspace in W1 (FE-OPEN-03). Pin versions via lockfile. CI must fail on test failure or missing mandatory evidence; retry for diagnostics only, flaky tests tracked and fixed, no skip-to-green. `Jest` coverage ≥70% on SRS core logic (Bracket/RBAC/Tenant Isolation), not arbitrary FE UI line coverage. For FE unit functions report measured coverage separately; do not invent a mandatory FE target. k6 Socket.IO workload must use compatible protocol/client and verify actual event receipt, not plain WebSocket handshake only.
+
+## 4. Phase 1 functional cases — canonical QA execution index
+
+Each row is a test group ID `QA-FR-xx` (suffix follows AC number, e.g. QA-FR-17); split into `-a`, `-b`, etc in code for individual assertions. All rows NOT RUN; when a listed gate is unresolved, relevant subcases BLOCKED. Common prerequisites: approved role/contract, seeded isolated data, known build, actual API for integration; use screen specification in UX §5. `Gate` numbers below mean `FE-OPEN-xx` from FE §16/18, not UX OPEN. For P1*, score and related NFR phase conflicts remain OPEN. No assumption that listed statuses/fields are endpoints before OpenAPI approval.
+
+| Case | FR / AC / T | UX screens (UX- prefix) | Gate | Setup / role | Procedure (positive + negative) | Expected / oracle | Evidence |
+|---|---|---|---|---|---|---|---|
+| QA-FR-01 | FR-01.1 / AC-FR-01 / T11 | SA-01 | 01/04/10 | R5; งาน A มีข้อมูลกีฬา/สนาม/ผลเดิม | สร้างงาน C slug ใหม่และแต่งตั้ง R4; โคลน A; ส่ง slug ซ้ำ/สงวน; ลองด้วย R4 | สร้างงาน+สมาชิกเริ่มต้น; โคลนเฉพาะ scope ไม่เอานักกีฬา/ผล; 409/422 สำหรับ slug และ 403 สำหรับ R4; audit | UI+API+DB/Audit |
+| QA-FR-02 | FR-01.2 / AC-FR-02 / T01 | EA-02, TM-01, PUB-02 | 09/10/12 | R4 A; A/B published; R3 มี preview | แก้ชื่อ/โลโก้/banner/favicon/font/team_label และ preset/custom; preview โดยไม่ save; save; สลับ A→B→A; อัปโหลดไฟล์ผิด | preview แยกจาก published; save อัปเดต A เท่านั้น; R3 อ่าน preview ไม่เขียน; invalid hex/ไฟล์ 422; B ไม่เปลี่ยน | DOM/screenshot+API+asset evidence |
+| QA-FR-03 | FR-01.3 / AC-FR-03 / T09 | EA-02, global theme | 09/12 | 10 modes + custom hex/สีทีม + background fixtures | ทดสอบดำ/ขาว/สีอิ่มตัว; invalid hex; hover/pressed/focus; actual glass over content; force fallback | ข้อความ/ปุ่ม/ป้ายตาม SRS ≥4.5:1; ไม่มี color-only; fallback safe และไม่ save ค่าผิด | unit + axe + contrast measurements |
+| QA-FR-04 | FR-02.1 / AC-FR-04 / T12 | EA-03 | 04/05/10 | R4 A; clock fixture; published/draft news | สร้าง draft/scheduled/published, pin, edit, soft delete; เลื่อน clock; slug ซ้ำ; rich text hostile/cover ผิด | เผยแพร่ตามเวลา/สถานะ; pin ถูก; draft ไม่ public; soft delete ไม่ทำลายประวัติ; sanitize ไม่รัน script; 409/422 | UI+API+worker+DB |
+| QA-FR-06 | FR-02.3 / AC-FR-06 / T14 | PUB-03 | 01/04/05/10 | R1; A public, B private; ข่าวทุกสถานะ | เปิดข่าว/กรองหมวด/ปักหมุด; deep link draft/scheduled/ข่าว B; gallery อ่านตาม disposition | published เฉพาะ A, pinned ก่อน; 403/404 ตาม policy; ไม่มี PII/ข้อมูล draft; gallery ส่วนที่ยังไม่ตกลง BLOCKED | browser+public payload |
+| QA-FR-07 | FR-03.1 / AC-FR-07 / T15 | EA-04, PUB-06 | 04/10 | R4 A; สนาม A/B; PDF fixture | สร้าง/แก้กีฬาและ PDF, quota, active/inactive, soft delete; slug ซ้ำ, venue B, PDF ปลอม | public แสดงเฉพาะข้อมูลที่อนุญาต; 409/403/422; master ที่มีประวัติไม่ hard delete | UI+API+DB |
+| QA-FR-08 | FR-03.2 / AC-FR-08 / T16 | EA-05 | 08/10 | R4 A; กีฬา active | ตั้ง format, score_type ทั้ง 4, single/shared third; ส่งชื่อซ้ำ/JSONB ผิด; ทดลอง ranking P2 | สร้างรุ่น valid; duplicate 409, invalid 422; ไม่เปิด ranking P2/auto standings P3; Round Robin รอ gate | form+contract+API |
+| QA-FR-09 | FR-04.1 / AC-FR-09 / T17 | EA-06, PUB-07 | 04/10 | R4 A; 2 รุ่น; team A/B | สร้างทีม, เปลี่ยนชื่อ/สี/logo; ลงหลายรุ่น; ส่ง entry ทีมเดิมรุ่นเดิม; invalid hex | M:N ถูกต้อง; หนึ่ง entry/ทีม/รุ่นใน P1; duplicate 409 ตาม contract; UI ไม่แสดงนักกีฬาส่วนตัว | UI+API+DB |
+| QA-FR-12 | FR-05.1 / AC-FR-12 / T18 | EA-07, PUB-08 | 01/04/10 | R4 A; map image และพิกัด fixtures | สร้างสนามด้วย lat/lng valid และ image; ทดสอบขอบเขต ±90/±180 และเกิน; สแกน QR จริง | map/QR ไปสนามและแมตช์ A; invalid 422; token ซ้ำ 409; ไม่มี map ให้ fallback ที่เข้าใจได้ | mobile QR+API |
+| QA-FR-13 | FR-05.2 / AC-FR-13 / T03a | EA-08, DLG-02 | 04/06/10 | R4 A; สองทีมและสนามพร้อมแมตช์ 10:00–11:00 | เพิ่มแมตช์ไม่ชน, ชนสนามต่างทีม, ชนทีมต่างสนาม, ขอบเขต 11:00, ต่างงาน; ทดสอบ 5 สถานะ | เวลาใช้ duration; แสดงคู่ชนที่อนุญาต; block/override ตาม policy เท่านั้น; 403 cross-event; UI สถานะตรง server | UI+API+DB conflict evidence |
+| QA-FR-15 | FR-05.4 / AC-FR-15 / T19 | PUB-04/05 | 01/04/10/12 | R1; A public; B มีชื่อทีมเหมือน A | กรองกีฬา/ทีม/วันที่/สนาม/สถานะทีละตัวและร่วมกัน; clear/back/reload; no match; เปิด detail | ผลตรง fixture A; zero-login; URL filter ตาม FE; Empty vs No Results; status ข้อความ+ไอคอน; เวลา NFR-02 | browser+API+timing |
+| QA-FR-17 | FR-06.2 / AC-FR-17 / T04,T20 | SK-01/02 | 02/04/05/06/10/12 | R2 assigned A; unassigned sport และ locked match; 4 score types | เลือกแมตช์→กรอกคะแนน→บันทึก; valid/invalid แต่ละ type; duplicate/version stale/timeout; unassigned/locked | ≤3 ขั้นตอน, target ≥44px; submitted/live_provisional ตาม contract; 422 invalid, 409 conflict, 403 locked/scope; 0 duplicate/lost; ไม่กล่าวว่า saved เมื่อไม่ทราบผล | DOM+API+DB+UX-T05/JIT-07/08 |
+| QA-FR-21 | FR-08.1 / AC-FR-21 / T05a,T07 | PUB-10, EA-09/10, DLG-04 | 04/06/07/08/10 | R2/R4; 4–6 และ 32 ทีม; next match live/finished | ส่งผล knockout; ตรวจ next/loser slot; ทดลองเสมอ; R2 แก้ผลล็อก; R4 impact preview+reason+double confirmation; fault/stale preview | advance เฉพาะ trigger server; tie ปฏิเสธ; R2 403; rollback 100% เมื่อ fault; audit ครบ; cert/dispute P3 dependency ไม่อ้างผ่าน | UI+transaction+audit |
+| QA-FR-23 | FR-08.3 / AC-FR-23 / T05a | PUB-11, EA-11 | 04/07/10 | R4 A; single/shared rank3; placements known | บันทึก 1/2/3 และ 3 ร่วม; duplicate/mismatch; เทียบตาราง public กับ fixture placements | Olympic gold→silver→bronze; 2 rank3 เมื่อ shared; duplicate 409; aggregate server ไม่เก็บยอด client; B ไม่ปน | UI+API+DB oracle |
+| QA-FR-27 | FR-09.3 / AC-FR-27 / T24 | PUB-02/05/12, DLG-01 | 01/04/10 | R1 A public; clipboard supported/unsupported | แชร์ event/match; copy/download QR; scan; ปิด clipboard; เปิด About | ลิงก์ถูก event/match; fallback copy manual; About ชื่อ/บทบาท/หน้าที่ที่ทีมอนุญาต (DEC-BIZ-013); ไม่มีข้อมูลลับ | mobile/browser+URL comparison |
+| QA-FR-31 | FR-12.1 / AC-FR-31 / T06 | AUT-01/03 | 02/04/10 | R1–R5; active/revoked accounts; 2 tabs | login valid/invalid, expire/refresh/logout, repeat old refresh, rate-limit, direct URL/API, CSRF, MFA cases | session ตาม approved policy; ไม่มี token localStorage; deny 401/403, 429/423; revoke family; logout clear protected state; MFA mismatch BLOCKED | cookie/network redacted+API/BE |
+| QA-FR-33 | FR-13.1 / AC-FR-33 / T06 | SA-02, EA-12, AUT-02 | 02/04/10 | R5, R4 A, user X member A/B | R5 create/appoint R4; R4 invite R2/R3; deactivate A membership; R4 พยายามแก้ credentials/global active; activate one-time | A ถูกถอนทันทีแต่ B ยังใช้ได้; 403 global edit; audit; one-time activation ≤24h; no account enumeration | UI+API+audit+email sandbox |
+| QA-FR-34 | FR-13.2 / AC-FR-34 / T06 | AUT-02/03 | 02/10 | บัญชี active; reset token valid/expired/used | change old correct/wrong; new password 9/10 chars + policy; forgot/reset, reuse token, other tab session | ตรวจ policy ≥10; wrong 401, invalid 422, expired 410/400; one-time ≤24h; revoke sessions เดิม | UI+API+email sandbox |
+| QA-FR-35 | FR-13.3 / AC-FR-35 / T06 | EA-12, SK-01 | 04/10 | R4 A; R2/R3 A; sport A/B | assign sport A, refresh list; revoke while R2 editing; assign R3/foreign sport | เฉพาะ R2 A assigned; revoke ทันที; 422/403 invalid; audit; stale draft ห้าม submit | UI+API+audit |
+| QA-FR-36 | FR-13.4 / AC-FR-36 / T11 | SA-01, lifecycle states | 04/10 | R5; draft/active/archived/pending/suspended fixtures ตาม approved matrix | เปลี่ยน lifecycle valid/invalid; R4 พยายามเปลี่ยน; เปิด public/manage 5 roles; เปลี่ยนสถานะกลาง edit | matrix ทุกช่องตาม contract; archived read-only; suspended deny ตาม policy; 409 invalid, 403 R4; no stale protected UI | role matrix+API+audit |
+| QA-FR-38 | FR-14.2 / AC-FR-38 / T03a,T05a | EA-09 | 04/08/10 | R4; 5/6/32 entries, seeds and groups | สร้าง manual bracket + Bye; connect next/loser slots; cycle/cross-division; keyboard list editor | Bye ให้ทีมวางตามกติกา; ไม่มี cycle/cross-division (422); ไม่มี auto-scheduler P3; UI อ่านได้ 360px | UI+API+graph oracle |
+| QA-FR-39 | FR-15.1 / AC-FR-39 / T04,T07 | SK-02, EA-10, PUB-05/09 | 02/04/05/07/10 | R2 submit; R4 verify; R5 normal/break-glass fixture | submit→verify→official ตาม trigger; R2 verify, invalid jump; R4 self-report+verify พร้อม audit; R5 no reason | reported_by/verified_by ถูก; R2 403, invalid 409; R4 self-case audit ตาม BR-007; ก่อน official ป้ายไม่เป็นทางการ; P3 dependencies blocked | UI+API+audit+transaction |
+| QA-FR-40 | FR-15.2 / AC-FR-40 / T28 | EA-08/10, DLG-03, PUB-05 | 04/05/06/07/10 | R4; match scheduled/live และกติกา approved | เลือก walkover/forfeit/disqualified/cancelled/postponed; reason valid/missing; เลื่อนเวลาชน | reason บังคับ (422); conflict ตาม policy; server คำนวณผลตามกติกา; new time หรือรอประกาศ; audit; notification P3 ไม่เปิดก่อนอนุมัติ | UI+API+audit |
+
+### 4.1 Score protocol — precise concurrency/recovery checks (QA-FR-17, 21, 39; JIT-07/08/09)
+
+1. Seed match with server version 12 and score 2:1; open 2 authorized browser contexts; record baseline DB counts (score, idempotency, audit, downstream matches). A sends command A for 3:1, B sends command B for 2:2, both expected version 12. Run concurrently via barrier (not sequential simulation). Exactly one write succeeds and one is rejected 409; latest server state/version matches winner. UI displays conflict and no automatic overwrite. Capture DB and redacted response evidence.
+2. Replay the *winning* logical command with identical key and payload in allowed scope; outcome according to approved idempotency contract, no second version increment or side effect. Reuse same key with changed payload, different actor/event or after expiry per contract: reject or safely handle according scope; never disclose other actor result. Do not assume replay before contract defined.
+3. Drop response after confirmed DB commit via test proxy. UI shows unknown outcome, not “saved” or “failed definitely”; reload/re-auth and reconcile using authorized lookup/read as agreed. No new logical command sent blindly. If not committed and contract permits safe replay, same key/payload only; after explicit conflict review new intent uses new key. P1 draft memory-only; persistent offline recovery P2, not falsely promised on reload.
+4. Verify authorized submitted score; check `reported_by`, `verified_by`, version, official trigger, downstream slots and medal source. R2 verify fails, R4 self-report/self-verify allowed only as BR-007 with audit, R5 normal override denied. Do not conflate `finished` with `official`. Use backend transaction oracle.
+5. When next match live/finished, attempt R2 edit (403); R4 impact preview, reason and two confirmations; mutate impact between preview/commit → reject stale preview and require re-review. Inject DB fault mid-cascade in isolated test: compare before/after all affected rows, audit per approved policy, no partial changes. P3 E-Cert revocation/notification/dispute dependency stays BLOCKED/DEFERRED pending approved phase disposition; do not claim full AC-BR-03/11 on P1 subset.
+
+### 4.2 Error/recovery matrix (cross-cutting all forms)
+
+| Input/event | Expected assertion |
+|---|---|
+| 422 field/schema/upload | field error + focus first invalid, retain safe input; no partial write |
+| 409 duplicate/overlap | permitted conflict details, edit or authorized override with reason; no blind retry |
+| 409 stale version/invalid transition/replay mismatch | distinct safe messages, refetch; no overwrite or false success |
+| 401 | one eligible refresh; on failure clear protected state/login; no loop |
+| 403/404 | generic deny/not-found for unauthorized; clear private stale data; no detail leak |
+| 429/423 | rate limit/lockout UI, honor agreed Retry-After; no automatic repeated login |
+| 5xx | safe message/request_id, no raw stack/PII; generic 5xx not proof rollback; reconcile uncertain mutation |
+| timeout/offline | distinguish unsent from unknown outcome; stale/last-updated label; no P1 offline queue claim |
+| 204 / malformed success / unknown enum | success only for valid contract; no JSON parse of 204; safe fallback and no unsafe actions |
+| upload/worker failure | safe draft, no fake processed URL or delivery; retry only agreed idempotent path |
+| WS disconnect (P2) | reconnect/stale + snapshot resync; no claim live when stale |
+
+Test error details from approved shared schema (FE §7.3); raw server message must not be rendered as HTML. All rows NOT RUN.
+
+## 5. Screen smoke & visual coverage (32 groups)
+
+`QA-SM-<UX screen ID without UX->` is a smoke case: open proposed route with authorized fixture, verify title/current tenant/role and principal CTA, complete listed assertions; also check loading, empty/no-result, error, no-permission, content overflow and navigation where applicable. Check list/detail/form variants per UX §5; no new screen requirements. Test direct navigation and browser refresh; protected routes deny inappropriate roles with API verification. `E/A/K/TM/SA` as defined in FE §4. Each smoke is NOT RUN; FR cases in §4 cover deeper business behavior. Do not mark a screen done simply from mock or Figma.
+
+| Smoke ID | Screen / route (FE §4) | Specific assertion | Source trace (UX §5) |
+|---|---|---|---|
+| QA-SM-PUB-01 | UX-PUB-01 `/` | directory only authorized public events, private/draft not leaked | 01.1,13.4 / 01,36 / T11 |
+| QA-SM-PUB-02 | UX-PUB-02 `E` | published identity/news, next/live status from server, links/empty sections | 01.2/01.3,02.3,05.4,09.3 / 02,03,06,15,27 / T01,T09,T14,T19,T24 |
+| QA-SM-PUB-03 | UX-PUB-03 `E/news` + `/:newsSlug` | published only, category/pin/deep link/404, gallery gate | 02.3 / 06 / T14 |
+| QA-SM-PUB-04 | UX-PUB-04 `E/schedule` | filters/empty/clear/URL/back | 05.4 / 15 / T19 |
+| QA-SM-PUB-05 | UX-PUB-05 `E/matches/:matchId` | match info/status/zero-null/venue/share | 05.4,08.1,09.3,15.1/15.2 / 15,21,27,39,40 / T19,T05a,T24,T04,T28 |
+| QA-SM-PUB-06 | UX-PUB-06 `E/sports` + `/:sportSlug` | active sport/detail/PDF/divisions | 03.1/03.2,05.4 / 07,08,15 / T15,T16,T19 |
+| QA-SM-PUB-07 | UX-PUB-07 `E/teams` + `/:teamId` | team label/logo/missing logo/entries; no PII | 04.1,05.4 / 09,15 / T17,T19 |
+| QA-SM-PUB-08 | UX-PUB-08 `E/venues` + `/:venueId` | map/QR/deep link/fallback | 05.1 / 12 / T18 |
+| QA-SM-PUB-09 | UX-PUB-09 `E/results` | official vs provisional, filters | 05.4,15.1 / 15,39 / T19,T04,T07 |
+| QA-SM-PUB-10 | UX-PUB-10 `E/bracket/:divisionId` | 32-team/Bye/TBD, readable keyboard alternative | 08.1,14.2 / 21,38 / T05a,T07,T03a |
+| QA-SM-PUB-11 | UX-PUB-11 `E/medals` | rank3 shared and medal ordering | 08.3 / 23 / T05a |
+| QA-SM-PUB-12 | UX-PUB-12 `E/about` | approved developer names/roles | 09.3 / 27 / T24; DEC-BIZ-013 / Excel FR!E30 (อนุมัติแล้ว) |
+| QA-SM-AUT-01 | UX-AUT-01 `/login` | login/password toggle/lockout/MFA contract | 12.1 / 31 / T06 |
+| QA-SM-AUT-02 | UX-AUT-02 `/activate`, `/forgot-password`, `/reset-password` | activate/forgot/reset valid/expired/used | 13.1/13.2,12.1 / 33,34,31 / T06 |
+| QA-SM-AUT-03 | UX-AUT-03 `/account`, `/workspace` | account/workspace/context/logout/revoke | 12.1,13.1/13.2 / 31,33,34 / T06 |
+| QA-SM-SK-01 | UX-SK-01 `K` | assigned sport only/empty assignment | 06.2,13.3 / 17,35 / T04,T20,T06; P1* OPEN-01 |
+| QA-SM-SK-02 | UX-SK-02 `K/matches/:matchId` | score forms/lock/409/unknown outcome | 06.2,15.1,08.1 / 17,39,21 / T04,T20,T07; P1* OPEN-01 |
+| QA-SM-TM-01 | UX-TM-01 `TM` | own team/read-only preview; phase gated actions | 01.2,13.1 / 02,33 / T01,T06; [UX] workspace ไม่บังคับแยก portal |
+| QA-SM-EA-01 | UX-EA-01 `A` | current event dashboard and authorized links | 01.2,05.2,15.1 / 02,13,39 / T01,T03a,T04 |
+| QA-SM-EA-02 | UX-EA-02 `A/theme` | theme draft vs published; contrast/upload | 01.2/01.3 / 02,03 / T01,T09 |
+| QA-SM-EA-03 | UX-EA-03 `A/news` + `/new`/`/:id/edit` | CRUD/schedule/pin/soft delete | 02.1 / 04 / T12 |
+| QA-SM-EA-04 | UX-EA-04 `A/sports` + form | sport/PDF/foreign venue/soft delete | 03.1 / 07 / T15 |
+| QA-SM-EA-05 | UX-EA-05 `A/sports/:id/divisions` + form | format-specific fields/validation | 03.2 / 08 / T16 |
+| QA-SM-EA-06 | UX-EA-06 `A/teams` + form/entries | team/entry uniqueness/labels | 04.1 / 09 / T17 |
+| QA-SM-EA-07 | UX-EA-07 `A/venues` + form | map/coordinates/QR | 05.1 / 12 / T18 |
+| QA-SM-EA-08 | UX-EA-08 `A/schedule` + match form | schedule conflict/status/reschedule | 05.2 / 13 / T03a |
+| QA-SM-EA-09 | UX-EA-09 `A/bracket/:divisionId` | manual seeds/Bye/cycle; keyboard editor | 14.2,08.1 / 38,21 / T03a,T05a,T07 |
+| QA-SM-EA-10 | UX-EA-10 `A/results` + `/:matchId` | verify/locked/impact/confirmation | 15.1,08.1 / 39,21 / T04,T07,T05a |
+| QA-SM-EA-11 | UX-EA-11 `A/placements` | placements/medals/duplicate | 08.3 / 23 / T05a |
+| QA-SM-EA-12 | UX-EA-12 `A/members` + assign dialog | memberships and sport assignments only | 13.1/13.3 / 33,35 / T06 |
+| QA-SM-SA-01 | UX-SA-01 `SA/events` + `/new`/`/:id` | create/clone/lifecycle/slug | 01.1,13.4 / 01,36 / T11 |
+| QA-SM-SA-02 | UX-SA-02 `SA/accounts` | global account/initial admin/activation | 13.1 / 33 / T06 |
+
+## 6. Joint integration & security (reuse JIT-01..12)
+
+All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
+
+| ID | Execute | Expected (FE §18.4) | Trace / gate |
+|---|---|---|---|
+| JIT-01 | A public, B private/draft; anonymous open directory, route/API/asset URL, tamper slug/object | only public allowlist, generic denied/not found; no private theme/PII | T06/T11, QA-FR-06/15/36; FE-OPEN-01/04 |
+| JIT-02 | delay A response, switch B, logout actor A, log in B, browser back/forward and BFCache; old fetch completes | old response dropped, no previous private content; current scope revalidated | T06, QA-FR-31/33; FE-OPEN-02/04 |
+| JIT-03 | expire token; send 2 protected requests/tabs concurrently; refresh old/revoked token; logout across tabs | no uncontrolled retries; family policy honored; no token logs | T06, QA-FR-31; FE-OPEN-02 |
+| JIT-04 | R2 wrong sport, R4 wrong event/object/credential, R3 wrong team, ordinary R5 score edit; direct API even if hidden button | BE denies 403/404; no leak; audit according to SRS | T06, QA-FR-31/33/35/39; FE-OPEN-04 |
+| JIT-05 | change lifecycle or revoke assignment/membership during edit; direct save, browser back, next request | deny writes as approved access matrix; clear stale protected UI | T11/T06, QA-FR-35/36; FE-OPEN-04 |
+| JIT-06 | invalid DTO/enum/schema/file magic bytes, 204, malformed response, 422 fields; inspect error UI | safe no-action fallback, typed error, no false success | AC-IF-03/AC-ERR-01; FE-OPEN-10 |
+| JIT-07 | two writers version 12, duplicate key replay and altered payload; compare DB side effects | one write, conflict/reconcile; no duplicate, no unauthorized replay | RULE-04, T10; §4.1; FE-OPEN-06 |
+| JIT-08 | drop response after commit; refresh and reload; check authorized reconciliation; no new command blind | no new command blindly; server lookup/read/review according contract | T10; §4.1; FE-OPEN-06 |
+| JIT-09 | R2/R5 verify deny; R4 verify, stale preview, forced DB fault and rollback | unauthorized denied; authorized transition with audit; stale impact blocks; atomic rollback | T06/T07/T05a; §4.1; FE-OPEN-07 |
+| JIT-10 | theme A/B, draft preview portal/modal, publish, contrast on real surface and invalid fallback | published data changes only after save; fallback safe; contrast tested on rendered surface | T01/T09; QA-FR-02/03; FE-OPEN-09/12 |
+| JIT-11 | DB disconnect in staging, readiness and UI 5xx/request_id, log redaction; restore | approved readiness route returns 503; no stack/SQL/PII | AC-IF-03; FE-OPEN-10 |
+| JIT-12 | verify phase flags/UI/API disabled for later modules, run measured 4G/load and check signed NFR disposition | P2/3 unavailable until accepted, PWA/NFR disposition signed, actual 4G/500 user evidence | T04/T30; FE-OPEN-05/12 |
+
+### 6.1 Security acceptance matrix [SRS §4/§8/§9.4]
+
+- Exercise role×resource×action×tenant×lifecycle from approved RBAC/lifecycle matrix (5 roles, 23 permissions). Use both UI and direct API; check object ID independent from slug, no implicit Super Admin wildcard. DB-side RLS, composite FK, 4.5 Guards and transaction proof owned by BE. Frontend test cannot certify DB isolation.
+- Auth tests: HTTPS, cookie flags (`HttpOnly`, `Secure`, `SameSite=Lax`), access 15 vs 15–30 minute conflict and MFA optional vs AC-SEC-03 resolved via FE-OPEN-02, refresh rotation 7 days, logout/family revoke, 5 bad attempts/15min + 15min lockout, password ≥10 chars, one-time activation/reset ≤24h; verify token never stored in localStorage nor exposed in logs. Check session bridge for protected SSR, CSRF, open redirect (reject external return URL), multi-tab and BFCache. Inspect actual headers/cookies and protected response caching at origin/proxy; do not infer from UI.
+- XSS: synthetic test strings in news rich text and fields, ensure no execution and server sanitization; no arbitrary theme CSS/URL/font; uploaded forged MIME and prohibited SVG, wrong size and authorization. Public payload allowlist, no PII, no raw student code, token or internal identifiers beyond approved DTO. Verify image retrieval URLs obey access policy.
+- SRS-ERR and SRS-AUTH/AUTHZ coverage in §10. For security test capture sanitized status, request ID, guard/audit/DB evidence; no secret values in issue. A failed security test blocks corresponding slice even if visual tests pass.
+
+## 7. UX / Design System / Accessibility QA
+
+### 7.1 Theme and visual verification
+
+Use DS §3–7 as token and component authority. Check every preset light/dark (10 modes), black/white/high-saturation/invalid custom inputs, event-specific font/logo/team label, actual rendered overlays and portal scope. Use DS §11 formula and composited foreground/background; numeric result ≥4.5:1 for SRS text/buttons/status (no rounding pass below threshold). WCAG 2.1 AA requires more than selected pair calculations; check relevant non-text contrast, focus, semantics, zoom/reflow, keyboard/assistive tech as well. Figma screenshot regression uses approved node, theme/viewport, font and fixture; browser screenshot baseline must be taken from reviewed actual implementation, not simply copied from Figma. Disable nondeterministic animation/time in screenshot tests, mask only intentional dynamic data, review diff manually. No arbitrary pixel-diff tolerance without team approval. Check Liquid Glass fixed/scroll safe areas, selected state all four tabs, no-blur/solid fallback, forced colors/reduced motion and mobile keyboard; use actual backdrop rather than assuming token foreground contrast. Management portal uses solid controls as appropriate.
+
+### 7.2 Device and coverage matrix (minimum sampling proposal, full supported matrix remains SRS)
+
+| Set | Test |
+|---|---|
+| 360 / 390 / 430 CSS px | critical screens + every applicable route smoke, no unintended horizontal scroll; text wrapping, touch ≥44×44, nav safe area, score entry |
+| 768 / 1280+ CSS px | management tables/forms, sidebar/drawer, bracket 32 teams, orientation, resizing; no clipped actions |
+| iOS 16+ Safari physical | score keypad/focus, safe area, browser back, QR map/share, PWA when phase approved; VoiceOver |
+| Android 11+ Chrome 110+ physical | touch, field glare/weak network, QR/share/PWA as applicable; TalkBack |
+| Desktop latest two Chrome, Edge, Firefox | keyboard, dialogs, tables/filters, forms, zoom, download; screen reader via NVDA or equivalent |
+| OBS Studio 29+ | P2 only, transparent overlay and actual WS timing |
+
+Record actual OS/browser/version (Playwright WebKit ≠ physical Safari). Emulation tests useful but cannot replace real device evidence. Test 200% text resize and reflow (incl. 320 CSS px as WCAG check distinct from SRS 360–430 product widths); intentional bracket/table overflow only if accessible alternative and controls remain usable. Verify focus visible, logical order, escape/return focus, labels/name/role/value, live-region announcements for actionable changes without spam, errors announced, no color-only states, tab selection/aria-current. Test headings, keyboard navigation, skip/landmarks, modal focus, alt text and page language Thai. Lighthouse accessibility ≥90 and axe/WAVE evidence; no unresolved applicable AA violation; manual tests necessary. No claim certification.
+
+### 7.3 UX task / field validation — reuse UX-T01..08
+
+Use UX §11.5 task script; initial 5–8 participants as formative round, recruit actual organizer/scorekeeper not only peers. Consent and anonymized IDs; avoid coaching, record assisted/unassisted separately. Define success before test, start/end time, errors and steps. Score flow: select match → adjust/input score → save (≤3 workflow steps; record taps separately). For NFR-01 ≥95% calculate unassisted successes / valid attempts ×100; report numerator, denominator, roles/devices and sampling limits, not population guarantee. Example 19/20 =95% illustrative only, not actual result; repeated tasks by same person not independent. Agree sufficient sample and acceptance with PO/QA; small formative round cannot alone certify NFR. Re-test after change; report prototype separately from real implementation.
+
+| UX Task | Screen / flow | Expected | Trace |
+|---|---|---|---|
+| UX-T01 | PUB-04/05, UF-01 | หาคิวทีมและสนามจากลิงก์งาน, กรองแล้วแชร์แมตช์; ไม่ต้อง login | AC-FR-15/27, T19,T24 |
+| UX-T02 | PUB-05/09 | เปรียบเทียบแมตช์จบแล้วแต่ยังไม่ official กับผล official และแมตช์เลื่อน; ผู้ใช้แยกสถานะได้ | BR-006/007, T04,T28 |
+| UX-T03 | EA-02, UF-03 | เปลี่ยนสี/ชื่อ/คำเรียกทีม, ตรวจ preview และ save, ทดสอบ theme A/B ไม่รั่ว | AC-FR-02/03, T01,T09 |
+| UX-T04 | EA-08, UF-04/06 | จัดตารางที่ชนสนามหรือทีม; ระบุคู่ที่ชนและแก้เวลาได้ | AC-FR-13/40, T03a,T28 |
+| UX-T05 | SK-01/02, UF-05 | กรอกคะแนนตามกีฬาที่มอบหมาย ≤3 ขั้นตอน, จำลอง locked/409; ไม่บันทึกซ้ำ | AC-FR-17, NFR-01, T04,T20,T07 |
+| UX-T06 | EA-10, UF-05/07 | ตรวจผลและปลดล็อกพร้อม impact/reason/ยืนยันสองชั้น; เข้าใจสิ่งที่จะกระทบ | AC-FR-21/39, T05a,T07 |
+| UX-T07 | AUT-03, EA-12, SA-02 | สลับงานและถอนสิทธิ์ membership; ไม่สับสนกับ global account | AC-FR-33/35, T06 |
+| UX-T08 | PUB-10/11, EA-11, UF-09 | อ่าน Bye/ทีมรอคู่แข่ง, อันดับสามร่วม และเหรียญรวม | AC-FR-21/23/38, T05a,T03a |
+
+### 7.4 DS test index — no duplicate procedures
+
+Use original DS-T IDs and link corresponding QA evidence; all runtime NOT RUN. Existing Figma evidence is historical, not executed again in this round.
+
+| DS Test | Reference | Verification (DS §10) | Previous evidence (not runtime) |
+|---|---|---|---|
+| DS-T01 | FR-01.2 / AC-FR-02 / T01 | resolve all 10 preset modes; custom draft preview, save & switch tenants A/B; logo/font/team label update | Figma modes verified; runtime pending |
+| DS-T02 | FR-01.3 / AC-FR-03 / T09, NFR-05 | primary/hero/accent/glass/status contrast, arbitrary colors, invalid/fallback, hover/pressed | numeric audit §11; Figma selected pairs retest PASS §13; code pending |
+| DS-T03 | NFR-01 / AC-NFR-01 / T04 | actual target sizes, 360–430, scorekeeper ≤3 steps & ≥95% task success, PWA install | Historical 42px fail; fixed to 48px, header 44px and 360/430 reference checked §13; runtime pending |
+| DS-T04 | NFR-05 / AC-NFR-05 / T09 | tab/focus/screen reader, reflow, 200% text, no color-only status, forced colors/reduced motion | planned |
+| DS-T05 | NFR-02 / AC-NFR-02 / T04/T30 | 4G homepage ≤2s, images, nav blur on/off; CLS and heavy font/asset budget | planned, joint BE |
+| DS-T06 | FR-05.4 / AC-FR-15 / T19; BR-006/007 | schedule filters/status and result display; zero/missing, long Thai content, unknown status | proposed cases; prototype fixture only |
+| DS-T07 | FR-06.2/15.1 / AC-FR-17/39 / T04/T20/T07 | score type forms, validation, save/locked/conflict, official separation | conditional OPEN-01/06/12; planned |
+| DS-T08 | FR-08.1/08.3/14.2 / AC-FR-21/23/38 / T05a/T07 | bye, 32 teams, shared third, keyboard bracket alternative, cascade preview | planned |
+| DS-T09 | RULE-01, FR-13.1/13.3 / AC-FR-33/35 / T06 | tenant/theme isolation, role/action access, cache/portal scope, unauthorized deep links | planned joint BE; visual shell not security proof |
+| DS-T10 | NFR-12 / AC-NFR-12 / T04/T10 | browser/device matrix, no blur fallback, safe areas and keyboard; OBS only P2 | planned |
+| DS-T11 | FR-01.2, NFR-02/03 / AC-FR-02 / T01 | upload >2MB, invalid types, processing fail, preview rollback, output ≤300KB | planned joint BE |
+
+Historical DS §13: 90/90 selected contrast pairs pass (69/90 prior), min 4.6909:1; 10/10 original top-level bounds and 2/2 responsive samples, 48px CTA/44px header hit wrappers. Only DS-A01/A02/A04/A06 scoped pass; A03/A05/A07/A08/A11 partial; A09/A10/A12 open. For G1/G3, close DS-A03 all actual nav states/glass; A05 long text/zoom/tablet/desktop; A07 variants/binding coverage; A08 all status states/server permission; A09 runtime theme; A10 a11y/device; A11 text/type; A12 management/domain components. Link actual evidence by finding ID in GitHub issue, no duplicate backlog.
+
+## 8. Non-functional acceptance & measurement (14 NFR)
+
+All NFR remain requirements; P2/P3 components of mixed criteria must be separately dispositioned via FE-OPEN-05 rather than marked full PASS. Owner is FE/BE/Infra/QA role, not necessarily different people. Each test group QA-NFR-xx maps to AC-NFR-xx. All NOT RUN.
+
+| QA-NFR / AC | Owner | Procedure | Threshold (SRS §4/§9) | Evidence |
+|---|---|---|---|---|
+| QA-NFR-01 / AC-NFR-01 | FE+UX/QA | Measure actual DOM touch area, viewports, score tasks; physical PWA install per target platform when approved | 360–430/768/1280+; ≥44px; ≤3 steps; ≥95% task success; installable PWA (FE-OPEN-05 phase gate) | DOM/UX results, device recording, install evidence |
+| QA-NFR-02 / AC-NFR-02 | FE+BE | Cold-load home staging with agreed 4G profile; measure approved load metric, compare actual assets; k6 at 500 users; WS latency P2 | home ≤2s; REST p95≤500ms, p99≤1000ms; WS≤1s; source≤2MB and display WebP≤300KB | Lighthouse/trace, k6 report, byte counts, correlated WS timing |
+| QA-NFR-03 / AC-NFR-03 | FE+BE/Security | §6 JIT, auth/role/tenant/RLS, XSS, rate limit, magic bytes; verify settings in BE | 0 unauthorized success; HTTPS, Argon2id, Guard/RLS, token/cookie/password/lockout/MFA policy as SRS + approved decision | negative API/DB/header/audit evidence |
+| QA-NFR-04 / AC-NFR-04 | FE+BE | §4.1 concurrent/lost-response, transaction fault; P2 offline TTL/retries/reconnect | 0 duplicate/lost score; 100% defined transaction rollback; P2 24h queue, max 5 retries | DB diffs/trace/idempotency and queue snapshots |
+| QA-NFR-05 / AC-NFR-05 | UX+FE/QA | §7 actual themes, keyboard/reader, focus, reflow, axe/WAVE/Lighthouse | WCAG 2.1 AA, contrast ≥4.5:1 per SRS, accessibility ≥90, text/icon with color | contrast table + accessibility reports/manual results |
+| QA-NFR-06 / AC-NFR-06 | BE+FE | 5 active events, 500 users, 32 teams; P2 up to 20 live matches and ≥100 WS connections/match, reconcile load mix | error rate <1%; WS≤1s; query plan per SRS; 500 concurrent users total (agree workload, do not multiply all maxima blindly) | k6, browser trace, EXPLAIN ANALYZE |
+| QA-NFR-07 / AC-NFR-07 | FE+BE/Infra | Fresh machine compose pull/build, .env, migration+seed, smoke; 2 independent clean runs | each ≤15 min on 2 vCPU/4GB/≥50Mbps; 1 event, 4–6 teams, 3 sports, 10 matches, 2 admins | timed logs and hardware/network evidence |
+| QA-NFR-08 / AC-NFR-08 | Infra+FE | monitor public and readiness during event window; simulate outage/recovery and approved maintenance | ≥99.5% uptime 07:00–21:00; maintenance only 01:00–05:00; 0 planned event downtime; health contract FE-OPEN-10 | monitoring time-series, incident logs |
+| QA-NFR-09 / AC-NFR-09 | Infra+BE/FE | backup/WAL and isolated restore drill on staging; compare scores/audit/medals, UI after restart | RPO≤15 min, RTO≤60 min, off-site 30 days, daily WAL archiving, ≥1 drill before event | restore timestamps, verified data checks |
+| QA-NFR-10 / AC-NFR-10 | BE+FE/Security | public DTO audit, consent when registration enabled; anonymize after closure, certificate whitelist P3 | 365 days retention, 0 PII outside whitelist, medals unchanged 100%, consent before athlete save | payload/audit/worker DB snapshots |
+| QA-NFR-11 / AC-NFR-11 | Infra+BE/FE | trigger staging 5xx and slow API; check redaction, correlation, alert channel and response | logs 90 days, alert 5xx>2% or p95>1s for 5min; response ≤15min event; 0 secret/PII in logs | metrics/alert timestamps, redacted samples |
+| QA-NFR-12 / AC-NFR-12 | FE+QA | §7 device/browser matrix; P2 QR/offline/live/OBS | iOS16+, Android11+/Chrome110+, desktop latest 2 Chrome/Edge/Firefox; OBS29+ P2; supported matrix passes | browser/device/version matrix |
+| QA-NFR-13 / AC-NFR-13 | FE+BE | CI lint/Prettier/tsc/tests + OpenAPI actual routes + core coverage | 0 CI errors; ≥70% Core Logic (Bracket/RBAC/Tenant Isolation); OpenAPI 3.1 complete | CI URL/coverage + spec hash |
+| QA-NFR-14 / AC-NFR-14 | FE+BE | date roundtrip UTC→Asia/Bangkok/Thai BE display including midnight/day change; P3 provider fault sandbox | ISO-8601 UTC storage, Thai พ.ศ.; provider timeout 5s/retry 3, 0 duplicate delivery, no LINE Notify | UI/date assertions, worker delivery log (P3) |
+
+### 8.1 Reproducible performance and reliability measurement [QA]
+
+Before running agree FE-OPEN-05/10 metric for “home load ≤2s” (e.g. LCP candidate, not redefined without sign-off), exact 4G bandwidth/RTT/CPU profile, build/proxy/region/device, cache state, and workload. Record both LCP and navigation/usable-content timing; proposed 5 cold repetitions per selected home/theme with raw samples and warm comparison; no cherry-picking; acceptance uses agreed statistic. Measure displayed WebP bytes from response, original max 2MB from upload contract; resolve contradictory text (AC-NFR-02/AC-IF-02 mention 2MB) against NFR-02 through decision, not silently override. Use consistent KB/MB unit definition with BE. For k6 proposed ramp→steady 500 concurrent users→ramp-down; define duration, endpoint mix, fixtures, thresholds before run; collect p95/p99/error rate per relevant endpoint and aggregate, exclude expected negative responses only with documented separate workload. Load generator must not saturate; measure API and browser separately; do not use mock data to certify NFR. For 100+ WS/match and 20 live matches reconcile realistic aggregate workload with 500 concurrent overall; do not equate connection counts with unique users. For uptime report actual observation window and failed duration; RPO measured last recoverable timestamp vs incident, RTO recovery start to restored usable service. These are planned, no performance measurements in this round.
+
+## 9. Phase 2–3 extension register (20 FR)
+
+Keep FR/AC/T trace for future implementation and prevent early UI/API exposure. All rows DEFERRED from working P1 unless approved phase change; mixed ACs still tracked. On enabling phase, add role, seed, positive/negative tests and G0–G3 to existing test suite; no need a new document.
+
+| Extension case | Phase | FR | AC | T (SRS) | Scope | Future assertions |
+|---|---|---|---|---|---|---|
+| QA-EXT-05 | P2 | FR-02.2 | AC-FR-05 | `T13` | แถบประกาศข่าวด่วน (Live Ticker) และคลังภาพการแข่งขัน | ticker active/expired, gallery upload/render, file invalid, tenant isolation |
+| QA-EXT-10 | P2 | FR-04.2 | AC-FR-10 | `T02` | การลงทะเบียนนักกีฬา การตรวจโควตา และการป้องกันรายชื่อซ้ำ | valid registration, duplicate across team, quota race, cutoff, consent |
+| QA-EXT-11 | P2 | FR-04.3 | AC-FR-11 | `T02` | การออกบัตรประจำตัวนักกีฬาอิเล็กทรอนิกส์ (Digital E-ID QR) | approved athlete E-ID; tamper/expired/revoked token; contract signed JWT vs CSPRNG |
+| QA-EXT-16 | P2 | FR-06.1 | AC-FR-16 | `T04` | การสแกน QR เช็กอินนักกีฬาหน้าสนามแข่งขัน | QR valid/invalid/wrong team/unverified/duplicate, manual fallback, camera denied |
+| QA-EXT-18 | P2 | FR-06.3 | AC-FR-18 | `T10` | คิวบันทึกผลคะแนนโหมดออฟไลน์และการซิงค์อัตโนมัติ (PWA) | offline durable queue, reload, TTL24h, max5 retries, re-auth, conflict/revoke, 0 lost/duplicate |
+| QA-EXT-19 | P2 | FR-07.1 | AC-FR-19 | `T04` | กระดานผลคะแนนสดแบบเวลาจริง (Real-Time Live Scoreboard) | WebSocket reconnect/full snapshot, stale/out-of-order, latency ≤1s, tenant scoped |
+| QA-EXT-20 | P2 | FR-07.2 | AC-FR-20 | `T04` | หน้าซ้อนทับถ่ายทอดสดพื้นหลังโปร่งใสสำหรับ OBS Studio | OBS transparent, rotate/deny token, ≤1s, no PII |
+| QA-EXT-25 | P2 | FR-09.1 | AC-FR-25 | `T22` | โหมดติดตามทีมโปรดสำหรับผู้ชมโดยไม่ต้องเข้าสู่ระบบ (Fan Mode) | zero-login favorites per event, upcoming match, clear preference, privacy |
+| QA-EXT-37 | P2 | FR-14.1 | AC-FR-37 | `T02` | การควบคุมช่วงเวลารับสมัครและการอนุมัติสิทธิ์นักกีฬา | approve/reject athletes, E-ID only verified; revoked/cross-team denied |
+| QA-EXT-14 | P3 | FR-05.3 | AC-FR-14 | `T03b` | ระบบจัดสายและตารางการแข่งขันอัตโนมัติ (Auto-Scheduler) | automatic schedule 4–6/32, Bye, no overlaps, impossible constraints |
+| QA-EXT-22 | P3 | FR-08.2 | AC-FR-22 | `T21` | การคำนวณตารางคะแนนแบบพบกันหมดและเกณฑ์ตัดสินกรณีคะแนนเท่ากัน | standings from match_entries, 3/1/0 configurable, H2H/tie-breaks, no client authority |
+| QA-EXT-24 | P3 | FR-08.4 | AC-FR-24 | `T05b` | การออกเกียรติบัตรออนไลน์ (E-Certificate) และหน้าตรวจสอบ QR | Thai PDF, correct QR/whitelist, only eligible/official, revoke |
+| QA-EXT-26 | P3 | FR-09.2 | AC-FR-26 | `T23` | การสร้างการ์ดสรุปผลและตารางเหรียญสำหรับสื่อสังคมออนไลน์ (PNG) | PNG social card correct data, long Thai names, missing asset and error |
+| QA-EXT-28 | P3 | FR-10.1 | AC-FR-28 | `T25` | ระบบแจ้งเตือนหลายช่องทาง (Web Push และ LINE Messaging API) | LINE Messaging/Web Push consent/dedupe, sandbox timeout/retry, no LINE Notify |
+| QA-EXT-29 | P3 | FR-11.1 | AC-FR-29 | `T07` | บันทึกประวัติการแก้ไขข้อมูลแบบเพิ่มอย่างเดียว (Append-Only Audit Log) | audit viewer scoped and read-only; append-only BE evidence; P1 mandatory audit writes remain |
+| QA-EXT-30 | P3 | FR-11.2 | AC-FR-30 | `T26` | การยื่นคำร้องทักท้วงผลการแข่งขันโดยผู้จัดการทีม | team-scope dispute, window/duplicate/attachments, deny cross-team |
+| QA-EXT-32 | P3 | FR-12.2 | AC-FR-32 | `T27` | การส่งออกรายงานสรุปผลการแข่งขันและตารางเหรียญ (PDF/XLSX) | PDF/XLSX authorized scope, values 100% DB, export errors |
+| QA-EXT-41 | P3 | FR-15.3 | AC-FR-41 | `T26` | การพิจารณาและตัดสินคำร้องทักท้วงผลการแข่งขันโดยแอดมินสถาบัน | dispute resolution reason, window/hold/advance according approved contract |
+| QA-EXT-42 | P3 | FR-15.4 | AC-FR-42 | `T05b` | การเพิกถอนเกียรติบัตรออนไลน์และแสดงสถานะถูกเพิกถอนผ่าน QR | verify valid/revoked, minimal whitelist, rotate/rate-limit; no full student ID |
+| QA-EXT-43 | P3 | FR-16.1 | AC-FR-43 | `T29` | รายงานภาพรวมระดับแพลตฟอร์มข้ามสถาบันสำหรับแอดมินกลาง | platform aggregate R5-only, cross-event scope and no excess PII |
+
+## 10. Acceptance traceability — supporting rules, data, security, interfaces, errors
+
+FR 43 covered by §4 (23) + §9 (20); NFR 14 by §8; this section indexes remaining 40 AC (12 BR + 28 SEC/DAT/IF/ERR) so all 97 SRS AC are addressable. Column “SRS pass criterion” preserves source wording; cross-phase criteria require signed disposition and actual evidence from owner. Status NOT RUN/BLOCKED for relevant P1 scope, deferred portions not silently counted as PASS. Some tests are BE-only or joint, not an FE task. Use AC-ID in test name, split subcases where necessary. Source procedure/expected details: SRS §9.3–9.4, not repeated as separate specifications.
+
+| AC | Requirement | SRS T | Execution reference / phase boundary | SRS pass criterion (source) | Owner |
+|---|---|---|---|---|---|
+| AC-BR-01 | `RULE-01` | `T06` | JIT-04 / BE RLS | ปฏิเสธข้าม Tenant 100% ทั้ง API และ DB (ตาม Option ที่อนุมัติใน `DEC-DB-001`) | Joint FE/BE |
+| AC-BR-02 | `RULE-02` | `T05a`, `T21` | QA-FR-23; QA-EXT-22 (P3) | ตรงกับ DB 100% (0 Discrepancy) — **CONFIRMED** | Joint FE/BE |
+| AC-BR-03 | `RULE-03` | `T07` | QA-FR-21 / JIT-09; E-Cert P3 | บล็อก Scorekeeper 100% และปฏิบัติตาม `DEC-BIZ-009` ใน Transaction เดียว | Joint FE/BE |
+| AC-BR-04 | `RULE-04` | `T10` | QA-FR-17 / JIT-07/08; offline P2 | 0 Duplicate Score และ 0 Lost Update (`DEC-TECH-003`) | Joint FE/BE |
+| AC-BR-05 | `BR-001` | `T11` | QA-FR-36 / JIT-05 | สอดคล้อง Access Matrix §3.5.2 100% (`DEC-BIZ-010`) | Joint FE/BE |
+| AC-BR-06 | `BR-002` | `T16`, `T20` | QA-FR-08/17; ranking P2 | ตัดสินผู้ชนะถูก 100% ทั้งสองชนิดกีฬา (`DEC-BIZ-001`, `DEC-BIZ-002`) | Joint FE/BE |
+| AC-BR-07 | `BR-003` | `T21` | QA-EXT-22 (P3) | ลำดับอันดับและการไขว้สายตรงกติกาที่อนุมัติ (`DEC-BIZ-003`) | Joint FE/BE |
+| AC-BR-08 | `BR-004` | `T05a`, `T28` | QA-FR-21/23/38/40 | ผ่านครบทั้ง KO Draw, Walkover/DQ และ Medal Ordering (`DEC-BIZ-004`) | Joint FE/BE |
+| AC-BR-09 | `BR-005` | `T02` | QA-EXT-10/37 (P2) | ปฏิเสธเงื่อนไขผิดกฎ 100% (`DEC-BIZ-005`, `DEC-DB-004`) | Joint FE/BE |
+| AC-BR-10 | `BR-006` | `T03a`, `T28` | QA-FR-13/40 | จับชนเวลาสนามและทีมได้ 100% (`DEC-BIZ-006`) | Joint FE/BE |
+| AC-BR-11 | `BR-007` | `T05b`, `T07` | QA-FR-21/39 / JIT-09; cert P3 | 0 Data Inconsistency หลัง Unlock Cascade (`DEC-BIZ-007`, `DEC-BIZ-009`) | Joint FE/BE |
+| AC-BR-12 | `BR-008` | `T26` | QA-EXT-30/41 (P3; status/window conflict verify) | ระงับได้ 100% ระหว่างข้อพิพาทและบันทึก `reviewed_by`/`resolved_at` ครบ (`DEC-BIZ-011`) | Joint FE/BE |
+| AC-SEC-01 | `SRS-AUTH-01` | `T06` | QA-FR-31 / JIT-03 | ผ่านครบทั้ง 3 เคส (`DEC-SEC-003`) | Joint FE/BE |
+| AC-SEC-02 | `SRS-AUTH-02` | `T06` | QA-FR-33/35 / JIT-02/05 | ตัดสิทธิ์ทันที 100% (`DEC-SEC-003`) | Joint FE/BE |
+| AC-SEC-03 | `SRS-AUTH-03` | `T06` | QA-FR-31 / FE-OPEN-02 MFA | Lockout และ MFA ทำงาน 100% (`DEC-SEC-004`) | Joint FE/BE |
+| AC-SEC-04 | `SRS-AUTH-04` | `T04`, `T05b` | QA-FR-12; E-ID/OBS P2, verify P3 | UNIQUE 100%, Rotate มีผลทันที, Rate Limit คืน 429 (`DEC-SEC-005`) | Joint FE/BE |
+| AC-SEC-05 | `SRS-AUTHZ-01` | `T06` | QA-FR-33 / JIT-04 | 0 Cross-Tenant Account Impact (`DEC-SEC-001` CRITICAL) | Joint FE/BE |
+| AC-SEC-06 | `SRS-AUTHZ-02` | `T06` | QA-FR-39 / JIT-09 | ปฏิบัติตาม Option ที่อนุมัติใน `DEC-SEC-002` 100% | Joint FE/BE |
+| AC-SEC-07 | `SRS-AUTHZ-03` | `T06` | JIT-04 | ปฏิเสธ Cross-Tenant IDOR 100% (`DEC-SEC-006`, `DEC-DB-001`) | Joint FE/BE |
+| AC-SEC-08 | `SRS-AUTHZ-04` | `T06`, `T26` | QA-EXT-30/37/24 (P2/3); P1 R3 scope JIT-04 | ปิด Conflict `RBA-02`, `RBA-03`, `RBA-04` 100% | Joint FE/BE |
+| AC-SEC-09 | `SRS-AUTHZ-05` | `T11` | QA-FR-36 / JIT-05 | 100% Matrix Compliance (`DEC-BIZ-010`) | Joint FE/BE |
+| AC-DAT-01 | `SRS-DATA-01` | `T06` | BE SQL isolated cross-tenant constraint / JIT-04 | 0 Cross-Tenant Row Accepted (`DEC-DB-001` CRITICAL) | BE/Infra + FE where visible |
+| AC-DAT-02 | `SRS-DATA-02` | `T30` | BE DDL/query plans / QA-NFR-06 | ผ่านครบ PK Standard, 6+ CHECK/UNIQUE และ 9+ FK Indexes (`DEC-DB-002`) | BE/Infra + FE where visible |
+| AC-DAT-03 | `SRS-DATA-03` | `T30` | BE restrict delete / QA-FR-07 | 0 Orphaned/Lost Historical Records (`DEC-DB-003`) | BE/Infra + FE where visible |
+| AC-DAT-04 | `SRS-DATA-04` | `T02` | QA-FR-02, JIT-06; registration P2 QA-EXT-10 | ผ่านครบ JSONB Schema, Multi-Institution ID และ Upload Magic Bytes (`DEC-DB-004`, `DEC-TECH-005`) | BE/Infra + FE where visible |
+| AC-DAT-05 | `SRS-DATA-05` | `T07`, `T30` | BE append-only P1; purge when applicable QA-NFR-10 | 0 Audit Mutation และ 0 Medal Discrepancy (`DEC-BIZ-014`) | BE/Infra + FE where visible |
+| AC-DAT-06 | `SRS-DATA-06` | `T08` | QA-NFR-07 / migration idempotency BE | 0 Migration Error และผ่านเกณฑ์ `<= 15 นาที` (`NFR-07`) | BE/Infra + FE where visible |
+| AC-IF-01 | `SRS-IF-UI-01..05` | `T01`, `T04`, `T05b`, `T09`, `T18` | QA-NFR-01/05, QA-FR-12; OBS P2 / Verify P3 | ผ่านครบทั้ง 5 UI Surfaces (`T01`, `T04`, `T05b`, `T09`, `T18`) | Joint FE/BE |
+| AC-IF-02 | `SRS-IF-SW-01..04` | `T04`, `T05b`, `T27` | BE software interfaces, QA-NFR-02; PDF/Excel P3 | ผ่านครบ 4 Software Interfaces (`T04`, `T05b`, `T27`) | Joint FE/BE |
+| AC-IF-03 | `SRS-IF-API-01..05` | `T06`, `T10` | JIT-06/11/07, FE-OPEN-01/10 | ผ่าน OpenAPI Contract 100% (`T06`, `T10`) | Joint FE/BE |
+| AC-IF-04 | `SRS-IF-COM-01..03` | `T04`, `T10`, `T30` | HTTPS QA-NFR-03; offline/WS P2 | Latency <= 1s และ 0 Dropped State (`DEC-TECH-002/003`) | Joint FE/BE |
+| AC-IF-05 | `SRS-IF-INT-01..02` | `T25` | QA-EXT-28 (P3) | 0 Duplicate Notification และ 0 LINE Notify Call (`DEC-TECH-004`) | Joint FE/BE |
+| AC-IF-06 | `SRS-IF-INT-03` | `T18` | QA-FR-12 | แสดงพิกัด/แผนที่ถูกต้องไม่ Error (`DEC-BIZ-013`, `DEC-BIZ-015`) | Joint FE/BE |
+| AC-IF-07 | `SRS-IF-INT-04` | `T06` | QA-FR-33/34 | 100% Single-Use Token Enforcement (`DEC-SEC-001`, `DEC-SEC-004`) | Joint FE/BE |
+| AC-ERR-01 | `SRS-ERR-01..02` | `T02`, `T03a` | QA-FR-13 / JIT-06; registration P2 | 0 Partial Write และ Error Code ตรงมาตรฐาน | Joint FE/BE |
+| AC-ERR-02 | `SRS-ERR-03..04` | `T06` | JIT-02/04 | 100% Safe Rejection + Audit Event Logged | Joint FE/BE |
+| AC-ERR-03 | `SRS-ERR-05..06` | `T10` | JIT-07; quota race P2 | 0 Race Condition Anomaly (`DEC-TECH-003`) | Joint FE/BE |
+| AC-ERR-04 | `SRS-ERR-07..08` | `T05a`, `T07` | JIT-09 / QA-FR-21 | 100% ACID Atomicity (`DEC-BIZ-009`, `DEC-DB-003`) | Joint FE/BE |
+| AC-ERR-05 | `SRS-ERR-09..10` | `T25` | QA-FR-02 (storage fault); notification/PDF P3 | Core Match Flow ไม่ล่ม และ Retry ทำงานปลอดภัย | Joint FE/BE |
+| AC-ERR-06 | `SRS-ERR-11..12` | `T04`, `T10`, `T30` | QA-EXT-18/19 (P2) | 0 Lost Offline Queue และ 100% State Consistency | Joint FE/BE |
+
+### 10.1 Original T-suite coverage policy
+
+T01–T10 retain original workbook wording and intent; T03a/b and T05a/b split by phase. T04/T10/T30 are mixed suites: P1 online score, responsive, integrity, capacity subsets cannot satisfy P2 QR/offline/OBS/WS. T11–T29 and T30 from SRS §9.5 remain valid references. Tests T13/T02 etc only run when respective features enabled. Use §4/8/9/10 for mapping; do not invent T31 or rewrite approved T cases. Static verification below confirms union of T references (including a/b) appears in QA file; does not certify behavior.
+
+## 11. Decision gate / risk register linkage
+
+Use FE §16/18 as single decision register. All gates pending team approval per FE RC. The following are QA impact rules, not new decisions. Close by evidence from approved artifact/commit and reviewer; do not mark gates closed in this file alone.
+
+| Gate | Test impact / readiness evidence |
+|---|---|
+| FE-OPEN-01 | public API canonical prefix, actual route+OpenAPI; no fallback probing; public integration G2 blocked |
+| FE-OPEN-02 | auth delivery/cookie/CSRF/MFA/token life/SSR/rotation race; JIT-02/03, T06 |
+| FE-OPEN-03 | CR-001 sign-off, exact versions+lockfile, CI repeatability; freeze/build gate |
+| FE-OPEN-04 | scope/lifecycle/permission/public whitelist, workspace/Break-Glass; JIT-01/04/05 |
+| FE-OPEN-05 | P1 Score/Fan/Audit, PWA/offline/WS NFR, gallery/media and P3 dependencies; signed phase disposition, JIT-12 |
+| FE-OPEN-06 | score types, conflict policy, version/key/reconcile; QA-FR-13/17, JIT-07/08 |
+| FE-OPEN-07 | official/advance, Maker-Checker, stale preview, cascade, exception enums and P3 dependency; JIT-09 |
+| FE-OPEN-08 | Round Robin P1 display/config vs auto standings P3; format tests and approved oracle |
+| FE-OPEN-09 | versioned theme DTO, preview/published, custom fonts/assets/tokens; JIT-10 |
+| FE-OPEN-10 | actual OpenAPI, response/error/schema/health path incl /health vs /healthz,/readyz; JIT-06/11 |
+| FE-OPEN-11 | E-ID format, WS, offline/revoke and OBS contracts; P2 only except auth shared |
+| FE-OPEN-12 | DS audit remaining, real DOM, visual/field validation and component coverage; G1/G3 |
+
+Additional source inconsistency for review: BR-008 states 30 min after verified; AC-BR-12 precondition says submitted. Keep QA-EXT-30/41 blocked until Sports owner confirms trigger via CR; do not infer a different dispute window. QA also retains original T04/T10 broad scope and AC-NFR-01 PWA as written; phase cut is not acceptance waiver. AC-BR-03/11 references E-Cert cascade in P1 flow; evidence only for enabled parts until signed disposition. Source SRS §9.5 T03/T05 originals retained, split tests used for working scope. No new SRS changes authorized here.
+
+## 12. Implementation roadmap & lightweight test code organization
+
+| Wave (FE §14.1) | QA deliverable / exit |
+|---|---|
+| W0 Planning | approve gate(s), freeze fixture/schema/metrics, review QA cases; document-only static baseline |
+| W1 Foundation | unit token/route/query/error, theme shell, responsive/a11y smoke, CI and mock contract; auth real only after G2 |
+| W2 Management | event/team/sport/venue/news/membership CRUD, validation, auth/tenant tests, seed management |
+| W3 Scheduling | schedule filter/collision/bracket seeds/Bye/cycle, QR/share, cross-role |
+| W4 Score/results | online score 4 types, idempotency, lock/verify/cascade/fault, placements/medals |
+| W5 Public & QA | public zero-login/role smoke, 10 modes, full critical E2E and supported devices, UAT/performance/deployment/restore |
+
+Proposed repo layout (not existing code):
+
+```text
+apps/web/
+  src/features/**/          # unit tests co-located as appropriate
+  tests/
+    fixtures/               # synthetic roles/events/scores, approved contract fixtures
+    e2e/                    # smoke, public, admin, score, auth/tenant, visual/a11y
+    contract/               # actual OpenAPI/schema checks; shared with BE when possible
+    helpers/                # isolated session/seed, evidence redaction
+apps/api/                    # BE guard/transaction/worker integration in appropriate package
+.github/workflows/           # CI as agreed
+ documentation/frontend/VERSPORT_FE_QA.md
+```
+
+Name tests with existing IDs (e.g. `QA-FR-17-a [AC-FR-17][T20]` and `JIT-07 [RULE-04]`); FE-T01–10, DS-T and UX-T are grouping references, not duplicate separate test execution. Examples use pseudo-procedure, not runnable code against unknown endpoints. Generate test code only after actual repository scripts and contracts available. Commit tests with feature, use PR for review. Avoid brittle CSS/text-only selectors; use accessible role/name and stable test ID where required. Use condition-based waits (not fixed sleep) and deterministic clocks; real network tests must assert actual requests and outcome, not mocked success. Parallel runs use distinct event IDs. Regression includes prior bug case ID.
+
+### 12.1 FE test-group mapping (FE §14.3)
+
+| FE group | Expected evidence (FE §14.3) | SRS IDs |
+|---|---|---|
+| FE-T01 Tenant/theme | A→B→A, same slug visibility change, SSR/hydration, preview isolation, custom color and glass contrast | T01/T06/T09 |
+| FE-T02 Auth/access | refresh race, revoked role, direct route/API, logout across tabs, CSRF, reset expiry/MFA policy | T06 |
+| FE-T03 Public read | zero-login, filters, no results, deep links/QR, stale/zero/provisional labels, public whitelist | T14/T18/T19/T24 |
+| FE-T04 Setup/CMS | forms, upload invalid file, soft delete, duplicates, venue/sport/team constraints, lifecycle | T11/T12/T15/T16/T17/T18 |
+| FE-T05 Score & conflict | four types, 3 steps, >=44px, version 409, duplicate submit/replay, lost response, no unauthorized edit | T04/T20/T10 (online subset) |
+| FE-T06 Result transaction | verification denied R2, lock, impact changed, double confirm/audit reason, rollback, shared third | T05a/T07/T28 |
+| FE-T07 A11y/responsive | all critical screens, mobile/tablet/desktop, focus, labels, zoom, screen reader, actual glass backgrounds, custom theme | T04/T09 |
+| FE-T08 Performance/compat | 4G homepage, bundle & API timing with BE, device/browser and 32-team view, errors | T04/T30 |
+| FE-T09 Delivery | clean compose + smoke with team, reproducible build, no env secrets | T08/NFR-13 |
+| FE-T10 Extension | P2 queue/auth reconnect and OBS, P3 dispute/cert/export only when enabled | T10/T25/T26/T27/T30 |
+
+## 13. Defect, evidence and release acceptance
+
+### 13.1 Severity and triage
+
+| Severity | Definition | Treatment |
+|---|---|---|
+| Blocker | cross-tenant/privacy/auth failure, wrong official result, duplicate/lost score, broken primary flow, data corruption | stop release/slice, immediate fix & independent retest; no waiver by FE alone |
+| Major | primary task degraded, accessibility/NFR failure, incorrect state, unsupported target device issue, cannot recover errors | fix and retest before affected AC/G3; if scope change needs formal CR |
+| Minor | non-blocking cosmetic/copy, no AC/NFR/security impact | record/approve disposition with owner and follow-up; cannot hide failed requirement |
+
+Use GitHub issue once per defect: title `[QA-FR-17][JIT-07] stale version overwrites score` (example only); environment/build, role/event, data fixture, precondition, steps, expected/actual, severity, evidence sanitized, owner, source ID, fix PR, retest date/build/result. Lifecycle Open → Triaged → Fixing → Ready for retest → Closed/Reopened. No duplicate tracker; use existing UX/FE decision or DS finding IDs. Retest original scenario and neighboring negative/positive regression. Severity separate from priority. No real bug findings inferred from test plan.
+
+### 13.2 Run record template (copy per CI run or issue; no invented result)
+
+```text
+Run ID / UTC timestamp:
+Release commit + lockfile hash / environment / config / seed:
+OpenAPI hash / approved decision references:
+Test ID / FR / AC / T / screen / DS component / UX task:
+Role / event / viewport / browser + OS / theme / network:
+Preconditions / actions:
+Expected / actual / measured raw values + units:
+Status: NOT RUN | BLOCKED | FAIL | PASS | DEFERRED | N/A
+Evidence URL (sanitized screenshot, trace, API, BE DB/audit, CI):
+Defect / FE-OPEN / DS-A / owner / reviewer:
+Retest commit / actual / result:
+```
+
+Store generated artifacts in CI or agreed secure staging evidence storage; avoid committing sensitive traces, tokens or test passwords. Link sanitized evidence in issue or release record. Record tests that were not run and reason. Test data anonymized; screenshots remove student info. Distinguish design audit screenshots, mock fixtures and actual integration evidence.
+
+### 13.3 Release checklist / UAT (team sign-off required)
+
+- [ ] G0–G3 for each released slice, approved scope and OpenAPI; unresolved blockers identified.
+- [ ] All 23 working P1 FR applicable cases and screen smoke verified, AC/T evidence; 20 later FR explicitly excluded per approved plan; mixed NFR/AC disposition signed.
+- [ ] JIT-01..12 applicable negative/positive cases, zero unauthorized writes/leaks and zero duplicate/lost scores, rollback evidence.
+- [ ] Role/lifecycle matrix and direct API verified; BE RLS/Guards/DB/worker evidence.
+- [ ] 10 modes plus custom, actual DOM and accessibility, supported devices, field usability; DS residuals closed for released modules.
+- [ ] 4G/API/load/backup/restore/uptime/monitoring/deployment and CI requirements verified or formal approved disposition; no fabricated evidence.
+- [ ] User/installation manual updated from actual flows; release notes, rollback plan and seeded staging UAT.
+- [ ] No Blocker/Major affecting AC/NFR open; Minor disposition recorded; review by second team member where practical.
+- [ ] UAT: organizer creates/configures event, sets up sports/team/venue/schedule, scorekeeper reports, admin verifies, anonymous user finds/reads/shares result, all using actual approved flow; record task feedback and sign-off.
+
+| Review role | Status | Name / date / commit / evidence |
+|---|---|---|
+| AI document reviewer | Static traceability reviewed; test plan proposed | 2026-12-07, §14; not team signature |
+| UX/UI & FE owner | PENDING | — |
+| BE owner | PENDING | — |
+| Security / Infra / QA (team roles) | PENDING | — |
+| PO / Sports owner / actual user acceptance | PENDING | — |
+
+Acceptance recommendation: use this document as working QA plan. No runtime release approval. Formal approval of FE Spec still governed by FE §18.5. Do not approve a mandatory NFR absent signed disposition and required evidence. Keep version stable filename and use Git history; update results via CI/issue links rather than growing duplicate reports.
+
+## 14. Executed static audit & reproducibility [TEST]
+
+2026-12-07: Read five input files from working directory. Parsed SRS FR headers/row phases and AC tables; compared original workbook FR ID/phase, FE trace rows and UX/FE routes. Re-used test IDs in this document and validated unique coverage. This is document validation ONLY. No application repository, dependency installation, build, OpenAPI endpoint probe, Figma live inspection, browser, load, security, user or database tests performed in this round. DS historical contrast results not re-executed.
+
+| Static check | Actual result | Scope |
+|---|---|---|
+| SRS FR phase counts | PASS 43 = 23/9/11 | Row detail; roadmap conflict remains |
+| Excel FR ID+phase | PASS 32/32 | FR!A4:C35 |
+| FE P1 trace | PASS 23/23 | Unique exact ID, AC, primary T inclusion |
+| UX/FE screen route text | PASS 32/32 | Exact first-column strings |
+| Functional cases and deferred registry | PASS 23+20=43 | One unique group per FR |
+| SRS AC register | PASS 97/97 | FR 43 + NFR 14 + BR 12 + SEC 9 + DAT 6 + IF 7 + ERR 6 |
+| Joint scenarios and DS/FE group counts | PASS 12 JIT / 11 DS / 10 FE | Source rows reused |
+| Runtime integration, WCAG, security, load, UAT | NOT RUN | No running app/contract/evidence |
+
+Input SHA-256 (actual bytes, not signature):
+
+- `Versport_SRS_Final_v1.1.0_TH.md`: `fe721e85d145926f7d3bf76383aff3b28329f05ae1fc3068b20495468f539432`
+
+- `Final Core Spec (FR _ NFR _ RBAC _ Database) - ระบบจัดการแข่งขันกีฬาส่วนกลาง.xlsx`: `c34559a50a239092a6e6e526762ffa69e49c007aba9167e5a128f854fd1f4228`
+
+- `VERSPORT_UX_SPEC_v0.2.0.md`: `9b4d28377d56cc54f40c985fef1f174b504fee77f66f887a03767ce12d7432be`
+
+- `VERSPORT_DESIGN_SYSTEM.md`: `db5fe056d8c977fd50b6741dea0ed279c5763bcd7d83114d4b6ceef920da4997`
+
+- `VERSPORT_FE_SPEC.md`: `820e25e51e415cd85d1d0acac2986aa419f2b880799c5a935eee06b962cc8409`
+
+### 14.1 Minimal repeatable static check (Python standard library; example for repo root)
+
+```python
+from pathlib import Path
+import re
+root = Path('.')
+s = (root / 'SRS_BASELINE_v1.1.0/Versport_SRS_Final_v1.1.0_TH.md').read_text(encoding='utf-8')
+q = (root / 'documentation/frontend/VERSPORT_FE_QA.md').read_text(encoding='utf-8')
+source = set(re.findall(r'^\| `(AC-(?:FR|NFR|BR|SEC|DAT|IF|ERR)-\d{2})` \|', s, re.M))
+assert len(source) == 97
+assert source <= set(re.findall(r'AC-(?:FR|NFR|BR|SEC|DAT|IF|ERR)-\d{2}', q))
+assert len(set(re.findall(r'^\| QA-FR-\d{2} \|', q, re.M))) == 23
+assert len(set(re.findall(r'^\| QA-EXT-\d{2} \|', q, re.M))) == 20
+assert len(set(re.findall(r'^\| QA-SM-(?:PUB|AUT|SK|TM|EA|SA)-\d{2} \|', q, re.M))) == 32
+print('Static QA IDs present; no runtime claims')
+```
+
+Path assumes the repository layout agreed previously. Full source ID/phase/route checks performed during generation are summarized above. Actual CI integration remains proposed. Re-run static comparison whenever SRS/UX/FE changes; do not auto-update requirements to make tests pass.
+
+Revision v0.1.0-RC — consolidated test strategy, 23 P1 functional case groups, 32 screen smoke groups, 20 deferred FR, 14 NFR, 40 supporting AC, 12 joint scenarios and UX/DS/FE reuse, static evidence and release gate. SRS, Excel, UX, DS, FE, Figma and repository unchanged.
