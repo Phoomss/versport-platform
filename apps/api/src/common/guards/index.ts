@@ -9,6 +9,7 @@
  */
 export { JwtAuthGuard } from './jwt-auth.guard';
 export { ActiveUserGuard } from './active-user.guard';
+export { SuperAdminGuard } from './super-admin.guard';
 
 export const GUARD_LAYERS = {
   LAYER_1_AUTH: ['JwtAuthGuard', 'ActiveUserGuard'],
