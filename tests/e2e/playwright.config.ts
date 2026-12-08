@@ -10,6 +10,7 @@ export default defineConfig({
   reporter: [['html', { open: 'never' }], ['list']],
   use: {
     baseURL: process.env.APP_BASE_URL ?? 'http://localhost:3000',
+    channel: process.env.PLAYWRIGHT_BROWSER_CHANNEL,
     trace: 'on-first-retry',
   },
   projects: [

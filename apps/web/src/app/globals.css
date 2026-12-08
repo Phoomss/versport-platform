@@ -1,10 +1,926 @@
+@import './versport-tokens.css';
+@import './versport-fonts.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --versport-primary: #1d4ed8;
-  --versport-secondary: #0f172a;
-  --versport-accent: #f59e0b;
-  --versport-surface: #f8fafc;
+/* Component-facing aliases are resolved inside each theme scope. */
+:root,
+[data-versport-theme] {
+  --primary: var(--color-brand);
+  --primary-foreground: var(--color-on-brand);
+  --background: var(--color-background);
+  --foreground: var(--color-text);
+  --card: var(--color-surface);
+  --popover: var(--color-surface-raised);
+  --muted: var(--color-muted-surface);
+  --muted-foreground: var(--color-muted);
+  --accent: var(--color-accent-surface);
+  --accent-foreground: var(--color-accent);
+  --border: var(--color-border);
+  --input: var(--color-control-border);
+  --versport-hero: var(--color-hero);
+  --versport-hero-accent: var(--color-hero-accent);
+  --versport-nav-glass: var(--color-glass);
+  --versport-nav-solid: var(--color-glass-solid);
+  --vs-font-body: 'Noto Sans Thai', system-ui, sans-serif;
+  --vs-font-numeric: 'Inter', system-ui, sans-serif;
+  --versport-font: var(--vs-font-body);
+  --versport-display: 'Barlow Condensed', var(--vs-font-body);
+  --warning-surface: var(--color-status-warning-bg);
+  --warning-text: var(--color-status-warning-fg);
+  --danger-surface: var(--color-status-danger-bg);
+  --danger-text: var(--color-status-danger-fg);
+  --success-surface: var(--color-status-live-bg);
+  --success-text: var(--color-status-live-fg);
+}
+
+body,
+.vs-surface {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--versport-font);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+.vs-surface {
+  min-height: calc(100dvh - 28px);
+}
+h1 {
+  font-weight: 750;
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-weight: 600;
+  font-size: var(--type-heading-size);
+  line-height: var(--type-heading-line);
+}
+h3,
+legend {
+  font-weight: 700;
+}
+fieldset {
+  min-width: 0;
+}
+fieldset > legend {
+  margin-bottom: 0.75rem;
+}
+a,
+button,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--color-focus-outer);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px var(--color-focus-inner);
+}
+.vs-skip {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 1rem;
+  transform: translateY(-120%);
+  background: var(--popover);
+  color: var(--foreground);
+  padding: 0.75rem;
+}
+.vs-skip:focus {
+  transform: translateY(0);
+}
+.vs-demo {
+  background: var(--warning-surface);
+  color: var(--warning-text);
+  padding: 4px 1rem;
+  text-align: center;
+  font-size: 0.75rem;
+}
+.vs-public {
+  width: min(100%, 880px);
+  padding: 1rem 1rem calc(6.5rem + env(safe-area-inset-bottom));
+  margin-inline: auto;
+}
+.vs-public > h1 {
+  margin-block: 0.75rem 1rem;
+}
+.vs-auth,
+.vs-role {
+  max-width: 540px;
+}
+.vs-public-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 0.5rem;
+}
+.vs-brand {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1.65rem;
+  font-style: italic;
+  font-weight: 850;
+  line-height: 1;
+  white-space: nowrap;
+}
+.vs-event-label,
+.vs-menu-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.vs-event-label {
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.vs-stack {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+}
+.vs-actions {
+  display: flex;
+  gap: 0.55rem;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.vs-actions > * {
+  flex: 1 1 auto;
+}
+.vs-card,
+.vs-record {
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+.vs-card > p + p {
+  margin-block-start: 0.25rem;
+}
+.vs-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 44px;
+  border: 1px solid var(--input);
+  border-radius: 0.75rem;
+  padding: 0.55rem 0.9rem;
+  background: transparent;
+  color: inherit;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.vs-button:hover {
+  background: var(--accent);
+}
+.vs-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.vs-primary,
+.vs-primary:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+}
+.vs-primary:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+.vs-record {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54px;
+  gap: 1rem;
+}
+.vs-record:hover {
+  background: var(--accent);
+}
+.vs-record > svg {
+  flex-shrink: 0;
+  color: var(--accent-foreground);
+}
+.vs-record small,
+.vs-management-record small {
+  display: block;
+  margin-top: 0.18rem;
+}
+.vs-muted,
+small {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+.vs-field {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  font-size: 0.875rem;
+  font-weight: 650;
+  min-width: 0;
+}
+.vs-field:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 0.7rem;
+}
+.vs-field:has(input[type='checkbox']) > label {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  cursor: pointer;
+}
+.vs-field input:not([type='checkbox']),
+.vs-field select,
+.vs-field textarea {
+  min-height: 46px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--input);
+  border-radius: 0.65rem;
+  padding: 0.55rem 0.7rem;
+  color: var(--foreground);
+  background: var(--popover);
+  font-weight: 400;
+}
+.vs-field input[type='checkbox'] {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--accent-foreground);
+}
+.vs-field textarea {
+  resize: vertical;
+}
+.vs-form-grid,
+.vs-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+.vs-filters {
+  align-items: end;
+}
+.vs-notice,
+.vs-empty {
+  border-radius: 0.7rem;
+  padding: 0.8rem 1rem;
+  overflow-wrap: anywhere;
+}
+.vs-notice {
+  background: var(--muted);
+  color: var(--foreground);
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.vs-empty {
+  border: 1px dashed var(--input);
+  color: var(--muted-foreground);
+  text-align: center;
+}
+.vs-error {
+  background: var(--danger-surface);
+  color: var(--danger-text);
+}
+.vs-warning,
+.vs-provisional {
+  background: var(--warning-surface);
+  color: var(--warning-text);
+}
+.vs-success,
+.vs-official {
+  background: var(--success-surface);
+  color: var(--success-text);
+}
+.vs-hero {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--versport-hero);
+  color: var(--color-white);
+}
+.vs-hero-image {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.22;
+}
+.vs-hero-content {
+  display: grid;
+  gap: 0.45rem;
+  padding: 1rem;
+}
+.vs-hero-content > p {
+  font-size: 0.83rem;
+}
+.vs-hero-title {
+  font-family: var(--versport-display);
+  font-weight: 900;
+  font-style: italic;
+  font-size: clamp(1.65rem, 6vw, 3rem);
+  line-height: 1.12;
+}
+.vs-hero-title > span {
+  color: var(--versport-hero-accent);
+}
+.vs-match {
+  display: grid;
+  gap: 0.65rem;
+}
+.vs-match-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.vs-match-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(64px, auto) minmax(0, 1fr);
+  gap: 0.35rem;
+  align-items: center;
+  text-align: center;
+}
+.vs-match-body > span {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.vs-match-body strong {
+  font-size: clamp(1.2rem, 5vw, 1.7rem);
+}
+.vs-badge {
+  width: fit-content;
+  display: inline-block;
+  border-radius: 0.4rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.vs-match-live,
+.vs-match-postponed {
+  background: var(--warning-surface);
+  color: var(--warning-text);
+}
+.vs-match-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  color: var(--accent-foreground);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.vs-public-nav {
+  position: fixed;
+  z-index: 10;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 2rem), 560px);
+  padding: 5px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--input);
+  border-radius: 2rem;
+  background: var(--versport-nav-solid);
+  color: var(--muted-foreground);
+}
+@supports (backdrop-filter: blur(16px)) {
+  .vs-public-nav {
+    background: var(--versport-nav-glass);
+    backdrop-filter: blur(16px);
+  }
+}
+.vs-public-nav > a {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.15rem;
+  min-height: 54px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border-radius: 1.7rem;
+}
+.vs-public-nav > a[aria-current='page'] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+@media (forced-colors: active), (prefers-reduced-transparency: reduce) {
+  .vs-public-nav {
+    background: var(--versport-nav-solid);
+    backdrop-filter: none;
+  }
+}
+.vs-management {
+  display: grid;
+  min-height: calc(100dvh - 28px);
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+}
+.vs-sidebar {
+  background: var(--card);
+  padding: 1rem;
+}
+.vs-sidebar > p {
+  font-weight: 650;
+  margin: 0.25rem 0 1rem;
+}
+.vs-management-nav {
+  display: grid;
+  gap: 0.25rem;
+}
+.vs-management-nav > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.vs-management-nav > a:hover,
+.vs-management-nav > a[aria-current='page'] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.vs-management-main {
+  width: 100%;
+  max-width: 1200px;
+  padding: 1.5rem clamp(1rem, 3vw, 3rem) 4rem;
+  margin-inline: auto;
+}
+.vs-management-record {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.vs-management-record:last-child {
+  border-bottom: 0;
+}
+.vs-management-record > .vs-record {
+  padding: 0 0.5rem;
+  min-width: min(280px, 100%);
+}
+.vs-theme-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 34%);
+  gap: 1rem;
+  align-items: start;
+}
+.vs-preview-phone {
+  display: grid;
+  gap: 0.5rem;
+  min-height: 0;
+  border: 1px solid var(--input);
+  border-radius: 1.4rem;
+  padding: 0.7rem;
+  margin-block: 0.4rem;
+}
+.vs-preview-phone .vs-public-nav {
+  position: static;
+  transform: none;
+  width: 100%;
+}
+.vs-preview-phone .vs-hero-title {
+  font-size: 1.6rem;
+}
+.vs-stepper {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 0.5rem;
+}
+.vs-stepper .vs-button {
+  min-height: 64px;
+  font-size: 1.55rem;
+}
+.vs-stepper input {
+  width: 100%;
+  min-height: 64px;
+  background: var(--popover);
+  border-radius: 0.5rem;
+  font-size: 1.65rem;
+  font-weight: 750;
+  text-align: center;
+}
+.vs-dialog {
+  width: min(440px, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.15rem;
+  margin: auto;
+  border: 1px solid var(--input);
+  border-radius: 1rem;
+  background: var(--popover);
+  color: var(--foreground);
+}
+.vs-dialog::backdrop {
+  background: color-mix(in srgb, var(--color-focus-outer) 60%, transparent);
+}
+.vs-qr {
+  margin-inline: auto;
+  background: var(--color-white);
+}
+.vs-table-wrap {
+  overflow: auto;
+}
+.vs-table {
+  width: 100%;
+  text-align: start;
+}
+.vs-table th,
+.vs-table td {
+  padding: 0.55rem 0.4rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.vs-preserve {
+  white-space: pre-wrap;
+}
+.vs-cover {
+  width: 100%;
+  max-height: 20rem;
+  border-radius: 0.75rem;
+  object-fit: cover;
+}
+.vs-team-logo {
+  width: 5rem;
+  height: 5rem;
+  object-fit: contain;
+}
+@media (max-width: 767px) {
+  .vs-management {
+    display: block;
+  }
+  .vs-sidebar {
+    padding: 0.75rem 1rem;
+  }
+  .vs-management-nav {
+    display: flex;
+    overflow: auto;
+    padding: 0.15rem;
+  }
+  .vs-management-nav > a {
+    flex: 0 0 auto;
+  }
+  .vs-theme-studio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vs-preview {
+    max-width: 385px;
+  }
+}
+
+/* UX-PUB-02 · frame 30:279. Unbound dimensions follow the measured node geometry. */
+.vs-event-home {
+  min-height: 100dvh;
+  --home-gutter: var(--spacing-16);
+}
+
+.vs-event-home .vs-public {
+  padding: 18px max(var(--home-gutter), env(safe-area-inset-right))
+    calc(73px + max(var(--spacing-20), env(safe-area-inset-bottom)) + var(--spacing-24))
+    max(var(--home-gutter), env(safe-area-inset-left));
+}
+
+.vs-event-home .vs-public-header {
+  min-height: 48px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--spacing-8);
+  margin: 0 0 var(--spacing-12);
+}
+
+.vs-event-home .vs-public-header:has(> img) {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+}
+
+.vs-event-label {
+  justify-content: center;
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  font-weight: 600;
+}
+.vs-menu-link {
+  justify-content: center;
+  min-width: 48px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.vs-brand {
+  gap: var(--spacing-8);
+  font-family: var(--vs-font-numeric);
+  font-weight: 700;
+  font-size: 1.625rem;
+}
+.vs-art {
+  display: inline-block;
+  flex: none;
+  background: currentColor;
+  mask: var(--vs-art-mask) center / auto no-repeat;
+}
+.vs-brand .vs-art-brand {
+  width: 30px;
+  height: 27px;
+  color: var(--accent-foreground);
+  --vs-art-mask: url('/versport/brand.svg');
+}
+.vs-art-home,
+.vs-art-calendar,
+.vs-art-trophy,
+.vs-art-menu {
+  width: 23px;
+  height: 23px;
+}
+.vs-art-home {
+  --vs-art-mask: url('/versport/home.svg');
+}
+.vs-art-calendar {
+  --vs-art-mask: url('/versport/calendar.svg');
+}
+.vs-art-trophy {
+  --vs-art-mask: url('/versport/trophy.svg');
+}
+.vs-art-menu {
+  --vs-art-mask: url('/versport/menu.svg');
+}
+.vs-art-shield {
+  width: 24px;
+  height: 24px;
+  --vs-art-mask: url('/versport/shield.svg');
+}
+.vs-art-speed-lines {
+  position: absolute;
+  inset: 0 0 auto auto;
+  z-index: -1;
+  width: 110px;
+  height: 118px;
+  color: var(--color-hero-accent);
+  --vs-art-mask: url('/versport/speed-lines.svg');
+}
+
+.vs-home-content {
+  display: grid;
+  gap: var(--spacing-12);
+}
+.vs-home-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--spacing-8);
+}
+.vs-home-content > .vs-button,
+.vs-home-actions > .vs-button {
+  background: var(--card);
+}
+.vs-event-home .vs-button {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3125rem;
+}
+.vs-hero {
+  min-height: 196px;
+  border-radius: var(--radius-16);
+  color: var(--color-white);
+}
+.vs-hero-content {
+  gap: var(--spacing-4);
+  padding: 13px var(--spacing-16) var(--spacing-8);
+  align-content: start;
+}
+.vs-hero-content p {
+  font-size: 0.75rem;
+  line-height: 0.9375rem;
+}
+.vs-hero-content .vs-hero-event {
+  color: var(--color-hero-muted);
+  font-family: var(--vs-font-numeric);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: var(--type-label-line);
+  text-transform: uppercase;
+}
+.vs-hero-title {
+  font-size: var(--type-display-size);
+  line-height: var(--type-display-line);
+  font-weight: 800;
+}
+.vs-hero-title > span {
+  display: block;
+  font-size: 1.8125rem;
+  line-height: 2.1875rem;
+}
+.vs-home-news,
+.vs-match-featured {
+  min-width: 0;
+  padding: var(--spacing-12) var(--spacing-16);
+  border-radius: var(--radius-16);
+  gap: var(--spacing-8);
+}
+.vs-home-news {
+  display: grid;
+  min-height: 100px;
+  align-content: center;
+}
+.vs-home-news > span,
+.vs-home-news > time {
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+}
+.vs-home-news > span {
+  color: var(--accent-foreground);
+  font-weight: 600;
+}
+.vs-home-news > time {
+  color: var(--muted-foreground);
+}
+.vs-home-news > strong {
+  font-weight: 600;
+  line-height: 1.5rem;
+}
+.vs-match-featured {
+  position: relative;
+  min-height: 146px;
+  align-content: center;
+}
+.vs-match-featured .vs-match-head {
+  gap: var(--spacing-8);
+  font-family: var(--vs-font-body);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  font-weight: 600;
+}
+.vs-match-status {
+  color: var(--color-status-neutral-fg);
+}
+.vs-match-featured .vs-match-body {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-8);
+}
+.vs-match-featured .vs-match-body > span {
+  gap: var(--spacing-8);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: var(--type-caption-line);
+}
+.vs-match-featured .vs-match-body small {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.vs-match-body .vs-score,
+.vs-stepper input {
+  font-family: var(--vs-font-numeric);
+  font-size: var(--type-score-size);
+  line-height: var(--type-score-line);
+  font-variant-numeric: tabular-nums;
+}
+.vs-match-featured .vs-score {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2rem;
+}
+.vs-match-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.vs-public-nav {
+  width: min(calc(100% - var(--home-gutter, var(--spacing-16)) * 2), 560px);
+  padding: 6px;
+  gap: var(--spacing-4);
+  bottom: max(var(--spacing-20), env(safe-area-inset-bottom));
+  border-color: var(--color-glass-border);
+  border-radius: var(--radius-40);
+  box-shadow:
+    0 7px 20px color-mix(in srgb, var(--color-focus-outer) 20%, transparent),
+    inset 0 1px 2px color-mix(in srgb, var(--color-white) 24%, transparent);
+}
+.vs-public-nav > a {
+  min-height: 59px;
+  gap: 3px;
+  border-radius: var(--radius-40);
+  border: 1px solid transparent;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.vs-public-nav > a[aria-current='page'] {
+  background: var(--color-glass-active);
+  border-color: var(--color-glass-border);
+}
+@supports (backdrop-filter: blur(12px)) {
+  .vs-public-nav {
+    backdrop-filter: blur(12px);
+  }
+}
+@media (forced-colors: active), (prefers-reduced-transparency: reduce) {
+  .vs-public-nav {
+    backdrop-filter: none;
+  }
+  .vs-art {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+@media (min-width: 768px) {
+  .vs-event-home {
+    --home-gutter: var(--spacing-24);
+  }
+  .vs-event-home .vs-home-content {
+    gap: var(--spacing-16);
+  }
+  .vs-event-home .vs-hero-content {
+    padding: var(--spacing-20) var(--spacing-24);
+  }
+}
+@media (min-width: 1280px) {
+  .vs-event-home {
+    --home-gutter: var(--spacing-32);
+  }
+}
+.vs-field-error {
+  color: var(--color-error);
+}
+.vs-icon-button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--spacing-8);
+}
+.vs-dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-12);
+}
+.vs-status-chip {
+  color: var(--chip-fg, var(--color-status-neutral-fg));
+  background: var(--chip-bg, var(--color-status-neutral-bg));
+  line-height: var(--type-caption-line);
+  border-radius: var(--radius-8);
+}
+.vs-status-chip[data-status='live'] {
+  --chip-fg: var(--color-status-live-fg);
+  --chip-bg: var(--color-status-live-bg);
+}
+.vs-status-chip[data-status='finished'] {
+  --chip-fg: var(--color-status-finished-fg);
+  --chip-bg: var(--color-status-finished-bg);
+}
+.vs-status-chip[data-status='warning'] {
+  --chip-fg: var(--color-status-warning-fg);
+  --chip-bg: var(--color-status-warning-bg);
+}
+.vs-status-chip[data-status='danger'] {
+  --chip-fg: var(--color-status-danger-fg);
+  --chip-bg: var(--color-status-danger-bg);
+}
+.vs-status-chip[data-status='provisional'] {
+  --chip-fg: var(--color-status-provisional-fg);
+  --chip-bg: var(--color-status-provisional-bg);
+}
+.vs-status-chip[data-status='submitted'] {
+  --chip-fg: var(--color-status-submitted-fg);
+  --chip-bg: var(--color-status-submitted-bg);
+}
+.vs-status-chip[data-status='verified'] {
+  --chip-fg: var(--color-status-verified-fg);
+  --chip-bg: var(--color-status-verified-bg);
+}
+.vs-skeleton > div {
+  background: var(--muted);
+  border-radius: var(--radius-16);
+}
+.vs-skeleton-hero {
+  min-height: 196px;
+}
+.vs-skeleton-card {
+  min-height: 146px;
 }

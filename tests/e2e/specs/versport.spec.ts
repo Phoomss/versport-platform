@@ -1,0 +1,191 @@
+import { expect, test, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+const event = '/e/npru-games';
+const manage = event + '/manage';
+
+async function login(page: Page) {
+  await page.goto('/login');
+  await page.getByLabel('อีเมล').fill('demo@example.test');
+  await page.getByLabel('รหัสผ่าน').fill('versport-demo');
+  await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click();
+  await expect(page.getByRole('heading', { name: 'เลือกพื้นที่ทำงาน' })).toBeVisible();
+}
+
+async function open(page: Page, path: string) {
+  await page.locator(`a[href="${path}"]`).first().click();
+  await expect(page).toHaveURL(new RegExp(path + '$'));
+}
+
+test('Event Admin can publish a news item and scheduling reports an overlapping match', async ({
+  page,
+}) => {
+  await login(page);
+  await open(page, manage);
+  await open(page, manage + '/news');
+  await open(page, manage + '/news/new');
+  await page.getByLabel('หัวข้อข่าว').fill('ข่าวจากการทดสอบ');
+  await page.getByLabel('Slug', { exact: true }).fill('smoke-published-news');
+  await page.getByLabel('หมวดหมู่').fill('ประกาศ');
+  await page.getByLabel('เนื้อหา').fill('เนื้อหาข่าวทดสอบสำหรับผู้ชม');
+  await page.getByLabel('สถานะ', { exact: true }).selectOption('published');
+  await page.getByRole('button', { name: 'บันทึก (จำลอง)' }).click();
+  await expect(page).toHaveURL(/\/manage\/news$/);
+  await expect(page.getByRole('link', { name: /ข่าวจากการทดสอบ/ })).toBeVisible();
+  await open(page, manage + '/schedule');
+  await page.getByRole('button', { name: 'สร้างแมตช์' }).click();
+  await page.getByLabel('รุ่นการแข่งขัน').selectOption('football-open');
+  await page.getByLabel('ทีมเหย้า').selectOption('sci');
+  await page.getByLabel('ทีมเยือน').selectOption('edu');
+  await page.getByLabel('สนามแข่งขัน').selectOption('venue-01');
+  await page.getByLabel('รอบการแข่งขัน').fill('รอบคัดเลือก');
+  await page.getByLabel('เริ่มแข่งขัน (เวลาไทย)').fill('2026-12-07T14:15');
+  await page.getByRole('button', { name: 'บันทึกแมตช์ (จำลอง)' }).click();
+  await expect(page.locator('#main-content').getByRole('alert')).toContainText('เวลาแข่งขันชน');
+  await expect(page.getByText(/แมตช์ที่ชน: M01/)).toBeVisible();
+  await open(page, event);
+  await open(page, event + '/more');
+  await open(page, event + '/news');
+  await page.getByRole('link', { name: /ข่าวจากการทดสอบ/ }).click();
+  await expect(page.getByText('เนื้อหาข่าวทดสอบสำหรับผู้ชม')).toBeVisible();
+});
+
+test('public registry routes load as a guest and exclude private event and draft content', async ({
+  page,
+}) => {
+  const routes = [
+    ['/', 'งานกีฬาสาธารณะ'],
+    [event, 'NPRU Sport Games'],
+    [event + '/news', 'ข่าวสาร'],
+    [event + '/schedule', 'ตารางการแข่งขัน'],
+    [event + '/matches/M04', 'รายละเอียดการแข่งขัน'],
+    [event + '/sports', 'ชนิดกีฬา'],
+    [event + '/teams', 'ทีม'],
+    [event + '/venues', 'สนามแข่งขัน'],
+    [event + '/results', 'ผลการแข่งขัน'],
+    [event + '/bracket/football-open', 'สายแข่งขัน'],
+    [event + '/medals', 'ตารางเหรียญ'],
+    [event + '/about', 'เกี่ยวกับผู้พัฒนา'],
+  ];
+  for (const [path, title] of routes) {
+    await page.goto(path!);
+    const heading = page.getByRole('heading', { name: title, exact: true, level: 1 });
+    await expect(heading).toHaveCount(1);
+    await expect(page.locator('#main-content')).toBeVisible();
+    await expect(page.getByText('งานภายใน (จำลอง)')).toHaveCount(0);
+    await expect(page.getByText('ร่างประกาศภายใน')).toHaveCount(0);
+  }
+  await page.goto('/e/private-demo');
+  await expect(page.locator('#main-content').getByRole('alert')).toContainText('ไม่พบงานกีฬาที่เผยแพร่');
+});
+
+test('schedule filters, zero scores, share QR and mobile navigation', async ({ page }) => {
+  await page.goto(event + '/schedule');
+  await page.getByLabel('กีฬา', { exact: true }).selectOption('football');
+  await expect(page).toHaveURL(/sport=football/);
+  await expect(page.getByRole('link', { name: /เปิดแมตช์ M01/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /เปิดแมตช์ M04/ })).toHaveCount(0);
+  await page.getByLabel('วันที่', { exact: true }).fill('2026-12-08');
+  await expect(page.getByRole('link', { name: /เปิดแมตช์ M07/ })).toBeVisible();
+  await page.getByRole('button', { name: 'ล้างตัวกรอง' }).click();
+  await expect(page.getByRole('link', { name: /เปิดแมตช์ M04/ })).toBeVisible();
+  await page.getByRole('link', { name: /เปิดแมตช์ M06/ }).click();
+  await expect(page.getByText('0 : 0')).toBeVisible();
+  await page.getByRole('button', { name: 'แชร์ลิงก์ / QR' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'QR สำหรับเปิดลิงก์นี้' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('protected deep link requires login, then score submits and admin reviews the same match', async ({
+  page,
+}) => {
+  await page.goto(event + '/scorekeeper/matches/M01');
+  await expect(page.locator('#main-content').getByRole('alert')).toContainText('กรุณาเข้าสู่ระบบ');
+  await login(page);
+  await open(page, event + '/scorekeeper');
+  await page.getByRole('link', { name: /เปิดแมตช์ M01/ }).click();
+  await page.getByRole('button', { name: 'เพิ่มคะแนน วิทยาศาสตร์' }).click();
+  await page.getByRole('button', { name: 'ส่งผลจบแมตช์ (จำลอง)' }).click();
+  await expect(page.getByText('รับผลในโหมดตัวอย่างแล้ว')).toBeVisible();
+  await open(page, '/workspace');
+  await open(page, manage);
+  await open(page, manage + '/results');
+  await open(page, manage + '/results/M01');
+  await page.getByRole('button', { name: 'ตรวจรับรองผล' }).click();
+  await page.getByRole('button', { name: 'ยืนยันผล (จำลอง)' }).click();
+  await expect(page.getByText('ตรวจรับรองในโหมดตัวอย่างแล้ว')).toBeVisible();
+  await expect(page.getByText(/ผล: ตรวจรับรองแล้ว/)).toBeVisible();
+});
+
+test('management registry and event-scoped preview', async ({ page }) => {
+  await login(page);
+  await open(page, manage);
+  const sections = [
+    ['theme', 'อัตลักษณ์และธีม'],
+    ['news', 'ข่าวสาร'],
+    ['sports', 'ชนิดกีฬา'],
+    ['divisions', 'รุ่นการแข่งขัน'],
+    ['teams', 'ทีมและรายการสมัคร'],
+    ['venues', 'สนามแข่งขัน'],
+    ['schedule', 'ตารางแข่งขัน'],
+    ['bracket', 'สายแข่งขัน'],
+    ['results', 'ตรวจรับรองผล'],
+    ['placements', 'อันดับและเหรียญ'],
+    ['members', 'สมาชิกและสิทธิ์'],
+  ];
+  for (const [section, title] of sections) {
+    await open(page, manage + '/' + section);
+    await expect(page.getByRole('heading', { name: title, exact: true, level: 1 })).toBeVisible();
+  }
+  await open(page, manage + '/theme');
+  await page.getByLabel('ชื่องาน').fill('ชื่อฉบับร่าง');
+  await expect(page.getByLabel('ตัวอย่างธีม')).toContainText('ชื่อฉบับร่าง');
+  await page
+    .getByRole('navigation', { name: 'เมนูจัดการงาน' })
+    .getByRole('link', { name: 'หน้าสาธารณะ' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'NPRU Sport Games' })).toHaveCount(1);
+  await expect(page.getByText('ชื่อฉบับร่าง')).toHaveCount(0);
+});
+
+test('workspace, account recovery and platform navigation', async ({ page }) => {
+  for (const path of ['/activate', '/forgot-password', '/reset-password']) {
+    await page.goto(path);
+    await expect(page.locator('#main-content form')).toBeVisible();
+  }
+  await login(page);
+  await open(page, event + '/team-manager');
+  await expect(page.getByRole('heading', { name: 'วิทยาศาสตร์' })).toBeVisible();
+  await open(page, '/workspace');
+  await open(page, '/super-admin/events');
+  await open(page, '/super-admin/events/new');
+  await expect(page.getByLabel('ชื่องาน')).toBeVisible();
+  await open(page, '/super-admin/accounts');
+  await expect(page.getByRole('heading', { name: 'จัดการบัญชีกลาง' })).toBeVisible();
+  await open(page, '/account');
+  await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test('event home has no automated WCAG AA violations and public actions have mobile targets', async ({
+  page,
+}, testInfo) => {
+  await page.goto(event);
+  await expect(page.locator('.vs-hero')).toBeVisible();
+  const result = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(result.violations.map((issue) => issue.id)).toEqual([]);
+  const tabs = page.getByRole('navigation', { name: 'เมนูงานกีฬา' }).getByRole('link');
+  expect(
+    await tabs.evaluateAll((links) =>
+      links.every((link) => {
+        const { width, height } = link.getBoundingClientRect();
+        return width >= 44 && height >= 44;
+      }),
+    ),
+  ).toBe(true);
+  await testInfo.attach('event-home', { body: await page.screenshot(), contentType: 'image/png' });
+});

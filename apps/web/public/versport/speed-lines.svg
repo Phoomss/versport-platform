@@ -1,0 +1,13 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="110" height="118" viewBox="0 0 110 118" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Speed lines" clip-path="url(#clip0_0_134)">
+<g id="Vector" opacity="0.18">
+<path d="M12 -10L65 128ZM41 -10L94 128ZM70 -10L123 128Z" fill="#C6F432"/>
+<path d="M12 -10L65 128M41 -10L94 128M70 -10L123 128" stroke-width="17" stroke="#C6F432"/>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_0_134">
+<rect width="110" height="118" fill="white"/>
+</clipPath>
+</defs>
+</svg>

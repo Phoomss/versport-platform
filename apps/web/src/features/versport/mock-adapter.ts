@@ -1,0 +1,846 @@
+import {
+  AdapterError,
+  type BracketSlot,
+  type EventData,
+  type ManagementData,
+  type Match,
+  type ScoreValue,
+  type Session,
+  type SetupKind,
+  type SetupRecords,
+  type SportEvent,
+  type VersportAdapter,
+} from './contracts';
+
+const eventDate = '2026-12-07T07:00:00.000Z';
+const demoEvents: SportEvent[] = [
+  {
+    slug: 'npru-games',
+    title: 'NPRU Sport Games',
+    shortTitle: 'NPRU GAMES',
+    institution: 'มหาวิทยาลัยราชภัฏนครปฐม',
+    teamLabel: 'คณะ',
+    status: 'active',
+    visibility: 'public',
+    theme: { preset: 'Athletic', mode: 'dark' },
+  },
+  {
+    slug: 'university-cup',
+    title: 'University Cup',
+    institution: 'มหาวิทยาลัยตัวอย่าง',
+    teamLabel: 'ทีม',
+    status: 'active',
+    visibility: 'public',
+    theme: { preset: 'Sport Tech', mode: 'light' },
+  },
+  {
+    slug: 'private-demo',
+    title: 'งานภายใน (จำลอง)',
+    institution: 'มหาวิทยาลัยตัวอย่าง',
+    teamLabel: 'ทีม',
+    status: 'draft',
+    visibility: 'private',
+    theme: { preset: 'Future', mode: 'light' },
+  },
+];
+
+const seeds: { [K in SetupKind]: SetupRecords[K][] } = {
+  sports: [
+    {
+      id: 'football',
+      slug: 'football',
+      name: 'ฟุตบอลชาย',
+      description: 'การแข่งขันฟุตบอลระหว่างคณะ',
+      venueId: 'venue-01',
+      active: true,
+      quota: 16,
+      ruleUrl: '',
+    },
+    {
+      id: 'volleyball',
+      slug: 'volleyball',
+      name: 'วอลเลย์บอลชาย',
+      description: 'การแข่งขันวอลเลย์บอลระหว่างคณะ',
+      venueId: 'venue-02',
+      active: true,
+      quota: 16,
+      ruleUrl: '',
+    },
+    {
+      id: 'basketball',
+      slug: 'basketball',
+      name: 'บาสเกตบอล',
+      description: 'การแข่งขันบาสเกตบอลระหว่างคณะ',
+      venueId: 'venue-03',
+      active: true,
+      quota: 12,
+      ruleUrl: '',
+    },
+    {
+      id: 'running',
+      slug: 'running',
+      name: 'วิ่งผลัด',
+      description: 'การแข่งขันวิ่งผลัด',
+      venueId: 'venue-01',
+      active: true,
+      quota: 8,
+      ruleUrl: '',
+    },
+    {
+      id: 'esports',
+      slug: 'esports',
+      name: 'อีสปอร์ต',
+      description: 'การแข่งขันอีสปอร์ต',
+      venueId: 'venue-03',
+      active: true,
+      quota: 8,
+      ruleUrl: '',
+    },
+  ],
+  divisions: [
+    {
+      id: 'football-open',
+      name: 'รุ่นทั่วไป',
+      sportId: 'football',
+      format: 'knockout',
+      scoreType: 'points',
+      thirdPlace: 'shared',
+    },
+    {
+      id: 'volleyball-open',
+      name: 'รุ่นทั่วไป',
+      sportId: 'volleyball',
+      format: 'knockout',
+      scoreType: 'sets',
+      thirdPlace: 'single',
+    },
+    {
+      id: 'basketball-open',
+      name: 'รุ่นทั่วไป',
+      sportId: 'basketball',
+      format: 'knockout',
+      scoreType: 'points',
+      thirdPlace: 'shared',
+    },
+    {
+      id: 'running-open',
+      name: 'รุ่นทั่วไป',
+      sportId: 'running',
+      format: 'knockout',
+      scoreType: 'time',
+      thirdPlace: 'single',
+    },
+    {
+      id: 'esports-open',
+      name: 'รุ่นทั่วไป',
+      sportId: 'esports',
+      format: 'group_knockout',
+      scoreType: 'esports',
+      thirdPlace: 'shared',
+    },
+  ],
+  teams: [
+    {
+      id: 'sci',
+      name: 'วิทยาศาสตร์',
+      abbreviation: 'SCI',
+      description: 'คณะวิทยาศาสตร์และเทคโนโลยี',
+      color: '#366CF0',
+    },
+    {
+      id: 'edu',
+      name: 'ครุศาสตร์',
+      abbreviation: 'EDU',
+      description: 'คณะครุศาสตร์',
+      color: '#D83D48',
+    },
+    {
+      id: 'hum',
+      name: 'มนุษยศาสตร์',
+      abbreviation: 'HUM',
+      description: 'คณะมนุษยศาสตร์และสังคมศาสตร์',
+      color: '#9770DF',
+    },
+    {
+      id: 'mgt',
+      name: 'วิทยาการจัดการ',
+      abbreviation: 'MGT',
+      description: 'คณะวิทยาการจัดการ',
+      color: '#007752',
+    },
+  ],
+  venues: [
+    {
+      id: 'venue-01',
+      name: 'สนาม 01',
+      notes: 'สนามกีฬากลาง',
+      latitude: 13.833,
+      longitude: 100.034,
+      mapUrl: '',
+    },
+    { id: 'venue-02', name: 'สนาม 02', notes: 'อาคารกีฬาในร่ม', mapUrl: '' },
+    { id: 'venue-03', name: 'สนาม 03', notes: 'อาคารกิจกรรม', mapUrl: '' },
+  ],
+  news: [
+    {
+      id: 'daily-schedule',
+      slug: 'daily-schedule',
+      name: 'กำหนดการแข่งขันประจำวัน',
+      category: 'ประกาศ',
+      summary: 'ตรวจสอบเวลาและสนามก่อนเข้าชมการแข่งขัน',
+      body: 'ตรวจสอบเวลาและสนามล่าสุดในหน้าตารางการแข่งขัน กรุณามาถึงสนามก่อนเริ่มการแข่งขัน',
+      status: 'published',
+      pinned: true,
+      publishedAt: eventDate,
+    },
+    {
+      id: 'welcome',
+      slug: 'welcome',
+      name: 'เปิดการแข่งขันกีฬามหาวิทยาลัย',
+      category: 'ประชาสัมพันธ์',
+      summary: 'ร่วมเชียร์ทีมของคุณ',
+      body: 'ขอเชิญร่วมชมการแข่งขันและให้กำลังใจนักกีฬา',
+      status: 'published',
+      pinned: false,
+      publishedAt: eventDate,
+    },
+    {
+      id: 'internal',
+      slug: 'internal',
+      name: 'ร่างประกาศภายใน',
+      category: 'ประกาศ',
+      summary: '',
+      body: 'ตัวอย่างร่างข่าว',
+      status: 'draft',
+      pinned: false,
+      publishedAt: '',
+    },
+  ],
+  entries: [
+    { id: 'football-sci', name: 'วิทยาศาสตร์', teamId: 'sci', divisionId: 'football-open', seed: 1 },
+    { id: 'football-edu', name: 'ครุศาสตร์', teamId: 'edu', divisionId: 'football-open', seed: 2 },
+  ],
+  members: [
+    {
+      id: 'scorekeeper',
+      name: 'ผู้บันทึกคะแนนตัวอย่าง',
+      email: 'score@example.test',
+      role: 'scorekeeper',
+      active: true,
+      sportIds: ['football', 'volleyball', 'running', 'esports'],
+    },
+    {
+      id: 'team-manager',
+      name: 'ผู้จัดการทีมตัวอย่าง',
+      email: 'team@example.test',
+      role: 'team_manager',
+      active: true,
+      sportIds: [],
+      teamId: 'sci',
+    },
+  ],
+  accounts: [
+    {
+      id: 'event-admin',
+      name: 'ผู้ดูแลงานตัวอย่าง',
+      email: 'admin@example.test',
+      active: true,
+      eventSlug: 'npru-games',
+    },
+  ],
+  placements: [
+    { id: 'placement-1', name: 'วิทยาศาสตร์', divisionId: 'football-open', teamId: 'sci', rank: 1 },
+    { id: 'placement-2', name: 'ครุศาสตร์', divisionId: 'football-open', teamId: 'edu', rank: 2 },
+    { id: 'placement-3', name: 'มนุษยศาสตร์', divisionId: 'football-open', teamId: 'hum', rank: 3 },
+    {
+      id: 'placement-4',
+      name: 'วิทยาการจัดการ',
+      divisionId: 'football-open',
+      teamId: 'mgt',
+      rank: 3,
+    },
+  ],
+};
+
+const score = (home: number, away: number): ScoreValue => ({ type: 'points', home, away });
+const commonMatch = {
+  divisionId: 'football-open',
+  venueId: 'venue-01',
+  round: 'รอบรองชนะเลิศ',
+  duration: 60,
+  version: 4,
+  locked: false,
+  resultStatus: 'pending',
+  score: null,
+  scoreDisplay: null,
+} as const;
+const matches: Match[] = [
+  {
+    ...commonMatch,
+    id: 'M01',
+    homeId: 'sci',
+    awayId: 'edu',
+    startsAt: eventDate,
+    matchStatus: 'finished',
+    score: score(2, 1),
+    scoreDisplay: '2 : 1',
+  },
+  {
+    ...commonMatch,
+    id: 'M02',
+    homeId: 'hum',
+    awayId: 'mgt',
+    startsAt: '2026-12-07T08:00:00Z',
+    venueId: 'venue-02',
+    matchStatus: 'scheduled',
+  },
+  {
+    ...commonMatch,
+    id: 'M03',
+    homeId: '',
+    awayId: '',
+    startsAt: '2026-12-07T10:00:00Z',
+    round: 'รอบชิงชนะเลิศ',
+    matchStatus: 'scheduled',
+  },
+  {
+    ...commonMatch,
+    id: 'M04',
+    divisionId: 'volleyball-open',
+    venueId: 'venue-02',
+    homeId: 'sci',
+    awayId: 'edu',
+    startsAt: eventDate,
+    matchStatus: 'live',
+    resultStatus: 'live_provisional',
+    score: {
+      type: 'sets',
+      sets: [
+        { home: 25, away: 20 },
+        { home: 21, away: 25 },
+        { home: 15, away: 10 },
+      ],
+    },
+    scoreDisplay: '2 : 1',
+  },
+  {
+    ...commonMatch,
+    id: 'M05',
+    divisionId: 'running-open',
+    homeId: 'sci',
+    awayId: 'hum',
+    startsAt: '2026-12-07T09:00:00Z',
+    matchStatus: 'finished',
+    resultStatus: 'submitted',
+    reportedBy: 'ผู้บันทึกคะแนนตัวอย่าง',
+    score: { type: 'time', homeSeconds: 54.6, awaySeconds: 56.1 },
+    scoreDisplay: '54.6 : 56.1',
+  },
+  {
+    ...commonMatch,
+    id: 'M06',
+    divisionId: 'esports-open',
+    venueId: 'venue-03',
+    homeId: 'mgt',
+    awayId: 'edu',
+    startsAt: '2026-12-07T09:30:00Z',
+    matchStatus: 'finished',
+    score: { type: 'esports', home: 0, away: 0, map: 'Map 1' },
+    scoreDisplay: '0 : 0',
+  },
+  {
+    ...commonMatch,
+    id: 'M07',
+    homeId: 'sci',
+    awayId: 'mgt',
+    startsAt: '2026-12-08T07:00:00Z',
+    matchStatus: 'finished',
+    resultStatus: 'official',
+    locked: true,
+    score: score(1, 0),
+    scoreDisplay: '1 : 0',
+    verifiedBy: 'ผู้ดูแลงานตัวอย่าง',
+  },
+  {
+    ...commonMatch,
+    id: 'M08',
+    divisionId: 'basketball-open',
+    venueId: 'venue-03',
+    homeId: 'sci',
+    awayId: 'mgt',
+    startsAt: null,
+    matchStatus: 'postponed',
+  },
+];
+
+const bracket: BracketSlot[] = [
+  {
+    matchId: 'M01',
+    label: 'รอบรองชนะเลิศ',
+    home: 'วิทยาศาสตร์',
+    away: 'ครุศาสตร์',
+    nextMatchId: 'M03',
+    nextSlot: 'home',
+  },
+  {
+    matchId: 'M02',
+    label: 'รอบรองชนะเลิศ',
+    home: 'มนุษยศาสตร์',
+    away: 'วิทยาการจัดการ',
+    nextMatchId: 'M03',
+    nextSlot: 'away',
+  },
+  { matchId: 'M03', label: 'รอบชิงชนะเลิศ', home: 'รอคู่แข่งขัน', away: 'รอคู่แข่งขัน', nextMatchId: '' },
+];
+
+const initialMedals = [
+  { team: 'วิทยาศาสตร์', rank: 1, gold: 1, silver: 0, bronze: 0 },
+  { team: 'ครุศาสตร์', rank: 2, gold: 0, silver: 1, bronze: 0 },
+  { team: 'มนุษยศาสตร์', rank: 3, gold: 0, silver: 0, bronze: 1 },
+  { team: 'วิทยาการจัดการ', rank: 3, gold: 0, silver: 0, bronze: 1 },
+];
+
+interface FixtureEvent {
+  event: SportEvent;
+  records: Omit<typeof seeds, 'accounts'>;
+  matches: Match[];
+  brackets: Record<string, BracketSlot[]>;
+}
+
+function makeFixture(event: SportEvent, source?: FixtureEvent): FixtureEvent {
+  const { accounts: _accounts, ...records } = seeds;
+  return {
+    event,
+    records: structuredClone(
+      source?.records ??
+        (event.slug === 'npru-games'
+          ? records
+          : {
+              news: [],
+              sports: [],
+              divisions: [],
+              teams: [],
+              entries: [],
+              venues: [],
+              members: [],
+              placements: [],
+            }),
+    ),
+    matches: event.slug === 'npru-games' ? structuredClone(matches) : [],
+    brackets: event.slug === 'npru-games' ? { 'football-open': structuredClone(bracket) } : {},
+  };
+}
+
+const fixtures = new Map(demoEvents.map((event) => [event.slug, makeFixture(event)]));
+const accounts = structuredClone(seeds.accounts);
+const allowed = [
+  { slug: 'npru-games', audience: 'manage', label: 'ดูแลงานกีฬา' },
+  { slug: 'npru-games', audience: 'scorekeeper', label: 'บันทึกคะแนน' },
+  { slug: 'npru-games', audience: 'team-manager', label: 'จัดการทีม' },
+  { slug: 'university-cup', audience: 'manage', label: 'ดูแลงาน University Cup' },
+  { slug: '', audience: 'super-admin', label: 'ดูแลระบบ' },
+] satisfies Session['workspaces'];
+let activeSession: Session | null = null;
+const scoreCommands = new Map<string, string>();
+
+function fail(
+  code: ConstructorParameters<typeof AdapterError>[0],
+  message: string,
+  fields?: string[],
+): never {
+  throw new AdapterError(code, message, fields);
+}
+
+function requireSession() {
+  if (!activeSession) fail('UNAUTHENTICATED', 'กรุณาเข้าสู่ระบบเพื่อเปิดพื้นที่ทำงาน');
+  return activeSession;
+}
+
+function fixture(slug: string): FixtureEvent {
+  const value = fixtures.get(slug);
+  if (!value) fail('NOT_FOUND', 'ไม่พบงานกีฬา');
+  return value;
+}
+
+function scoped(slug: string, audience: Session['workspaces'][number]['audience'], write = false) {
+  if (!requireSession().workspaces.some((x) => x.slug === slug && x.audience === audience)) {
+    fail('FORBIDDEN', 'บัญชีนี้ไม่มีสิทธิ์เข้าถึงพื้นที่ดังกล่าว');
+  }
+  if (audience === 'super-admin') return;
+  const value = fixture(slug);
+  if (write && ['archived', 'suspended'].includes(value.event.status))
+    fail('FORBIDDEN', 'พื้นที่นี้เปิดให้อ่านอย่างเดียว');
+  return value;
+}
+
+function mockScope(
+  slug: string,
+  audience: 'manage' | 'scorekeeper' | 'team-manager',
+  write = false,
+) {
+  scoped(slug, audience, write);
+  return fixture(slug);
+}
+
+function publicListing(event: SportEvent) {
+  return event.visibility === 'public' && ['active', 'archived'].includes(event.status);
+}
+
+function projection(source: FixtureEvent, isPublic = false): EventData {
+  const { news, sports, divisions, teams, venues, entries } = source.records;
+  const visibleSports = isPublic ? sports.filter((sport) => sport.active) : sports;
+  const visibleDivisions = divisions.filter((division) =>
+    visibleSports.some((sport) => sport.id === division.sportId),
+  );
+  return structuredClone({
+    event: source.event,
+    sports: visibleSports,
+    divisions: visibleDivisions,
+    teams,
+    venues,
+    entries: entries.filter((entry) =>
+      visibleDivisions.some((division) => division.id === entry.divisionId),
+    ),
+    news: isPublic ? news.filter((item) => item.status === 'published') : news,
+    matches: source.matches
+      .filter((match) => visibleDivisions.some((d) => d.id === match.divisionId))
+      .map((match) =>
+        isPublic ? { ...match, reportedBy: undefined, verifiedBy: undefined } : match,
+      ),
+    bracket: visibleDivisions.flatMap((division) => source.brackets[division.id] ?? []),
+    medals: source.event.slug === 'npru-games' ? initialMedals : [],
+  });
+}
+
+function matchFor(source: FixtureEvent, matchId: string) {
+  const match = source.matches.find((item) => item.id === matchId);
+  if (!match) fail('NOT_FOUND', 'ไม่พบการแข่งขัน');
+  return match;
+}
+
+function requireVersion(match: Match, version: number) {
+  if (match.version !== version) fail('CONFLICT', 'ข้อมูลมีการเปลี่ยนแปลง กรุณาตรวจสอบข้อมูลล่าสุด');
+}
+
+function scoreDisplay(value: ScoreValue): string {
+  if (value.type === 'time') return `${value.homeSeconds} : ${value.awaySeconds}`;
+  if (value.type === 'sets') return value.sets.map((set) => `${set.home}:${set.away}`).join(' · ');
+  return `${value.home} : ${value.away}`;
+}
+
+function assignedSports(source: FixtureEvent) {
+  return (
+    source.records.members.find((member) => member.id === 'scorekeeper' && member.active)
+      ?.sportIds ?? []
+  );
+}
+
+function storeRecord<T extends { id: string }>(records: T[], record: T) {
+  const index = records.findIndex((item) => item.id === record.id);
+  if (index === -1) records.push(structuredClone(record));
+  else records[index] = structuredClone(record);
+}
+
+const adapter: VersportAdapter = {
+  async directory() {
+    return structuredClone(
+      Array.from(fixtures.values(), ({ event }) => event).filter(publicListing),
+    );
+  },
+  async publicEvent(slug) {
+    const source = fixture(slug);
+    if (!publicListing(source.event)) fail('NOT_FOUND', 'ไม่พบงานกีฬาที่เผยแพร่');
+    return projection(source, true);
+  },
+  async session() {
+    return structuredClone(activeSession);
+  },
+  async signIn(email, password) {
+    if (email !== 'demo@example.test' || password !== 'versport-demo')
+      fail('UNAUTHENTICATED', 'อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+    activeSession = { name: 'ผู้ใช้ตัวอย่าง', email, workspaces: structuredClone(allowed) };
+    return structuredClone(activeSession);
+  },
+  async signOut() {
+    activeSession = null;
+  },
+  async recover(action, fields) {
+    if (action === 'forgot-password') return;
+    if (action === 'change-password') {
+      requireSession();
+      if (fields.currentPassword !== 'versport-demo') fail('VALIDATION', 'รหัสผ่านปัจจุบันไม่ถูกต้อง');
+    } else if (fields.token !== 'demo-token') fail('VALIDATION', 'ลิงก์หมดอายุหรือถูกใช้งานแล้ว');
+    activeSession = null;
+  },
+  async management(slug): Promise<ManagementData> {
+    const source = mockScope(slug, 'manage');
+    return {
+      ...projection(source),
+      members: structuredClone(source.records.members),
+      placements: structuredClone(source.records.placements),
+    };
+  },
+  async assigned(slug) {
+    const source = mockScope(slug, 'scorekeeper');
+    const data = projection(source);
+    const ids = new Set(
+      data.divisions.filter((d) => assignedSports(source).includes(d.sportId)).map((d) => d.id),
+    );
+    return { ...data, matches: data.matches.filter((match) => ids.has(match.divisionId)) };
+  },
+  async ownTeam(slug) {
+    const source = mockScope(slug, 'team-manager');
+    const member = source.records.members.find((x) => x.id === 'team-manager' && x.active);
+    if (!member?.teamId) fail('FORBIDDEN', 'บัญชีนี้ยังไม่มีทีมที่ได้รับมอบหมาย');
+    const data = projection(source);
+    const teamId = member.teamId;
+    const ownMatches = data.matches.filter((match) =>
+      [match.homeId, match.awayId].includes(teamId),
+    );
+    const opponents = new Set(
+      ownMatches.map((match) => (match.homeId === teamId ? match.awayId : match.homeId)),
+    );
+    return {
+      ...data,
+      teams: data.teams.filter((team) => team.id === teamId),
+      entries: data.entries.filter((entry) => entry.teamId === teamId),
+      matches: ownMatches,
+      opponentNames: Object.fromEntries(
+        data.teams.filter((team) => opponents.has(team.id)).map((team) => [team.id, team.name]),
+      ),
+      news: [],
+      bracket: [],
+      medals: [],
+    };
+  },
+  async platform() {
+    scoped('', 'super-admin');
+    return structuredClone({
+      events: Array.from(fixtures.values(), ({ event }) => event),
+      accounts,
+    });
+  },
+  async saveEvent(event, originalSlug, cloneFrom) {
+    scoped('', 'super-admin', true);
+    if (event.slug !== originalSlug && fixtures.has(event.slug))
+      fail('CONFLICT', 'Slug นี้ถูกใช้งานแล้ว');
+    if (originalSlug) {
+      const current = fixture(originalSlug);
+      if (originalSlug !== event.slug) fail('VALIDATION', 'Slug ที่บันทึกแล้วแก้ไม่ได้ในตัวอย่างนี้');
+      current.event = structuredClone(event);
+      return;
+    }
+    const copy = cloneFrom ? fixture(cloneFrom) : undefined;
+    const created = makeFixture(structuredClone(event), copy);
+    if (copy) {
+      created.records.news = [];
+      created.records.members = [];
+      created.records.entries = [];
+      created.records.placements = [];
+    }
+    fixtures.set(event.slug, created);
+    activeSession?.workspaces.push({ slug: event.slug, audience: 'manage', label: event.title });
+  },
+  async saveTheme(slug, values) {
+    const source = mockScope(slug, 'manage', true);
+    source.event = { ...source.event, ...structuredClone(values) };
+  },
+  async saveRecord<K extends SetupKind>(slug: string, kind: K, record: SetupRecords[K]) {
+    if (kind === 'accounts') {
+      scoped('', 'super-admin', true);
+      const account = record as SetupRecords['accounts'];
+      if (
+        accounts.some(
+          (item) =>
+            item.id !== account.id && item.email.toLowerCase() === account.email.toLowerCase(),
+        )
+      )
+        fail('CONFLICT', 'อีเมลนี้ถูกใช้งานแล้ว');
+      storeRecord(accounts, account);
+      return;
+    }
+    const source = mockScope(slug, 'manage', true);
+    const eventKind = kind as Exclude<SetupKind, 'accounts'>;
+    const records = source.records[eventKind] as SetupRecords[K][];
+    if (kind === 'entries') {
+      const entry = record as SetupRecords['entries'];
+      if (
+        source.records.entries.some(
+          (item) =>
+            item.id !== entry.id &&
+            item.teamId === entry.teamId &&
+            item.divisionId === entry.divisionId,
+        )
+      )
+        fail('CONFLICT', 'ทีมนี้มีรายการสมัครในรุ่นนี้แล้ว');
+    }
+    if (kind === 'placements') {
+      const row = record as SetupRecords['placements'];
+      const division = source.records.divisions.find((item) => item.id === row.divisionId);
+      const duplicates = source.records.placements.filter(
+        (item) => item.id !== row.id && item.divisionId === row.divisionId,
+      );
+      if (duplicates.some((item) => item.teamId === row.teamId))
+        fail('CONFLICT', 'ทีมนี้มีอันดับในรุ่นนี้แล้ว');
+      if (
+        duplicates.some((item) => item.rank === row.rank) &&
+        !(
+          row.rank === 3 &&
+          division?.thirdPlace === 'shared' &&
+          duplicates.filter((item) => item.rank === 3).length < 2
+        )
+      )
+        fail('CONFLICT', 'อันดับนี้ถูกใช้แล้ว');
+    }
+    if (kind === 'sports' || kind === 'news') {
+      const item = record as SetupRecords['sports' | 'news'];
+      const siblings = kind === 'sports' ? source.records.sports : source.records.news;
+      if (siblings.some((row) => row.id !== item.id && row.slug === item.slug))
+        fail('CONFLICT', 'Slug นี้ถูกใช้งานแล้ว');
+    }
+    if (kind === 'divisions') {
+      const division = record as SetupRecords['divisions'];
+      if (
+        source.records.divisions.some(
+          (row) =>
+            row.id !== division.id &&
+            row.sportId === division.sportId &&
+            row.name === division.name,
+        )
+      )
+        fail('CONFLICT', 'ชื่อรุ่นนี้มีอยู่ในกีฬานี้แล้ว');
+    }
+    storeRecord(records, record);
+  },
+  async removeRecord(slug, kind, id) {
+    if (kind !== 'news' && kind !== 'sports') fail('FORBIDDEN', 'การดำเนินการนี้ยังไม่พร้อม');
+    const source = mockScope(slug, 'manage', true);
+    if (kind === 'sports' && source.records.divisions.some((division) => division.sportId === id))
+      fail('CONFLICT', 'ยังมีรุ่นการแข่งขันอ้างถึงกีฬานี้');
+    const index = source.records[kind].findIndex((item) => item.id === id);
+    if (index >= 0) source.records[kind].splice(index, 1);
+  },
+  async saveMatch(slug, draft) {
+    const source = mockScope(slug, 'manage', true);
+    const current = draft.id ? matchFor(source, draft.id) : undefined;
+    if (current?.locked) fail('CONFLICT', 'แมตช์นี้ถูกล็อก');
+    if (draft.homeId && draft.homeId === draft.awayId) fail('VALIDATION', 'เลือกคู่แข่งขันคนละทีม');
+    const start = draft.startsAt ? Date.parse(draft.startsAt) : NaN;
+    const end = start + draft.duration * 60_000;
+    const collisions = source.matches.filter((match) => {
+      if (match.id === draft.id || !match.startsAt || match.matchStatus === 'cancelled')
+        return false;
+      const other = Date.parse(match.startsAt);
+      return (
+        start < other + match.duration * 60_000 &&
+        end > other &&
+        ((!!draft.venueId && match.venueId === draft.venueId) ||
+          [draft.homeId, draft.awayId].some(
+            (team) => team && [match.homeId, match.awayId].includes(team),
+          ))
+      );
+    });
+    if (draft.matchStatus !== 'cancelled' && collisions.length)
+      fail(
+        'CONFLICT',
+        'เวลาแข่งขันชนกับสนามหรือทีม',
+        collisions.map((match) => match.id),
+      );
+    const id = draft.id ?? `M-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const baseline = current ?? {
+      resultStatus: 'pending',
+      score: null,
+      scoreDisplay: null,
+      locked: false,
+      version: 0,
+    };
+    storeRecord(source.matches, { ...baseline, ...draft, id, version: baseline.version + 1 });
+  },
+  async saveBracket(slug, divisionId, slots) {
+    const source = mockScope(slug, 'manage', true);
+    const ids = new Set(slots.map((slot) => slot.matchId));
+    if (
+      ids.size !== slots.length ||
+      slots.some(
+        (slot) =>
+          !source.matches.some(
+            (match) => match.id === slot.matchId && match.divisionId === divisionId,
+          ),
+      )
+    )
+      fail('VALIDATION', 'เลือกแมตช์ในรุ่นนี้และใช้แต่ละแมตช์ได้ครั้งเดียว');
+    const edges = new Map(
+      slots.map((slot) => [
+        slot.matchId,
+        [slot.nextMatchId, slot.loserNextMatchId].filter((id): id is string => Boolean(id)),
+      ]),
+    );
+    function invalid(id: string, path: Set<string>): boolean {
+      if (path.has(id) || !edges.has(id)) return true;
+      return edges.get(id)!.some((next) => invalid(next, new Set([...path, id])));
+    }
+    if (slots.some((slot) => invalid(slot.matchId, new Set())))
+      fail('VALIDATION', 'สายแข่งขันมีลิงก์วนหรือปลายทางอยู่นอกรุ่น');
+    const destinations = slots.flatMap((slot) => [
+      ...(slot.nextMatchId ? [`${slot.nextMatchId}:${slot.nextSlot}`] : []),
+      ...(slot.loserNextMatchId ? [`${slot.loserNextMatchId}:${slot.loserNextSlot}`] : []),
+    ]);
+    if (destinations.length !== new Set(destinations).size)
+      fail('CONFLICT', 'มีมากกว่าหนึ่งทีมเข้าสู่ช่องทางเดียวกัน');
+    source.brackets[divisionId] = structuredClone(slots);
+  },
+  async saveScore(slug, command) {
+    const source = mockScope(slug, 'scorekeeper', true);
+    const match = matchFor(source, command.matchId);
+    const division = source.records.divisions.find((d) => d.id === match.divisionId);
+    if (!division || !assignedSports(source).includes(division.sportId))
+      fail('FORBIDDEN', 'กีฬาอยู่นอกขอบเขตที่ได้รับมอบหมาย');
+    const key = `${slug}:${command.commandId}`;
+    const fingerprint = JSON.stringify(command);
+    if (scoreCommands.has(key)) {
+      if (scoreCommands.get(key) === fingerprint) return;
+      fail('CONFLICT', 'คำขอเดิมมีข้อมูลแตกต่างกัน');
+    }
+    requireVersion(match, command.version);
+    if (match.locked || !['live', 'finished'].includes(match.matchStatus))
+      fail('CONFLICT', 'แมตช์นี้ยังเปิดให้ดูอย่างเดียว');
+    if (division.scoreType !== command.score.type)
+      fail('VALIDATION', 'ประเภทคะแนนไม่ตรงกับรุ่นการแข่งขัน');
+    match.score = structuredClone(command.score);
+    match.scoreDisplay = scoreDisplay(command.score);
+    match.resultStatus = match.matchStatus === 'live' ? 'live_provisional' : 'submitted';
+    match.reportedBy = requireSession().name;
+    match.version++;
+    scoreCommands.set(key, fingerprint);
+  },
+  async verify(slug, matchId, version) {
+    const match = matchFor(mockScope(slug, 'manage', true), matchId);
+    requireVersion(match, version);
+    if (match.resultStatus !== 'submitted' || match.locked)
+      fail('CONFLICT', 'ผลการแข่งขันยังไม่พร้อมตรวจรับรอง');
+    match.resultStatus = 'verified';
+    match.verifiedBy = requireSession().name;
+    match.version++;
+  },
+  async previewUnlock(slug, matchId) {
+    const source = mockScope(slug, 'manage', true);
+    const match = matchFor(source, matchId);
+    if (!match.locked) fail('CONFLICT', 'แมตช์ไม่ได้ล็อกอยู่');
+    const slot = source.brackets[match.divisionId]?.find((item) => item.matchId === matchId);
+    return {
+      revision: match.version,
+      affected: [
+        matchId,
+        ...[slot?.nextMatchId, slot?.loserNextMatchId].filter((id): id is string => Boolean(id)),
+      ],
+    };
+  },
+  async unlock(slug, matchId, revision, reason) {
+    const match = matchFor(mockScope(slug, 'manage', true), matchId);
+    requireVersion(match, revision);
+    if (!reason.trim()) fail('VALIDATION', 'ระบุเหตุผลก่อนดำเนินการ');
+    fail('UNAVAILABLE', 'การปลดล็อกพร้อมปรับผลที่เกี่ยวข้องรอ Backend ที่รองรับ transaction');
+  },
+};
+
+export default adapter;
