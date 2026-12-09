@@ -19,7 +19,7 @@ export interface MediaCompressionJobPayload {
   sourceKey: string;
   targetBucket: string;
   targetKey: string;
-  targetTable: 'events' | 'teams' | 'news' | 'media_assets' | 'athletes' | 'venues';
+  targetTable: 'events' | 'teams' | 'news' | 'media_assets' | 'athletes' | 'venues' | 'sports';
   targetId: string;
   targetColumn: string;
   maxSizeKb?: number;
