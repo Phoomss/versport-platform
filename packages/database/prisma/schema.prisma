@@ -527,6 +527,8 @@ model Match {
   obsOverlayToken String       @unique @map("obs_overlay_token") @db.VarChar(128)
   reportedBy      String?      @map("reported_by") @db.Uuid
   verifiedBy      String?      @map("verified_by") @db.Uuid
+  verifiedAt      DateTime?    @map("verified_at") @db.Timestamptz(6)
+  officializedAt  DateTime?    @map("officialized_at") @db.Timestamptz(6)
   isUnlocked      Boolean      @default(false) @map("is_unlocked")
   unlockedBy      String?      @map("unlocked_by") @db.Uuid
   unlockedAt      DateTime?    @map("unlocked_at") @db.Timestamptz(6)
