@@ -27,10 +27,16 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       const exceptionResponse = exception.getResponse();
       if (typeof exceptionResponse === 'string') {
         message = exceptionResponse;
+        code = status === HttpStatus.TOO_MANY_REQUESTS ? 'TOO_MANY_REQUESTS' : `HTTP_${status}`;
       } else if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
         const resObj = exceptionResponse as Record<string, unknown>;
         message = typeof resObj.message === 'string' ? resObj.message : exception.message;
-        code = typeof resObj.code === 'string' ? resObj.code : `HTTP_${status}`;
+        code =
+          typeof resObj.code === 'string'
+            ? resObj.code
+            : status === HttpStatus.TOO_MANY_REQUESTS
+              ? 'TOO_MANY_REQUESTS'
+              : `HTTP_${status}`;
         if (Array.isArray(resObj.details)) {
           details = resObj.details as StandardErrorEnvelope['error']['details'];
         }

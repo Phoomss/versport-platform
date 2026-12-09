@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { QUEUE_NAMES } from '@versport/shared';
+import { WorkerPrismaService } from './infrastructure/worker-prisma.service';
 import { CertificateProcessor } from './processors/certificate.processor';
 import { EmailProcessor } from './processors/email.processor';
 import { ExportProcessor } from './processors/export.processor';
@@ -14,17 +15,30 @@ import { PdpaAnonymizerScheduler } from './schedulers/pdpa-anonymizer.scheduler'
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: ['.env', '../../.env'],
+    }),
     ScheduleModule.forRoot(),
     BullModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        connection: {
-          host: config.get<string>('REDIS_HOST', 'localhost'),
-          port: config.get<number>('REDIS_PORT', 6379),
-          password: config.get<string>('REDIS_PASSWORD') || undefined,
-        },
-      }),
+      useFactory: (config: ConfigService) => {
+        const redisUrl = config.get<string>('REDIS_URL');
+        if (redisUrl) {
+          return {
+            connection: {
+              url: redisUrl,
+            },
+          };
+        }
+        return {
+          connection: {
+            host: config.get<string>('REDIS_HOST', 'localhost'),
+            port: Number(config.get<string>('REDIS_PORT', '6379')),
+            password: config.get<string>('REDIS_PASSWORD') || undefined,
+          },
+        };
+      },
     }),
     BullModule.registerQueue(
       { name: QUEUE_NAMES.NOTIFICATIONS },
@@ -35,6 +49,7 @@ import { PdpaAnonymizerScheduler } from './schedulers/pdpa-anonymizer.scheduler'
     ),
   ],
   providers: [
+    WorkerPrismaService,
     NotificationProcessor,
     CertificateProcessor,
     MediaProcessor,
