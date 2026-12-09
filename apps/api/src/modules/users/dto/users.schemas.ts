@@ -221,8 +221,7 @@ export const updateEventMembershipSchema = z
   })
   .strict()
   .refine(
-    (data) =>
-      data.role !== undefined || data.teamId !== undefined || data.isActive !== undefined,
+    (data) => data.role !== undefined || data.teamId !== undefined || data.isActive !== undefined,
     {
       message: 'At least one of role, teamId, or isActive must be provided',
     },
@@ -291,7 +290,8 @@ export class CreatePlatformUserSwaggerDto {
 
   @ApiPropertyOptional({
     minLength: 10,
-    description: 'Optional initial password. Omit to create inactive account with 24h activation link.',
+    description:
+      'Optional initial password. Omit to create inactive account with 24h activation link.',
   })
   password?: string;
 

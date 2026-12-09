@@ -137,9 +137,16 @@ export class EventMembershipsController {
     ) {
       const candidate = rawBody as Record<string, unknown>;
       const forbiddenOnLink = Object.keys(candidate).filter((k) =>
-        ['password', 'newPassword', 'passwordHash', 'password_hash', 'isSuperAdmin', 'is_super_admin', 'userIsActive', 'user_is_active'].includes(
-          k,
-        ),
+        [
+          'password',
+          'newPassword',
+          'passwordHash',
+          'password_hash',
+          'isSuperAdmin',
+          'is_super_admin',
+          'userIsActive',
+          'user_is_active',
+        ].includes(k),
       );
       if (forbiddenOnLink.length > 0) {
         await this.eventMembershipsService.assertNoForbiddenGlobalUserFields(
@@ -215,7 +222,8 @@ export class EventMembershipsController {
 
   @Delete(':membershipId')
   @ApiOperation({
-    summary: 'Deactivate (soft-revoke) a membership in this event via event_memberships.is_active=false',
+    summary:
+      'Deactivate (soft-revoke) a membership in this event via event_memberships.is_active=false',
   })
   @ApiResponse({ status: 200, description: 'Membership deactivated' })
   @ApiResponse({ status: 403, description: 'Forbidden to deactivate event_admin or Super Admin' })

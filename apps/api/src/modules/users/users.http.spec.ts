@@ -211,9 +211,7 @@ describe('User Management HTTP Integration (FR-13.1, FR-13.3, PERM-ACC-01..03, D
       if (include?.scorekeeperAssignments) {
         const saRows = Array.from(assignments.values())
           .filter(
-            (a) =>
-              a.membershipId === m.id &&
-              (scopedEventId ? a.eventId === scopedEventId : true),
+            (a) => a.membershipId === m.id && (scopedEventId ? a.eventId === scopedEventId : true),
           )
           .map((a) => ({
             ...a,
@@ -312,13 +310,7 @@ describe('User Management HTTP Integration (FR-13.1, FR-13.3, PERM-ACC-01..03, D
             },
           ),
           update: jest.fn(
-            async ({
-              where,
-              data,
-            }: {
-              where: { id: string };
-              data: Partial<EventMembership>;
-            }) => {
+            async ({ where, data }: { where: { id: string }; data: Partial<EventMembership> }) => {
               const existing = memberships.get(where.id);
               if (!existing || existing.eventId !== scopedEventId) {
                 throw new Error('Membership not found in tenant scope');
@@ -392,7 +384,9 @@ describe('User Management HTTP Integration (FR-13.1, FR-13.3, PERM-ACC-01..03, D
                   }
                   return true;
                 })
-                .map((a) => (include?.sport ? { ...a, sport: sports.get(a.sportId) ?? null } : { ...a }));
+                .map((a) =>
+                  include?.sport ? { ...a, sport: sports.get(a.sportId) ?? null } : { ...a },
+                );
             },
           ),
           findFirst: jest.fn(
@@ -625,8 +619,10 @@ describe('User Management HTTP Integration (FR-13.1, FR-13.3, PERM-ACC-01..03, D
         ),
       },
       withTenant: jest.fn(
-        async <T>(eventId: string, fn: (tx: ReturnType<typeof createTenantDelegate>) => Promise<T>) =>
-          fn(createTenantDelegate(eventId)),
+        async <T>(
+          eventId: string,
+          fn: (tx: ReturnType<typeof createTenantDelegate>) => Promise<T>,
+        ) => fn(createTenantDelegate(eventId)),
       ),
     };
 
@@ -1456,7 +1452,12 @@ describe('User Management HTTP Integration (FR-13.1, FR-13.3, PERM-ACC-01..03, D
     await request(app.getHttpServer())
       .patch(`/api/v1/admin/users/${secondSaId}`)
       .set('Authorization', `Bearer ${saToken}`)
-      .send({ isSuperAdmin: false, username: 'demoted_admin_2', email: 'demoted2@versport.local', mustChangePassword: true })
+      .send({
+        isSuperAdmin: false,
+        username: 'demoted_admin_2',
+        email: 'demoted2@versport.local',
+        mustChangePassword: true,
+      })
       .expect(200);
 
     // Resend activation on already-active user -> 409
@@ -1511,7 +1512,9 @@ describe('User Management HTTP Integration (FR-13.1, FR-13.3, PERM-ACC-01..03, D
       .expect(404);
 
     const saListRes = await request(app.getHttpServer())
-      .get(`/api/v1/admin/events/${eventA.id}/memberships?role=scorekeeper&isActive=true&search=multiuser`)
+      .get(
+        `/api/v1/admin/events/${eventA.id}/memberships?role=scorekeeper&isActive=true&search=multiuser`,
+      )
       .set('Authorization', `Bearer ${saToken}`)
       .expect(200);
     expect(saListRes.body.items).toHaveLength(1);

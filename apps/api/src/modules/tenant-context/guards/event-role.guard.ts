@@ -8,10 +8,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ERROR_CODES, type EventRole } from '@versport/shared';
-import {
-  ALLOW_SUPER_ADMIN_KEY,
-  EVENT_ROLES_KEY,
-} from '../decorators/tenant-context.decorators';
+import { ALLOW_SUPER_ADMIN_KEY, EVENT_ROLES_KEY } from '../decorators/tenant-context.decorators';
 import type { TenantAuthenticatedRequest } from '../interfaces/tenant-context.interfaces';
 import { TenantContextService } from '../services/tenant-context.service';
 

@@ -128,7 +128,8 @@ export class PlatformUsersController {
   async updateUserStatus(
     @CurrentUser() actor: AuthenticatedUser,
     @Param('userId', new ZodValidationPipe(uuidParamSchema)) userId: string,
-    @Body(new ZodValidationPipe(updatePlatformUserStatusSchema)) body: UpdatePlatformUserStatusInput,
+    @Body(new ZodValidationPipe(updatePlatformUserStatusSchema))
+    body: UpdatePlatformUserStatusInput,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<{ user: SafeUserSummary; revokedSessions: number }> {

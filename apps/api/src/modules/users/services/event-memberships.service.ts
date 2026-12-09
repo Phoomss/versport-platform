@@ -306,8 +306,11 @@ export class EventMembershipsService {
       if (existingByUsername) {
         throw new ConflictException({
           code: ERROR_CODES.CONFLICT_DUPLICATE,
-          message: 'Username already exists; link the existing user instead of creating a duplicate',
-          details: [{ field: 'createUser.username', code: 'DUPLICATE', message: 'Username exists' }],
+          message:
+            'Username already exists; link the existing user instead of creating a duplicate',
+          details: [
+            { field: 'createUser.username', code: 'DUPLICATE', message: 'Username exists' },
+          ],
         });
       }
       if (existingByEmail) {
@@ -1007,9 +1010,7 @@ export class EventMembershipsService {
           },
           select: { id: true, eventId: true },
         });
-        const validIds = new Set(
-          foundSports.filter((s) => s.eventId === eventId).map((s) => s.id),
-        );
+        const validIds = new Set(foundSports.filter((s) => s.eventId === eventId).map((s) => s.id));
         missingSportIds = sportIds.filter((id) => !validIds.has(id));
       }
 

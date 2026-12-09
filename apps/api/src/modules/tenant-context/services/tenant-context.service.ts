@@ -128,9 +128,7 @@ export class TenantContextService {
     try {
       await this.redis.del(MEMBERSHIP_CACHE_KEY(eventId, userId));
     } catch (error) {
-      this.logger.warn(
-        `Failed to invalidate tenant membership cache: ${(error as Error).message}`,
-      );
+      this.logger.warn(`Failed to invalidate tenant membership cache: ${(error as Error).message}`);
     }
   }
 }

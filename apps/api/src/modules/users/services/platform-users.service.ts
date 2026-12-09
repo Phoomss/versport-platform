@@ -1,8 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@versport/database';
 import { ERROR_CODES } from '@versport/shared';
 import type { RequestMetadata } from '../../../common/utils/request-metadata.util';
