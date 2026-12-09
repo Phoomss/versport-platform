@@ -10,6 +10,7 @@ import { ExportProcessor } from './processors/export.processor';
 import { MediaProcessor } from './processors/media.processor';
 import { NotificationProcessor } from './processors/notification.processor';
 import { IdempotencyCleanupScheduler } from './schedulers/idempotency-cleanup.scheduler';
+import { NewsPublisherScheduler } from './schedulers/news-publisher.scheduler';
 import { OutboxPollerScheduler } from './schedulers/outbox-poller.scheduler';
 import { PdpaAnonymizerScheduler } from './schedulers/pdpa-anonymizer.scheduler';
 
@@ -58,6 +59,7 @@ import { PdpaAnonymizerScheduler } from './schedulers/pdpa-anonymizer.scheduler'
     OutboxPollerScheduler,
     PdpaAnonymizerScheduler,
     IdempotencyCleanupScheduler,
+    NewsPublisherScheduler,
   ],
 })
 export class WorkerModule {}

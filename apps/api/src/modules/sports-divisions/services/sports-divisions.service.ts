@@ -404,7 +404,7 @@ export class SportsDivisionsService {
             sourceKey: uploaded.key,
             targetBucket: uploaded.bucket,
             targetKey: uploaded.key.replace(/\.[^.]+$/, '.webp'),
-            targetTable: 'news',
+            targetTable: 'sports',
             targetId: sportId,
             targetColumn: 'cover_image',
             maxSizeKb: 300,
