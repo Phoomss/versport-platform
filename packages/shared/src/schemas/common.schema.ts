@@ -18,3 +18,31 @@ export const paginationQuerySchema = z.object({
 });
 
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
+
+export const sortOrderSchema = z.enum(['asc', 'desc']).default('desc');
+export type SortOrder = z.infer<typeof sortOrderSchema>;
+
+export const isoDateTimeSchema = z.string().datetime({ offset: true });
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface PaginatedResult<T> {
+  items: T[];
+  pagination: PaginationMeta;
+}
+
+export function buildPaginationMeta(page: number, limit: number, total: number): PaginationMeta {
+  const safeLimit = Math.max(1, limit);
+  const totalPages = total === 0 ? 0 : Math.ceil(total / safeLimit);
+  return {
+    page,
+    limit: safeLimit,
+    total,
+    totalPages,
+  };
+}

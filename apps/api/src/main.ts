@@ -2,15 +2,20 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
+import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { RequestIdInterceptor } from './common/interceptors';
+import { initSentryIfConfigured } from './infrastructure/observability/sentry.init';
 
 async function bootstrap(): Promise<void> {
+  initSentryIfConfigured();
+
   const app = await NestFactory.create(AppModule, {
     bufferLogs: true,
   });
 
+  app.useLogger(app.get(Logger));
   app.use(helmet());
   app.use(cookieParser());
 
@@ -31,7 +36,7 @@ async function bootstrap(): Promise<void> {
   });
 
   app.setGlobalPrefix('api/v1', {
-    exclude: ['health', 'obs/overlay/:token', 'verify/:verify_code'],
+    exclude: ['health', 'metrics', 'obs/overlay/:token', 'verify/:verify_code'],
   });
 
   app.useGlobalInterceptors(new RequestIdInterceptor());

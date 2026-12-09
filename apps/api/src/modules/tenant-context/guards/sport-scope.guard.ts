@@ -1,9 +1,4 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-  Injectable,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { ERROR_CODES, EVENT_ROLES } from '@versport/shared';
 import type { TenantAuthenticatedRequest } from '../interfaces/tenant-context.interfaces';
 
@@ -38,9 +33,7 @@ export class SportScopeGuard implements CanActivate {
 
     const hasSportAccess = memberships.some(
       (m) =>
-        m.isActive &&
-        m.role === EVENT_ROLES.SCOREKEEPER &&
-        m.assignedSportIds.includes(sportId),
+        m.isActive && m.role === EVENT_ROLES.SCOREKEEPER && m.assignedSportIds.includes(sportId),
     );
 
     if (!hasSportAccess) {

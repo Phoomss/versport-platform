@@ -1,9 +1,4 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-  Injectable,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { ERROR_CODES, EVENT_ROLES } from '@versport/shared';
 import type { TenantAuthenticatedRequest } from '../interfaces/tenant-context.interfaces';
 

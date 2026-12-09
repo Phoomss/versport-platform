@@ -98,18 +98,18 @@ describe('TenantContext Guards & SuperAdminGuard (Layers 2-4)', () => {
         status: EventStatus.archived,
       };
 
-      expect(
-        guard.canActivate(createHttpContext({ method: 'GET', event: archivedEvent })),
-      ).toBe(true);
+      expect(guard.canActivate(createHttpContext({ method: 'GET', event: archivedEvent }))).toBe(
+        true,
+      );
 
       expect(() =>
         guard.canActivate(createHttpContext({ method: 'POST', event: archivedEvent })),
       ).toThrow(ConflictException);
 
       (reflector.getAllAndOverride as jest.Mock).mockReturnValueOnce(true);
-      expect(
-        guard.canActivate(createHttpContext({ method: 'POST', event: archivedEvent })),
-      ).toBe(true);
+      expect(guard.canActivate(createHttpContext({ method: 'POST', event: archivedEvent }))).toBe(
+        true,
+      );
 
       expect(guard.canActivate(createHttpContext({ method: 'POST', event: eventA }))).toBe(true);
     });
@@ -185,9 +185,9 @@ describe('TenantContext Guards & SuperAdminGuard (Layers 2-4)', () => {
       ).resolves.toBe(true);
 
       // Unauthenticated user rejected with 401
-      await expect(
-        guard.canActivate(createHttpContext({ event: eventA })),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(guard.canActivate(createHttpContext({ event: eventA }))).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
   });
 
@@ -385,17 +385,23 @@ describe('TenantContext Guards & SuperAdminGuard (Layers 2-4)', () => {
 
       await expect(new EventSlugGuard(tenantService).canActivate(wsContext)).resolves.toBe(true);
       expect(new EventLifecycleGuard(reflector).canActivate(wsContext)).toBe(true);
-      await expect(new EventRoleGuard(reflector, tenantService).canActivate(wsContext)).resolves.toBe(true);
+      await expect(
+        new EventRoleGuard(reflector, tenantService).canActivate(wsContext),
+      ).resolves.toBe(true);
       expect(new SportScopeGuard().canActivate(wsContext)).toBe(true);
       expect(new TeamScopeGuard().canActivate(wsContext)).toBe(true);
 
-      const prisma = { platform: { auditLog: { create: jest.fn() } } } as unknown as TenantPrismaService;
+      const prisma = {
+        platform: { auditLog: { create: jest.fn() } },
+      } as unknown as TenantPrismaService;
       const saGuard = new SuperAdminGuard(reflector, prisma);
       await expect(saGuard.canActivate(wsContext)).resolves.toBe(true);
       (reflector.getAllAndOverride as jest.Mock).mockReturnValueOnce(false);
       await expect(saGuard.canActivate(createHttpContext({}))).resolves.toBe(true);
       (reflector.getAllAndOverride as jest.Mock).mockReturnValueOnce(true);
-      await expect(saGuard.canActivate(createHttpContext({}))).rejects.toThrow(UnauthorizedException);
+      await expect(saGuard.canActivate(createHttpContext({}))).rejects.toThrow(
+        UnauthorizedException,
+      );
 
       // Missing event context in EventLifecycleGuard & EventRoleGuard -> 404
       expect(() => new EventLifecycleGuard(reflector).canActivate(createHttpContext({}))).toThrow(

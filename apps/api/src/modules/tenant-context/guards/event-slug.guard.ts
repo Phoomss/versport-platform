@@ -45,7 +45,8 @@ export class EventSlugGuard implements CanActivate {
     ) {
       throw new ForbiddenException({
         code: ERROR_CODES.TENANT_ACCESS_DENIED,
-        message: 'Tenant event_id must be resolved from the route slug and cannot be supplied in the request body',
+        message:
+          'Tenant event_id must be resolved from the route slug and cannot be supplied in the request body',
       });
     }
 

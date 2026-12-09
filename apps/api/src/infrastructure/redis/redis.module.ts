@@ -1,4 +1,7 @@
 import { Global, Module } from '@nestjs/common';
+import { TerminusModule } from '@nestjs/terminus';
+import { RedisHealthIndicator } from './redis-health.indicator';
+import { RedisThrottlerStorage } from './redis-throttler.storage';
 import { RedisService } from './redis.service';
 
 /**
@@ -10,7 +13,8 @@ import { RedisService } from './redis.service';
  */
 @Global()
 @Module({
-  providers: [RedisService],
-  exports: [RedisService],
+  imports: [TerminusModule],
+  providers: [RedisService, RedisHealthIndicator, RedisThrottlerStorage],
+  exports: [RedisService, RedisHealthIndicator, RedisThrottlerStorage],
 })
 export class RedisModule {}

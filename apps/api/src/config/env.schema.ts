@@ -26,7 +26,20 @@ export const apiEnvSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().optional(),
   S3_BUCKET_PUBLIC: z.string().default('versport-public'),
   S3_BUCKET_PRIVATE: z.string().default('versport-private'),
+  S3_PUBLIC_BASE_URL: z.string().optional(),
+  S3_FORCE_PATH_STYLE: z
+    .union([z.boolean(), z.string()])
+    .transform((val) => (typeof val === 'boolean' ? val : val.toLowerCase() === 'true'))
+    .default(true),
   LOG_LEVEL: z.string().default('info'),
+  SENTRY_DSN: z.string().optional(),
+  PROMETHEUS_ENABLED: z
+    .union([z.boolean(), z.string()])
+    .transform((val) => (typeof val === 'boolean' ? val : val.toLowerCase() === 'true'))
+    .default(true),
+  METRICS_TOKEN: z.string().optional(),
+  THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
+  THROTTLE_LIMIT: z.coerce.number().int().positive().default(120),
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
