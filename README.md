@@ -57,12 +57,12 @@ pnpm dev
 
 ## คำสั่งหลัก (Workspace Scripts)
 
-| คำสั่ง | หน้าที่ |
-|---|---|
-| `pnpm dev` | รันทุกแอป (`web`, `api`, `worker`) พร้อมกันผ่าน Turborepo |
-| `pnpm dev:web` / `dev:api` / `dev:worker` | รันเฉพาะแอปที่ต้องการ |
-| `pnpm build` | Build ทุก Package และ App |
-| `pnpm lint` / `pnpm typecheck` | ตรวจสอบ ESLint และ TypeScript ทั้ง Monorepo |
-| `pnpm test` / `pnpm test:cov` | รัน Unit/Integration Tests (`Jest` + `Supertest`) |
-| `pnpm test:e2e` | รัน E2E / PWA / WCAG 2.1 AA (`Playwright` + `axe-core`) |
-| `pnpm infra:up` / `pnpm infra:down` | เปิด/ปิดชุด Docker Dev (Postgres, Redis, MinIO, Mailpit) |
+| คำสั่ง                                      | หน้าที่                                                   |
+| ----------------------------------------- | ------------------------------------------------------ |
+| `pnpm dev`                                | รันทุกแอป (`web`, `api`, `worker`) พร้อมกันผ่าน Turborepo   |
+| `pnpm dev:web` / `dev:api` / `dev:worker` | รันเฉพาะแอปที่ต้องการ                                      |
+| `pnpm build`                              | Build ทุก Package และ App                               |
+| `pnpm lint` / `pnpm typecheck`            | ตรวจสอบ ESLint และ TypeScript ทั้ง Monorepo              |
+| `pnpm test` / `pnpm test:cov`             | รัน Unit/Integration Tests (`Jest` + `Supertest`)       |
+| `pnpm test:e2e`                           | รัน E2E / PWA / WCAG 2.1 AA (`Playwright` + `axe-core`) |
+| `pnpm infra:up` / `pnpm infra:down`       | เปิด/ปิดชุด Docker Dev (Postgres, Redis, MinIO, Mailpit)  |

@@ -16,15 +16,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11.1.1
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js 22 LTS
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -65,7 +63,7 @@ jobs:
           fi
 
           if [ "$JOB_STATUS" = "success" ]; then
-            TITLE="✅ CI ผ่านครบทุกด่าน (NFR-13)"
+            TITLE="✅ CI ผ่านครบทุกด่าน"
             COLOR=1096065
           else
             TITLE="❌ CI ไม่ผ่าน กรุณาตรวจสอบ Log"

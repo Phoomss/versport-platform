@@ -1,10 +1,4 @@
-import {
-  ArgumentsHost,
-  Catch,
-  ExceptionFilter,
-  HttpException,
-  HttpStatus,
-} from '@nestjs/common';
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ERROR_CODES, type StandardErrorEnvelope } from '@versport/shared';
 
@@ -33,12 +27,21 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       const exceptionResponse = exception.getResponse();
       if (typeof exceptionResponse === 'string') {
         message = exceptionResponse;
+        code = status === HttpStatus.TOO_MANY_REQUESTS ? 'TOO_MANY_REQUESTS' : `HTTP_${status}`;
       } else if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
         const resObj = exceptionResponse as Record<string, unknown>;
         message = typeof resObj.message === 'string' ? resObj.message : exception.message;
-        code = typeof resObj.code === 'string' ? resObj.code : `HTTP_${status}`;
+        code =
+          typeof resObj.code === 'string'
+            ? resObj.code
+            : status === HttpStatus.TOO_MANY_REQUESTS
+              ? 'TOO_MANY_REQUESTS'
+              : `HTTP_${status}`;
         if (Array.isArray(resObj.details)) {
           details = resObj.details as StandardErrorEnvelope['error']['details'];
+        }
+        if (typeof resObj.retryAfterSeconds === 'number' && resObj.retryAfterSeconds > 0) {
+          response.setHeader('Retry-After', String(Math.ceil(resObj.retryAfterSeconds)));
         }
       }
     }

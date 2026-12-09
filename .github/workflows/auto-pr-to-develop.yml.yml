@@ -1,4 +1,4 @@
-name: Auto PR & Auto-Merge to develop
+name: Auto PR to develop
 
 on:
   push:
@@ -7,20 +7,20 @@ on:
       - develop
 
 permissions:
-  contents: write
+  contents: read
   pull-requests: write
 
 jobs:
-  create-pr-and-enable-automerge:
-    name: Open PR to develop & Enable Auto-Merge
+  create-pr:
+    name: Open PR to develop
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Create PR to develop and enable auto-merge
+      - name: Create PR to develop
         id: pr
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -42,14 +42,13 @@ jobs:
               --base develop \
               --head "$BRANCH" \
               --title "merge: $BRANCH -> develop" \
-              --body "Auto-generated PR from \`$BRANCH\` into \`develop\`. จะ Merge อัตโนมัติเมื่อ CI ผ่านและได้รับการ Approve แล้ว")
+              --body "Auto-generated PR from \`$BRANCH\` into \`develop\`. กรุณาตรวจสอบโค้ดและกด Merge ด้วยตนเองเมื่อ CI ผ่านแล้ว")
             CREATED="true"
             echo "Created PR: $PR_URL"
           else
             echo "PR already exists: $PR_URL"
           fi
 
-          gh pr merge "$PR_URL" --auto --squash
           echo "skipped=false" >> "$GITHUB_OUTPUT"
           echo "created=$CREATED" >> "$GITHUB_OUTPUT"
           echo "url=$PR_URL" >> "$GITHUB_OUTPUT"
@@ -69,14 +68,14 @@ jobs:
             exit 0
           fi
 
-          TITLE="🔔 มี PR ใหม่รอ Approve เข้า develop"
+          TITLE="🔔 มี PR ใหม่รอ Review & Merge เข้า develop"
           if [ "$IS_NEW" != "true" ]; then
-            TITLE="🔄 อัปเดต Commit ใหม่ใน PR รอ Approve"
+            TITLE="🔄 อัปเดต Commit ใหม่ใน PR รอ Review & Merge"
           fi
 
           PAYLOAD=$(jq -n \
             --arg title "$TITLE" \
-            --arg desc "กรุณาตรวจสอบโค้ดและกด **Approve** (หาก CI ผ่านจะ Merge เข้า \`develop\` อัตโนมัติ)" \
+            --arg desc "กรุณาตรวจสอบโค้ดและกด **Merge** เข้า \`develop\` ด้วยตนเองเมื่อ CI ผ่านแล้ว" \
             --arg url "$PR_URL" \
             --arg branch "$BRANCH" \
             --arg actor "$ACTOR" \
