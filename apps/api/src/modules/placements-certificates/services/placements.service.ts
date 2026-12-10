@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
@@ -20,6 +21,7 @@ import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { AuditService } from '../../audit/services/audit.service';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { MEDAL_CACHE_KEY } from '../../matches-scoring/constants/matches-scoring.constants';
+import { RealtimePublisherService } from '../../realtime/services/realtime-publisher.service';
 import { SportsDivisionsService } from '../../sports-divisions/services/sports-divisions.service';
 import { computeOlympicMedalTally, validateDivisionPlacements } from '../domain/medal-tally.domain';
 import type { UpsertDivisionPlacementsInput } from '../dto/placements.schemas';
@@ -47,6 +49,7 @@ export class PlacementsService {
     private readonly redis: RedisService,
     private readonly auditService: AuditService,
     private readonly sportsDivisionsService: SportsDivisionsService,
+    @Optional() private readonly realtimePublisher?: RealtimePublisherService,
   ) {}
 
   async listDivisionPlacements(eventId: string, divisionId: string): Promise<PlacementItem[]> {
@@ -195,6 +198,12 @@ export class PlacementsService {
     });
 
     await this.invalidateMedalCache(eventId);
+    this.realtimePublisher?.emitMedalUpdated({
+      eventId,
+      divisionId,
+      reason: 'placements_recorded',
+      emittedAt: new Date().toISOString(),
+    });
     return saved.map((row) => this.mapPlacement(row as PlacementWithEntryTeam));
   }
 

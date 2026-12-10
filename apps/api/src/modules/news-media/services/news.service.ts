@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { EventStatus, NewsStatus, type News, type Prisma } from '@versport/database';
@@ -13,6 +14,7 @@ import { StorageService } from '../../../infrastructure/storage/storage.service'
 import { AuditService } from '../../audit/services/audit.service';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import type { UploadedFilePayload } from '../../events/interfaces/events.interfaces';
+import { RealtimePublisherService } from '../../realtime/services/realtime-publisher.service';
 import type {
   CreateNewsInput,
   ListAdminNewsQuery,
@@ -43,6 +45,7 @@ export class NewsService {
     private readonly auditService: AuditService,
     private readonly storageService: StorageService,
     private readonly queueProducer: QueueProducerService,
+    @Optional() private readonly realtimePublisher?: RealtimePublisherService,
   ) {}
 
   async listAdminNews(eventId: string, query: ListAdminNewsQuery): Promise<PaginatedNews> {
@@ -137,6 +140,7 @@ export class NewsService {
           coverImage: input.coverImage ?? null,
           isPinned: input.isPinned,
           isTicker: input.isTicker,
+          tickerExpiresAt: input.tickerExpiresAt ?? null,
           status: input.status,
           publishedAt,
         },
@@ -162,7 +166,18 @@ export class NewsService {
       return row;
     });
 
-    return this.mapNews(created, created.author);
+    const mapped = this.mapNews(created, created.author);
+    if (mapped.isTicker && mapped.status === NewsStatus.published) {
+      this.realtimePublisher?.emitTickerUpdated({
+        eventId,
+        newsId: mapped.id,
+        action: 'published',
+        title: mapped.title,
+        tickerExpiresAt: mapped.tickerExpiresAt,
+        emittedAt: new Date().toISOString(),
+      });
+    }
+    return mapped;
   }
 
   async updateNews(
@@ -221,6 +236,9 @@ export class NewsService {
           ...(input.coverImage !== undefined ? { coverImage: input.coverImage } : {}),
           ...(input.isPinned !== undefined ? { isPinned: input.isPinned } : {}),
           ...(input.isTicker !== undefined ? { isTicker: input.isTicker } : {}),
+          ...(input.tickerExpiresAt !== undefined
+            ? { tickerExpiresAt: input.tickerExpiresAt }
+            : {}),
           ...(input.status !== undefined ? { status: input.status } : {}),
           ...(nextPublishedAt !== existing.publishedAt ? { publishedAt: nextPublishedAt } : {}),
         },
@@ -247,10 +265,21 @@ export class NewsService {
         metadata,
       });
 
-      return row;
+      return { row, wasTicker: existing.isTicker };
     });
 
-    return this.mapNews(updated, updated.author);
+    const mapped = this.mapNews(updated.row, updated.row.author);
+    if (mapped.isTicker || updated.wasTicker) {
+      this.realtimePublisher?.emitTickerUpdated({
+        eventId,
+        newsId: mapped.id,
+        action: mapped.isTicker && mapped.status === NewsStatus.published ? 'updated' : 'removed',
+        title: mapped.title,
+        tickerExpiresAt: mapped.tickerExpiresAt,
+        emittedAt: new Date().toISOString(),
+      });
+    }
+    return mapped;
   }
 
   async uploadNewsCover(
@@ -325,7 +354,7 @@ export class NewsService {
     actor: AuthenticatedUser,
     metadata?: RequestMetadata,
   ): Promise<{ softDeleted: true; newsId: string }> {
-    await this.prisma.withTenant(eventId, async (tx) => {
+    const wasTicker = await this.prisma.withTenant(eventId, async (tx) => {
       const existing = await tx.news.findFirst({
         where: { id: newsId, eventId, deletedAt: null },
       });
@@ -350,7 +379,18 @@ export class NewsService {
         newValue: { softDeleted: true },
         metadata,
       });
+
+      return existing.isTicker;
     });
+
+    if (wasTicker) {
+      this.realtimePublisher?.emitTickerUpdated({
+        eventId,
+        newsId,
+        action: 'removed',
+        emittedAt: new Date().toISOString(),
+      });
+    }
 
     return { softDeleted: true, newsId };
   }
@@ -414,6 +454,7 @@ export class NewsService {
 
   async listPublicTickers(slug: string): Promise<NewsItem[]> {
     const event = await this.resolvePublicEvent(slug);
+    const now = new Date();
     const rows = await this.prisma.withTenant(event.id, (tx) =>
       tx.news.findMany({
         where: {
@@ -421,6 +462,7 @@ export class NewsService {
           status: NewsStatus.published,
           isTicker: true,
           deletedAt: null,
+          OR: [{ tickerExpiresAt: null }, { tickerExpiresAt: { gt: now } }],
         },
         include: { author: { select: { id: true, username: true, fullName: true } } },
         orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }],
@@ -469,6 +511,7 @@ export class NewsService {
       coverImage: news.coverImage,
       isPinned: news.isPinned,
       isTicker: news.isTicker,
+      tickerExpiresAt: news.tickerExpiresAt ? news.tickerExpiresAt.toISOString() : null,
       status: news.status,
       publishedAt: news.publishedAt ? news.publishedAt.toISOString() : null,
       createdAt: news.createdAt.toISOString(),

@@ -19,6 +19,7 @@ export const createNewsSchema = z
     coverImage: z.string().url().max(512).nullable().optional(),
     isPinned: z.boolean().default(false),
     isTicker: z.boolean().default(false),
+    tickerExpiresAt: optionalPublishedAtSchema.nullable().optional(),
     status: newsStatusSchema.default('draft'),
     publishedAt: optionalPublishedAtSchema.nullable().optional(),
   })
@@ -39,6 +40,7 @@ export const updateNewsSchema = z
     coverImage: z.string().url().max(512).nullable().optional(),
     isPinned: z.boolean().optional(),
     isTicker: z.boolean().optional(),
+    tickerExpiresAt: optionalPublishedAtSchema.nullable().optional(),
     status: newsStatusSchema.optional(),
     publishedAt: optionalPublishedAtSchema.nullable().optional(),
   })
@@ -89,6 +91,12 @@ export class CreateNewsSwaggerDto {
 
   @ApiPropertyOptional({ default: false })
   isTicker?: boolean;
+
+  @ApiPropertyOptional({
+    example: '2026-12-10T18:00:00Z',
+    description: 'Optional auto-expiry timestamp for live ticker announcement',
+  })
+  tickerExpiresAt?: string | null;
 
   @ApiPropertyOptional({ enum: ['draft', 'scheduled', 'published', 'archived'], default: 'draft' })
   status?: 'draft' | 'scheduled' | 'published' | 'archived';
