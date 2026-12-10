@@ -446,6 +446,7 @@ describe('Sprint 1.2 HTTP Integration — Teams, Entries & News CMS (FR-02.1, FR
                 coverImage: (data.coverImage as string | null) ?? null,
                 isPinned: (data.isPinned as boolean) ?? false,
                 isTicker: (data.isTicker as boolean) ?? false,
+                tickerExpiresAt: (data.tickerExpiresAt as Date | null) ?? null,
                 status: (data.status as NewsStatus) ?? NewsStatus.draft,
                 publishedAt: (data.publishedAt as Date | null) ?? null,
                 deletedAt: null,
