@@ -7,14 +7,19 @@ import {
   listMatchesQuerySchema,
   matchUuidParamSchema,
 } from '../dto/matches-scoring.schemas';
+import type { DivisionStandingsResponse } from '../interfaces/auto-scheduler.interfaces';
 import type { MatchItem } from '../interfaces/matches-scoring.interfaces';
 import { MatchesScoringService } from '../services/matches-scoring.service';
+import { StandingsService } from '../services/standings.service';
 
 @ApiTags('Public Matches & Brackets')
 @Public()
 @Controller('public/e/:slug')
 export class PublicMatchesController {
-  constructor(private readonly matchesScoringService: MatchesScoringService) {}
+  constructor(
+    private readonly matchesScoringService: MatchesScoringService,
+    private readonly standingsService: StandingsService,
+  ) {}
 
   @Get('matches')
   @ApiOperation({
@@ -37,5 +42,18 @@ export class PublicMatchesController {
     @Param('divisionId', new ZodValidationPipe(matchUuidParamSchema)) divisionId: string,
   ): Promise<MatchItem[]> {
     return this.matchesScoringService.getPublicDivisionBracket(slug, divisionId);
+  }
+
+  @Get('divisions/:divisionId/standings')
+  @ApiOperation({
+    summary:
+      'Get live public Round-Robin / Group Standings with Multi-Way Tie-Breaker & Redis caching (Zero-Login, FR-08.2)',
+  })
+  @ApiResponse({ status: 200, description: 'Division standings returned' })
+  getDivisionStandings(
+    @Param('slug') slug: string,
+    @Param('divisionId', new ZodValidationPipe(matchUuidParamSchema)) divisionId: string,
+  ): Promise<DivisionStandingsResponse> {
+    return this.standingsService.getPublicDivisionStandings(slug, divisionId);
   }
 }
