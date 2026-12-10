@@ -29,6 +29,7 @@ import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { AuditService } from '../../audit/services/audit.service';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { SportsDivisionsService } from '../../sports-divisions/services/sports-divisions.service';
+import { NotificationsService } from '../../notifications/services/notifications.service';
 import type { MatchRealtimeEventPayload } from '../../realtime/interfaces/realtime.interfaces';
 import { RealtimePublisherService } from '../../realtime/services/realtime-publisher.service';
 import type { EventMembershipContext } from '../../tenant-context/interfaces/tenant-context.interfaces';
@@ -85,6 +86,7 @@ export class MatchesScoringService {
     private readonly sportsDivisionsService: SportsDivisionsService,
     private readonly venuesService: VenuesService,
     @Optional() private readonly realtimePublisher?: RealtimePublisherService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   // ===========================================================================
@@ -677,6 +679,19 @@ export class MatchesScoringService {
           metadata,
         });
 
+        if (this.notificationsService) {
+          const teamIds = (existing.matchEntries ?? [])
+            .map((me) => me.entry?.team?.id)
+            .filter((id): id is string => Boolean(id));
+          await this.notificationsService.enqueueOutboxInTx(tx, {
+            eventId,
+            eventType: 'result_official',
+            matchId,
+            teamIds,
+            dedupScopeKey: `${matchId}:v${existing.version + 1}`,
+          });
+        }
+
         return tx.match.findFirst({
           where: { id: matchId, eventId },
           include: this.matchInclude(),
@@ -775,6 +790,16 @@ export class MatchesScoringService {
             version: existing.version + 1,
           },
         });
+
+        if (this.notificationsService) {
+          await this.notificationsService.enqueueOutboxInTx(tx, {
+            eventId,
+            eventType: 'match_postponed',
+            matchId,
+            teamIds,
+            dedupScopeKey: `${matchId}:v${existing.version + 1}`,
+          });
+        }
       } else if (input.exceptionType === 'cancelled') {
         await tx.match.update({
           where: { id: matchId },

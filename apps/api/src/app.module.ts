@@ -20,6 +20,7 @@ import { EntriesModule } from './modules/entries/entries.module';
 import { EventsModule } from './modules/events/events.module';
 import { MatchesScoringModule } from './modules/matches-scoring/matches-scoring.module';
 import { NewsMediaModule } from './modules/news-media/news-media.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PlacementsCertificatesModule } from './modules/placements-certificates/placements-certificates.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { SportsDivisionsModule } from './modules/sports-divisions/sports-divisions.module';
@@ -83,6 +84,7 @@ import { VenuesModule } from './modules/venues/venues.module';
     EntriesModule,
     MatchesScoringModule,
     RealtimeModule,
+    NotificationsModule,
     DisputesModule,
     PlacementsCertificatesModule,
     NewsMediaModule,
