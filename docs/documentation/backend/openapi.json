@@ -1,0 +1,6669 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "All backing services are healthy\n\nThe Health Check is successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {},
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "One or more backing services are degraded\n\nThe Health Check is not successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "error"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        },
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check API liveness and PostgreSQL/Redis readiness (SRS-IF-API-05)",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/audit-logs": {
+      "get": {
+        "operationId": "TenantAuditController_listTenantAuditLogs",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetTable",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated tenant audit logs returned"
+          },
+          "403": {
+            "description": "Forbidden — Event Admin or Super Admin required"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List append-only audit logs scoped to this event (PERM-AUD-01)",
+        "tags": [
+          "Audit Logs"
+        ]
+      }
+    },
+    "/api/v1/admin/audit-logs": {
+      "get": {
+        "operationId": "PlatformAuditController_listPlatformAuditLogs",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetTable",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "all",
+                "platform",
+                "tenant"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated platform audit logs returned"
+          },
+          "403": {
+            "description": "Forbidden — Super Admin required"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List platform-wide append-only audit logs including Break-Glass trail (PERM-AUD-01)",
+        "tags": [
+          "Platform Audit Logs"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated session or MFA challenge returned"
+          },
+          "401": {
+            "description": "Invalid credentials or invalid MFA code"
+          },
+          "403": {
+            "description": "Account suspended"
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "423": {
+            "description": "Account temporarily locked"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Authenticate with username/email and password (Argon2id + optional TOTP MFA)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/verify": {
+      "post": {
+        "operationId": "AuthController_verifyMfaLogin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaVerifyLoginSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "MFA verified and session established"
+          },
+          "401": {
+            "description": "Invalid/expired mfaToken or invalid TOTP code"
+          }
+        },
+        "summary": "Complete MFA login using temporary mfaToken and 6-digit TOTP code",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "operationId": "AuthController_refresh",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Double-submit CSRF token matching the versport_csrf_token cookie",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Access & Refresh tokens rotated"
+          },
+          "401": {
+            "description": "Missing, expired, or reused refresh token"
+          },
+          "403": {
+            "description": "Invalid CSRF token or suspended account"
+          }
+        },
+        "summary": "Rotate HttpOnly Refresh Token (with CSRF check & reuse detection)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Logged out successfully"
+          }
+        },
+        "summary": "Revoke current Refresh Token and clear auth cookies",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/logout-all": {
+      "post": {
+        "operationId": "AuthController_logoutAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "All sessions revoked"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke all sessions and refresh tokens across all devices immediately",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "operationId": "AuthController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Current user profile returned"
+          },
+          "401": {
+            "description": "Unauthenticated or revoked session"
+          },
+          "403": {
+            "description": "Account suspended"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Return current authenticated user profile",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/change-password": {
+      "post": {
+        "operationId": "AuthController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password updated and prior sessions revoked"
+          },
+          "401": {
+            "description": "Current password incorrect"
+          },
+          "422": {
+            "description": "Password policy validation failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change own password and revoke all existing refresh/access sessions (FR-13.2)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "operationId": "AuthController_forgotPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Generic confirmation returned regardless of email existence"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Request a one-time password reset link (TTL <= 24h, anti-enumeration)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "operationId": "AuthController_resetPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password reset successfully"
+          },
+          "410": {
+            "description": "Reset token invalid, expired, or already used"
+          },
+          "422": {
+            "description": "Password policy validation failed"
+          }
+        },
+        "summary": "Reset password using a single-use reset token and revoke all prior sessions",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/activate": {
+      "post": {
+        "operationId": "AuthController_activateAccount",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateAccountSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Account activated successfully"
+          },
+          "410": {
+            "description": "Activation token invalid, expired, or already used"
+          },
+          "422": {
+            "description": "Password policy validation failed"
+          }
+        },
+        "summary": "Activate an invited account and set initial password via one-time token (<= 24h)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/setup": {
+      "post": {
+        "operationId": "AuthController_setupMfa",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Pending MFA secret generated"
+          },
+          "409": {
+            "description": "MFA is already enabled"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Generate a temporary TOTP secret and otpauth URI for MFA enrollment",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/enable": {
+      "post": {
+        "operationId": "AuthController_enableMfa",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaEnableSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "MFA enabled"
+          },
+          "400": {
+            "description": "No pending MFA setup found"
+          },
+          "401": {
+            "description": "Invalid TOTP code"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verify TOTP code and enable MFA on the authenticated account",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/disable": {
+      "post": {
+        "operationId": "AuthController_disableMfa",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaDisableSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "MFA disabled"
+          },
+          "401": {
+            "description": "Invalid password or TOTP code"
+          },
+          "409": {
+            "description": "MFA is not enabled"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Disable MFA after verifying current password and TOTP code",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/users/me": {
+      "get": {
+        "operationId": "SelfAccountController_getMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Authenticated user profile returned"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get authenticated user profile (PERM-ACC-01)",
+        "tags": [
+          "Users (Self)"
+        ]
+      },
+      "patch": {
+        "operationId": "SelfAccountController_updateMe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSelfProfileSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Profile updated"
+          },
+          "422": {
+            "description": "Validation failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update authenticated user display name (PERM-ACC-01)",
+        "tags": [
+          "Users (Self)"
+        ]
+      }
+    },
+    "/api/v1/users/me/memberships": {
+      "get": {
+        "operationId": "SelfAccountController_getMyMemberships",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Active event memberships returned"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List all active event memberships & assigned sports for the authenticated user",
+        "tags": [
+          "Users (Self)"
+        ]
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "operationId": "PlatformUsersController_listUsers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Paginated user list returned"
+          },
+          "403": {
+            "description": "Super admin privileges required"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List global platform user accounts with filters and pagination",
+        "tags": [
+          "Platform Users (Super Admin)"
+        ]
+      },
+      "post": {
+        "operationId": "PlatformUsersController_createUser",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlatformUserSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Platform user created"
+          },
+          "409": {
+            "description": "Duplicate username or email"
+          },
+          "422": {
+            "description": "Validation failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a global platform user (direct password or 24h One-Time Activation link)",
+        "tags": [
+          "Platform Users (Super Admin)"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{userId}": {
+      "get": {
+        "operationId": "PlatformUsersController_getUser",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User details returned"
+          },
+          "404": {
+            "description": "User not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get global user details including all event memberships",
+        "tags": [
+          "Platform Users (Super Admin)"
+        ]
+      },
+      "patch": {
+        "operationId": "PlatformUsersController_updateUser",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlatformUserSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User updated"
+          },
+          "409": {
+            "description": "Duplicate username/email or last super admin guard"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update global user attributes (Super Admin only)",
+        "tags": [
+          "Platform Users (Super Admin)"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{userId}/status": {
+      "patch": {
+        "operationId": "PlatformUsersController_updateUserStatus",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlatformUserStatusSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User status updated"
+          },
+          "409": {
+            "description": "Cannot suspend self or last active super admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Suspend or reactivate a global account (immediate session revocation on suspend)",
+        "tags": [
+          "Platform Users (Super Admin)"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{userId}/unlock": {
+      "post": {
+        "operationId": "PlatformUsersController_unlockUser",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account unlocked"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unlock an account locked by repeated failed login attempts",
+        "tags": [
+          "Platform Users (Super Admin)"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{userId}/resend-activation": {
+      "post": {
+        "operationId": "PlatformUsersController_resendActivation",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Activation link queued"
+          },
+          "409": {
+            "description": "Account already activated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a fresh One-Time Activation Link (TTL <= 24h)",
+        "tags": [
+          "Platform Users (Super Admin)"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{userId}/send-password-reset": {
+      "post": {
+        "operationId": "PlatformUsersController_sendPasswordReset",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Password reset link queued"
+          },
+          "409": {
+            "description": "Account is inactive"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a One-Time Password Reset Link (TTL <= 24h) to an active user",
+        "tags": [
+          "Platform Users (Super Admin)"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{userId}/revoke-sessions": {
+      "post": {
+        "operationId": "PlatformUsersController_revokeSessions",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All sessions revoked"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Force-revoke all active Access and Refresh tokens for a user",
+        "tags": [
+          "Platform Users (Super Admin)"
+        ]
+      }
+    },
+    "/api/v1/admin/events/{eventId}/memberships": {
+      "get": {
+        "operationId": "PlatformEventMembershipsController_listEventMemberships",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated event memberships returned"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List memberships of an event (Super Admin)",
+        "tags": [
+          "Platform Event Memberships (Super Admin)"
+        ]
+      },
+      "post": {
+        "operationId": "PlatformEventMembershipsController_appointMember",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEventMembershipSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Membership created"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Appoint an Event Admin (or other role) for an event (Super Admin — FR-13.1)",
+        "tags": [
+          "Platform Event Memberships (Super Admin)"
+        ]
+      }
+    },
+    "/api/v1/admin/events/{eventId}/memberships/{membershipId}": {
+      "patch": {
+        "operationId": "PlatformEventMembershipsController_updateEventMembership",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEventMembershipSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Membership updated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update any membership (including event_admin) in an event",
+        "tags": [
+          "Platform Event Memberships (Super Admin)"
+        ]
+      },
+      "delete": {
+        "operationId": "PlatformEventMembershipsController_deactivateEventMembership",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Membership deactivated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deactivate a membership in an event (Super Admin)",
+        "tags": [
+          "Platform Event Memberships (Super Admin)"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/memberships": {
+      "get": {
+        "operationId": "EventMembershipsController_listMemberships",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Paginated event memberships returned"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List memberships scoped to this event (PERM-ACC-02)",
+        "tags": [
+          "Event Memberships & Scorekeeper Assignments"
+        ]
+      },
+      "post": {
+        "operationId": "EventMembershipsController_createMembership",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEventMembershipSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Event membership created"
+          },
+          "403": {
+            "description": "Forbidden role escalation or cross-tenant reference"
+          },
+          "409": {
+            "description": "Duplicate membership or existing username/email"
+          },
+          "422": {
+            "description": "Validation failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add an existing user or invite a new user (24h One-Time Activation Link) into this event",
+        "tags": [
+          "Event Memberships & Scorekeeper Assignments"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/memberships/lookup": {
+      "post": {
+        "operationId": "EventMembershipsController_lookupUser",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupEventUserSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lookup result returned"
+          },
+          "429": {
+            "description": "Lookup rate limit exceeded"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Exact-match lookup of a global user by email or username (rate-limited, anti-enumeration)",
+        "tags": [
+          "Event Memberships & Scorekeeper Assignments"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/memberships/{membershipId}": {
+      "get": {
+        "operationId": "EventMembershipsController_getMembership",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Membership returned"
+          },
+          "404": {
+            "description": "Membership not found in this event"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a single membership in this event",
+        "tags": [
+          "Event Memberships & Scorekeeper Assignments"
+        ]
+      },
+      "patch": {
+        "operationId": "EventMembershipsController_updateMembership",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEventMembershipSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Membership updated"
+          },
+          "403": {
+            "description": "Forbidden global account mutation or role escalation"
+          },
+          "404": {
+            "description": "Membership not found in this event"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update membership role/team/isActive in this event (never mutates global user credentials)",
+        "tags": [
+          "Event Memberships & Scorekeeper Assignments"
+        ]
+      },
+      "delete": {
+        "operationId": "EventMembershipsController_deactivateMembership",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Membership deactivated"
+          },
+          "403": {
+            "description": "Forbidden to deactivate event_admin or Super Admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deactivate (soft-revoke) a membership in this event via event_memberships.is_active=false",
+        "tags": [
+          "Event Memberships & Scorekeeper Assignments"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/memberships/{membershipId}/sports": {
+      "get": {
+        "operationId": "EventMembershipsController_listScorekeeperSports",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assigned sports returned"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List sports assigned to a scorekeeper membership (FR-13.3)",
+        "tags": [
+          "Event Memberships & Scorekeeper Assignments"
+        ]
+      },
+      "post": {
+        "operationId": "EventMembershipsController_assignScorekeeperSports",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignScorekeeperSportsSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sport(s) assigned"
+          },
+          "403": {
+            "description": "Sport does not belong to this event"
+          },
+          "409": {
+            "description": "Sport already assigned"
+          },
+          "422": {
+            "description": "Membership is not a scorekeeper or invalid payload"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Assign one or more sports to a scorekeeper in this event (FR-13.3)",
+        "tags": [
+          "Event Memberships & Scorekeeper Assignments"
+        ]
+      },
+      "put": {
+        "operationId": "EventMembershipsController_replaceScorekeeperSports",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceScorekeeperSportsSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Assigned sports synchronized"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Atomically replace all assigned sports for a scorekeeper (FR-13.3)",
+        "tags": [
+          "Event Memberships & Scorekeeper Assignments"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/memberships/{membershipId}/sports/{sportId}": {
+      "delete": {
+        "operationId": "EventMembershipsController_revokeScorekeeperSport",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sportId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sport assignment revoked"
+          },
+          "404": {
+            "description": "Assignment not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke a sport assignment from a scorekeeper (FR-13.3)",
+        "tags": [
+          "Event Memberships & Scorekeeper Assignments"
+        ]
+      }
+    },
+    "/api/v1/admin/events": {
+      "get": {
+        "operationId": "PlatformEventsController_listEvents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Paginated list of events returned"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List all events across institutions (PERM-EVT-01)",
+        "tags": [
+          "Platform Events"
+        ]
+      },
+      "post": {
+        "operationId": "PlatformEventsController_createEvent",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEventSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Event created"
+          },
+          "409": {
+            "description": "Duplicate slug"
+          },
+          "422": {
+            "description": "Validation failed or reserved slug"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a new event in draft status with optional initial Event Admin",
+        "tags": [
+          "Platform Events"
+        ]
+      }
+    },
+    "/api/v1/admin/events/{eventId}": {
+      "get": {
+        "operationId": "PlatformEventsController_getEvent",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Event detail returned"
+          },
+          "404": {
+            "description": "Event not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get detailed platform view of a single event (PERM-EVT-01)",
+        "tags": [
+          "Platform Events"
+        ]
+      }
+    },
+    "/api/v1/admin/events/{eventId}/clone": {
+      "post": {
+        "operationId": "PlatformEventsController_cloneEvent",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloneEventSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Event cloned successfully"
+          },
+          "404": {
+            "description": "Source event not found"
+          },
+          "409": {
+            "description": "Duplicate slug"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Clone structural configuration (venues, sports, divisions, theme) from an existing event without copying athletes or matches",
+        "tags": [
+          "Platform Events"
+        ]
+      }
+    },
+    "/api/v1/admin/events/{eventId}/status": {
+      "patch": {
+        "operationId": "PlatformEventsController_updateEventStatus",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEventStatusSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Event status updated"
+          },
+          "409": {
+            "description": "Invalid lifecycle state transition"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Transition event lifecycle state (draft -> active -> archived; no hard delete)",
+        "tags": [
+          "Platform Events"
+        ]
+      }
+    },
+    "/api/v1/admin/reports/overview": {
+      "get": {
+        "operationId": "PlatformReportsController_getOverview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Aggregated platform report returned"
+          },
+          "403": {
+            "description": "Super Admin role required"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cross-institution platform overview analytics (Super Admin only, zero PII, FR-16.1, PERM-PLT-01)",
+        "tags": [
+          "Platform Reports (Super Admin)"
+        ]
+      }
+    },
+    "/api/v1/admin/reports/export": {
+      "post": {
+        "operationId": "PlatformReportsController_exportOverview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformReportExportSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Export cross-institution platform report as CSV or JSON (Super Admin only, zero PII)",
+        "tags": [
+          "Platform Reports (Super Admin)"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/settings": {
+      "get": {
+        "operationId": "TenantEventsController_getSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Event settings returned"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get event settings & theme config (Event Admin full access; Team Manager read-only preview per DEC-BIZ-013)",
+        "tags": [
+          "Event Settings & Theme Studio"
+        ]
+      },
+      "patch": {
+        "operationId": "TenantEventsController_updateSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEventSettingsSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Event settings updated"
+          },
+          "403": {
+            "description": "Forbidden — Event Admin required"
+          },
+          "422": {
+            "description": "Validation failed"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update event metadata, registration window, team label, and theme_config JSONB",
+        "tags": [
+          "Event Settings & Theme Studio"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/assets/{assetType}": {
+      "post": {
+        "operationId": "TenantEventsController_uploadAsset",
+        "parameters": [
+          {
+            "name": "assetType",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Asset uploaded and event updated"
+          },
+          "422": {
+            "description": "Invalid file type or size (> 2MB)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload event branding image (logo | hero_banner | favicon) with Magic Bytes check & async WebP compression",
+        "tags": [
+          "Event Settings & Theme Studio"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}": {
+      "get": {
+        "operationId": "PublicEventsController_getPublicEvent",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public event profile returned"
+          },
+          "404": {
+            "description": "Event not found or not publicly accessible"
+          }
+        },
+        "summary": "Get public event profile and theme config (Zero-Login, active/archived & public only)",
+        "tags": [
+          "Public Events"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/venues": {
+      "get": {
+        "operationId": "TenantVenuesController_listVenues",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Paginated venues returned"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List venues in this event (PERM-SCH-01)",
+        "tags": [
+          "Venues"
+        ]
+      },
+      "post": {
+        "operationId": "TenantVenuesController_createVenue",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVenueSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Venue created"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create venue with auto-generated 256-bit QR token (FR-05.1)",
+        "tags": [
+          "Venues"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/venues/{venueId}": {
+      "get": {
+        "operationId": "TenantVenuesController_getVenue",
+        "parameters": [
+          {
+            "name": "venueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get single venue in this event",
+        "tags": [
+          "Venues"
+        ]
+      },
+      "patch": {
+        "operationId": "TenantVenuesController_updateVenue",
+        "parameters": [
+          {
+            "name": "venueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVenueSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update venue metadata and GPS coordinates",
+        "tags": [
+          "Venues"
+        ]
+      },
+      "delete": {
+        "operationId": "TenantVenuesController_deleteVenue",
+        "parameters": [
+          {
+            "name": "venueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete venue (blocked with 409 if referenced by matches/sports)",
+        "tags": [
+          "Venues"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/venues/{venueId}/map-image": {
+      "post": {
+        "operationId": "TenantVenuesController_uploadMapImage",
+        "parameters": [
+          {
+            "name": "venueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload campus/venue map image (Magic Bytes + WebP compression)",
+        "tags": [
+          "Venues"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/venues/{venueId}/rotate-qr": {
+      "post": {
+        "operationId": "TenantVenuesController_rotateQr",
+        "parameters": [
+          {
+            "name": "venueId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rotate 256-bit Venue QR token (DEC-SEC-005)",
+        "tags": [
+          "Venues"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/venues": {
+      "get": {
+        "operationId": "PublicVenuesController_listPublicVenues",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Venue list returned"
+          }
+        },
+        "summary": "List public venues for an event (Zero-Login)",
+        "tags": [
+          "Public Venues"
+        ]
+      }
+    },
+    "/api/v1/public/venues/qr/{qrCodeToken}": {
+      "get": {
+        "operationId": "PublicVenuesController_getVenueByQrToken",
+        "parameters": [
+          {
+            "name": "qrCodeToken",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Venue landing & upcoming matches returned"
+          },
+          "404": {
+            "description": "Invalid QR token or non-public event"
+          }
+        },
+        "summary": "Resolve Venue QR code landing page data (Zero-Login, FR-05.1, SRS-IF-UI-05)",
+        "tags": [
+          "Public Venues"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/sports": {
+      "get": {
+        "operationId": "TenantSportsDivisionsController_listSports",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List sports with divisions in this event (PERM-CMS-01)",
+        "tags": [
+          "Sports & Divisions"
+        ]
+      },
+      "post": {
+        "operationId": "TenantSportsDivisionsController_createSport",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSportSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sport created"
+          },
+          "403": {
+            "description": "Cross-tenant defaultVenueId rejected"
+          },
+          "409": {
+            "description": "Duplicate sport slug in event"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create sport (FR-03.1; validates defaultVenueId tenant scope & XSS)",
+        "tags": [
+          "Sports & Divisions"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/sports/{sportId}": {
+      "get": {
+        "operationId": "TenantSportsDivisionsController_getSport",
+        "parameters": [
+          {
+            "name": "sportId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get single sport with its divisions",
+        "tags": [
+          "Sports & Divisions"
+        ]
+      },
+      "patch": {
+        "operationId": "TenantSportsDivisionsController_updateSport",
+        "parameters": [
+          {
+            "name": "sportId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSportSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update sport settings, quota, or sanitized rulesContent",
+        "tags": [
+          "Sports & Divisions"
+        ]
+      },
+      "delete": {
+        "operationId": "TenantSportsDivisionsController_softDeleteSport",
+        "parameters": [
+          {
+            "name": "sportId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Soft-delete sport via deleted_at (DEC-DB-003)",
+        "tags": [
+          "Sports & Divisions"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/sports/{sportId}/rulebook": {
+      "post": {
+        "operationId": "TenantSportsDivisionsController_uploadRulebook",
+        "parameters": [
+          {
+            "name": "sportId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload sport rulebook PDF (Magic Bytes validated — FR-03.1)",
+        "tags": [
+          "Sports & Divisions"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/sports/{sportId}/cover": {
+      "post": {
+        "operationId": "TenantSportsDivisionsController_uploadCover",
+        "parameters": [
+          {
+            "name": "sportId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload sport cover image (Magic Bytes validated)",
+        "tags": [
+          "Sports & Divisions"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/sports/{sportId}/divisions": {
+      "get": {
+        "operationId": "TenantSportsDivisionsController_listDivisions",
+        "parameters": [
+          {
+            "name": "sportId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List divisions for a sport",
+        "tags": [
+          "Sports & Divisions"
+        ]
+      },
+      "post": {
+        "operationId": "TenantSportsDivisionsController_createDivision",
+        "parameters": [
+          {
+            "name": "sportId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDivisionSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Division created"
+          },
+          "409": {
+            "description": "Duplicate division name in sport"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create competition division with format, third_place_rule, score_type, and versioned JSONB rules",
+        "tags": [
+          "Sports & Divisions"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/sports/{sportId}/divisions/{divisionId}": {
+      "patch": {
+        "operationId": "TenantSportsDivisionsController_updateDivision",
+        "parameters": [
+          {
+            "name": "sportId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDivisionSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update division configuration (blocks format/scoreType changes once matches exist)",
+        "tags": [
+          "Sports & Divisions"
+        ]
+      },
+      "delete": {
+        "operationId": "TenantSportsDivisionsController_deleteDivision",
+        "parameters": [
+          {
+            "name": "sportId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete division (blocked with 409 if entries, matches, or placements exist)",
+        "tags": [
+          "Sports & Divisions"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/sports": {
+      "get": {
+        "operationId": "PublicSportsDivisionsController_listPublicSports",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active public sports returned"
+          }
+        },
+        "summary": "List active public sports and divisions for an event (Zero-Login)",
+        "tags": [
+          "Public Sports & Divisions"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/sports/{sportSlug}": {
+      "get": {
+        "operationId": "PublicSportsDivisionsController_getPublicSport",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sportSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public sport returned"
+          },
+          "404": {
+            "description": "Sport not found or inactive"
+          }
+        },
+        "summary": "Get public sport detail, rulebook, and divisions by slug",
+        "tags": [
+          "Public Sports & Divisions"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/teams": {
+      "get": {
+        "operationId": "TenantTeamsController_listTeams",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List teams in this event (PERM-TEAM-01)",
+        "tags": [
+          "Teams"
+        ]
+      },
+      "post": {
+        "operationId": "TenantTeamsController_createTeam",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTeamSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Team created"
+          },
+          "409": {
+            "description": "Duplicate team name in event"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create team with unique name and hex color (FR-04.1)",
+        "tags": [
+          "Teams"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/teams/{teamId}": {
+      "get": {
+        "operationId": "TenantTeamsController_getTeam",
+        "parameters": [
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get single team in this event",
+        "tags": [
+          "Teams"
+        ]
+      },
+      "patch": {
+        "operationId": "TenantTeamsController_updateTeam",
+        "parameters": [
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTeamSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update team name, shortName, or colorHex",
+        "tags": [
+          "Teams"
+        ]
+      },
+      "delete": {
+        "operationId": "TenantTeamsController_deleteTeam",
+        "parameters": [
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete team (blocked with 409 if referenced by entries/athletes)",
+        "tags": [
+          "Teams"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/teams/{teamId}/logo": {
+      "post": {
+        "operationId": "TenantTeamsController_uploadLogo",
+        "parameters": [
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload team logo image (Magic Bytes + WebP compression)",
+        "tags": [
+          "Teams"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/teams": {
+      "get": {
+        "operationId": "PublicTeamsController_listPublicTeams",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Teams list returned"
+          }
+        },
+        "summary": "List public teams in an event (Zero-Login)",
+        "tags": [
+          "Public Teams"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/teams/{teamId}/athletes": {
+      "get": {
+        "operationId": "TeamAthletesController_listTeamAthletes",
+        "parameters": [
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List athletes registered under this team (PERM-ATH-01)",
+        "tags": [
+          "Athletes"
+        ]
+      },
+      "post": {
+        "operationId": "TeamAthletesController_createAthlete",
+        "parameters": [
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAthleteSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Athlete registered (pending Event Admin verification)"
+          },
+          "403": {
+            "description": "Registration window closed or cross-team forbidden"
+          },
+          "409": {
+            "description": "Duplicate student code in event (BR-005)"
+          },
+          "422": {
+            "description": "Missing PDPA consent or validation error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Register athlete under team (enforces PDPA consent, registration window & cross-team BR-005 duplicate check)",
+        "tags": [
+          "Athletes"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/teams/{teamId}/athletes/{athleteId}": {
+      "get": {
+        "operationId": "TeamAthletesController_getTeamAthlete",
+        "parameters": [
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "athleteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get single athlete detail with short-lived private photo URL",
+        "tags": [
+          "Athletes"
+        ]
+      },
+      "patch": {
+        "operationId": "TeamAthletesController_updateAthlete",
+        "parameters": [
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "athleteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAthleteSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update athlete profile (identity changes reset verification for Team Manager)",
+        "tags": [
+          "Athletes"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/teams/{teamId}/athletes/{athleteId}/photo": {
+      "post": {
+        "operationId": "TeamAthletesController_uploadAthletePhoto",
+        "parameters": [
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "athleteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload athlete ID photo to private bucket (Magic Bytes + WebP compression)",
+        "tags": [
+          "Athletes"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/teams/{teamId}/athletes/{athleteId}/e-id": {
+      "get": {
+        "operationId": "TeamAthletesController_getAthleteEid",
+        "parameters": [
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "athleteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Digital E-ID card payload"
+          },
+          "409": {
+            "description": "Athlete is not yet verified by Event Admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get active Digital E-ID payload & Signed QR JWT (FR-04.3)",
+        "tags": [
+          "Athletes"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/athletes": {
+      "get": {
+        "operationId": "AdminAthletesController_listAllAthletes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List all athletes across teams in event with verification filters",
+        "tags": [
+          "Athletes (Admin Verification)"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/athletes/{athleteId}": {
+      "get": {
+        "operationId": "AdminAthletesController_getAthlete",
+        "parameters": [
+          {
+            "name": "athleteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get athlete detail (Event Admin)",
+        "tags": [
+          "Athletes (Admin Verification)"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/athletes/{athleteId}/verify": {
+      "patch": {
+        "operationId": "AdminAthletesController_verifyAthlete",
+        "parameters": [
+          {
+            "name": "athleteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Athlete verified and E-ID issued"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verify athlete and issue Signed Digital E-ID QR JWT (FR-04.3, FR-14.1)",
+        "tags": [
+          "Athletes (Admin Verification)"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/athletes/bulk-verify": {
+      "post": {
+        "operationId": "AdminAthletesController_bulkVerifyAthletes",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkVerifyAthletesSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bulk verify multiple athletes and issue Signed Digital E-IDs",
+        "tags": [
+          "Athletes (Admin Verification)"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/athletes/{athleteId}/reject": {
+      "patch": {
+        "operationId": "AdminAthletesController_rejectAthlete",
+        "parameters": [
+          {
+            "name": "athleteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectAthleteSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject athlete verification with mandatory reason and revoke E-ID",
+        "tags": [
+          "Athletes (Admin Verification)"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/athletes/{athleteId}/e-id/reissue": {
+      "post": {
+        "operationId": "AdminAthletesController_reissueAthleteEid",
+        "parameters": [
+          {
+            "name": "athleteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reissue Digital E-ID Signed JWT (revokes previous QR immediately)",
+        "tags": [
+          "Athletes (Admin Verification)"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/divisions/{divisionId}/entries": {
+      "get": {
+        "operationId": "TenantEntriesController_listEntries",
+        "parameters": [
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List enrolled team entries in a division (PERM-TEAM-01)",
+        "tags": [
+          "Entries"
+        ]
+      },
+      "post": {
+        "operationId": "TenantEntriesController_createEntry",
+        "parameters": [
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEntrySwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Entry created"
+          },
+          "403": {
+            "description": "Cross-tenant team reference rejected"
+          },
+          "409": {
+            "description": "Duplicate team enrollment or seed number"
+          },
+          "422": {
+            "description": "Division capacity exceeded or validation error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Enroll a team into a division with group/seed (max 32 active entries; 1/team for team sports)",
+        "tags": [
+          "Entries"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/divisions/{divisionId}/entries/{entryId}": {
+      "patch": {
+        "operationId": "TenantEntriesController_updateEntry",
+        "parameters": [
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEntrySwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update entry groupName, seedNumber, or status",
+        "tags": [
+          "Entries"
+        ]
+      },
+      "delete": {
+        "operationId": "TenantEntriesController_deleteEntry",
+        "parameters": [
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete entry (blocked with 409 if referenced by matches/placements)",
+        "tags": [
+          "Entries"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/entries/{entryId}/athletes": {
+      "get": {
+        "operationId": "EntryAthletesController_listEntryAthletes",
+        "parameters": [
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List athletes assigned to an entry roster along with sport min/max quota summary",
+        "tags": [
+          "Entry Roster"
+        ]
+      },
+      "post": {
+        "operationId": "EntryAthletesController_addEntryAthlete",
+        "parameters": [
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddEntryAthleteSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Athlete added to entry roster"
+          },
+          "403": {
+            "description": "Outside team scope or registration window closed"
+          },
+          "409": {
+            "description": "Athlete already in entry roster"
+          },
+          "422": {
+            "description": "Team roster quota exceeded"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add athlete to entry roster with row-level lock (FOR UPDATE) & sport maxAthletesPerTeam quota check (FR-04.2)",
+        "tags": [
+          "Entry Roster"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/entries/{entryId}/athletes/{athleteId}": {
+      "patch": {
+        "operationId": "EntryAthletesController_updateEntryAthlete",
+        "parameters": [
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "athleteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEntryAthleteSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update athlete role or status in entry roster",
+        "tags": [
+          "Entry Roster"
+        ]
+      },
+      "delete": {
+        "operationId": "EntryAthletesController_removeEntryAthlete",
+        "parameters": [
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "athleteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove athlete from entry roster (blocked with 409 if already checked in to a match)",
+        "tags": [
+          "Entry Roster"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/divisions/{divisionId}/entries": {
+      "get": {
+        "operationId": "PublicEntriesController_listPublicEntries",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entries list returned"
+          }
+        },
+        "summary": "List enrolled teams/entries in a public division (Zero-Login)",
+        "tags": [
+          "Public Entries"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/matches": {
+      "get": {
+        "operationId": "TenantMatchesController_listMatches",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List matches in this event with filters",
+        "tags": [
+          "Matches & Scoring"
+        ]
+      },
+      "post": {
+        "operationId": "TenantMatchesController_createMatch",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMatchSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Match created"
+          },
+          "409": {
+            "description": "Schedule conflict detected"
+          },
+          "422": {
+            "description": "Bracket cycle or validation error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create match with manual bracket links, Bye auto-advance, and schedule conflict detection (FR-05.2, FR-14.2)",
+        "tags": [
+          "Matches & Scoring"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/matches/{matchId}": {
+      "get": {
+        "operationId": "TenantMatchesController_getMatch",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get single match detail in this event",
+        "tags": [
+          "Matches & Scoring"
+        ]
+      },
+      "patch": {
+        "operationId": "TenantMatchesController_updateMatch",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update match schedule, venue, bracket links, or slots",
+        "tags": [
+          "Matches & Scoring"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/matches/{matchId}/obs-token/rotate": {
+      "post": {
+        "operationId": "TenantMatchesController_rotateObsToken",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rotate 256-bit OBS Browser Source overlay token (PERM-OBS-01)",
+        "tags": [
+          "Matches & Scoring"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/matches/{matchId}/score": {
+      "patch": {
+        "operationId": "TenantMatchesController_updateLiveScore",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoreUpdateSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Live provisional score updated"
+          },
+          "403": {
+            "description": "Outside assigned sport scope or match locked"
+          },
+          "409": {
+            "description": "Optimistic lock or idempotency conflict"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record live provisional score (Optimistic Lock + Idempotency-Key + Sport Scope + Bracket Lock)",
+        "tags": [
+          "Matches & Scoring"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/matches/{matchId}/submit": {
+      "post": {
+        "operationId": "TenantMatchesController_submitResult",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoreUpdateSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit final match result -> result_status=submitted (validates multi-sport rules & no Knockout draw)",
+        "tags": [
+          "Matches & Scoring"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/matches/{matchId}/verify": {
+      "post": {
+        "operationId": "TenantMatchesController_verifyResult",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyMatchSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verify submitted result -> verified + ACID Auto-Advance winner/loser & open 30-min dispute window (FR-15.1)",
+        "tags": [
+          "Matches & Scoring"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/matches/{matchId}/officialize": {
+      "post": {
+        "operationId": "TenantMatchesController_officializeResult",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyMatchSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Officialize verified result -> official (blocked if open dispute exists)",
+        "tags": [
+          "Matches & Scoring"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/matches/{matchId}/exception": {
+      "post": {
+        "operationId": "TenantMatchesController_recordException",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchExceptionSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record match exception: walkover, dq, cancelled, or postponed (FR-15.2)",
+        "tags": [
+          "Matches & Scoring"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/matches/{matchId}/unlock-impact": {
+      "get": {
+        "operationId": "TenantMatchesController_getUnlockImpact",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Compute dry-run Unlock Cascade Impact Preview & confirmation hash (FR-08.1, DEC-BIZ-009 Option A)",
+        "tags": [
+          "Matches & Scoring"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/matches/{matchId}/unlock": {
+      "post": {
+        "operationId": "TenantMatchesController_unlockCascade",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnlockMatchCascadeSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Execute Controlled Unlock Cascade in single ACID tx: reset downstream matches, clear placements, revoke E-Certs & audit",
+        "tags": [
+          "Matches & Scoring"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/matches/{matchId}/roster": {
+      "get": {
+        "operationId": "MatchCheckinController_getMatchRoster",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get eligible entry rosters and check-in statuses for a match (FR-06.1, PERM-MAT-01)",
+        "tags": [
+          "Match Check-in"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/matches/{matchId}/check-in/verify-qr": {
+      "post": {
+        "operationId": "MatchCheckinController_verifyQr",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyQrCheckinSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "E-ID verified and athlete eligible for match"
+          },
+          "403": {
+            "description": "Unverified athlete, non-participant, cross-event E-ID, or wrong sport"
+          },
+          "422": {
+            "description": "Invalid, expired, or revoked E-ID JWT"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verify athlete Digital E-ID QR JWT for this match and return short-lived photo Presigned URL (RISK-18)",
+        "tags": [
+          "Match Check-in"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/matches/{matchId}/check-in/confirm": {
+      "post": {
+        "operationId": "MatchCheckinController_confirmCheckin",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmCheckinSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Athlete checked in and recorded in match_rosters"
+          },
+          "409": {
+            "description": "Athlete already checked in or match cancelled"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirm athlete match check-in via QR or manual fallback (blocks duplicate check-in with 409)",
+        "tags": [
+          "Match Check-in"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/divisions/{divisionId}/auto-schedule/preview": {
+      "post": {
+        "operationId": "AutoSchedulerController_previewAutoSchedule",
+        "parameters": [
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoScheduleSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Schedule preview generated"
+          },
+          "422": {
+            "description": "Insufficient entries or venue slots"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Dry-run Auto-Scheduler (knockout / round_robin / group_knockout) with zero DB mutations (FR-05.3)",
+        "tags": [
+          "Auto-Scheduler & Standings"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/divisions/{divisionId}/auto-schedule/commit": {
+      "post": {
+        "operationId": "AutoSchedulerController_commitAutoSchedule",
+        "parameters": [
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoScheduleSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Schedule committed to database"
+          },
+          "409": {
+            "description": "Division already has matches or started matches"
+          },
+          "422": {
+            "description": "Insufficient entries or venue slots"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Commit Auto-Scheduler plan in a single ACID transaction (creates matches, bracket links & slots)",
+        "tags": [
+          "Auto-Scheduler & Standings"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/divisions/{divisionId}/standings": {
+      "get": {
+        "operationId": "AutoSchedulerController_getTenantStandings",
+        "parameters": [
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get live division standings with Multi-Way Tie-Breaker flags",
+        "tags": [
+          "Auto-Scheduler & Standings"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/matches": {
+      "get": {
+        "operationId": "PublicMatchesController_listPublicMatches",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Filtered public matches returned"
+          }
+        },
+        "summary": "Search & filter public match schedule by sport, division, team, venue, date, or status (Zero-Login, FR-05.4)",
+        "tags": [
+          "Public Matches & Brackets"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/divisions/{divisionId}/bracket": {
+      "get": {
+        "operationId": "PublicMatchesController_getDivisionBracket",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Division bracket matches returned"
+          }
+        },
+        "summary": "Get full public division bracket tree (Zero-Login, FR-08.1)",
+        "tags": [
+          "Public Matches & Brackets"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/divisions/{divisionId}/standings": {
+      "get": {
+        "operationId": "PublicMatchesController_getDivisionStandings",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Division standings returned"
+          }
+        },
+        "summary": "Get live public Round-Robin / Group Standings with Multi-Way Tie-Breaker & Redis caching (Zero-Login, FR-08.2)",
+        "tags": [
+          "Public Matches & Brackets"
+        ]
+      }
+    },
+    "/obs/overlay/{token}": {
+      "get": {
+        "operationId": "ObsOverlayController_getObsOverlay",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Live OBS overlay payload returned"
+          },
+          "404": {
+            "description": "Invalid or rotated OBS overlay token"
+          }
+        },
+        "summary": "Fetch live OBS Browser Source overlay state via active 256-bit token (sets frame-ancestors * for OBS)",
+        "tags": [
+          "OBS Overlay"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/matches/{matchId}/live": {
+      "get": {
+        "operationId": "PublicLiveMatchController_getPublicLiveMatch",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Live match state returned with isProvisional flag"
+          },
+          "404": {
+            "description": "Public event or match not found"
+          }
+        },
+        "summary": "Get full live match state snapshot for REST polling fallback & WebSocket reconnect resync (Zero-Login)",
+        "tags": [
+          "Public Live Scoreboard"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/subscriptions": {
+      "post": {
+        "operationId": "PublicSubscriptionsController_subscribe",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSubscriptionSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Subscription activated"
+          }
+        },
+        "summary": "Subscribe to Web Push or LINE OA notifications for an event/team (Zero-Login, FR-10.1)",
+        "tags": [
+          "Public Notifications"
+        ]
+      },
+      "delete": {
+        "operationId": "PublicSubscriptionsController_unsubscribe",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnsubscribeSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Unsubscribe from event push/LINE notifications (Zero-Login)",
+        "tags": [
+          "Public Notifications"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/matches/{matchId}/disputes": {
+      "post": {
+        "operationId": "MatchDisputesController_submitDispute",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDisputeSwaggerDto"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDisputeSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Dispute submitted and match locked as disputed"
+          },
+          "403": {
+            "description": "Team is not a participant in this match"
+          },
+          "409": {
+            "description": "30-minute window expired or match not verified"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit match result dispute within 30 minutes of verification with optional evidence files (FR-11.2, BR-008)",
+        "tags": [
+          "Disputes"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/disputes": {
+      "get": {
+        "operationId": "TenantDisputesController_listDisputes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List disputes (Team Manager sees own team only; Event Admin sees entire event)",
+        "tags": [
+          "Disputes"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/disputes/{disputeId}": {
+      "get": {
+        "operationId": "TenantDisputesController_getDispute",
+        "parameters": [
+          {
+            "name": "disputeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get dispute detail with short-lived private evidence Presigned URLs",
+        "tags": [
+          "Disputes"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/disputes/{disputeId}/attachments": {
+      "post": {
+        "operationId": "TenantDisputesController_uploadAttachment",
+        "parameters": [
+          {
+            "name": "disputeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload additional private evidence file to an active dispute",
+        "tags": [
+          "Disputes"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/disputes/{disputeId}/review": {
+      "patch": {
+        "operationId": "TenantDisputesController_reviewDispute",
+        "parameters": [
+          {
+            "name": "disputeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDisputeSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Dispute status updated"
+          },
+          "409": {
+            "description": "Dispute already resolved"
+          },
+          "422": {
+            "description": "Missing mandatory decisionNote"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Review and decide dispute: open -> under_review -> upheld | dismissed (FR-15.3, PERM-DSP-02)",
+        "tags": [
+          "Disputes"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/divisions/{divisionId}/placements": {
+      "get": {
+        "operationId": "TenantPlacementsController_listDivisionPlacements",
+        "parameters": [
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List recorded placements for a division",
+        "tags": [
+          "Placements & Medal Tally"
+        ]
+      },
+      "put": {
+        "operationId": "TenantPlacementsController_upsertDivisionPlacements",
+        "parameters": [
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertDivisionPlacementsSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Placements recorded and medal tally cache invalidated"
+          },
+          "409": {
+            "description": "Division matches not yet official or active E-Certs block removal"
+          },
+          "422": {
+            "description": "Rank/medal mismatch or 3rd-place rule violation"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record/update official division placements (supports shared 3rd place per division thirdPlaceRule — FR-08.3)",
+        "tags": [
+          "Placements & Medal Tally"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/medals": {
+      "get": {
+        "operationId": "TenantPlacementsController_getEventMedalTally",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get dynamic Olympic medal tally for this event (RULE-02)",
+        "tags": [
+          "Placements & Medal Tally"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/medals": {
+      "get": {
+        "operationId": "PublicPlacementsController_getPublicMedalTally",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Olympic medal tally returned"
+          }
+        },
+        "summary": "Get real-time Olympic medal tally (Gold -> Silver -> Bronze -> Points) dynamically calculated from placements (Zero-Login, RULE-02)",
+        "tags": [
+          "Public Medal Tally & Placements"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/divisions/{divisionId}/placements": {
+      "get": {
+        "operationId": "PublicPlacementsController_listPublicDivisionPlacements",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Division placements returned"
+          }
+        },
+        "summary": "List official medalists/placements for a division (Zero-Login)",
+        "tags": [
+          "Public Medal Tally & Placements"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/divisions/{divisionId}/certificates/issue": {
+      "post": {
+        "operationId": "TenantCertificatesController_issueDivisionCertificates",
+        "parameters": [
+          {
+            "name": "divisionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Certificates created and queued for PDF rendering"
+          },
+          "409": {
+            "description": "Division not official or active dispute exists"
+          },
+          "422": {
+            "description": "Placed entry missing active entry_athletes"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Issue E-Certificates for all official placements in a division and enqueue Zero-Chromium PDF generation (FR-08.4)",
+        "tags": [
+          "E-Certificates"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/certificates": {
+      "get": {
+        "operationId": "TenantCertificatesController_listCertificates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List E-Certificates (Team Manager sees own team only; Event Admin sees entire event)",
+        "tags": [
+          "E-Certificates"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/certificates/{certificateId}/download": {
+      "get": {
+        "operationId": "TenantCertificatesController_downloadCertificate",
+        "parameters": [
+          {
+            "name": "certificateId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Presigned download URL returned"
+          },
+          "409": {
+            "description": "PDF is still being generated"
+          },
+          "410": {
+            "description": "Certificate has been revoked"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get short-lived private Presigned URL to download E-Certificate PDF (PERM-CRT-01)",
+        "tags": [
+          "E-Certificates"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/certificates/{certificateId}/revoke": {
+      "post": {
+        "operationId": "TenantCertificatesController_revokeCertificate",
+        "parameters": [
+          {
+            "name": "certificateId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeCertificateSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke an active E-Certificate with mandatory audit reason (FR-15.4)",
+        "tags": [
+          "E-Certificates"
+        ]
+      }
+    },
+    "/verify/{verify_code}": {
+      "get": {
+        "operationId": "PublicVerifyCertificateController_verifyCertificate",
+        "parameters": [
+          {
+            "name": "verify_code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Certificate verification result"
+          },
+          "404": {
+            "description": "Certificate not found"
+          }
+        },
+        "summary": "Verify authenticity of an E-Certificate (VALID / REVOKED) returning strictly PDPA-whitelisted fields",
+        "tags": [
+          "Public Certificate Verification"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/exports": {
+      "post": {
+        "operationId": "TenantExportsController_requestExport",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateExportSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Export job queued"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Request asynchronous Official Event Export (XLSX / PDF) with DRAFT watermark detection (FR-12.2)",
+        "tags": [
+          "Official Exports"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/exports/{jobId}": {
+      "get": {
+        "operationId": "TenantExportsController_getExportStatus",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check Official Export job status and retrieve short-lived private Presigned URL",
+        "tags": [
+          "Official Exports"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/news": {
+      "get": {
+        "operationId": "TenantNewsController_listNews",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List event news articles (draft/scheduled/published/archived)",
+        "tags": [
+          "News CMS"
+        ]
+      },
+      "post": {
+        "operationId": "TenantNewsController_createNews",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNewsSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "News created"
+          },
+          "409": {
+            "description": "Duplicate news slug in event"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create news article with XSS HTML sanitization (FR-02.1)",
+        "tags": [
+          "News CMS"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/news/{newsId}": {
+      "get": {
+        "operationId": "TenantNewsController_getNews",
+        "parameters": [
+          {
+            "name": "newsId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get single news article in this event",
+        "tags": [
+          "News CMS"
+        ]
+      },
+      "patch": {
+        "operationId": "TenantNewsController_updateNews",
+        "parameters": [
+          {
+            "name": "newsId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNewsSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update news article, status, pin, or ticker flag",
+        "tags": [
+          "News CMS"
+        ]
+      },
+      "delete": {
+        "operationId": "TenantNewsController_softDeleteNews",
+        "parameters": [
+          {
+            "name": "newsId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Soft-delete news article via deleted_at (DEC-DB-003)",
+        "tags": [
+          "News CMS"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/news/{newsId}/cover": {
+      "post": {
+        "operationId": "TenantNewsController_uploadCover",
+        "parameters": [
+          {
+            "name": "newsId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload news cover image (Magic Bytes + WebP compression)",
+        "tags": [
+          "News CMS"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/news": {
+      "get": {
+        "operationId": "PublicNewsController_listPublicNews",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated published news returned"
+          }
+        },
+        "summary": "List published public news sorted by pinned first (Zero-Login; never leaks draft/scheduled)",
+        "tags": [
+          "Public News"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/news/{newsSlug}": {
+      "get": {
+        "operationId": "PublicNewsController_getPublicNewsBySlug",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "newsSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published news returned"
+          },
+          "404": {
+            "description": "Article not found or not published"
+          }
+        },
+        "summary": "Get single published news article by slug (Zero-Login)",
+        "tags": [
+          "Public News"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/tickers": {
+      "get": {
+        "operationId": "PublicNewsController_listPublicTickers",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Live ticker items returned"
+          }
+        },
+        "summary": "List active published live ticker announcements (Zero-Login)",
+        "tags": [
+          "Public News"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/media": {
+      "get": {
+        "operationId": "TenantMediaController_listMedia",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List gallery media assets for this event (PERM-CMS-01)",
+        "tags": [
+          "Media Gallery"
+        ]
+      },
+      "post": {
+        "operationId": "TenantMediaController_uploadMedia",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadMediaSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Media asset uploaded"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload gallery image linked to event (and optional matchId/newsId) with async WebP <= 300KB compression (FR-02.2)",
+        "tags": [
+          "Media Gallery"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/media/{mediaId}": {
+      "delete": {
+        "operationId": "TenantMediaController_softDeleteMedia",
+        "parameters": [
+          {
+            "name": "mediaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Soft-delete gallery media asset (DEC-DB-003)",
+        "tags": [
+          "Media Gallery"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/media": {
+      "get": {
+        "operationId": "PublicMediaController_listPublicMedia",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated public media assets returned"
+          }
+        },
+        "summary": "List public event/match media gallery assets (Zero-Login, FR-02.2)",
+        "tags": [
+          "Public Media Gallery"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Versport API",
+    "description": "Central Sports Competition Management System — OpenAPI 3.1 Contract (SRS v1.1.0 / CR-001)",
+    "version": "1.1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "LoginSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "example": "superadmin",
+            "description": "Username or email address"
+          },
+          "password": {
+            "type": "string",
+            "example": "Admin@Versport2026!",
+            "minLength": 10
+          },
+          "totpCode": {
+            "type": "string",
+            "example": "123456",
+            "description": "Optional 6-digit TOTP code if MFA is enabled"
+          }
+        },
+        "required": [
+          "identifier",
+          "password"
+        ]
+      },
+      "MfaVerifyLoginSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "mfaToken": {
+            "type": "string",
+            "description": "Temporary single-use MFA challenge token returned by /auth/login"
+          },
+          "totpCode": {
+            "type": "string",
+            "example": "123456",
+            "description": "6-digit TOTP authenticator code"
+          }
+        },
+        "required": [
+          "mfaToken",
+          "totpCode"
+        ]
+      },
+      "ChangePasswordSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "example": "OldPassword123!"
+          },
+          "newPassword": {
+            "type": "string",
+            "example": "NewSecurePassword456!",
+            "minLength": 10
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
+      },
+      "ForgotPasswordSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "admin@versport.local"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "ResetPasswordSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "One-time password reset token from email (TTL <= 24h)"
+          },
+          "newPassword": {
+            "type": "string",
+            "example": "NewSecurePassword456!",
+            "minLength": 10
+          }
+        },
+        "required": [
+          "token",
+          "newPassword"
+        ]
+      },
+      "ActivateAccountSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "One-time account activation token from email (TTL <= 24h)"
+          },
+          "password": {
+            "type": "string",
+            "example": "InitialSecurePassword456!",
+            "minLength": 10
+          }
+        },
+        "required": [
+          "token",
+          "password"
+        ]
+      },
+      "MfaEnableSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "totpCode": {
+            "type": "string",
+            "example": "123456",
+            "description": "6-digit TOTP code confirming authenticator setup"
+          }
+        },
+        "required": [
+          "totpCode"
+        ]
+      },
+      "MfaDisableSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "example": "Admin@Versport2026!"
+          },
+          "totpCode": {
+            "type": "string",
+            "example": "123456",
+            "description": "Current 6-digit TOTP code"
+          }
+        },
+        "required": [
+          "currentPassword",
+          "totpCode"
+        ]
+      },
+      "UpdateSelfProfileSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "example": "สมชาย ใจดี"
+          }
+        },
+        "required": [
+          "fullName"
+        ]
+      },
+      "CreatePlatformUserSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "example": "eventadmin_nrru"
+          },
+          "email": {
+            "type": "string",
+            "example": "eventadmin@nrru.ac.th"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "อาจารย์สมหมาย สุภาวงศ์"
+          },
+          "isSuperAdmin": {
+            "type": "boolean",
+            "default": false
+          },
+          "password": {
+            "type": "string",
+            "minLength": 10,
+            "description": "Optional initial password. Omit to create inactive account with 24h activation link."
+          },
+          "mustChangePassword": {
+            "type": "boolean",
+            "default": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "default": false
+          },
+          "sendActivationEmail": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "username",
+          "email",
+          "fullName"
+        ]
+      },
+      "UpdatePlatformUserSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "example": "eventadmin_nrru"
+          },
+          "email": {
+            "type": "string",
+            "example": "eventadmin@nrru.ac.th"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "อาจารย์สมหมาย สุภาวงศ์"
+          },
+          "isSuperAdmin": {
+            "type": "boolean"
+          },
+          "mustChangePassword": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UpdatePlatformUserStatusSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "example": false
+          },
+          "reason": {
+            "type": "string",
+            "example": "Account suspended due to policy violation"
+          }
+        },
+        "required": [
+          "isActive"
+        ]
+      },
+      "CreateEventMembershipSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Existing global user ID"
+          },
+          "email": {
+            "type": "string",
+            "example": "scorekeeper@nrru.ac.th"
+          },
+          "username": {
+            "type": "string",
+            "example": "scorekeeper01"
+          },
+          "createUser": {
+            "type": "object",
+            "description": "Create a new inactive account and send a 24h One-Time Activation Link",
+            "properties": {
+              "username": {
+                "type": "string",
+                "example": "sk_football_01"
+              },
+              "email": {
+                "type": "string",
+                "example": "sk.football@nrru.ac.th"
+              },
+              "fullName": {
+                "type": "string",
+                "example": "กรรมการสนามฟุตบอล 1"
+              }
+            }
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "event_admin",
+              "team_manager",
+              "scorekeeper"
+            ]
+          },
+          "teamId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Required for team_manager"
+          },
+          "sportIds": {
+            "description": "Optional initial sport UUIDs when role is scorekeeper",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "role"
+        ]
+      },
+      "UpdateEventMembershipSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "event_admin",
+              "team_manager",
+              "scorekeeper"
+            ]
+          },
+          "teamId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": false
+          },
+          "reason": {
+            "type": "string",
+            "example": "Reassigned after tournament day 1"
+          }
+        }
+      },
+      "LookupEventUserSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "scorekeeper@nrru.ac.th"
+          },
+          "username": {
+            "type": "string",
+            "example": "scorekeeper01"
+          }
+        }
+      },
+      "AssignScorekeeperSportsSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "sportId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sportIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ReplaceScorekeeperSportsSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "sportIds": {
+            "description": "Complete list of sport UUIDs to assign",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "sportIds"
+        ]
+      },
+      "CreateEventSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "su-games-2569"
+          },
+          "institutionName": {
+            "type": "string",
+            "example": "มหาวิทยาลัยศิลปากร"
+          },
+          "name": {
+            "type": "string",
+            "example": "กีฬาภายในศิลปากรเกมส์ ครั้งที่ 45"
+          },
+          "teamLabel": {
+            "type": "string",
+            "example": "ทีม"
+          },
+          "isPublic": {
+            "type": "boolean",
+            "default": true
+          },
+          "startDate": {
+            "type": "object",
+            "example": "2026-11-10"
+          },
+          "endDate": {
+            "type": "object",
+            "example": "2026-11-15"
+          },
+          "initialEventAdminUserId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "slug",
+          "institutionName",
+          "name"
+        ]
+      },
+      "CloneEventSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "su-games-2570"
+          },
+          "name": {
+            "type": "string",
+            "example": "กีฬาภายในศิลปากรเกมส์ ครั้งที่ 46"
+          },
+          "includeVenues": {
+            "type": "boolean",
+            "default": true
+          },
+          "includeSportsAndDivisions": {
+            "type": "boolean",
+            "default": true
+          },
+          "includeTheme": {
+            "type": "boolean",
+            "default": true
+          },
+          "initialEventAdminUserId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ]
+      },
+      "UpdateEventStatusSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "active",
+              "archived"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "example": "Approved for official launch"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "PlatformReportExportSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "number",
+            "example": 2026
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "active",
+              "archived"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "json",
+              "csv"
+            ],
+            "default": "csv"
+          }
+        }
+      },
+      "UpdateEventSettingsSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "กีฬาภายในประจำปี 2569"
+          },
+          "teamLabel": {
+            "type": "string",
+            "example": "คณะ"
+          },
+          "isPublic": {
+            "type": "boolean"
+          },
+          "themeConfig": {
+            "type": "object",
+            "example": {
+              "schema_version": 1,
+              "primary_color": "#1D4ED8",
+              "secondary_color": "#0F172A",
+              "accent_color": "#F59E0B",
+              "background_color": "#FFFFFF",
+              "surface_color": "#F8FAFC",
+              "font_family": "Prompt"
+            }
+          }
+        }
+      },
+      "CreateVenueSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "สนามฟุตบอลกลาง อาคารพลศึกษา"
+          },
+          "locationNote": {
+            "type": "object",
+            "example": "ประตู 2 ฝั่งหอพักนักศึกษา"
+          },
+          "mapLat": {
+            "type": "object",
+            "example": 13.8199
+          },
+          "mapLng": {
+            "type": "object",
+            "example": 100.0398
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateVenueSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "locationNote": {
+            "type": "object"
+          },
+          "mapLat": {
+            "type": "object"
+          },
+          "mapLng": {
+            "type": "object"
+          }
+        }
+      },
+      "CreateSportSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "ฟุตบอล"
+          },
+          "slug": {
+            "type": "string",
+            "example": "football"
+          },
+          "sportCategory": {
+            "type": "string",
+            "enum": [
+              "team",
+              "individual"
+            ],
+            "default": "team"
+          },
+          "defaultVenueId": {
+            "type": "object",
+            "format": "uuid"
+          },
+          "minAthletesPerTeam": {
+            "type": "object",
+            "example": 11
+          },
+          "maxAthletesPerTeam": {
+            "type": "object",
+            "example": 22
+          },
+          "defaultMatchDurationMin": {
+            "type": "number",
+            "example": 90,
+            "default": 60
+          }
+        },
+        "required": [
+          "name",
+          "slug"
+        ]
+      },
+      "UpdateSportSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "rulesContent": {
+            "type": "object"
+          }
+        }
+      },
+      "CreateDivisionSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "ชาย ทั่วไป"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "knockout",
+              "round_robin",
+              "group_knockout",
+              "ranking",
+              "esports"
+            ]
+          },
+          "thirdPlaceRule": {
+            "type": "string",
+            "enum": [
+              "single",
+              "shared"
+            ],
+            "default": "single"
+          },
+          "scoreType": {
+            "type": "string",
+            "enum": [
+              "points",
+              "sets",
+              "time",
+              "esports"
+            ],
+            "default": "points"
+          }
+        },
+        "required": [
+          "name",
+          "format"
+        ]
+      },
+      "UpdateDivisionSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "thirdPlaceRule": {
+            "type": "string",
+            "enum": [
+              "single",
+              "shared"
+            ]
+          }
+        }
+      },
+      "CreateTeamSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "คณะวิทยาศาสตร์"
+          },
+          "shortName": {
+            "type": "object",
+            "example": "SCI"
+          },
+          "colorHex": {
+            "type": "object",
+            "example": "#1D4ED8"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateTeamSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "object"
+          },
+          "colorHex": {
+            "type": "object",
+            "example": "#DC2626"
+          }
+        }
+      },
+      "CreateAthleteSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "studentCode": {
+            "type": "string",
+            "example": "660710001"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "นายสมชาย ใจดี"
+          },
+          "identifierType": {
+            "type": "string",
+            "enum": [
+              "student_code",
+              "national_id_last4",
+              "employee_code"
+            ],
+            "default": "student_code"
+          },
+          "consentAccepted": {
+            "type": "boolean",
+            "example": true,
+            "description": "Mandatory PDPA consent confirmation (DEC-BIZ-014)"
+          }
+        },
+        "required": [
+          "studentCode",
+          "fullName",
+          "consentAccepted"
+        ]
+      },
+      "UpdateAthleteSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "studentCode": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          }
+        }
+      },
+      "BulkVerifyAthletesSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "athleteIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "athleteIds"
+        ]
+      },
+      "RejectAthleteSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "รูปถ่ายไม่ชัดเจน กรุณาอัปโหลดรูปหน้าตรงใหม่"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CreateEntrySwaggerDto": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "athleteId": {
+            "type": "object",
+            "format": "uuid",
+            "description": "Required for individual sports (sportCategory=individual)"
+          },
+          "groupName": {
+            "type": "object",
+            "example": "Group A"
+          },
+          "seedNumber": {
+            "type": "object",
+            "example": 1
+          }
+        },
+        "required": [
+          "teamId"
+        ]
+      },
+      "UpdateEntrySwaggerDto": {
+        "type": "object",
+        "properties": {
+          "groupName": {
+            "type": "object",
+            "example": "Group B"
+          },
+          "seedNumber": {
+            "type": "object",
+            "example": 2
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "withdrawn",
+              "disqualified"
+            ]
+          }
+        }
+      },
+      "AddEntryAthleteSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "athleteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleInEntry": {
+            "type": "object",
+            "example": "Captain"
+          }
+        },
+        "required": [
+          "athleteId"
+        ]
+      },
+      "UpdateEntryAthleteSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "roleInEntry": {
+            "type": "object",
+            "example": "Substitute"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "withdrawn",
+              "disqualified"
+            ]
+          }
+        }
+      },
+      "CreateMatchSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "divisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "venueId": {
+            "type": "object",
+            "format": "uuid"
+          },
+          "roundNumber": {
+            "type": "number",
+            "example": 1
+          },
+          "matchNumber": {
+            "type": "number",
+            "example": 1
+          },
+          "startAt": {
+            "type": "object",
+            "example": "2026-12-10T09:00:00Z"
+          },
+          "durationMinutes": {
+            "type": "number",
+            "default": 60
+          }
+        },
+        "required": [
+          "divisionId",
+          "roundNumber",
+          "matchNumber"
+        ]
+      },
+      "ScoreUpdateSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "example": 1
+          },
+          "entries": {
+            "example": [
+              {
+                "entryId": "00000000-0000-0000-0000-000000000001",
+                "scoreNumeric": 2,
+                "scoreDisplay": "2"
+              },
+              {
+                "entryId": "00000000-0000-0000-0000-000000000002",
+                "scoreNumeric": 1,
+                "scoreDisplay": "1"
+              }
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "version",
+          "entries"
+        ]
+      },
+      "VerifyMatchSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "example": 2
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "MatchExceptionSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "example": 1
+          },
+          "exceptionType": {
+            "type": "string",
+            "enum": [
+              "walkover",
+              "dq",
+              "cancelled",
+              "postponed"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "example": "Team failed to appear within 15 minutes"
+          }
+        },
+        "required": [
+          "version",
+          "exceptionType",
+          "reason"
+        ]
+      },
+      "UnlockMatchCascadeSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "example": 3
+          },
+          "confirmCascade": {
+            "type": "boolean",
+            "example": true
+          },
+          "expectedImpactHash": {
+            "type": "string",
+            "example": "a1b2c3d4e5f60708"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Committee upheld protest and ordered match replay"
+          }
+        },
+        "required": [
+          "version",
+          "confirmCascade",
+          "expectedImpactHash",
+          "reason"
+        ]
+      },
+      "VerifyQrCheckinSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Signed Digital E-ID QR JWT scanned at venue"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "ConfirmCheckinSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "qr",
+              "manual"
+            ]
+          },
+          "token": {
+            "type": "string",
+            "description": "Signed Digital E-ID QR JWT (when method=qr)"
+          },
+          "athleteId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Athlete UUID (when method=manual)"
+          },
+          "studentCode": {
+            "type": "string",
+            "example": "660710001",
+            "description": "Student code (when method=manual)"
+          }
+        },
+        "required": [
+          "method"
+        ]
+      },
+      "VenueWindowSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "venueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startAt": {
+            "type": "string",
+            "example": "2026-12-15T09:00:00+07:00"
+          },
+          "endAt": {
+            "type": "string",
+            "example": "2026-12-15T17:00:00+07:00"
+          }
+        },
+        "required": [
+          "venueId",
+          "startAt",
+          "endAt"
+        ]
+      },
+      "AutoScheduleSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "durationMinutes": {
+            "type": "number",
+            "example": 60,
+            "description": "Override sport defaultMatchDurationMin"
+          },
+          "minRestMinutes": {
+            "type": "number",
+            "example": 30,
+            "default": 30
+          },
+          "doubleRoundRobin": {
+            "type": "boolean",
+            "default": false
+          },
+          "replaceExisting": {
+            "type": "boolean",
+            "default": false,
+            "description": "Replace existing unstarted scheduled matches in this division on commit"
+          },
+          "venueWindows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VenueWindowSwaggerDto"
+            }
+          }
+        }
+      },
+      "CreateSubscriptionSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "web_push",
+              "line"
+            ]
+          },
+          "teamId": {
+            "type": "object",
+            "format": "uuid",
+            "description": "Optional team filter (null = all event teams)"
+          },
+          "webPushEndpoint": {
+            "type": "string"
+          },
+          "p256dh": {
+            "type": "string"
+          },
+          "auth": {
+            "type": "string"
+          },
+          "lineUserId": {
+            "type": "string"
+          },
+          "notificationTypes": {
+            "example": [
+              "match_reminder_15m",
+              "match_postponed",
+              "result_official"
+            ],
+            "type": "array",
+            "items": {
+              "type": "array"
+            }
+          }
+        },
+        "required": [
+          "channel",
+          "notificationTypes"
+        ]
+      },
+      "UnsubscribeSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "subscriptionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "webPushEndpoint": {
+            "type": "string"
+          },
+          "lineUserId": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateDisputeSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Scorekeeper recorded 2-1 instead of 2-2 in the final minute"
+          },
+          "teamId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional teamId (auto-resolved from Team Manager membership when omitted)"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ReviewDisputeSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "under_review",
+              "upheld",
+              "dismissed"
+            ]
+          },
+          "decisionNote": {
+            "type": "string",
+            "example": "Reviewed official referee sheet and video evidence; match result upheld for unlock.",
+            "description": "Mandatory when status is upheld or dismissed"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "UpsertDivisionPlacementsSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "placements": {
+            "example": [
+              {
+                "entryId": "00000000-0000-0000-0000-000000000001",
+                "rank": 1,
+                "medalType": "gold",
+                "points": 10
+              },
+              {
+                "entryId": "00000000-0000-0000-0000-000000000002",
+                "rank": 2,
+                "medalType": "silver",
+                "points": 7
+              },
+              {
+                "entryId": "00000000-0000-0000-0000-000000000003",
+                "rank": 3,
+                "medalType": "bronze",
+                "points": 5
+              }
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "placements"
+        ]
+      },
+      "RevokeCertificateSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Athlete disqualified following official committee review"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CreateExportSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "xlsx",
+              "pdf"
+            ]
+          },
+          "sportId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional sport filter; omit to export entire event"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "CreateNewsSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "ประกาศตารางแข่งรอบรองชนะเลิศฟุตบอล"
+          },
+          "slug": {
+            "type": "string",
+            "example": "semifinal-football-schedule"
+          },
+          "category": {
+            "type": "string",
+            "example": "announcement",
+            "default": "general"
+          },
+          "content": {
+            "type": "string",
+            "example": "<p>เริ่มแข่งขันเวลา <strong>15:00 น.</strong></p>"
+          },
+          "isPinned": {
+            "type": "boolean",
+            "default": false
+          },
+          "isTicker": {
+            "type": "boolean",
+            "default": false
+          },
+          "tickerExpiresAt": {
+            "type": "object",
+            "example": "2026-12-10T18:00:00Z",
+            "description": "Optional auto-expiry timestamp for live ticker announcement"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "scheduled",
+              "published",
+              "archived"
+            ],
+            "default": "draft"
+          },
+          "publishedAt": {
+            "type": "object",
+            "example": "2026-12-10T09:00:00Z"
+          }
+        },
+        "required": [
+          "title",
+          "slug",
+          "content"
+        ]
+      },
+      "UpdateNewsSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "isPinned": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "scheduled",
+              "published",
+              "archived"
+            ]
+          }
+        }
+      },
+      "UploadMediaSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "matchId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional match ID to tag gallery photo"
+          },
+          "newsId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional news ID to associate photo"
+          },
+          "caption": {
+            "type": "string",
+            "example": "จังหวะทำประตูชัยรอบชิงชนะเลิศ"
+          }
+        }
+      }
+    }
+  }
+}
