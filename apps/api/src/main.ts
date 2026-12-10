@@ -7,6 +7,7 @@ import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { RequestIdInterceptor } from './common/interceptors';
 import { initSentryIfConfigured } from './infrastructure/observability/sentry.init';
+import { RedisIoAdapter } from './modules/realtime/adapters/redis-io.adapter';
 
 async function bootstrap(): Promise<void> {
   initSentryIfConfigured();
@@ -15,7 +16,8 @@ async function bootstrap(): Promise<void> {
     bufferLogs: true,
   });
 
-  app.useLogger(app.get(Logger));
+  const logger = app.get(Logger);
+  app.useLogger(logger);
   app.use(helmet());
   app.use(cookieParser());
 
@@ -34,6 +36,20 @@ async function bootstrap(): Promise<void> {
       'X-Request-Id',
     ],
   });
+
+  const redisIoAdapter = new RedisIoAdapter(app, corsOrigins);
+  if (process.env.REDIS_URL && process.env.NODE_ENV !== 'test') {
+    try {
+      await redisIoAdapter.connectToRedis(process.env.REDIS_URL);
+    } catch (error) {
+      logger.warn(
+        `RedisIoAdapter failed to connect; falling back to single-node Socket.IO adapter: ${
+          (error as Error).message
+        }`,
+      );
+    }
+  }
+  app.useWebSocketAdapter(redisIoAdapter);
 
   app.setGlobalPrefix('api/v1', {
     exclude: ['health', 'metrics', 'obs/overlay/:token', 'verify/:verify_code'],

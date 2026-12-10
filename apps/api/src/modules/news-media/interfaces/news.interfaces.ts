@@ -19,6 +19,7 @@ export interface NewsItem {
   coverImage: string | null;
   isPinned: boolean;
   isTicker: boolean;
+  tickerExpiresAt: string | null;
   status: NewsStatus;
   publishedAt: string | null;
   createdAt: string;

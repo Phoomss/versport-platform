@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
@@ -28,6 +29,8 @@ import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { AuditService } from '../../audit/services/audit.service';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import { SportsDivisionsService } from '../../sports-divisions/services/sports-divisions.service';
+import type { MatchRealtimeEventPayload } from '../../realtime/interfaces/realtime.interfaces';
+import { RealtimePublisherService } from '../../realtime/services/realtime-publisher.service';
 import type { EventMembershipContext } from '../../tenant-context/interfaces/tenant-context.interfaces';
 import { VenuesService } from '../../venues/services/venues.service';
 import {
@@ -81,6 +84,7 @@ export class MatchesScoringService {
     private readonly idempotencyService: IdempotencyService,
     private readonly sportsDivisionsService: SportsDivisionsService,
     private readonly venuesService: VenuesService,
+    @Optional() private readonly realtimePublisher?: RealtimePublisherService,
   ) {}
 
   // ===========================================================================
@@ -386,7 +390,7 @@ export class MatchesScoringService {
   ): Promise<{ matchId: string; obsOverlayToken: string }> {
     const nextToken = this.generate256BitToken();
 
-    await this.prisma.withTenant(eventId, async (tx) => {
+    const previousToken = await this.prisma.withTenant(eventId, async (tx) => {
       const existing = await tx.match.findFirst({ where: { id: matchId, eventId } });
       if (!existing) {
         throw new NotFoundException({
@@ -408,7 +412,14 @@ export class MatchesScoringService {
         newValue: { rotated: true },
         metadata,
       });
+
+      return existing.obsOverlayToken;
     });
+
+    // Post-commit: revoke & disconnect any OBS clients using the rotated token
+    if (previousToken) {
+      this.realtimePublisher?.revokeObsRoom(previousToken, matchId);
+    }
 
     return { matchId, obsOverlayToken: nextToken };
   }
@@ -579,6 +590,7 @@ export class MatchesScoringService {
 
       const mapped = this.mapMatch(verified as MatchWithRelations, true);
       await this.invalidateDivisionCaches(eventId, mapped.divisionId);
+      this.realtimePublisher?.emitMatchResultVerified(this.toRealtimePayload(mapped));
       return mapped;
     };
 
@@ -673,6 +685,7 @@ export class MatchesScoringService {
 
       const mapped = this.mapMatch(officialized as MatchWithRelations, true);
       await this.invalidateDivisionCaches(eventId, mapped.divisionId);
+      this.realtimePublisher?.emitMatchResultVerified(this.toRealtimePayload(mapped));
       return mapped;
     };
 
@@ -861,6 +874,7 @@ export class MatchesScoringService {
 
     const mapped = this.mapMatch(updated as MatchWithRelations, true);
     await this.invalidateDivisionCaches(eventId, mapped.divisionId);
+    this.realtimePublisher?.emitMatchStatusChanged(this.toRealtimePayload(mapped));
     return mapped;
   }
 
@@ -1014,6 +1028,15 @@ export class MatchesScoringService {
     });
 
     await this.invalidateDivisionCaches(eventId, result.match.divisionId);
+    this.realtimePublisher?.emitMatchStatusChanged(this.toRealtimePayload(result.match));
+    if (result.cascadeSummary.removedPlacements > 0) {
+      this.realtimePublisher?.emitMedalUpdated({
+        eventId,
+        divisionId: result.match.divisionId,
+        reason: 'unlock_cascade',
+        emittedAt: new Date().toISOString(),
+      });
+    }
     return result;
   }
 
@@ -1218,7 +1241,40 @@ export class MatchesScoringService {
       });
     });
 
-    return this.mapMatch(updated as MatchWithRelations, true);
+    const mapped = this.mapMatch(updated as MatchWithRelations, true);
+    const realtimePayload = this.toRealtimePayload(mapped);
+    if (isFinalSubmission) {
+      this.realtimePublisher?.emitMatchStatusChanged(realtimePayload);
+    } else {
+      this.realtimePublisher?.emitMatchScoreUpdated(realtimePayload);
+    }
+    return mapped;
+  }
+
+  private toRealtimePayload(match: MatchItem): MatchRealtimeEventPayload {
+    return {
+      eventId: match.eventId,
+      matchId: match.id,
+      divisionId: match.divisionId,
+      obsOverlayToken: match.obsOverlayToken ?? null,
+      status: match.status,
+      resultStatus: match.resultStatus,
+      isProvisional: match.resultStatus !== ResultStatus.official,
+      version: match.version,
+      entries: match.entries.map((e) => ({
+        slot: e.slot,
+        entryId: e.entryId,
+        scoreNumeric: e.scoreNumeric,
+        scoreDisplay: e.scoreDisplay,
+        scoreDetail:
+          e.scoreDetail && typeof e.scoreDetail === 'object'
+            ? (e.scoreDetail as Record<string, unknown>)
+            : null,
+        outcome: e.outcome,
+        rankPosition: e.rankPosition,
+      })),
+      emittedAt: new Date().toISOString(),
+    };
   }
 
   private async computeUnlockImpactInTx(
