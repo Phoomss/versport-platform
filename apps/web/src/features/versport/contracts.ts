@@ -154,6 +154,8 @@ export interface Workspace {
 export interface Session {
   name: string;
   email: string;
+  username?: string;
+  mustChangePassword?: boolean;
   workspaces: Workspace[];
 }
 
@@ -199,13 +201,6 @@ export class AdapterError extends Error {
 export interface VersportAdapter {
   directory(): Promise<SportEvent[]>;
   publicEvent(slug: string): Promise<EventData>;
-  session(): Promise<Session | null>;
-  signIn(email: string, password: string): Promise<Session>;
-  signOut(): Promise<void>;
-  recover(
-    action: 'activate' | 'forgot-password' | 'reset-password' | 'change-password',
-    fields: { email?: string; token?: string; password?: string; currentPassword?: string },
-  ): Promise<void>;
   management(slug: string): Promise<ManagementData>;
   assigned(slug: string): Promise<EventData>;
   ownTeam(slug: string): Promise<EventData>;

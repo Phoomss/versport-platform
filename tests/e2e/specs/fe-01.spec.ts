@@ -133,7 +133,7 @@ test('FE-01 custom brand selects readable text and stays inside the draft scope'
   page,
 }) => {
   await page.goto('/login');
-  await page.getByLabel('อีเมล').fill('demo@example.test');
+  await page.getByLabel('บัญชีผู้ใช้').fill('demo@example.test');
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click();
   await page.locator('a[href="/e/npru-games/manage"]').click();

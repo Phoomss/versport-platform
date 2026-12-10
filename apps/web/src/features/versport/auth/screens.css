@@ -1,0 +1,90 @@
+.vs-auth-shell {
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.vs-auth-shell .vs-auth {
+  max-width: 28rem;
+  min-height: 100dvh;
+  padding: 24px clamp(20px, 7vw, 32px) 16px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  overflow-wrap: anywhere;
+}
+
+.vs-auth-shell .vs-public-header {
+  margin-bottom: var(--spacing-16);
+}
+
+.vs-auth-shell .vs-brand {
+  min-height: 48px;
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.vs-auth-shell .vs-auth-heading {
+  display: grid;
+  gap: var(--spacing-4);
+}
+
+.vs-auth-heading h1 {
+  font-size: 1.75rem;
+  line-height: 2.375rem;
+  font-weight: 600;
+}
+
+.vs-auth-heading p,
+.vs-auth-help,
+.vs-auth-footer {
+  color: var(--muted-foreground);
+}
+
+.vs-auth-help,
+.vs-auth-footer {
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.vs-auth-form input {
+  min-height: 48px;
+  background: var(--card);
+  border-color: var(--input);
+}
+
+.vs-auth-shell .vs-button:not(.vs-primary) {
+  background: var(--card);
+  min-height: 48px;
+}
+
+.vs-auth-shell .vs-primary {
+  min-height: 48px;
+}
+
+.vs-auth-password {
+  position: relative;
+}
+
+.vs-auth-password input {
+  padding-inline-end: 3.25rem;
+}
+
+.vs-auth-shell .vs-auth-password .vs-icon-button:not(.vs-primary) {
+  position: absolute;
+  inset-inline-end: 2px;
+  bottom: 1px;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.vs-auth-profile h2 {
+  font-size: var(--type-heading-size);
+}
+
+.vs-auth-footer {
+  margin-block-start: auto;
+  padding-top: var(--spacing-16);
+}

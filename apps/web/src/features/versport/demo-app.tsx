@@ -2,10 +2,13 @@
 
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { AdapterError, type VersportAdapter } from './contracts';
-import { AuthScreen } from './auth-screens';
+import { AuthLoading, AuthScreen } from './auth';
+import { Account, SessionGate } from './auth/account';
+import { AuthProvider, useAuth } from './auth/provider';
 import { ManageBracket, ManageResults, ManageSchedule, Scorekeeper } from './competition-screens';
-import mockAdapter from './mock-adapter';
+import mockAdapter, { mockAuth } from './mock-adapter';
 import { PublicEvent } from './public-screens';
 import { Directory } from './public-supporting/directory';
 import { eventPath, type ScreenRoute } from './routes';
@@ -20,7 +23,7 @@ async function loadScreen(route: ScreenRoute, transport: VersportAdapter) {
   const slug = route.slug ?? '';
   switch (route.audience) {
     case 'auth':
-      return { kind: 'auth', data: await transport.session() } as const;
+      return { kind: 'auth' } as const;
     case 'super-admin':
       return { kind: 'super-admin', data: await transport.platform() } as const;
     case 'manage':
@@ -73,37 +76,70 @@ function VersportApp({
       </a>
       {demo && (
         <aside
-          className={route.audience === 'public' ? 'sr-only' : 'vs-demo'}
+          className={
+            route.audience === 'public' || route.audience === 'auth' ? 'sr-only' : 'vs-demo'
+          }
           aria-label="สภาพแวดล้อม"
         >
           โหมดตัวอย่าง · ข้อมูลจำลอง
         </aside>
       )}
-      <Suspense fallback={<Loading />}>
-        <VersportScreen key={JSON.stringify(route)} route={route} adapter={adapter} />
-      </Suspense>
+      <AuthProvider {...mockAuth}>
+        <Suspense fallback={<Loading />}>
+          <VersportScreen key={JSON.stringify(route)} route={route} adapter={adapter} />
+        </Suspense>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
 
 function VersportScreen({ route, adapter }: { route: ScreenRoute; adapter: VersportAdapter }) {
+  const { profile, state } = useAuth();
+  const pathname = usePathname();
+  if (route.audience === 'auth') return <AuthScreen route={route} />;
+  if (route.audience !== 'public') {
+    if (state.status === 'recovering') return <AuthLoading />;
+    if (!profile) return <SessionGate pathname={pathname} />;
+    if (profile.mustChangePassword) return <Account profile={profile} />;
+    const assigned = profile.workspaces.some(
+      (item) => item.slug === (route.slug ?? '') && item.audience === route.audience,
+    );
+    if (!assigned) return <SessionGate pathname={pathname} forbidden />;
+  }
+  return (
+    <ScreenData
+      key={route.audience === 'public' ? 'public' : state.epoch}
+      route={route}
+      adapter={adapter}
+      epoch={state.epoch}
+    />
+  );
+}
+
+function ScreenData({
+  route,
+  adapter,
+  epoch,
+}: {
+  route: ScreenRoute;
+  adapter: VersportAdapter;
+  epoch: number;
+}) {
   const client = useQueryClient();
-  const actor = useQuery({ queryKey: ['versport', 'session'], queryFn: () => adapter.session() });
   const key = [
     'versport',
-    'screen',
+    route.audience === 'public' ? 'public' : 'private',
     route.audience,
     route.slug ?? '',
-    route.audience === 'public' ? null : (actor.data?.email ?? null),
+    route.audience === 'public' ? null : epoch,
   ];
   const result = useQuery({
     queryKey: key,
     queryFn: () => loadScreen(route, adapter),
-    enabled: !actor.isPending,
   });
   async function refresh() {
-    await client.cancelQueries({ queryKey: ['versport', 'screen'] });
-    client.removeQueries({ queryKey: ['versport', 'screen'], type: 'inactive' });
+    await client.cancelQueries({ queryKey: ['versport'] });
+    client.removeQueries({ queryKey: ['versport'], type: 'inactive' });
     await client.invalidateQueries({ queryKey: ['versport'] });
   }
   if (result.isPending) return <Loading />;
@@ -126,8 +162,7 @@ function VersportScreen({ route, adapter }: { route: ScreenRoute; adapter: Versp
       </main>
     );
   const screen = result.data;
-  if (screen.kind === 'auth')
-    return <AuthScreen route={route} adapter={adapter} session={screen.data} refresh={refresh} />;
+  if (screen.kind === 'auth') return <AuthScreen route={route} />;
   if (screen.kind === 'directory') return <Directory events={screen.data} />;
   if (screen.kind === 'public') return <PublicEvent route={route} data={screen.data} />;
   if (screen.kind === 'super-admin')

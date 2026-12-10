@@ -11,6 +11,7 @@ import {
   type SportEvent,
   type VersportAdapter,
 } from './contracts';
+import { createMockAuth } from './auth/mock';
 
 import {
   bracketDivision,
@@ -559,7 +560,7 @@ const allowed = [
   { slug: 'university-cup', audience: 'manage', label: 'ดูแลงาน University Cup' },
   { slug: '', audience: 'super-admin', label: 'ดูแลระบบ' },
 ] satisfies Session['workspaces'];
-let activeSession: Session | null = null;
+export const mockAuth = createMockAuth(allowed);
 const scoreCommands = new Map<string, string>();
 
 function fail(
@@ -571,7 +572,9 @@ function fail(
 }
 
 function requireSession() {
+  const activeSession = mockAuth.session.current();
   if (!activeSession) fail('UNAUTHENTICATED', 'กรุณาเข้าสู่ระบบเพื่อเปิดพื้นที่ทำงาน');
+  if (activeSession.mustChangePassword) fail('FORBIDDEN', 'กรุณาเปลี่ยนรหัสผ่านก่อนเปิดพื้นที่ทำงาน');
   return activeSession;
 }
 
@@ -677,26 +680,6 @@ const adapter: VersportAdapter = {
     if (!publicListing(source.event)) fail('NOT_FOUND', 'ไม่พบงานกีฬาที่เผยแพร่');
     return projection(source, true);
   },
-  async session() {
-    return structuredClone(activeSession);
-  },
-  async signIn(email, password) {
-    if (email !== 'demo@example.test' || password !== 'versport-demo')
-      fail('UNAUTHENTICATED', 'อีเมลหรือรหัสผ่านไม่ถูกต้อง');
-    activeSession = { name: 'ผู้ใช้ตัวอย่าง', email, workspaces: structuredClone(allowed) };
-    return structuredClone(activeSession);
-  },
-  async signOut() {
-    activeSession = null;
-  },
-  async recover(action, fields) {
-    if (action === 'forgot-password') return;
-    if (action === 'change-password') {
-      requireSession();
-      if (fields.currentPassword !== 'versport-demo') fail('VALIDATION', 'รหัสผ่านปัจจุบันไม่ถูกต้อง');
-    } else if (fields.token !== 'demo-token') fail('VALIDATION', 'ลิงก์หมดอายุหรือถูกใช้งานแล้ว');
-    activeSession = null;
-  },
   async management(slug): Promise<ManagementData> {
     const source = mockScope(slug, 'manage');
     return {
@@ -764,7 +747,9 @@ const adapter: VersportAdapter = {
       created.records.placements = [];
     }
     fixtures.set(event.slug, created);
-    activeSession?.workspaces.push({ slug: event.slug, audience: 'manage', label: event.title });
+    mockAuth.session
+      .current()
+      ?.workspaces.push({ slug: event.slug, audience: 'manage', label: event.title });
   },
   async saveTheme(slug, values) {
     const source = mockScope(slug, 'manage', true);

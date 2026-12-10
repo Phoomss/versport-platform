@@ -32,7 +32,7 @@ test.afterAll(async () => {
   }
 });
 
-test('FE-02 and FE-03 production isolates development data and mock mutations', async ({
+test('FE-02–04 production isolates development data and mock mutations', async ({
   page,
   request,
 }) => {
@@ -58,6 +58,13 @@ test('FE-02 and FE-03 production isolates development data and mock mutations', 
     '/e/bracket-32-demo/bracket/cup-open',
     event + '/scorekeeper/matches/M01',
     '/login',
+    '/login?returnTo=%2Faccount',
+    '/activate',
+    '/forgot-password',
+    '/reset-password',
+    '/account',
+    '/account?change=1',
+    '/workspace',
   ];
   const fixtureText =
     /NPRU Sport Games|NPRU Games 2568|กำหนดการแข่งขันประจำวัน|ผลทางการ|ผลไม่เป็นทางการ|ทีมมหาวิทยาลัย 01|ข้อมูลจำลอง|2\s*:\s*1|demo@example\.test/;
@@ -70,6 +77,7 @@ test('FE-02 and FE-03 production isolates development data and mock mutations', 
     await expect(page.locator('main'), path).not.toContainText(fixtureText);
     await expect(page.locator('main').getByRole('button')).toHaveCount(0);
     await expect(page.locator('main').getByRole('table')).toHaveCount(0);
+    await expect(page.locator('main form, main input')).toHaveCount(0);
     for (const src of await page
       .locator('script[src^="/_next/"]')
       .evaluateAll((elements) => elements.map((element) => element.getAttribute('src')!))) {
@@ -81,6 +89,8 @@ test('FE-02 and FE-03 production isolates development data and mock mutations', 
   for (const src of scripts) {
     const response = await request.get(src);
     expect(response.ok()).toBe(true);
-    expect(await response.text()).not.toMatch(/demo@example\.test|versport-demo|bracket-32-demo/);
+    expect(await response.text()).not.toMatch(
+      /demo@example\.test|versport-demo|bracket-32-demo|demo-activate-link|demo-reset-link-01/,
+    );
   }
 });

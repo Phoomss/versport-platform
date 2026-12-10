@@ -1,0 +1,92 @@
+'use client';
+
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { AuthLayout } from '../layouts';
+import { Button, Input } from '../primitives';
+import { Action, Field, Notice } from '../ui';
+import { validPassword } from './contracts';
+import { AuthFeedback, NewPasswords, readPassword, useSubmission } from './forms';
+import { useAuth } from './provider';
+
+export function Recovery({ section, title }: { section: string; title: string }) {
+  const auth = useAuth();
+  const params = useSearchParams();
+  const forgot = section === 'forgot-password';
+  const activation = section === 'activate';
+  const [linkToken, setLinkToken] = useState(() => params.get('token') ?? '');
+  const [complete, setComplete] = useState(false);
+  const submission = useSubmission();
+  useEffect(() => {
+    if (linkToken) window.history.replaceState(null, '', window.location.pathname);
+  }, [linkToken]);
+
+  return (
+    <AuthLayout
+      title={complete ? (forgot ? 'ส่งคำขอแล้ว' : 'ตั้งรหัสผ่านเรียบร้อย') : title}
+      subtitle={complete ? undefined : forgot ? 'ขอลิงก์ตั้งรหัสผ่านใหม่' : 'กำหนดรหัสผ่านสำหรับบัญชีของคุณ'}
+    >
+      {complete ? (
+        <Notice kind="success">
+          {forgot ? 'หากอีเมลนี้มีบัญชีอยู่ ระบบจะส่งขั้นตอนถัดไป' : 'บันทึกในโหมดตัวอย่างแล้ว กรุณาเข้าสู่ระบบ'}
+        </Notice>
+      ) : (
+        <form
+          className="vs-stack vs-auth-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const fields = new FormData(form);
+            void submission.run(async () => {
+              if (forgot) await auth.adapter.forgotPassword(String(fields.get('email') ?? ''));
+              else {
+                const password = readPassword(fields, validPassword);
+                await auth.adapter.redeem(
+                  activation ? 'activate' : 'reset',
+                  linkToken || String(fields.get('token') ?? ''),
+                  password,
+                );
+                setLinkToken('');
+                auth.invalidate();
+              }
+              form.reset();
+              setComplete(true);
+            });
+          }}
+        >
+          {forgot ? (
+            <>
+              <Field label="อีเมลบัญชี">
+                <Input type="email" name="email" autoComplete="email" required maxLength={255} />
+              </Field>
+              <p className="vs-auth-help">ระบบจะไม่เปิดเผยว่ามีบัญชีหรือไม่</p>
+            </>
+          ) : (
+            <>
+              {!linkToken && (
+                <Field label="รหัสจากลิงก์">
+                  <Input name="token" autoComplete="off" required maxLength={256} />
+                </Field>
+              )}
+              <NewPasswords />
+            </>
+          )}
+          <AuthFeedback error={submission.error} />
+          {submission.error?.code === 'LINK_INVALID' && !activation && (
+            <Action href="/forgot-password">ขอลิงก์ใหม่</Action>
+          )}
+          <Button primary type="submit" disabled={submission.pending}>
+            {submission.pending
+              ? 'กำลังดำเนินการ…'
+              : forgot
+                ? 'ส่งคำขอ'
+                : activation
+                  ? 'เปิดใช้งานบัญชี'
+                  : 'ตั้งรหัสผ่านใหม่'}
+          </Button>
+        </form>
+      )}
+      <Action href="/login">กลับเข้าสู่ระบบ</Action>
+    </AuthLayout>
+  );
+}
