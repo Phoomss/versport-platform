@@ -19,6 +19,8 @@ export interface SportEvent {
   title: string;
   shortTitle?: string;
   institution: string;
+  startsAt?: string;
+  endsAt?: string;
   teamLabel: string;
   theme: EventTheme;
   status: 'draft' | 'active' | 'pending' | 'suspended' | 'archived';

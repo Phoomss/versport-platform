@@ -238,7 +238,8 @@ export function Share({
     <>
       <Button
         primary={primary}
-        onClick={() => {
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
           const link = new URL(path, window.location.origin).href;
           setUrl(link);
           setQr('');

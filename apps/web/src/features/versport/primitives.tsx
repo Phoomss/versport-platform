@@ -150,6 +150,10 @@ export function Dialog({
     dialog?.showModal();
     return () => dialog?.close();
   }, []);
+  function close() {
+    ref.current?.close();
+    onClose();
+  }
   return (
     <dialog
       className="vs-dialog"
@@ -157,13 +161,13 @@ export function Dialog({
       aria-labelledby={heading}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        close();
       }}
     >
       <div className="vs-stack">
         <div className="vs-dialog-heading">
           <h2 id={heading}>{title}</h2>
-          <IconButton label="ปิด" onClick={onClose}>
+          <IconButton label="ปิด" onClick={close}>
             <X size={18} aria-hidden="true" />
           </IconButton>
         </div>

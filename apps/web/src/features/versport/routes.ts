@@ -16,7 +16,7 @@ const publicSections = {
   news: ['UX-PUB-03', 'ข่าวสาร'],
   schedule: ['UX-PUB-04', 'ตารางการแข่งขัน'],
   matches: ['UX-PUB-05', 'รายละเอียดการแข่งขัน'],
-  sports: ['UX-PUB-06', 'ชนิดกีฬา'],
+  sports: ['UX-PUB-06', 'กีฬา'],
   teams: ['UX-PUB-07', 'ทีม'],
   venues: ['UX-PUB-08', 'สนามแข่งขัน'],
   results: ['UX-PUB-09', 'ผลการแข่งขัน'],
@@ -35,7 +35,7 @@ const authSections = {
 } as const;
 
 const shared = {
-  directory: ['UX-PUB-01', 'งานกีฬาสาธารณะ'],
+  directory: ['UX-PUB-01', 'ค้นหางานกีฬา'],
   home: ['UX-PUB-02', 'หน้าแรก'],
   overview: ['UX-EA-01', 'ภาพรวม'],
   assigned: ['UX-SK-01', 'รายการแข่งขันที่ได้รับมอบหมาย'],
@@ -132,6 +132,6 @@ export function resolveScreen(parts: readonly string[]): ScreenRoute | undefined
   return make(publicSections[section], 'public', { slug, section, resourceId: id });
 }
 
-export const publicMore = Object.entries(publicSections).filter(([key]) =>
-  ['news', 'sports', 'teams', 'venues', 'bracket', 'medals', 'about'].includes(key),
-);
+export const publicMore = (
+  ['bracket', 'medals', 'news', 'sports', 'teams', 'venues', 'about'] as const
+).map((key) => [key, publicSections[key][1]] as const);

@@ -54,13 +54,13 @@ test('public registry routes load as a guest and exclude private event and draft
   page,
 }) => {
   const routes = [
-    ['/', 'งานกีฬาสาธารณะ'],
+    ['/', 'ค้นหางานกีฬา'],
     [event, 'NPRU Sport Games'],
     [event + '/news', 'ข่าวสาร'],
     [event + '/schedule', 'ตารางการแข่งขัน'],
     [event + '/matches/M04', 'รายละเอียดการแข่งขัน'],
-    [event + '/sports', 'ชนิดกีฬา'],
-    [event + '/teams', 'ทีม'],
+    [event + '/sports', 'กีฬา'],
+    [event + '/teams', 'ทีม / คณะ'],
     [event + '/venues', 'สนามแข่งขัน'],
     [event + '/results', 'ผลการแข่งขัน'],
     [event + '/bracket/football-open', 'สายการแข่งขัน'],

@@ -32,20 +32,35 @@ test.afterAll(async () => {
   }
 });
 
-test('FE-02 production isolates development data and mock mutations', async ({ page, request }) => {
+test('FE-02 and FE-03 production isolates development data and mock mutations', async ({
+  page,
+  request,
+}) => {
   const paths = [
+    '/',
     event,
     event + '/schedule?sport=football',
     event + '/matches/M01',
     event + '/results?status=official',
     event + '/bracket/football-open',
     event + '/medals',
+    event + '/more',
+    event + '/news?category=ประกาศ',
+    event + '/news/daily-schedule',
+    event + '/sports',
+    event + '/sports/football',
+    event + '/teams',
+    event + '/teams/sci',
+    event + '/venues',
+    event + '/venues/venue-01',
+    event + '/about',
+    '/e/npru-games-2568',
     '/e/bracket-32-demo/bracket/cup-open',
     event + '/scorekeeper/matches/M01',
     '/login',
   ];
   const fixtureText =
-    /NPRU Sport Games|ผลทางการ|ผลไม่เป็นทางการ|ทีมมหาวิทยาลัย 01|ข้อมูลจำลอง|2\s*:\s*1|demo@example\.test/;
+    /NPRU Sport Games|NPRU Games 2568|กำหนดการแข่งขันประจำวัน|ผลทางการ|ผลไม่เป็นทางการ|ทีมมหาวิทยาลัย 01|ข้อมูลจำลอง|2\s*:\s*1|demo@example\.test/;
   const scripts = new Set<string>();
   for (const path of paths) {
     const response = await page.goto(path);

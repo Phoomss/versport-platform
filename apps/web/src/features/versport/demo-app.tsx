@@ -6,8 +6,8 @@ import { AdapterError, type VersportAdapter } from './contracts';
 import { AuthScreen } from './auth-screens';
 import { ManageBracket, ManageResults, ManageSchedule, Scorekeeper } from './competition-screens';
 import mockAdapter from './mock-adapter';
-import { Directory, PublicEvent } from './public-screens';
-import { isCompetitionScreen } from './public-competition';
+import { PublicEvent } from './public-screens';
+import { Directory } from './public-supporting/directory';
 import { eventPath, type ScreenRoute } from './routes';
 import { PlatformScreens, SetupScreen } from './setup-screens';
 import { ThemeStudio } from './theme-studio';
@@ -73,12 +73,7 @@ function VersportApp({
       </a>
       {demo && (
         <aside
-          className={
-            route.id === 'UX-PUB-02' ||
-            (route.audience === 'public' && isCompetitionScreen(route.section))
-              ? 'sr-only'
-              : 'vs-demo'
-          }
+          className={route.audience === 'public' ? 'sr-only' : 'vs-demo'}
           aria-label="สภาพแวดล้อม"
         >
           โหมดตัวอย่าง · ข้อมูลจำลอง

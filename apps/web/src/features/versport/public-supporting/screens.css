@@ -1,0 +1,179 @@
+.vs-supporting {
+  display: grid;
+  align-content: start;
+  gap: var(--spacing-16);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vs-supporting-panel,
+.vs-directory-event,
+.vs-supporting-record,
+.vs-supporting-news {
+  display: grid;
+  align-content: start;
+  gap: var(--spacing-8);
+}
+
+.vs-supporting :is(.vs-supporting-panel, .vs-directory-event) > p {
+  margin: 0;
+}
+
+.vs-supporting
+  :is(time, small, .vs-supporting-record p, .vs-supporting-accent, .vs-directory-status) {
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.vs-supporting :is(time, small, .vs-supporting-record p) {
+  color: var(--muted-foreground);
+}
+
+.vs-supporting .vs-supporting-accent,
+.vs-supporting-inline,
+.vs-about-brand {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.vs-supporting .vs-directory-status {
+  color: var(--color-status-live-fg);
+  font-weight: 600;
+}
+
+.vs-directory .vs-event-label {
+  margin-inline-start: auto;
+}
+
+.vs-event-home .vs-directory {
+  padding-bottom: 3rem;
+}
+
+.vs-directory-event h2 {
+  font-size: 1.5rem;
+  line-height: 2rem;
+}
+
+.vs-directory-event,
+.vs-supporting-panel {
+  gap: var(--spacing-12);
+}
+
+.vs-supporting-record {
+  min-height: 104px;
+  align-content: center;
+}
+
+.vs-supporting-news {
+  min-height: 100px;
+  align-content: center;
+  gap: var(--spacing-4);
+}
+
+.vs-news-empty .vs-empty {
+  display: grid;
+  gap: var(--spacing-8);
+  border: 0;
+  padding-block: var(--spacing-8);
+}
+
+.vs-news-empty strong {
+  color: var(--foreground);
+  font-size: var(--type-heading-size);
+}
+
+.vs-supporting-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+}
+
+.vs-supporting-icon,
+.vs-supporting-logo {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.vs-supporting-icon {
+  background: var(--color-accent);
+  mask: var(--supporting-icon) center / contain no-repeat;
+}
+
+.vs-sport-icon {
+  --supporting-icon: url('/versport/sport-ball.svg');
+}
+.vs-team-icon {
+  --supporting-icon: url('/versport/team-users.svg');
+}
+.vs-team-detail-icon {
+  --supporting-icon: url('/versport/team-detail-users.svg');
+}
+
+.vs-supporting-filters {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+}
+
+.vs-supporting-filters > * {
+  flex: 0 1 10rem;
+}
+
+.vs-supporting-filters > .vs-button {
+  justify-content: flex-start;
+  padding-inline: var(--spacing-16);
+}
+
+.vs-supporting > .vs-button,
+.vs-supporting-filters > .vs-button {
+  background: var(--card);
+}
+
+.vs-supporting .vs-competition-select select {
+  color-scheme: light dark;
+}
+
+.vs-supporting-inline {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  justify-self: start;
+  padding-inline: var(--spacing-8);
+  text-decoration: underline;
+}
+
+.vs-team-title,
+.vs-about-brand {
+  font-size: 1.75rem;
+  line-height: 2.375rem;
+}
+
+.vs-team-color {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
+.vs-team-color span {
+  flex: 0 0 14px;
+  height: 14px;
+  border: 1px solid var(--input);
+  border-radius: 50%;
+}
+
+.vs-venue-map {
+  align-content: center;
+  min-height: 164px;
+}
+
+.vs-news-title {
+  font-size: 1.375rem;
+  line-height: 1.9rem;
+}
+
+.vs-news-body {
+  line-height: 2.1;
+}
