@@ -1,0 +1,145 @@
+'use client';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import type { BracketSlot, EventData, Match } from '../contracts';
+import { Button } from '../primitives';
+import { eventPath, type ScreenRoute } from '../routes';
+import { Action, Empty, matchStatusLabels, Notice, resultStatusLabels } from '../ui';
+import { FilterSelect, Heading } from './controls';
+
+function BracketCard({ slot, match, slug }: { slot: BracketSlot; match: Match; slug: string }) {
+  const awaiting = !match.homeId || !match.awayId;
+  const official = match.resultStatus === 'official';
+  const status = slot.bye
+    ? 'Bye · บาย'
+    : awaiting
+      ? 'TBD · รอคู่แข่งขัน'
+      : match.scoreDisplay === null
+        ? matchStatusLabels[match.matchStatus]
+        : `${resultStatusLabels[match.resultStatus]}${official ? '' : ' · ไม่เป็นทางการ'}`;
+  return (
+    <Link className="vs-bracket-node" href={eventPath(slug, `/matches/${slot.matchId}`)}>
+      <small>
+        {slot.matchId} · {slot.label}
+      </small>
+      <strong>
+        {slot.home}
+        {match.score?.type === 'points' && ` ${match.score.home}`}
+      </strong>
+      <strong>
+        {slot.bye ? 'บาย' : slot.away}
+        {match.score?.type === 'points' && ` ${match.score.away}`}
+      </strong>
+      {match.scoreDisplay !== null && match.score?.type !== 'points' && (
+        <span className="vs-score">{match.scoreDisplay}</span>
+      )}
+      <span className="vs-bracket-status">{status}</span>
+    </Link>
+  );
+}
+
+export function Bracket({ route, data }: { route: ScreenRoute; data: EventData }) {
+  const router = useRouter();
+  const [list, setList] = useState(false);
+  const [selectedRound, setSelectedRound] = useState('');
+  const slug = data.event.slug;
+  const division = data.divisions.find((item) => item.id === route.resourceId);
+  const sport = data.sports.find((item) => item.id === division?.sportId);
+  const matches = new Map(
+    data.matches.filter((item) => item.divisionId === division?.id).map((item) => [item.id, item]),
+  );
+  const rounds = new Map<string, { slot: BracketSlot; match: Match }[]>();
+  for (const slot of data.bracket) {
+    const match = matches.get(slot.matchId);
+    if (!match) continue;
+    const items = rounds.get(slot.label) ?? [];
+    items.push({ slot, match });
+    rounds.set(slot.label, items);
+  }
+  const format =
+    division?.format === 'group_knockout'
+      ? 'Group Knockout'
+      : division?.format === 'round_robin'
+        ? 'Round Robin'
+        : 'Knockout';
+  const extended = rounds.size > 3;
+  const visibleRounds = [...rounds].filter(([round]) => !selectedRound || selectedRound === round);
+  const viewToggle = (
+    <Button aria-pressed={list} onClick={() => setList(!list)}>
+      {list ? 'ดูผังสายการแข่งขัน' : 'ดูแบบรายการตามรอบ'}
+    </Button>
+  );
+  const roundFilter = rounds.size > 1 && (
+    <label className="vs-competition-select vs-competition-single">
+      <span>รอบ:</span>
+      <FilterSelect
+        aria-label="รอบการแข่งขัน"
+        all="ทุกรอบ"
+        options={[...rounds.keys()].map((round) => [round, round])}
+        value={selectedRound}
+        onChange={(event) => setSelectedRound(event.target.value)}
+      />
+    </label>
+  );
+  return (
+    <section className="vs-competition">
+      <Heading title={route.title}>
+        {division && `${sport?.name ?? division.name} · ${format}`}
+      </Heading>
+      {!division ? (
+        <Notice kind="error">ไม่พบรุ่นการแข่งขัน</Notice>
+      ) : (
+        <>
+          <label className="vs-competition-select vs-competition-single">
+            <span>รุ่น:</span>
+            <FilterSelect
+              aria-label="รุ่นการแข่งขัน"
+              options={data.divisions.map((item) => [
+                item.id,
+                `${item.name} · ${data.sports.find((sport) => sport.id === item.sportId)?.name ?? ''}`,
+              ])}
+              value={division.id}
+              onChange={(e) => {
+                setList(false);
+                setSelectedRound('');
+                router.push(eventPath(slug, `/bracket/${e.target.value}`));
+              }}
+            />
+          </label>
+          {rounds.size ? (
+            <>
+              {extended && roundFilter}
+              {extended && viewToggle}
+              <div
+                className={`vs-card vs-bracket-board ${extended ? 'vs-bracket-board-extended' : ''} ${list ? 'vs-bracket-list' : ''}`}
+                aria-label={list ? 'รายการตามรอบ' : 'สายการแข่งขันตามรอบ'}
+              >
+                <div className="vs-bracket-rounds">
+                  {visibleRounds.map(([round, records]) => (
+                    <section key={round}>
+                      <h2>{round}</h2>
+                      <ol>
+                        {records.map(({ slot, match }) => (
+                          <li key={slot.matchId}>
+                            <BracketCard slot={slot} match={match} slug={slug} />
+                          </li>
+                        ))}
+                      </ol>
+                    </section>
+                  ))}
+                </div>
+                <p className="vs-muted">สายการแข่งขันตามข้อมูลที่เผยแพร่</p>
+              </div>
+              {!extended && viewToggle}
+            </>
+          ) : (
+            <Empty>ยังไม่มีสายแข่งขันของรุ่นนี้</Empty>
+          )}
+        </>
+      )}
+      <Action href={eventPath(slug, '/results')}>กลับผลการแข่งขัน</Action>
+      {!extended && roundFilter}
+    </section>
+  );
+}

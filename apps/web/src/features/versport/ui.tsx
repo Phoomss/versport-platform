@@ -157,11 +157,13 @@ export function MatchCard({
   data,
   href,
   featured = false,
+  scoreOnly = false,
 }: {
   match: Match;
   data: EventData;
   href?: string;
   featured?: boolean;
+  scoreOnly?: boolean;
 }) {
   const division = data.divisions.find((row) => row.id === match.divisionId);
   const sport = data.sports.find((row) => row.id === division?.sportId);
@@ -186,7 +188,7 @@ export function MatchCard({
         <span>
           <strong className="vs-score">
             {match.scoreDisplay ??
-              (match.matchStatus === 'scheduled' ? timeLabel(match.startsAt) : '–')}
+              (!scoreOnly && match.matchStatus === 'scheduled' ? timeLabel(match.startsAt) : '–')}
           </strong>
           <small>{venue}</small>
         </span>
@@ -195,7 +197,9 @@ export function MatchCard({
           {team(match.awayId)}
         </span>
       </div>
-      {match.scoreDisplay !== null && (
+      {(match.scoreDisplay !== null ||
+        match.matchStatus === 'finished' ||
+        match.resultStatus !== 'pending') && (
         <StatusChip status={match.resultStatus === 'official' ? 'verified' : 'provisional'}>
           {match.resultStatus === 'official' ? 'ผลทางการ' : 'ผลไม่เป็นทางการ'}
         </StatusChip>
@@ -217,7 +221,15 @@ export function MatchCard({
   );
 }
 
-export function Share({ path, label = 'แชร์ลิงก์ / QR' }: { path: string; label?: string }) {
+export function Share({
+  path,
+  label = 'แชร์ลิงก์ / QR',
+  primary,
+}: {
+  path: string;
+  label?: string;
+  primary?: boolean;
+}) {
   const [url, setUrl] = useState('');
   const [qr, setQr] = useState('');
   const [qrFailed, setQrFailed] = useState(false);
@@ -225,6 +237,7 @@ export function Share({ path, label = 'แชร์ลิงก์ / QR' }: { pa
   return (
     <>
       <Button
+        primary={primary}
         onClick={() => {
           const link = new URL(path, window.location.origin).href;
           setUrl(link);

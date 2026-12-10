@@ -63,8 +63,8 @@ test('public registry routes load as a guest and exclude private event and draft
     [event + '/teams', 'ทีม'],
     [event + '/venues', 'สนามแข่งขัน'],
     [event + '/results', 'ผลการแข่งขัน'],
-    [event + '/bracket/football-open', 'สายแข่งขัน'],
-    [event + '/medals', 'ตารางเหรียญ'],
+    [event + '/bracket/football-open', 'สายการแข่งขัน'],
+    [event + '/medals', 'ตารางเหรียญรางวัล'],
     [event + '/about', 'เกี่ยวกับผู้พัฒนา'],
   ];
   for (const [path, title] of routes) {
@@ -85,13 +85,15 @@ test('schedule filters, zero scores, share QR and mobile navigation', async ({ p
   await expect(page).toHaveURL(/sport=football/);
   await expect(page.getByRole('link', { name: /เปิดแมตช์ M01/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /เปิดแมตช์ M04/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'ตัวกรองเพิ่มเติม' }).click();
   await page.getByLabel('วันที่', { exact: true }).fill('2026-12-08');
+  await page.getByRole('button', { name: 'แสดงผลการแข่งขัน' }).click();
   await expect(page.getByRole('link', { name: /เปิดแมตช์ M07/ })).toBeVisible();
   await page.getByRole('button', { name: 'ล้างตัวกรอง' }).click();
   await expect(page.getByRole('link', { name: /เปิดแมตช์ M04/ })).toBeVisible();
   await page.getByRole('link', { name: /เปิดแมตช์ M06/ }).click();
   await expect(page.getByText('0 : 0')).toBeVisible();
-  await page.getByRole('button', { name: 'แชร์ลิงก์ / QR' }).click();
+  await page.getByRole('button', { name: 'แชร์การแข่งขัน / QR' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('img', { name: 'QR สำหรับเปิดลิงก์นี้' })).toBeVisible();
   await page.keyboard.press('Escape');

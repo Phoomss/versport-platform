@@ -10,17 +10,22 @@ export function PublicLayout({
   theme = event.theme,
   selected,
   home,
+  competition,
   children,
 }: {
   event: SportEvent;
   theme?: EventTheme;
   selected: string;
   home?: boolean;
+  competition?: boolean;
   children: ReactNode;
 }) {
   const { slug, title, shortTitle } = event;
   return (
-    <ThemeScope theme={theme} className={home ? 'vs-surface vs-event-home' : 'vs-surface'}>
+    <ThemeScope
+      theme={theme}
+      className={home || competition ? 'vs-surface vs-event-home' : 'vs-surface'}
+    >
       <main id="main-content" className="vs-public">
         <header className="vs-public-header">
           <Brand />

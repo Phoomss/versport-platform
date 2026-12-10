@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { presets, type EventData, type SportEvent } from './contracts';
 import { PublicLayout } from './layouts';
-import { Input, Select } from './primitives';
+import { Select } from './primitives';
+import { isCompetitionScreen, PublicCompetition } from './public-competition';
+import './public-competition.css';
 import { eventPath, publicMore, type ScreenRoute } from './routes';
 import {
   Action,
@@ -14,12 +16,9 @@ import {
   Field,
   Hero,
   MatchCard,
-  matchStatusLabels,
   Notice,
   RecordLink,
-  resultStatusLabels,
   Share,
-  timeLabel,
 } from './ui';
 
 export function Directory({ events }: { events: SportEvent[] }) {
@@ -45,112 +44,6 @@ export function Directory({ events }: { events: SportEvent[] }) {
         <Empty>ยังไม่มีงานกีฬาที่เผยแพร่</Empty>
       )}
     </main>
-  );
-}
-
-const dayFormat = new Intl.DateTimeFormat('sv-SE', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  timeZone: 'Asia/Bangkok',
-});
-
-export function Schedule({ data, results = false }: { data: EventData; results?: boolean }) {
-  const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const [day, sport, team, venue, status] = ['date', 'sport', 'team', 'venue', 'status'].map(
-    (key) => params.get(key) ?? '',
-  );
-  function filter(key: string, value: string) {
-    const next = new URLSearchParams(params.toString());
-    if (value) next.set(key, value);
-    else next.delete(key);
-    const query = next.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  }
-  const baseline = results
-    ? data.matches.filter(
-        (match) => match.scoreDisplay !== null || match.matchStatus === 'finished',
-      )
-    : data.matches;
-  const matches = baseline.filter(
-    (match) =>
-      (!day || (match.startsAt && dayFormat.format(new Date(match.startsAt)) === day)) &&
-      (!sport ||
-        data.divisions.some(
-          (division) => division.id === match.divisionId && division.sportId === sport,
-        )) &&
-      (!team || [match.homeId, match.awayId].includes(team)) &&
-      (!venue || match.venueId === venue) &&
-      (!status || (results ? match.resultStatus : match.matchStatus) === status),
-  );
-  const statuses = results ? resultStatusLabels : matchStatusLabels;
-  return (
-    <div className="vs-stack">
-      <div className="vs-card vs-filters">
-        <Field label="วันที่">
-          <Input type="date" value={day} onChange={(e) => filter('date', e.target.value)} />
-        </Field>
-        <Field label="กีฬา">
-          <Select value={sport} onChange={(e) => filter('sport', e.target.value)}>
-            <option value="">ทุกกีฬา</option>
-            {data.sports.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={data.event.teamLabel}>
-          <Select value={team} onChange={(e) => filter('team', e.target.value)}>
-            <option value="">ทุก{data.event.teamLabel}</option>
-            {data.teams.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="สนาม">
-          <Select value={venue} onChange={(e) => filter('venue', e.target.value)}>
-            <option value="">ทุกสนาม</option>
-            {data.venues.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="สถานะ">
-          <Select value={status} onChange={(e) => filter('status', e.target.value)}>
-            <option value="">ทุกสถานะ</option>
-            {Object.entries(statuses).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        {(day || sport || team || venue || status) && (
-          <button className="vs-button" onClick={() => router.replace(pathname, { scroll: false })}>
-            ล้างตัวกรอง
-          </button>
-        )}
-      </div>
-      {matches.length ? (
-        matches.map((match) => (
-          <MatchCard
-            key={match.id}
-            match={match}
-            data={data}
-            href={eventPath(data.event.slug, `/matches/${match.id}`)}
-          />
-        ))
-      ) : (
-        <Empty>{baseline.length ? 'ไม่พบการแข่งขันที่ตรงกับตัวกรอง' : 'ยังไม่มีรายการแข่งขัน'}</Empty>
-      )}
-    </div>
   );
 }
 
@@ -211,30 +104,6 @@ function PublicContent({ route, data }: { route: ScreenRoute; data: EventData })
   const category = params.get('category') ?? '';
   const router = useRouter();
   const path = (tail: string) => eventPath(slug, tail);
-  if (section === 'schedule' || section === 'results')
-    return <Schedule data={data} results={section === 'results'} />;
-  if (section === 'matches') {
-    const match = data.matches.find((item) => item.id === resourceId);
-    if (!match) return <Notice kind="error">ไม่พบการแข่งขัน</Notice>;
-    return (
-      <div className="vs-stack">
-        <MatchCard match={match} data={data} />
-        <div className="vs-card">
-          <p>
-            {dateLabel(match.startsAt)} · {timeLabel(match.startsAt)}
-          </p>
-          <p>
-            แมตช์ {match.id} · {resultStatusLabels[match.resultStatus]}
-          </p>
-        </div>
-        <div className="vs-actions">
-          {match.venueId && <Action href={path(`/venues/${match.venueId}`)}>ข้อมูลสนาม</Action>}
-          <Action href={path(`/bracket/${match.divisionId}`)}>ดูสายแข่งขัน</Action>
-        </div>
-        <Share path={path(`/matches/${match.id}`)} />
-      </div>
-    );
-  }
   if (section === 'news') {
     const record = data.news.find((item) => item.slug === resourceId);
     if (resourceId)
@@ -402,78 +271,6 @@ function PublicContent({ route, data }: { route: ScreenRoute; data: EventData })
       </article>
     );
   }
-  if (section === 'bracket') {
-    const division = data.divisions.find((row) => row.id === resourceId);
-    if (!division) return <Notice kind="error">ไม่พบรุ่นการแข่งขัน</Notice>;
-    const slots = data.bracket.filter((slot) =>
-      data.matches.some((match) => match.id === slot.matchId && match.divisionId === division.id),
-    );
-    return (
-      <div className="vs-stack">
-        <Field label="รุ่นการแข่งขัน">
-          <Select
-            value={division.id}
-            onChange={(e) => router.push(path(`/bracket/${e.target.value}`))}
-          >
-            {data.divisions.map((item) => (
-              <option key={item.id} value={item.id}>
-                {data.sports.find((sport) => sport.id === item.sportId)?.name} · {item.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        {slots.length ? (
-          <ol className="vs-stack">
-            {slots.map((slot) => (
-              <li key={slot.matchId}>
-                <RecordLink
-                  href={path(`/matches/${slot.matchId}`)}
-                  title={`${slot.home} — ${slot.bye ? 'บาย' : slot.away}`}
-                  description={`${slot.label}${slot.nextMatchId ? ` · ไปยัง ${slot.nextMatchId}` : ''}`}
-                />
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <Empty>ยังไม่มีสายแข่งขันของรุ่นนี้</Empty>
-        )}
-      </div>
-    );
-  }
-  if (section === 'medals')
-    return (
-      <div className="vs-stack">
-        {data.medals.length ? (
-          <div className="vs-card vs-table-wrap">
-            <table className="vs-table">
-              <thead>
-                <tr>
-                  {['อันดับ', data.event.teamLabel, 'ทอง', 'เงิน', 'ทองแดง'].map((label) => (
-                    <th key={label} scope="col">
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.medals.map((row) => (
-                  <tr key={row.team}>
-                    <td>{row.rank}</td>
-                    <th scope="row">{row.team}</th>
-                    <td>{row.gold}</td>
-                    <td>{row.silver}</td>
-                    <td>{row.bronze}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <Empty>ยังไม่มีตารางเหรียญที่เผยแพร่</Empty>
-        )}
-        <Share path={path('/medals')} />
-      </div>
-    );
   if (section === 'about') return <AboutDevelopers />;
   const firstDivision = data.divisions[0]?.id;
   return (
@@ -516,11 +313,29 @@ export function PublicEvent({ route, data }: { route: ScreenRoute; data: EventDa
           mode: previewMode === 'light' || previewMode === 'dark' ? previewMode : event.theme.mode,
         }
       : event.theme;
-  const selected = ['home', 'schedule', 'results'].includes(route.section) ? route.section : 'more';
+  const competition = isCompetitionScreen(route.section);
+  const selected =
+    route.section === 'matches'
+      ? params.get('from') === 'results'
+        ? 'results'
+        : 'schedule'
+      : ['bracket', 'medals'].includes(route.section)
+        ? 'results'
+        : ['home', 'schedule', 'results'].includes(route.section)
+          ? route.section
+          : 'more';
   return (
-    <PublicLayout event={event} theme={theme} selected={selected} home={home}>
+    <PublicLayout
+      event={event}
+      theme={theme}
+      selected={selected}
+      home={home}
+      competition={competition}
+    >
       {home ? (
         <PublicHome data={data} />
+      ) : competition ? (
+        <PublicCompetition route={route} data={data} />
       ) : (
         <>
           <h1>{route.title}</h1>

@@ -1,0 +1,71 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+import { resolve } from 'node:path';
+import { expect, test } from '@playwright/test';
+
+const event = '/e/npru-games';
+let server: ChildProcess | undefined;
+
+test.beforeAll(async ({ baseURL }) => {
+  const { hostname, port } = new URL(baseURL!);
+  const app = resolve(__dirname, '../../../apps/web');
+  const reachable = () =>
+    fetch(baseURL!).then(
+      () => true,
+      () => false,
+    );
+  expect(await reachable(), 'Production test requires a free local port').toBe(false);
+  // Serve the real .next build with the workspace dependencies on development machines.
+  server = spawn(
+    process.execPath,
+    [resolve(app, 'node_modules/next/dist/bin/next'), 'start', '-H', hostname, '-p', port],
+    { cwd: app, stdio: 'inherit' },
+  );
+  await expect.poll(reachable, { timeout: 15_000 }).toBe(true);
+});
+
+test.afterAll(async () => {
+  if (server && server.exitCode === null && server.signalCode === null) {
+    const exited = once(server, 'exit');
+    server.kill();
+    await exited;
+  }
+});
+
+test('FE-02 production isolates development data and mock mutations', async ({ page, request }) => {
+  const paths = [
+    event,
+    event + '/schedule?sport=football',
+    event + '/matches/M01',
+    event + '/results?status=official',
+    event + '/bracket/football-open',
+    event + '/medals',
+    '/e/bracket-32-demo/bracket/cup-open',
+    event + '/scorekeeper/matches/M01',
+    '/login',
+  ];
+  const fixtureText =
+    /NPRU Sport Games|ผลทางการ|ผลไม่เป็นทางการ|ทีมมหาวิทยาลัย 01|ข้อมูลจำลอง|2\s*:\s*1|demo@example\.test/;
+  const scripts = new Set<string>();
+  for (const path of paths) {
+    const response = await page.goto(path);
+    expect(response?.ok(), path).toBe(true);
+    expect(await response?.text(), path).not.toMatch(fixtureText);
+    await expect(page.getByRole('status')).toHaveText('ส่วนนี้ยังไม่เปิดใช้งาน');
+    await expect(page.locator('main'), path).not.toContainText(fixtureText);
+    await expect(page.locator('main').getByRole('button')).toHaveCount(0);
+    await expect(page.locator('main').getByRole('table')).toHaveCount(0);
+    for (const src of await page
+      .locator('script[src^="/_next/"]')
+      .evaluateAll((elements) => elements.map((element) => element.getAttribute('src')!))) {
+      scripts.add(src);
+    }
+  }
+
+  expect(scripts.size).toBeGreaterThan(0);
+  for (const src of scripts) {
+    const response = await request.get(src);
+    expect(response.ok()).toBe(true);
+    expect(await response.text()).not.toMatch(/demo@example\.test|versport-demo|bracket-32-demo/);
+  }
+});

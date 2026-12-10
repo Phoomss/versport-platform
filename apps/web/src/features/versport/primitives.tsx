@@ -16,14 +16,12 @@ export function buttonClass(primary = false, className = '') {
   return ['vs-button', primary && 'vs-primary', className].filter(Boolean).join(' ');
 }
 
-export function Button({
-  primary,
-  className,
-  type = 'button',
-  ...props
-}: ComponentPropsWithoutRef<'button'> & { primary?: boolean }) {
-  return <button {...props} type={type} className={buttonClass(primary, className)} />;
-}
+export const Button = forwardRef<
+  HTMLButtonElement,
+  ComponentPropsWithoutRef<'button'> & { primary?: boolean }
+>(function Button({ primary, className, type = 'button', ...props }, ref) {
+  return <button {...props} ref={ref} type={type} className={buttonClass(primary, className)} />;
+});
 
 export function IconButton({
   label,

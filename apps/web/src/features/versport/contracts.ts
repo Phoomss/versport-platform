@@ -90,6 +90,7 @@ export interface Match {
   venueId: string;
   round: string;
   startsAt: string | null;
+  updatedAt?: string;
   duration: number;
   matchStatus: MatchStatus;
   resultStatus: ResultStatus;
@@ -116,6 +117,7 @@ export interface BracketSlot {
 }
 
 export interface MedalRow {
+  teamId: string;
   team: string;
   rank: number;
   gold: number;
@@ -133,6 +135,7 @@ export type EventData = { [K in keyof PublicRecords]: PublicRecords[K][] } & {
   opponentNames?: Record<string, string>;
   bracket: BracketSlot[];
   medals: MedalRow[];
+  medalsByDivision?: Record<string, MedalRow[]>;
 };
 
 export interface ManagementData extends EventData {

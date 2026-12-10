@@ -12,6 +12,15 @@ import {
   type VersportAdapter,
 } from './contracts';
 
+import {
+  bracketDivision,
+  bracketEvent,
+  bracketMatches,
+  bracketSport,
+  bracketTeams,
+  bracketVenue,
+} from './competition-fixtures';
+
 const eventDate = '2026-12-07T07:00:00.000Z';
 const demoEvents: SportEvent[] = [
   {
@@ -42,6 +51,7 @@ const demoEvents: SportEvent[] = [
     visibility: 'private',
     theme: { preset: 'Future', mode: 'light' },
   },
+  bracketEvent,
 ];
 
 const seeds: { [K in SetupKind]: SetupRecords[K][] } = {
@@ -282,8 +292,10 @@ const matches: Match[] = [
     awayId: 'edu',
     startsAt: eventDate,
     matchStatus: 'finished',
+    resultStatus: 'verified',
     score: score(2, 1),
     scoreDisplay: '2 : 1',
+    updatedAt: '2026-12-07T08:30:00.000Z',
   },
   {
     ...commonMatch,
@@ -371,6 +383,30 @@ const matches: Match[] = [
     startsAt: null,
     matchStatus: 'postponed',
   },
+  {
+    ...commonMatch,
+    id: 'M09',
+    divisionId: 'basketball-open',
+    venueId: 'venue-03',
+    homeId: 'sci',
+    awayId: 'edu',
+    startsAt: '2026-12-07T07:30:00Z',
+    matchStatus: 'finished',
+    resultStatus: 'official',
+    locked: true,
+    score: score(56, 42),
+    scoreDisplay: '56 : 42',
+  },
+  {
+    ...commonMatch,
+    id: 'B01',
+    divisionId: 'basketball-open',
+    venueId: 'venue-03',
+    homeId: 'sci',
+    awayId: '',
+    startsAt: null,
+    matchStatus: 'scheduled',
+  },
 ];
 
 const bracket: BracketSlot[] = [
@@ -390,14 +426,14 @@ const bracket: BracketSlot[] = [
     nextMatchId: 'M03',
     nextSlot: 'away',
   },
-  { matchId: 'M03', label: 'รอบชิงชนะเลิศ', home: 'รอคู่แข่งขัน', away: 'รอคู่แข่งขัน', nextMatchId: '' },
+  { matchId: 'M03', label: 'รอบชิงชนะเลิศ', home: 'รอผู้ชนะ M01', away: 'รอผู้ชนะ M02', nextMatchId: '' },
 ];
 
 const initialMedals = [
-  { team: 'วิทยาศาสตร์', rank: 1, gold: 1, silver: 0, bronze: 0 },
-  { team: 'ครุศาสตร์', rank: 2, gold: 0, silver: 1, bronze: 0 },
-  { team: 'มนุษยศาสตร์', rank: 3, gold: 0, silver: 0, bronze: 1 },
-  { team: 'วิทยาการจัดการ', rank: 3, gold: 0, silver: 0, bronze: 1 },
+  { teamId: 'sci', team: 'วิทยาศาสตร์', rank: 1, gold: 1, silver: 0, bronze: 0 },
+  { teamId: 'edu', team: 'ครุศาสตร์', rank: 2, gold: 0, silver: 1, bronze: 0 },
+  { teamId: 'hum', team: 'มนุษยศาสตร์', rank: 3, gold: 0, silver: 0, bronze: 1 },
+  { teamId: 'mgt', team: 'วิทยาการจัดการ', rank: 3, gold: 0, silver: 0, bronze: 1 },
 ];
 
 interface FixtureEvent {
@@ -409,6 +445,23 @@ interface FixtureEvent {
 
 function makeFixture(event: SportEvent, source?: FixtureEvent): FixtureEvent {
   const { accounts: _accounts, ...records } = seeds;
+  if (event.slug === bracketEvent.slug) {
+    return {
+      event,
+      records: structuredClone({
+        sports: [bracketSport],
+        divisions: [bracketDivision],
+        venues: [bracketVenue],
+        teams: bracketTeams,
+        news: [],
+        entries: [],
+        members: [],
+        placements: [],
+      }),
+      matches: structuredClone(bracketMatches.map(({ match }) => match)),
+      brackets: { [bracketDivision.id]: structuredClone(bracketMatches.map(({ slot }) => slot)) },
+    };
+  }
   return {
     event,
     records: structuredClone(
@@ -427,7 +480,22 @@ function makeFixture(event: SportEvent, source?: FixtureEvent): FixtureEvent {
             }),
     ),
     matches: event.slug === 'npru-games' ? structuredClone(matches) : [],
-    brackets: event.slug === 'npru-games' ? { 'football-open': structuredClone(bracket) } : {},
+    brackets:
+      event.slug === 'npru-games'
+        ? {
+            'football-open': structuredClone(bracket),
+            'basketball-open': [
+              {
+                matchId: 'B01',
+                label: 'รอบรองชนะเลิศ',
+                home: 'วิทยาศาสตร์',
+                away: '',
+                nextMatchId: '',
+                bye: true,
+              },
+            ],
+          }
+        : {},
   };
 }
 
@@ -509,6 +577,8 @@ function projection(source: FixtureEvent, isPublic = false): EventData {
       ),
     bracket: visibleDivisions.flatMap((division) => source.brackets[division.id] ?? []),
     medals: source.event.slug === 'npru-games' ? initialMedals : [],
+    medalsByDivision:
+      source.event.slug === 'npru-games' ? { 'football-open': initialMedals } : undefined,
   });
 }
 

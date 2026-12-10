@@ -7,6 +7,7 @@ import { AuthScreen } from './auth-screens';
 import { ManageBracket, ManageResults, ManageSchedule, Scorekeeper } from './competition-screens';
 import mockAdapter from './mock-adapter';
 import { Directory, PublicEvent } from './public-screens';
+import { isCompetitionScreen } from './public-competition';
 import { eventPath, type ScreenRoute } from './routes';
 import { PlatformScreens, SetupScreen } from './setup-screens';
 import { ThemeStudio } from './theme-studio';
@@ -71,7 +72,15 @@ function VersportApp({
         ข้ามไปยังเนื้อหา
       </a>
       {demo && (
-        <aside className={route.id === 'UX-PUB-02' ? 'sr-only' : 'vs-demo'} aria-label="สภาพแวดล้อม">
+        <aside
+          className={
+            route.id === 'UX-PUB-02' ||
+            (route.audience === 'public' && isCompetitionScreen(route.section))
+              ? 'sr-only'
+              : 'vs-demo'
+          }
+          aria-label="สภาพแวดล้อม"
+        >
           โหมดตัวอย่าง · ข้อมูลจำลอง
         </aside>
       )}

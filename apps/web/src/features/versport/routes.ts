@@ -20,8 +20,8 @@ const publicSections = {
   teams: ['UX-PUB-07', 'ทีม'],
   venues: ['UX-PUB-08', 'สนามแข่งขัน'],
   results: ['UX-PUB-09', 'ผลการแข่งขัน'],
-  bracket: ['UX-PUB-10', 'สายแข่งขัน'],
-  medals: ['UX-PUB-11', 'ตารางเหรียญ'],
+  bracket: ['UX-PUB-10', 'สายการแข่งขัน'],
+  medals: ['UX-PUB-11', 'ตารางเหรียญรางวัล'],
   about: ['UX-PUB-12', 'เกี่ยวกับผู้พัฒนา'],
 } as const;
 
