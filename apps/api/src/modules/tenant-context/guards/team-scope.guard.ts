@@ -19,6 +19,10 @@ export class TeamScopeGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<TenantAuthenticatedRequest>();
     const memberships = request.eventMemberships ?? [];
 
+    if (request.user?.isSuperAdmin) {
+      return true;
+    }
+
     if (memberships.some((m) => m.isActive && m.role === EVENT_ROLES.EVENT_ADMIN)) {
       return true;
     }

@@ -430,9 +430,10 @@ model Athlete {
   studentCode    String    @map("student_code") @db.VarChar(64)
   fullName       String    @map("full_name") @db.VarChar(255)
   photoUrl       String?   @map("photo_url") @db.VarChar(512)
-  eIdQrToken     String    @unique @map("e_id_qr_token") @db.Text
-  isVerified     Boolean   @default(false) @map("is_verified")
-  consentAt      DateTime? @map("consent_at") @db.Timestamptz(6)
+  eIdQrToken      String    @unique @map("e_id_qr_token") @db.Text
+  isVerified      Boolean   @default(false) @map("is_verified")
+  rejectionReason String?   @map("rejection_reason") @db.Text
+  consentAt       DateTime? @map("consent_at") @db.Timestamptz(6)
   anonymizedAt   DateTime? @map("anonymized_at") @db.Timestamptz(6)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -724,9 +725,10 @@ model News {
   category    String     @default("general") @db.VarChar(64)
   content     String     @db.Text
   coverImage  String?    @map("cover_image") @db.VarChar(512)
-  isPinned    Boolean    @default(false) @map("is_pinned")
-  isTicker    Boolean    @default(false) @map("is_ticker")
-  status      NewsStatus @default(draft)
+  isPinned        Boolean    @default(false) @map("is_pinned")
+  isTicker        Boolean    @default(false) @map("is_ticker")
+  tickerExpiresAt DateTime?  @map("ticker_expires_at") @db.Timestamptz(6)
+  status          NewsStatus @default(draft)
   publishedAt DateTime?  @map("published_at") @db.Timestamptz(6)
   deletedAt   DateTime?  @map("deleted_at") @db.Timestamptz(6)
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
