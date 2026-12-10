@@ -1,9 +1,18 @@
 import { Module } from '@nestjs/common';
+import { TenantContextModule } from '../tenant-context/tenant-context.module';
+import { MatchDisputesController } from './controllers/match-disputes.controller';
+import { TenantDisputesController } from './controllers/tenant-disputes.controller';
+import { DisputesService } from './services/disputes.service';
 
 /**
- * Domain Module: Disputes (FR-08.*, PERM-DSP-01/02)
- * Scope: Result dispute submission within 30-minute window after `verified`,
- *        evidence attachments (`dispute_attachments`), Event Admin review & ruling.
+ * Domain Module: Disputes (FR-11.2, FR-15.3, BR-008, DEC-BIZ-011, PERM-DSP-01/02)
+ * Scope: Match result disputes within 30-minute window after `verified`,
+ *        private evidence attachments (`dispute_attachments`), Event Admin review & ruling.
  */
-@Module({})
+@Module({
+  imports: [TenantContextModule],
+  controllers: [MatchDisputesController, TenantDisputesController],
+  providers: [DisputesService],
+  exports: [DisputesService],
+})
 export class DisputesModule {}
