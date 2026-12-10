@@ -38,10 +38,12 @@ export interface NotificationJobPayload {
 }
 
 export interface ExportJobPayload {
+  exportJobId?: string;
   eventId: string;
   requestedByUserId: string;
   format: 'xlsx' | 'pdf';
   sportId?: string;
+  isDraft?: boolean;
 }
 
 const DEFAULT_JOB_OPTIONS: JobsOptions = {

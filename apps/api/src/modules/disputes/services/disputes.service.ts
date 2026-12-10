@@ -21,6 +21,7 @@ import { StorageService } from '../../../infrastructure/storage/storage.service'
 import { AuditService } from '../../audit/services/audit.service';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import type { UploadedFilePayload } from '../../events/interfaces/events.interfaces';
+import { NotificationsService } from '../../notifications/services/notifications.service';
 import { RealtimePublisherService } from '../../realtime/services/realtime-publisher.service';
 import type { EventMembershipContext } from '../../tenant-context/interfaces/tenant-context.interfaces';
 import type {
@@ -66,6 +67,7 @@ export class DisputesService {
     private readonly auditService: AuditService,
     private readonly storageService: StorageService,
     @Optional() private readonly realtimePublisher?: RealtimePublisherService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async submitDispute(
@@ -504,6 +506,16 @@ export class DisputesService {
         reason: input.decisionNote ?? null,
         metadata,
       });
+
+      if (isFinalDecision && this.notificationsService) {
+        await this.notificationsService.enqueueOutboxInTx(tx, {
+          eventId,
+          eventType: 'dispute_resolved',
+          matchId: existing.matchId,
+          teamIds: [existing.teamId],
+          dedupScopeKey: `${disputeId}:${input.status}`,
+        });
+      }
 
       return dispute;
     });
