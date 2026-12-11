@@ -5,7 +5,7 @@ export type ThemeSource = Partial<EventTheme>;
 
 export const opaqueHex = /^#[0-9a-f]{6}$/i;
 
-export function contrastText(background: string) {
+function brandContrasts(background: string) {
   const raw = parseInt(background.slice(1), 16);
   const linear = (byte: number) => {
     const channel = byte / 255;
@@ -13,7 +13,17 @@ export function contrastText(background: string) {
   };
   const luminance =
     0.2126 * linear(raw >> 16) + 0.7152 * linear((raw >> 8) & 255) + 0.0722 * linear(raw & 255);
-  return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? '#000000' : '#FFFFFF';
+  return { black: (luminance + 0.05) / 0.05, white: 1.05 / (luminance + 0.05) };
+}
+
+export function contrastText(background: string) {
+  const { black, white } = brandContrasts(background);
+  return black >= white ? '#000000' : '#FFFFFF';
+}
+
+export function onBrandContrast(background: string) {
+  const { black, white } = brandContrasts(background);
+  return Math.max(black, white);
 }
 
 export function resolveTheme({ preset, mode, brand, font }: ThemeSource) {

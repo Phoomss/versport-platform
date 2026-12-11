@@ -1,0 +1,332 @@
+﻿.vs-ea-shell {
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.vs-management-event {
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+
+.vs-management-event > .vs-sidebar {
+  padding: 1.25rem;
+}
+
+.vs-management-event > .vs-sidebar > p {
+  margin: 0.2rem 0;
+}
+
+.vs-management-event > .vs-sidebar > small {
+  display: block;
+  margin-bottom: 0.6rem;
+}
+
+.vs-management-event .vs-management-main {
+  max-width: none;
+  padding: 1.5rem clamp(1rem, 2.25vw, 2rem) 3rem;
+  gap: 1rem;
+}
+
+.vs-ea-heading h1 {
+  font-size: 2rem;
+  font-weight: 600;
+}
+
+.vs-ea-heading,
+.vs-ea-shell .vs-card {
+  overflow-wrap: anywhere;
+}
+
+.vs-ea-shell .vs-management-main > .vs-card,
+.vs-ea-studio,
+.vs-ea-metrics {
+  max-width: 1060px;
+}
+
+.vs-ea-shell .vs-management-main > .vs-card,
+.vs-ea-studio > form {
+  padding: 1.5rem;
+}
+
+.vs-management-event .vs-management-nav > button {
+  min-height: 44px;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: start;
+  border-radius: 0.5rem;
+}
+
+.vs-management-event .vs-management-nav > button:hover {
+  background: var(--accent);
+}
+
+.vs-ea-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.85rem;
+  color: var(--muted-foreground);
+}
+
+.vs-ea-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.vs-ea-metrics dt {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.vs-ea-metrics dd {
+  font-size: 1.8rem;
+  font-weight: 650;
+}
+
+.vs-ea-checklist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  list-style: none;
+}
+
+.vs-ea-checklist li,
+.vs-ea-asset-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+
+.vs-ea-actions > * {
+  flex: 0 1 220px;
+}
+
+.vs-ea-feature-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 0.65rem;
+}
+
+.vs-ea-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.vs-ea-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.vs-ea-event-metadata summary {
+  min-height: 44px;
+  padding-block: 0.6rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.vs-ea-studio {
+  grid-template-columns: minmax(0, 1.7fr) minmax(250px, 1fr);
+  gap: 1.4rem;
+}
+
+.vs-ea-studio .vs-preview-phone {
+  border: 1px solid var(--input);
+}
+
+.vs-ea-studio .vs-preview > p {
+  margin-bottom: 0.45rem;
+}
+
+.vs-ea-asset,
+.vs-ea-news-editor {
+  min-width: 0;
+}
+
+.vs-ea-asset input[type='file'] {
+  font-size: 0.8rem;
+}
+
+.vs-ea-asset-current img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+}
+
+.vs-ea-news-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.vs-ea-records ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.vs-ea-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(95px, 0.34fr) 5rem;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.75rem 0.9rem;
+  min-height: 74px;
+}
+
+.vs-ea-columns {
+  min-height: 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.vs-ea-record small {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.vs-ea-record-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  width: fit-content;
+  padding: 0.2rem 0.6rem;
+  color: var(--accent-foreground);
+  font-weight: 650;
+  border-radius: 0.5rem;
+}
+
+.vs-ea-record-link:hover {
+  background: var(--accent);
+}
+
+.vs-ea-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  font-size: 0.875rem;
+}
+
+.vs-ea-news-editor .vs-ea-form-grid,
+.vs-ea-editor-body {
+  max-width: 690px;
+}
+
+.vs-news-content ul {
+  list-style: disc;
+  padding-inline-start: 1.4rem;
+}
+
+.vs-news-content a {
+  text-decoration: underline;
+  color: var(--accent-foreground);
+}
+
+@media (max-width: 900px) {
+  .vs-management-event {
+    display: block;
+  }
+
+  .vs-management-event > .vs-sidebar {
+    display: none;
+  }
+
+  .vs-management-event .vs-management-mobile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem clamp(1rem, 7vw, 2rem) 0;
+  }
+
+  .vs-management-event .vs-management-drawer .vs-management-nav {
+    display: grid;
+  }
+
+  .vs-management-event .vs-dialog:has(.vs-management-drawer) {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(20rem, calc(100% - 3rem));
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0 1rem 1rem 0;
+  }
+
+  .vs-management-event .vs-management-main {
+    padding-inline: clamp(1rem, 7vw, 2rem);
+  }
+
+  .vs-management-event .vs-management-context > .vs-muted {
+    display: none;
+  }
+
+  .vs-ea-studio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .vs-ea-heading h1 {
+    font-size: 1.7rem;
+  }
+
+  .vs-ea-metrics,
+  .vs-ea-news-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vs-ea-news-filters > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .vs-ea-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vs-ea-shell .vs-management-main > .vs-card,
+  .vs-ea-studio > form {
+    padding: 1rem;
+  }
+
+  .vs-ea-shell .vs-management-main > .vs-ea-news-list {
+    padding: 0;
+    background: transparent;
+  }
+
+  .vs-ea-record {
+    background: var(--card);
+    border-radius: 0.75rem;
+    grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 0.4fr);
+  }
+
+  .vs-ea-record + .vs-ea-record {
+    margin-top: 0.75rem;
+  }
+
+  .vs-ea-record > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .vs-ea-columns {
+    display: none;
+  }
+
+  .vs-ea-actions > * {
+    flex: 1 1 100%;
+  }
+
+  .vs-ea-pagination {
+    justify-content: space-between;
+  }
+}

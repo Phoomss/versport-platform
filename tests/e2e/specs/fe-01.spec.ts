@@ -137,7 +137,7 @@ test('FE-01 custom brand selects readable text and stays inside the draft scope'
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click();
   await page.locator('a[href="/e/npru-games/manage"]').click();
-  await page.locator('a[href="/e/npru-games/manage/theme"]').first().click();
+  await page.locator('main a[href="/e/npru-games/manage/theme"]').click();
   const custom = page.getByLabel('สีหลัก');
   const preview = page.locator('[data-theme-preview]');
   const tokens = () =>

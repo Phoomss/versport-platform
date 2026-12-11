@@ -7,6 +7,7 @@ import { Heading, FilterSelect } from '../public-competition/controls';
 import { eventPath } from '../routes';
 import { Action, dateLabel, Empty, Share } from '../ui';
 import { MissingDetail, PublicImage, publicImageSource } from './components';
+import { NewsContent } from './news-content';
 
 export function News({ data, resourceId }: { data: EventData; resourceId?: string }) {
   const params = useSearchParams();
@@ -32,7 +33,7 @@ export function News({ data, resourceId }: { data: EventData; resourceId?: strin
                 src={publicImageSource(news.coverUrl)}
                 className="vs-cover"
               />
-              <p className="vs-preserve vs-news-body">{news.body}</p>
+              <NewsContent body={news.body} />
             </article>
             <Action href={eventPath(data.event.slug, '/schedule')}>ดูตารางการแข่งขัน</Action>
             <Action href={list}>กลับข่าวสาร</Action>

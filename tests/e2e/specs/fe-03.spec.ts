@@ -75,10 +75,10 @@ test('UX-PUB-03 rich text is rendered as text and uploaded cover loads', async (
   await page.getByLabel('บัญชีผู้ใช้').fill('demo@example.test');
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click();
-  const link = (path: string) => page.locator(`a[href="${path}"]`).first();
-  await link(event + '/manage').click();
-  await link(event + '/manage/news').click();
-  await link(event + '/manage/news/new').click();
+  const open = (path: string) => page.locator(`a[href="${path}"]:visible`).first().click();
+  await open(event + '/manage');
+  await open(event + '/manage/news');
+  await open(event + '/manage/news/new');
   await page.getByLabel('หัวข้อข่าว').fill('ข่าวทดสอบภาพปก');
   await page.getByLabel('Slug', { exact: true }).fill('cover-news');
   await page.getByLabel('หมวดหมู่').fill('ประกาศ');
@@ -95,9 +95,11 @@ test('UX-PUB-03 rich text is rendered as text and uploaded cover loads', async (
   await page.getByLabel('สถานะ', { exact: true }).selectOption('published');
   await page.getByRole('button', { name: 'บันทึก (จำลอง)' }).click();
   await expect(page).toHaveURL(/\/manage\/news$/);
-  await link(event).click();
-  await link(event + '/more').click();
-  await link(event + '/news').click();
+  if (await page.getByRole('button', { name: 'เปิดเมนูจัดการงาน' }).isVisible())
+    await page.getByRole('button', { name: 'เปิดเมนูจัดการงาน' }).click();
+  await open(event);
+  await open(event + '/more');
+  await open(event + '/news');
   await page.getByRole('link', { name: /ข่าวทดสอบภาพปก/ }).click();
   await expect(page.locator('article p')).toHaveText(body);
   await expect(page.locator('article p strong')).toHaveCount(0);

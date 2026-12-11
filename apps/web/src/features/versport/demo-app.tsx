@@ -14,11 +14,15 @@ import { Directory } from './public-supporting/directory';
 import { eventPath, type ScreenRoute } from './routes';
 import { SetupScreen } from './setup-screens';
 import { SuperAdminWorkspace } from './super-admin';
-import { ThemeStudio } from './theme-studio';
-import { ManagementLayout, ScorekeeperLayout } from './layouts';
-import { Skeleton } from './primitives';
+import { ThemeStudio } from './event-admin/theme-studio';
+import { NewsManagement } from './event-admin/news';
+import { Dashboard } from './event-admin/dashboard';
+import { EventAdminShell } from './event-admin/shell';
+import { ScorekeeperLayout } from './layouts';
+import { Button, Skeleton } from './primitives';
 import { ThemeScope } from './theme-scope';
-import { Action, Brand, Empty, ErrorNotice, MatchCard, Notice, RecordLink } from './ui';
+import { Action, Brand, Empty, ErrorNotice, MatchCard } from './ui';
+import './event-admin/screens.css';
 
 type CompetitionRoute = ScreenRoute & { audience: Exclude<ScreenRoute['audience'], 'super-admin'> };
 
@@ -155,6 +159,9 @@ function ScreenData({
         </header>
         <h1>{route.title}</h1>
         <ErrorNotice error={result.error} />
+        {route.audience === 'manage' && (
+          <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
+        )}
         {result.error instanceof AdapterError && result.error.code === 'UNAUTHENTICATED' && (
           <Action href="/login" primary>
             เข้าสู่ระบบ
@@ -177,15 +184,16 @@ function ScreenData({
         {screen.kind === 'scorekeeper' ? <Scorekeeper {...props} /> : <TeamWorkspace data={data} />}
       </ScorekeeperLayout>
     );
+  if (route.section === 'theme') return <ThemeStudio {...props} data={screen.data} />;
+  if (route.section === 'news') return <NewsManagement {...props} data={screen.data} />;
   return (
-    <ManagementLayout route={route} title={data.event.title}>
-      {['archived', 'suspended'].includes(data.event.status) && (
-        <Notice kind="warning">พื้นที่นี้เปิดให้อ่านอย่างเดียว</Notice>
-      )}
+    <EventAdminShell
+      route={route}
+      event={data.event}
+      heading={route.section === 'overview' ? 'ภาพรวมงานกีฬา' : undefined}
+    >
       {route.section === 'overview' ? (
-        <Overview data={screen.data} />
-      ) : route.section === 'theme' ? (
-        <ThemeStudio event={data.event} adapter={adapter} refresh={refresh} />
+        <Dashboard data={screen.data} />
       ) : route.section === 'schedule' ? (
         <ManageSchedule {...props} />
       ) : route.section === 'bracket' ? (
@@ -195,42 +203,7 @@ function ScreenData({
       ) : (
         <SetupScreen {...props} data={screen.data} />
       )}
-    </ManagementLayout>
-  );
-}
-
-function Overview({ data }: { data: Awaited<ReturnType<VersportAdapter['management']>> }) {
-  const manage = eventPath(data.event.slug, '/manage');
-  return (
-    <div className="vs-stack">
-      <div className="vs-card vs-stack">
-        <h2>งานกีฬา</h2>
-        <p>
-          {data.event.institution} · {data.event.title}
-        </p>
-        <div className="vs-actions">
-          <Action href={manage + '/theme'} primary>
-            อัตลักษณ์และธีม
-          </Action>
-          <Action href={manage + '/schedule'}>จัดตารางแข่งขัน</Action>
-        </div>
-      </div>
-      <h2>ผลที่รอตรวจสอบ</h2>
-      {data.matches.some((match) => match.resultStatus === 'submitted') ? (
-        data.matches
-          .filter((match) => match.resultStatus === 'submitted')
-          .map((match) => (
-            <RecordLink
-              key={match.id}
-              href={`${manage}/results/${match.id}`}
-              title={match.id}
-              description={match.round}
-            />
-          ))
-      ) : (
-        <Empty>ไม่มีผลที่รอตรวจสอบ</Empty>
-      )}
-    </div>
+    </EventAdminShell>
   );
 }
 

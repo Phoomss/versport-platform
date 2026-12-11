@@ -33,7 +33,7 @@ test.afterAll(async () => {
   }
 });
 
-test('FE-02–05 production isolates development data and mock mutations', async ({
+test('FE-02–06A production isolates development data and mock mutations', async ({
   page,
   request,
 }) => {
@@ -71,11 +71,17 @@ test('FE-02–05 production isolates development data and mock mutations', async
     '/super-admin/events/new',
     '/super-admin/events/10000000-0000-4000-8000-000000000001',
     '/super-admin/accounts',
+    event + '/manage',
+    event + '/admin',
+    event + '/manage/theme',
+    event + '/manage/news',
+    event + '/manage/news/new',
+    event + '/manage/news/daily-schedule/edit',
   ];
   const fixtureText =
     /NPRU Sport Games|NPRU Games 2568|กำหนดการแข่งขันประจำวัน|ผลทางการ|ผลไม่เป็นทางการ|ทีมมหาวิทยาลัย 01|ข้อมูลจำลอง|2\s*:\s*1|demo@example\.test/;
   const privateClientData =
-    /demo@example\.test|versport-demo|bracket-32-demo|demo-activate-link|demo-reset-link-01|official\.demo|10000000-0000-4000-8000/;
+    /demo@example\.test|versport-demo|bracket-32-demo|demo-activate-link|demo-reset-link-01|official\.demo|10000000-0000-4000-8000|takeNewsReceipt/;
   const scripts = new Set<string>();
   for (const path of paths) {
     const response = await page.goto(path);
