@@ -211,6 +211,27 @@ controller checks event existence and does not apply the tenant lifecycle guard.
 
 ## 6. Joint integration & security (reuse JIT-01..12)
 
+FE-06A (Mock Edition) covers UX-EA-01/02/03. The dashboard derives counts and tasks from
+the event data already available to the adapter. The local controller provides
+`GET/PATCH /api/v1/e/{slug}/settings` and multipart `POST /api/v1/e/{slug}/assets/{assetType}`
+with `logo`, `hero_banner` and `favicon`. The CMS controller provides list, create, detail,
+update and soft delete under `/api/v1/e/{slug}/news`, with a separate multipart cover endpoint
+for existing records. The UI keeps local image previews and mock mutations in memory.
+The Backend controllers declare `AllowSuperAdmin`. FE-06A requires an explicit Event Admin
+workspace for the selected event. The production permission mapping remains a joint decision.
+
+FE-OPEN-09 remains open. Shared `themeConfigV1Schema` represents five color fields and
+allows Sarabun, Prompt and Noto Sans Thai. It has no preset ID, Light/Dark mode, full semantic
+token set, Barlow Condensed or Inter. FE-06A applies these settings only to the mock event
+preview and its simulated published projection. Real file transfer, compression, theme mapping
+and protected transport require FE-OPEN-02/04/09 and joint verification.
+
+The news editor renders a safe formatting subset through React and treats pasted HTML as
+literal text in both preview and Public News. A real adapter still needs an explicit mapping to
+the Backend's sanitized HTML content contract. The mock promotes due scheduled items on read
+for active events, matching the worker's active-event scope without simulating its one-minute
+polling cadence. Server permissions remain part of the FE-OPEN-04 joint tests.
+
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
 
 | ID | Execute | Expected (FE §18.4) | Trace / gate |

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Menu } from 'lucide-react';
-import { useState } from 'react';
-import type { ReactNode, Ref } from 'react';
+import { useEffect, useState } from 'react';
+import type { MouseEvent, ReactNode, Ref } from 'react';
 import { Dialog, IconButton } from './primitives';
 import type { EventTheme, SportEvent } from './contracts';
 import { adminSections, eventPath, type ScreenRoute } from './routes';
@@ -20,6 +20,16 @@ export function PublicLayout({
   children: ReactNode;
 }) {
   const { slug, title, shortTitle } = event;
+  const favicon = event.theme.assets?.favicon?.src;
+  useEffect(() => {
+    if (!favicon) return;
+    const link = document.createElement('link');
+    link.rel = 'icon';
+    link.href = favicon;
+    link.dataset.versportEventIcon = slug;
+    document.head.append(link);
+    return () => link.remove();
+  }, [slug, favicon]);
   return (
     <ThemeScope theme={theme} className="vs-surface vs-event-home">
       <main id="main-content" className="vs-public">
@@ -101,6 +111,7 @@ export function ManagementLayout({
   headingRef,
   subtitle,
   navigationAction,
+  onNavigate,
   children,
 }: {
   route: ScreenRoute;
@@ -109,12 +120,31 @@ export function ManagementLayout({
   headingRef?: Ref<HTMLHeadingElement>;
   subtitle?: string;
   navigationAction?: ReactNode;
+  onNavigate?: (href: string) => boolean;
   children: ReactNode;
 }) {
   const [drawer, setDrawer] = useState(false);
   const platform = route.audience === 'super-admin';
   const slug = route.slug ?? '';
   const manage = eventPath(slug, '/manage');
+  function intercept(event: MouseEvent<HTMLDivElement>) {
+    if (
+      !onNavigate ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    const href = link?.getAttribute('href');
+    if (href?.startsWith('/') && !onNavigate(href)) {
+      event.preventDefault();
+      event.stopPropagation();
+      setDrawer(false);
+    }
+  }
   const links: [string, string, string][] = platform
     ? [
         ['events', '/super-admin/events', 'งานกีฬา'],
@@ -153,20 +183,26 @@ export function ManagementLayout({
     );
   }
   return (
-    <div className={platform ? 'vs-management vs-management-platform' : 'vs-management'}>
+    <div
+      className={
+        platform ? 'vs-management vs-management-platform' : 'vs-management vs-management-event'
+      }
+      onClickCapture={intercept}
+    >
       <aside className="vs-sidebar">
         <Brand />
         <p>{platform ? 'PLATFORM CONTROL' : title}</p>
+        {!platform && <small>Event Admin · งานปัจจุบัน</small>}
         {navigation()}
       </aside>
-      {platform && (
+      {
         <header className="vs-management-mobile">
           <Brand />
           <IconButton label="เปิดเมนูจัดการงาน" aria-haspopup="dialog" onClick={() => setDrawer(true)}>
             <Menu size={20} aria-hidden="true" />
           </IconButton>
         </header>
-      )}
+      }
       {drawer && (
         <Dialog title="เมนูจัดการงาน" onClose={() => setDrawer(false)}>
           <div className="vs-management-drawer">{navigation(() => setDrawer(false))}</div>
@@ -179,9 +215,12 @@ export function ManagementLayout({
             <p className="vs-muted">บัญชีจำลอง · สิทธิ์ระดับส่วนกลาง</p>
           </div>
         ) : (
-          <p className="vs-muted">{title}</p>
+          <div className="vs-management-context">
+            <p>Event Admin / {title}</p>
+            <p className="vs-muted">ขอบเขตงาน {slug} · ข้อมูลจำลอง</p>
+          </div>
         )}
-        <div className={platform ? 'vs-sa-heading' : undefined}>
+        <div className={platform ? 'vs-sa-heading' : 'vs-ea-heading'}>
           <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
             {heading}
           </h1>

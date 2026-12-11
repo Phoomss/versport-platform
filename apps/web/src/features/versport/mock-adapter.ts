@@ -12,6 +12,8 @@ import {
   type VersportAdapter,
 } from './contracts';
 import { createMockAuth } from './auth/mock';
+import { invalidThemeDates, newsCommandSchema, type NewsStatus } from './event-admin/contracts';
+import { opaqueHex } from './theme';
 
 import {
   bracketDivision,
@@ -484,6 +486,7 @@ interface FixtureEvent {
   records: typeof seeds;
   matches: Match[];
   brackets: Record<string, BracketSlot[]>;
+  deletedNews?: Map<string, string>;
 }
 
 function makeFixture(event: SportEvent): FixtureEvent {
@@ -546,9 +549,19 @@ const allowed = [
   { slug: 'npru-games', audience: 'scorekeeper', label: 'บันทึกคะแนน' },
   { slug: 'npru-games', audience: 'team-manager', label: 'จัดการทีม' },
   { slug: 'university-cup', audience: 'manage', label: 'ดูแลงาน University Cup' },
+  { slug: 'npru-games-2568', audience: 'manage', label: 'ดูแลงาน NPRU Games 2568' },
   { slug: '', audience: 'super-admin', label: 'ดูแลระบบ' },
 ] satisfies Session['workspaces'];
 export const mockAuth = createMockAuth(allowed);
+const newsReceipts = new Map<string, NewsStatus | 'deleted'>();
+let receiptEpoch = mockAuth.session.getSnapshot().epoch;
+mockAuth.session.subscribe(() => {
+  const nextEpoch = mockAuth.session.getSnapshot().epoch;
+  if (receiptEpoch !== nextEpoch) {
+    newsReceipts.clear();
+    receiptEpoch = nextEpoch;
+  }
+});
 const scoreCommands = new Map<string, string>();
 
 function fail(
@@ -598,6 +611,14 @@ function publicListing(event: SportEvent) {
 
 function projection(source: FixtureEvent, isPublic = false): EventData {
   const { news, sports, divisions, teams, venues, entries } = source.records;
+  const now = Date.now();
+  const currentNews = news.filter((item) => !source.deletedNews?.has(item.id));
+  if (source.event.status === 'active') {
+    for (const item of currentNews) {
+      if (item.status === 'scheduled' && Date.parse(item.publishedAt) <= now)
+        item.status = 'published';
+    }
+  }
   const visibleSports = isPublic ? sports.filter((sport) => sport.active) : sports;
   const visibleDivisions = divisions.filter((division) =>
     visibleSports.some((sport) => sport.id === division.sportId),
@@ -612,10 +633,10 @@ function projection(source: FixtureEvent, isPublic = false): EventData {
       visibleDivisions.some((division) => division.id === entry.divisionId),
     ),
     news: isPublic
-      ? news.filter(
-          (item) => item.status === 'published' && Date.parse(item.publishedAt) <= Date.now(),
+      ? currentNews.filter(
+          (item) => item.status === 'published' && Date.parse(item.publishedAt) <= now,
         )
-      : news,
+      : currentNews,
     matches: source.matches
       .filter((match) => visibleDivisions.some((d) => d.id === match.divisionId))
       .map((match) =>
@@ -711,7 +732,78 @@ const adapter: VersportAdapter = {
   },
   async saveTheme(slug, values) {
     const source = mockScope(slug, 'manage', true);
+    if (
+      values.title.trim().length < 2 ||
+      values.institution.trim().length < 2 ||
+      !values.teamLabel.trim()
+    )
+      fail('VALIDATION', 'ตรวจสอบชื่องาน ชื่อสถาบัน และคำเรียกทีม');
+    if (values.theme.brand && !opaqueHex.test(values.theme.brand))
+      fail('VALIDATION', 'สีต้องอยู่ในรูปแบบ #RRGGBB');
+    const dateError = invalidThemeDates(values);
+    if (dateError) fail('VALIDATION', dateError);
     source.event = { ...source.event, ...structuredClone(values) };
+  },
+  async saveNews(slug, newsId, command, coverPreview) {
+    const source = mockScope(slug, 'manage', true);
+    const result = newsCommandSchema.safeParse(command);
+    if (!result.success) {
+      const issue = result.error.issues[0];
+      fail('VALIDATION', issue?.message ?? 'ตรวจสอบข้อมูลข่าว', issue?.path.map(String));
+    }
+    const input = result.data;
+    const current = source.records.news.find(
+      (item) => item.id === newsId && !source.deletedNews?.has(item.id),
+    );
+    if (newsId && !current) fail('NOT_FOUND', 'ไม่พบข่าวในงานนี้');
+    if (
+      source.records.news.some(
+        (row) => row.id !== newsId && row.slug === input.slug && !source.deletedNews?.has(row.id),
+      )
+    )
+      fail('CONFLICT', 'Slug นี้ถูกใช้งานแล้ว', ['slug']);
+    if (
+      input.status === 'published' &&
+      input.publishedAt &&
+      Date.parse(input.publishedAt) > Date.now()
+    )
+      fail('VALIDATION', 'ใช้สถานะตั้งเวลาเมื่อวันเผยแพร่อยู่ในอนาคต', ['publishedAt']);
+    storeRecord(source.records.news, {
+      id: newsId ?? crypto.randomUUID(),
+      name: input.title,
+      slug: input.slug,
+      category: input.category,
+      body: input.content,
+      summary: current?.summary ?? '',
+      coverUrl: coverPreview,
+      status: input.status,
+      publishedAt:
+        input.publishedAt ?? (input.status === 'published' ? new Date().toISOString() : ''),
+      pinned: input.isPinned,
+    });
+    newsReceipts.set(slug, input.status);
+  },
+  async deleteNews(slug, id) {
+    const source = mockScope(slug, 'manage', true);
+    const item = source.records.news.find((row) => row.id === id && !source.deletedNews?.has(id));
+    if (!item) fail('NOT_FOUND', 'ไม่พบข่าวในงานนี้');
+    (source.deletedNews ??= new Map()).set(id, new Date().toISOString());
+    item.pinned = false;
+    newsReceipts.set(slug, 'deleted');
+  },
+  takeNewsReceipt(slug) {
+    const session = mockAuth.session.current();
+    if (
+      !session ||
+      session.mustChangePassword ||
+      !session.workspaces.some(
+        (workspace) => workspace.slug === slug && workspace.audience === 'manage',
+      )
+    )
+      return undefined;
+    const receipt = newsReceipts.get(slug);
+    newsReceipts.delete(slug);
+    return receipt;
   },
   async saveRecord<K extends SetupKind>(slug: string, kind: K, record: SetupRecords[K]) {
     const source = mockScope(slug, 'manage', true);
@@ -746,10 +838,9 @@ const adapter: VersportAdapter = {
       )
         fail('CONFLICT', 'อันดับนี้ถูกใช้แล้ว');
     }
-    if (kind === 'sports' || kind === 'news') {
-      const item = record as SetupRecords['sports' | 'news'];
-      const siblings = kind === 'sports' ? source.records.sports : source.records.news;
-      if (siblings.some((row) => row.id !== item.id && row.slug === item.slug))
+    if (kind === 'sports') {
+      const item = record as SetupRecords['sports'];
+      if (source.records.sports.some((row) => row.id !== item.id && row.slug === item.slug))
         fail('CONFLICT', 'Slug นี้ถูกใช้งานแล้ว');
     }
     if (kind === 'divisions') {
@@ -767,7 +858,7 @@ const adapter: VersportAdapter = {
     storeRecord(records, record);
   },
   async removeRecord(slug, kind, id) {
-    if (kind !== 'news' && kind !== 'sports') fail('FORBIDDEN', 'การดำเนินการนี้ยังไม่พร้อม');
+    if (kind !== 'sports') fail('FORBIDDEN', 'การดำเนินการนี้ยังไม่พร้อม');
     const source = mockScope(slug, 'manage', true);
     if (kind === 'sports' && source.records.divisions.some((division) => division.sportId === id))
       fail('CONFLICT', 'ยังมีรุ่นการแข่งขันอ้างถึงกีฬานี้');

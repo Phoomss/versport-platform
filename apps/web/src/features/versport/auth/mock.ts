@@ -15,6 +15,7 @@ const personas = [
   'limited',
   'event-admin',
   'team-manager',
+  'platform-admin',
   'empty',
   'change',
   'short',
@@ -54,11 +55,13 @@ export function createMockAuth(workspaces: Workspace[]) {
       workspaces:
         persona === 'empty'
           ? []
-          : audience
-            ? workspaces.filter(
-                (workspace) => workspace.slug === 'npru-games' && workspace.audience === audience,
-              )
-            : structuredClone(workspaces),
+          : persona === 'platform-admin'
+            ? workspaces.filter((workspace) => workspace.audience === 'super-admin')
+            : audience
+              ? workspaces.filter(
+                  (workspace) => workspace.slug === 'npru-games' && workspace.audience === audience,
+                )
+              : structuredClone(workspaces),
       mustChangePassword: forcedChanges.has(persona),
     };
     return { profile, expiresAt: Date.now() + (persona === 'short' ? 15_000 : 15 * 60_000) };

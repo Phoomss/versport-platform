@@ -13,7 +13,11 @@ async function login(page: Page) {
 }
 
 async function open(page: Page, path: string) {
-  await page.locator(`a[href="${path}"]`).first().click();
+  const link = page.locator(`a[href="${path}"]:visible`).first();
+  const menu = page.getByRole('button', { name: 'เปิดเมนูจัดการงาน' });
+  await expect(link.or(menu).first()).toBeVisible();
+  if (!(await link.isVisible()) && (await menu.isVisible())) await menu.click();
+  await link.click();
   await expect(page).toHaveURL(new RegExp(path + '$'));
 }
 
@@ -126,7 +130,7 @@ test('management registry and event-scoped preview', async ({ page }) => {
   await open(page, manage);
   const sections = [
     ['theme', 'อัตลักษณ์และธีม'],
-    ['news', 'ข่าวสาร'],
+    ['news', 'จัดการข่าวสาร'],
     ['sports', 'ชนิดกีฬา'],
     ['divisions', 'รุ่นการแข่งขัน'],
     ['teams', 'ทีมและรายการสมัคร'],
@@ -144,10 +148,13 @@ test('management registry and event-scoped preview', async ({ page }) => {
   await open(page, manage + '/theme');
   await page.getByLabel('ชื่องาน').fill('ชื่อฉบับร่าง');
   await expect(page.getByLabel('ตัวอย่างธีม')).toContainText('ชื่อฉบับร่าง');
+  if (await page.getByRole('button', { name: 'เปิดเมนูจัดการงาน' }).isVisible())
+    await page.getByRole('button', { name: 'เปิดเมนูจัดการงาน' }).click();
   await page
     .getByRole('navigation', { name: 'เมนูจัดการงาน' })
     .getByRole('link', { name: 'หน้าสาธารณะ' })
     .click();
+  await page.getByRole('dialog').getByRole('button', { name: 'ออกโดยไม่บันทึก' }).click();
   await expect(page.getByRole('heading', { name: 'NPRU Sport Games' })).toHaveCount(1);
   await expect(page.getByText('ชื่อฉบับร่าง')).toHaveCount(0);
 });

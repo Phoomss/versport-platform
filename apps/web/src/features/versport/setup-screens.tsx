@@ -12,18 +12,8 @@ import {
   type VersportAdapter,
 } from './contracts';
 import { eventPath, type ScreenRoute } from './routes';
-import {
-  Action,
-  dateLabel,
-  Empty,
-  ErrorNotice,
-  Field,
-  Modal,
-  Notice,
-  RecordLink,
-  Share,
-} from './ui';
-import { readDemoFile } from './theme-studio';
+import { Action, Empty, ErrorNotice, Field, Modal, Notice, RecordLink, Share } from './ui';
+import { readDemoFile } from './event-admin/assets';
 
 type Option = readonly [string, string];
 type FieldSpec = {
@@ -387,61 +377,6 @@ export function SetupScreen({
   ]);
   const manage = eventPath(data.event.slug, '/manage');
   switch (route.section) {
-    case 'news': {
-      const initial =
-        route.mode === 'new' ? 'new' : data.news.find((item) => item.id === route.resourceId);
-      if (route.resourceId && !initial) return <Notice kind="error">ไม่พบข่าว</Notice>;
-      return (
-        <RecordEditor
-          {...common}
-          rows={data.news}
-          initial={initial}
-          createHref={manage + '/news/new'}
-          afterSave={manage + '/news'}
-          openHref={(item) => `${manage}/news/${item.id}/edit`}
-          spec={{
-            kind: 'news',
-            caption: 'ข่าว',
-            defaults: { status: 'draft' },
-            fields: [
-              name('หัวข้อข่าว'),
-              slug,
-              label('category', 'หมวดหมู่'),
-              label('summary', 'คำโปรย', { optional: true }),
-              label('body', 'เนื้อหา', { type: 'textarea' }),
-              label('coverUrl', 'ภาพปกข่าว', { type: 'image', optional: true }),
-              select('status', 'สถานะ', [
-                ['draft', 'ฉบับร่าง'],
-                ['scheduled', 'ตั้งเวลา'],
-                ['published', 'เผยแพร่'],
-              ]),
-              label('publishedAt', 'วันและเวลาเผยแพร่ (กรุงเทพฯ)', { type: 'date', optional: true }),
-              boolean('pinned', 'ปักหมุด'),
-            ],
-            summarize: (item) =>
-              `${item.category} · ${item.status}${item.publishedAt ? ` · ${dateLabel(item.publishedAt)}` : ''}`,
-            parse: (v) => {
-              const status = textValue(v, 'status') as SetupRecords['news']['status'];
-              const publishedAt = textValue(v, 'publishedAt');
-              if (status === 'scheduled' && !publishedAt)
-                throw new AdapterError('VALIDATION', 'ระบุเวลาเผยแพร่สำหรับข่าวที่ตั้งเวลา');
-              return {
-                ...named(v),
-                slug: textValue(v, 'slug'),
-                category: textValue(v, 'category'),
-                summary: textValue(v, 'summary'),
-                body: textValue(v, 'body'),
-                coverUrl: textValue(v, 'coverUrl') || undefined,
-                status,
-                publishedAt:
-                  publishedAt || (status === 'published' ? new Date().toISOString() : ''),
-                pinned: !!v.pinned,
-              };
-            },
-          }}
-        />
-      );
-    }
     case 'sports':
       return (
         <RecordEditor

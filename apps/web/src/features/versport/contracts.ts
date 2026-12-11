@@ -1,4 +1,5 @@
 import type { Audience } from './routes';
+import type { NewsCommand, NewsStatus, ThemeDraft } from './event-admin/contracts';
 
 export const presets = ['Athletic', 'Sport Tech', 'Future', 'Energy', 'Universal'] as const;
 export type Preset = (typeof presets)[number];
@@ -19,8 +20,11 @@ export interface SportEvent {
   title: string;
   shortTitle?: string;
   institution: string;
+  description?: string;
   startsAt?: string;
   endsAt?: string;
+  registrationOpenAt?: string;
+  registrationCloseAt?: string;
   teamLabel: string;
   theme: EventTheme;
   status: 'draft' | 'active' | 'pending' | 'suspended' | 'archived';
@@ -39,7 +43,7 @@ export interface SetupRecords {
     summary: string;
     body: string;
     coverUrl?: string;
-    status: 'draft' | 'scheduled' | 'published';
+    status: NewsStatus;
     publishedAt: string;
     pinned: boolean;
   };
@@ -203,7 +207,15 @@ export interface VersportAdapter {
   management(slug: string): Promise<ManagementData>;
   assigned(slug: string): Promise<EventData>;
   ownTeam(slug: string): Promise<EventData>;
-  saveTheme(slug: string, theme: Pick<SportEvent, 'title' | 'teamLabel' | 'theme'>): Promise<void>;
+  saveTheme(slug: string, theme: ThemeDraft): Promise<void>;
+  saveNews(
+    slug: string,
+    newsId: string | undefined,
+    command: NewsCommand,
+    coverPreview?: string,
+  ): Promise<void>;
+  deleteNews(slug: string, newsId: string): Promise<void>;
+  takeNewsReceipt(slug: string): NewsStatus | 'deleted' | undefined;
   saveRecord<K extends SetupKind>(slug: string, kind: K, record: SetupRecords[K]): Promise<void>;
   removeRecord(slug: string, kind: SetupKind, id: string): Promise<void>;
   saveMatch(slug: string, draft: MatchDraft): Promise<void>;
