@@ -301,15 +301,6 @@ const seeds: { [K in SetupKind]: SetupRecords[K][] } = {
       teamId: 'sci',
     },
   ],
-  accounts: [
-    {
-      id: 'event-admin',
-      name: 'ผู้ดูแลงานตัวอย่าง',
-      email: 'admin@example.test',
-      active: true,
-      eventSlug: 'npru-games',
-    },
-  ],
   placements: [
     { id: 'placement-1', name: 'วิทยาศาสตร์', divisionId: 'football-open', teamId: 'sci', rank: 1 },
     { id: 'placement-2', name: 'ครุศาสตร์', divisionId: 'football-open', teamId: 'edu', rank: 2 },
@@ -490,13 +481,12 @@ const initialMedals = [
 
 interface FixtureEvent {
   event: SportEvent;
-  records: Omit<typeof seeds, 'accounts'>;
+  records: typeof seeds;
   matches: Match[];
   brackets: Record<string, BracketSlot[]>;
 }
 
-function makeFixture(event: SportEvent, source?: FixtureEvent): FixtureEvent {
-  const { accounts: _accounts, ...records } = seeds;
+function makeFixture(event: SportEvent): FixtureEvent {
   if (event.slug === bracketEvent.slug) {
     return {
       event,
@@ -517,19 +507,18 @@ function makeFixture(event: SportEvent, source?: FixtureEvent): FixtureEvent {
   return {
     event,
     records: structuredClone(
-      source?.records ??
-        (event.slug === 'npru-games'
-          ? records
-          : {
-              news: [],
-              sports: [],
-              divisions: [],
-              teams: [],
-              entries: [],
-              venues: [],
-              members: [],
-              placements: [],
-            }),
+      event.slug === 'npru-games'
+        ? seeds
+        : {
+            news: [],
+            sports: [],
+            divisions: [],
+            teams: [],
+            entries: [],
+            venues: [],
+            members: [],
+            placements: [],
+          },
     ),
     matches: event.slug === 'npru-games' ? structuredClone(matches) : [],
     brackets:
@@ -552,7 +541,6 @@ function makeFixture(event: SportEvent, source?: FixtureEvent): FixtureEvent {
 }
 
 const fixtures = new Map(demoEvents.map((event) => [event.slug, makeFixture(event)]));
-const accounts = structuredClone(seeds.accounts);
 const allowed = [
   { slug: 'npru-games', audience: 'manage', label: 'ดูแลงานกีฬา' },
   { slug: 'npru-games', audience: 'scorekeeper', label: 'บันทึกคะแนน' },
@@ -721,57 +709,13 @@ const adapter: VersportAdapter = {
       medals: [],
     };
   },
-  async platform() {
-    scoped('', 'super-admin');
-    return structuredClone({
-      events: Array.from(fixtures.values(), ({ event }) => event),
-      accounts,
-    });
-  },
-  async saveEvent(event, originalSlug, cloneFrom) {
-    scoped('', 'super-admin', true);
-    if (event.slug !== originalSlug && fixtures.has(event.slug))
-      fail('CONFLICT', 'Slug นี้ถูกใช้งานแล้ว');
-    if (originalSlug) {
-      const current = fixture(originalSlug);
-      if (originalSlug !== event.slug) fail('VALIDATION', 'Slug ที่บันทึกแล้วแก้ไม่ได้ในตัวอย่างนี้');
-      current.event = structuredClone(event);
-      return;
-    }
-    const copy = cloneFrom ? fixture(cloneFrom) : undefined;
-    const created = makeFixture(structuredClone(event), copy);
-    if (copy) {
-      created.records.news = [];
-      created.records.members = [];
-      created.records.entries = [];
-      created.records.placements = [];
-    }
-    fixtures.set(event.slug, created);
-    mockAuth.session
-      .current()
-      ?.workspaces.push({ slug: event.slug, audience: 'manage', label: event.title });
-  },
   async saveTheme(slug, values) {
     const source = mockScope(slug, 'manage', true);
     source.event = { ...source.event, ...structuredClone(values) };
   },
   async saveRecord<K extends SetupKind>(slug: string, kind: K, record: SetupRecords[K]) {
-    if (kind === 'accounts') {
-      scoped('', 'super-admin', true);
-      const account = record as SetupRecords['accounts'];
-      if (
-        accounts.some(
-          (item) =>
-            item.id !== account.id && item.email.toLowerCase() === account.email.toLowerCase(),
-        )
-      )
-        fail('CONFLICT', 'อีเมลนี้ถูกใช้งานแล้ว');
-      storeRecord(accounts, account);
-      return;
-    }
     const source = mockScope(slug, 'manage', true);
-    const eventKind = kind as Exclude<SetupKind, 'accounts'>;
-    const records = source.records[eventKind] as SetupRecords[K][];
+    const records = source.records[kind] as SetupRecords[K][];
     if (kind === 'entries') {
       const entry = record as SetupRecords['entries'];
       if (

@@ -191,6 +191,24 @@ Test error details from approved shared schema (FE §7.3); raw server message mu
 | QA-SM-SA-01 | UX-SA-01 `SA/events` + `/new`/`/:id` | create/clone/lifecycle/slug | 01.1,13.4 / 01,36 / T11 |
 | QA-SM-SA-02 | UX-SA-02 `SA/accounts` | global account/initial admin/activation | 13.1 / 33 / T06 |
 
+FE-05 (Mock Edition) implements these two groups with session-scoped fixtures. The local Backend
+`/api/v1/admin/events` and `/api/v1/admin/users` controllers, DTO schemas and OpenAPI paths cover
+create/detail, clone, status and event membership assignment. The UI requires an initial Event Admin
+when creating an event for AC-FR-01. The create DTO makes that assignment optional. Mock activation
+simulates the result of consuming a 24-hour one-time request. Production activation delivery and
+server enforcement remain under FE-OPEN-02/04 and the joint suite in §6.
+
+FR-13.4 and AC-FR-36 describe pending/suspended states, and B6 includes conditional Pending
+(50:2258) and Suspend (47:1647). The Backend supports Draft → Active or Archived and Active →
+Archived, consistent with BR-001 and the approved lifecycle in FR-13.4. FE-05 uses those transitions
+and treats Archived as read-only. Account suspension changes global account access independently of
+event membership status.
+
+The runtime clone schema accepts institution, visibility, team label and date overrides that the
+Swagger DTO omits. FE-05 mirrors the runtime schema. The demo excludes archived events from
+assignment. Verify the platform membership endpoint's archived-event behavior in JIT-05 because its
+controller checks event existence and does not apply the tenant lifecycle guard.
+
 ## 6. Joint integration & security (reuse JIT-01..12)
 
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.

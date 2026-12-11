@@ -1,0 +1,51 @@
+﻿'use client';
+
+import { useRouter } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { useAuth } from '../auth/provider';
+import { ManagementLayout } from '../layouts';
+import type { ScreenRoute } from '../routes';
+import { ThemeScope } from '../theme-scope';
+import { usePageHeading } from './controls';
+
+export function PlatformLayout({
+  route,
+  heading,
+  subtitle,
+  children,
+}: {
+  route: ScreenRoute;
+  heading?: string;
+  subtitle?: string;
+  children: ReactNode;
+}) {
+  const { logout } = useAuth();
+  const router = useRouter();
+  const headingRef = usePageHeading(heading ?? route.title);
+  return (
+    <ThemeScope theme={{ preset: 'Athletic', mode: 'light' }} className="vs-surface vs-sa-shell">
+      <ManagementLayout
+        route={route}
+        title="Super Admin / แพลตฟอร์ม"
+        heading={heading}
+        headingRef={headingRef}
+        subtitle={subtitle}
+        navigationAction={
+          <button
+            type="button"
+            onClick={() => {
+              void logout(false).then(
+                () => router.replace('/login'),
+                () => router.replace('/login?logout=unconfirmed'),
+              );
+            }}
+          >
+            ออกจากระบบ (จำลอง)
+          </button>
+        }
+      >
+        {children}
+      </ManagementLayout>
+    </ThemeScope>
+  );
+}

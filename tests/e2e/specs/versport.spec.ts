@@ -164,9 +164,16 @@ test('workspace, account recovery and platform navigation', async ({ page }) => 
   await open(page, '/super-admin/events');
   await open(page, '/super-admin/events/new');
   await expect(page.getByLabel('ชื่องาน')).toBeVisible();
-  await open(page, '/super-admin/accounts');
+  const accounts = page.getByRole('link', { name: 'บัญชีผู้ใช้', exact: true });
+  const mobileMenu = page.getByRole('button', { name: 'เปิดเมนูจัดการงาน' });
+  if (await mobileMenu.isVisible()) await mobileMenu.click();
+  await accounts.click();
+  await expect(page).toHaveURL(/\/super-admin\/accounts$/);
   await expect(page.getByRole('heading', { name: 'จัดการบัญชีกลาง' })).toBeVisible();
-  await open(page, '/account');
+  await expect(page.getByRole('searchbox', { name: 'ค้นหาบัญชี' })).toBeVisible();
+  if (await mobileMenu.isVisible()) await mobileMenu.click();
+  await page.getByRole('link', { name: 'บัญชีของฉัน', exact: true }).click();
+  await expect(page).toHaveURL(/\/account$/);
   await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
 });

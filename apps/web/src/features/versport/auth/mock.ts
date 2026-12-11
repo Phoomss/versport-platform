@@ -13,6 +13,8 @@ const personas = [
   'demo',
   'mfa',
   'limited',
+  'event-admin',
+  'team-manager',
   'empty',
   'change',
   'short',
@@ -37,6 +39,14 @@ export function createMockAuth(workspaces: Workspace[]) {
   }
 
   function grant(persona: Persona): SessionGrant {
+    const restrictedAudience = {
+      limited: 'scorekeeper',
+      'event-admin': 'manage',
+      'team-manager': 'team-manager',
+    } as const;
+    const audience = Object.prototype.hasOwnProperty.call(restrictedAudience, persona)
+      ? restrictedAudience[persona as keyof typeof restrictedAudience]
+      : undefined;
     const profile: Session = {
       name: 'ผู้ใช้ตัวอย่าง',
       username: persona,
@@ -44,10 +54,9 @@ export function createMockAuth(workspaces: Workspace[]) {
       workspaces:
         persona === 'empty'
           ? []
-          : persona === 'limited'
+          : audience
             ? workspaces.filter(
-                (workspace) =>
-                  workspace.slug === 'npru-games' && workspace.audience === 'scorekeeper',
+                (workspace) => workspace.slug === 'npru-games' && workspace.audience === audience,
               )
             : structuredClone(workspaces),
       mustChangePassword: forcedChanges.has(persona),
