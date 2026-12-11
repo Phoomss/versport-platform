@@ -69,7 +69,6 @@ export interface SetupRecords {
     sportIds: string[];
     teamId?: string;
   };
-  accounts: Entity & { email: string; active: boolean; eventSlug?: string };
   placements: Entity & { divisionId: string; teamId: string; rank: 1 | 2 | 3 };
 }
 
@@ -204,8 +203,6 @@ export interface VersportAdapter {
   management(slug: string): Promise<ManagementData>;
   assigned(slug: string): Promise<EventData>;
   ownTeam(slug: string): Promise<EventData>;
-  platform(): Promise<{ events: SportEvent[]; accounts: SetupRecords['accounts'][] }>;
-  saveEvent(event: SportEvent, originalSlug?: string, cloneFrom?: string): Promise<void>;
   saveTheme(slug: string, theme: Pick<SportEvent, 'title' | 'teamLabel' | 'theme'>): Promise<void>;
   saveRecord<K extends SetupKind>(slug: string, kind: K, record: SetupRecords[K]): Promise<void>;
   removeRecord(slug: string, kind: SetupKind, id: string): Promise<void>;

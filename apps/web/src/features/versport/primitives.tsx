@@ -137,10 +137,12 @@ export function Skeleton({ label = 'กำลังโหลด…' }: { label?:
 export function Dialog({
   title,
   onClose,
+  closeDisabled = false,
   children,
 }: {
   title: string;
   onClose: () => void;
+  closeDisabled?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -151,6 +153,7 @@ export function Dialog({
     return () => dialog?.close();
   }, []);
   function close() {
+    if (closeDisabled) return;
     ref.current?.close();
     onClose();
   }
@@ -167,7 +170,7 @@ export function Dialog({
       <div className="vs-stack">
         <div className="vs-dialog-heading">
           <h2 id={heading}>{title}</h2>
-          <IconButton label="ปิด" onClick={close}>
+          <IconButton label="ปิด" onClick={close} disabled={closeDisabled}>
             <X size={18} aria-hidden="true" />
           </IconButton>
         </div>

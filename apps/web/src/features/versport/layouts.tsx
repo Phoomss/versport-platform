@@ -1,5 +1,8 @@
 import Link from 'next/link';
+import { Menu } from 'lucide-react';
+import { useState } from 'react';
 import type { ReactNode, Ref } from 'react';
+import { Dialog, IconButton } from './primitives';
 import type { EventTheme, SportEvent } from './contracts';
 import { adminSections, eventPath, type ScreenRoute } from './routes';
 import { ThemeScope } from './theme-scope';
@@ -94,47 +97,96 @@ export function ScorekeeperLayout({
 export function ManagementLayout({
   route,
   title,
+  heading = route.title,
+  headingRef,
+  subtitle,
+  navigationAction,
   children,
 }: {
   route: ScreenRoute;
   title: string;
+  heading?: string;
+  headingRef?: Ref<HTMLHeadingElement>;
+  subtitle?: string;
+  navigationAction?: ReactNode;
   children: ReactNode;
 }) {
+  const [drawer, setDrawer] = useState(false);
+  const platform = route.audience === 'super-admin';
   const slug = route.slug ?? '';
   const manage = eventPath(slug, '/manage');
-  const links: [string, string, string][] =
-    route.audience === 'super-admin'
-      ? [
-          ['events', '/super-admin/events', 'งานกีฬา'],
-          ['accounts', '/super-admin/accounts', 'บัญชีกลาง'],
-        ]
-      : [
-          ['overview', manage, 'ภาพรวม'],
-          ...Object.entries(adminSections).map(([key, [, label]]): [string, string, string] => [
-            key,
-            `${manage}/${key}`,
-            label,
-          ]),
-        ];
+  const links: [string, string, string][] = platform
+    ? [
+        ['events', '/super-admin/events', 'งานกีฬา'],
+        ['accounts', '/super-admin/accounts', 'บัญชีผู้ใช้'],
+      ]
+    : [
+        ['overview', manage, 'ภาพรวม'],
+        ...Object.entries(adminSections).map(([key, [, label]]): [string, string, string] => [
+          key,
+          `${manage}/${key}`,
+          label,
+        ]),
+      ];
+  function navigation(onNavigate?: () => void) {
+    return (
+      <nav className="vs-management-nav" aria-label="เมนูจัดการงาน">
+        {links.map(([key, href, text]) => (
+          <Link
+            key={key}
+            href={href}
+            onClick={onNavigate}
+            aria-current={key === route.section ? 'page' : undefined}
+          >
+            {text}
+          </Link>
+        ))}
+        {slug && <Link href={eventPath(slug)}>หน้าสาธารณะ</Link>}
+        <Link href="/account" onClick={onNavigate}>
+          บัญชีของฉัน
+        </Link>
+        <Link href="/workspace" onClick={onNavigate}>
+          เลือกพื้นที่ทำงาน
+        </Link>
+        {navigationAction}
+      </nav>
+    );
+  }
   return (
-    <div className="vs-management">
+    <div className={platform ? 'vs-management vs-management-platform' : 'vs-management'}>
       <aside className="vs-sidebar">
         <Brand />
-        <p>{title}</p>
-        <nav className="vs-management-nav" aria-label="เมนูจัดการงาน">
-          {links.map(([key, href, text]) => (
-            <Link key={key} href={href} aria-current={key === route.section ? 'page' : undefined}>
-              {text}
-            </Link>
-          ))}
-          {slug && <Link href={eventPath(slug)}>หน้าสาธารณะ</Link>}
-          <Link href="/workspace">เลือกพื้นที่ทำงาน</Link>
-          <Link href="/account">บัญชีของฉัน</Link>
-        </nav>
+        <p>{platform ? 'PLATFORM CONTROL' : title}</p>
+        {navigation()}
       </aside>
+      {platform && (
+        <header className="vs-management-mobile">
+          <Brand />
+          <IconButton label="เปิดเมนูจัดการงาน" aria-haspopup="dialog" onClick={() => setDrawer(true)}>
+            <Menu size={20} aria-hidden="true" />
+          </IconButton>
+        </header>
+      )}
+      {drawer && (
+        <Dialog title="เมนูจัดการงาน" onClose={() => setDrawer(false)}>
+          <div className="vs-management-drawer">{navigation(() => setDrawer(false))}</div>
+        </Dialog>
+      )}
       <main id="main-content" className="vs-management-main vs-stack">
-        <p className="vs-muted">{title}</p>
-        <h1>{route.title}</h1>
+        {platform ? (
+          <div className="vs-management-context">
+            <p>{title}</p>
+            <p className="vs-muted">บัญชีจำลอง · สิทธิ์ระดับส่วนกลาง</p>
+          </div>
+        ) : (
+          <p className="vs-muted">{title}</p>
+        )}
+        <div className={platform ? 'vs-sa-heading' : undefined}>
+          <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+            {heading}
+          </h1>
+          {subtitle && <p className="vs-muted">{subtitle}</p>}
+        </div>
         {children}
       </main>
     </div>

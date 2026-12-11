@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
+import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 
@@ -32,7 +33,7 @@ test.afterAll(async () => {
   }
 });
 
-test('FE-02–04 production isolates development data and mock mutations', async ({
+test('FE-02–05 production isolates development data and mock mutations', async ({
   page,
   request,
 }) => {
@@ -65,9 +66,16 @@ test('FE-02–04 production isolates development data and mock mutations', async
     '/account',
     '/account?change=1',
     '/workspace',
+    '/admin',
+    '/super-admin/events',
+    '/super-admin/events/new',
+    '/super-admin/events/10000000-0000-4000-8000-000000000001',
+    '/super-admin/accounts',
   ];
   const fixtureText =
     /NPRU Sport Games|NPRU Games 2568|กำหนดการแข่งขันประจำวัน|ผลทางการ|ผลไม่เป็นทางการ|ทีมมหาวิทยาลัย 01|ข้อมูลจำลอง|2\s*:\s*1|demo@example\.test/;
+  const privateClientData =
+    /demo@example\.test|versport-demo|bracket-32-demo|demo-activate-link|demo-reset-link-01|official\.demo|10000000-0000-4000-8000/;
   const scripts = new Set<string>();
   for (const path of paths) {
     const response = await page.goto(path);
@@ -89,8 +97,13 @@ test('FE-02–04 production isolates development data and mock mutations', async
   for (const src of scripts) {
     const response = await request.get(src);
     expect(response.ok()).toBe(true);
-    expect(await response.text()).not.toMatch(
-      /demo@example\.test|versport-demo|bracket-32-demo|demo-activate-link|demo-reset-link-01/,
-    );
+    expect(await response.text()).not.toMatch(privateClientData);
+  }
+
+  const staticRoot = resolve(__dirname, '../../../apps/web/.next/static');
+  const clientFiles = await readdir(staticRoot, { recursive: true, withFileTypes: true });
+  for (const file of clientFiles.filter((entry) => entry.isFile() && entry.name.endsWith('.js'))) {
+    const code = await readFile(resolve(file.parentPath, file.name), 'utf8');
+    expect(code, file.name).not.toMatch(privateClientData);
   }
 });

@@ -12,20 +12,21 @@ import mockAdapter, { mockAuth } from './mock-adapter';
 import { PublicEvent } from './public-screens';
 import { Directory } from './public-supporting/directory';
 import { eventPath, type ScreenRoute } from './routes';
-import { PlatformScreens, SetupScreen } from './setup-screens';
+import { SetupScreen } from './setup-screens';
+import { SuperAdminWorkspace } from './super-admin';
 import { ThemeStudio } from './theme-studio';
 import { ManagementLayout, ScorekeeperLayout } from './layouts';
 import { Skeleton } from './primitives';
 import { ThemeScope } from './theme-scope';
 import { Action, Brand, Empty, ErrorNotice, MatchCard, Notice, RecordLink } from './ui';
 
-async function loadScreen(route: ScreenRoute, transport: VersportAdapter) {
+type CompetitionRoute = ScreenRoute & { audience: Exclude<ScreenRoute['audience'], 'super-admin'> };
+
+async function loadScreen(route: CompetitionRoute, transport: VersportAdapter) {
   const slug = route.slug ?? '';
   switch (route.audience) {
     case 'auth':
       return { kind: 'auth' } as const;
-    case 'super-admin':
-      return { kind: 'super-admin', data: await transport.platform() } as const;
     case 'manage':
       return { kind: 'manage', data: await transport.management(slug) } as const;
     case 'scorekeeper':
@@ -77,7 +78,7 @@ function VersportApp({
       {demo && (
         <aside
           className={
-            route.audience === 'public' || route.audience === 'auth' ? 'sr-only' : 'vs-demo'
+            ['public', 'auth', 'super-admin'].includes(route.audience) ? 'sr-only' : 'vs-demo'
           }
           aria-label="สภาพแวดล้อม"
         >
@@ -106,10 +107,13 @@ function VersportScreen({ route, adapter }: { route: ScreenRoute; adapter: Versp
     );
     if (!assigned) return <SessionGate pathname={pathname} forbidden />;
   }
+  if (route.audience === 'super-admin') {
+    return <SuperAdminWorkspace key={state.epoch} route={route} epoch={state.epoch} />;
+  }
   return (
     <ScreenData
       key={route.audience === 'public' ? 'public' : state.epoch}
-      route={route}
+      route={{ ...route, audience: route.audience }}
       adapter={adapter}
       epoch={state.epoch}
     />
@@ -121,7 +125,7 @@ function ScreenData({
   adapter,
   epoch,
 }: {
-  route: ScreenRoute;
+  route: CompetitionRoute;
   adapter: VersportAdapter;
   epoch: number;
 }) {
@@ -165,12 +169,6 @@ function ScreenData({
   if (screen.kind === 'auth') return <AuthScreen route={route} />;
   if (screen.kind === 'directory') return <Directory events={screen.data} />;
   if (screen.kind === 'public') return <PublicEvent route={route} data={screen.data} />;
-  if (screen.kind === 'super-admin')
-    return (
-      <ManagementLayout route={route} title="Super Admin">
-        <PlatformScreens route={route} data={screen.data} adapter={adapter} refresh={refresh} />
-      </ManagementLayout>
-    );
   const data = screen.data;
   const props = { route, data, adapter, refresh };
   if (screen.kind === 'scorekeeper' || screen.kind === 'team-manager')

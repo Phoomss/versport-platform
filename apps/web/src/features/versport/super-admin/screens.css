@@ -1,0 +1,345 @@
+﻿.vs-sa-shell {
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.vs-management-platform {
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.vs-management-platform > .vs-sidebar {
+  padding: 1.5rem 1.25rem;
+}
+
+.vs-management-platform > .vs-sidebar > p {
+  margin-block: 0.4rem 0.8rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+.vs-management-platform .vs-management-nav > button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.5rem;
+  text-align: start;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.vs-management-platform .vs-management-nav > button:hover,
+.vs-sa-link:hover {
+  background: var(--accent);
+}
+
+.vs-management-mobile {
+  display: none;
+}
+
+.vs-management-platform .vs-management-main {
+  max-width: none;
+  padding: 1.5rem clamp(1rem, 2.25vw, 2rem) 3rem;
+  gap: 1.25rem;
+}
+
+.vs-management-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-weight: 650;
+  margin-block-end: 0.75rem;
+}
+
+.vs-management-context .vs-muted {
+  font-weight: 400;
+}
+
+.vs-sa-heading {
+  display: grid;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.vs-sa-heading h1 {
+  font-size: 2rem;
+  font-weight: 600;
+}
+
+.vs-management-platform .vs-card {
+  max-width: 1060px;
+  padding: 1.5rem;
+  gap: 1rem;
+}
+
+.vs-sa-actions > * {
+  flex: 0 1 220px;
+}
+
+.vs-sa-actions > .vs-button:not(.vs-primary) {
+  background: var(--card);
+}
+
+.vs-sa-actions > .vs-button:not(.vs-primary):hover {
+  background: var(--accent);
+}
+
+.vs-sa-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.vs-sa-records ul,
+.vs-sa-counts,
+.vs-sa-memberships {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.vs-sa-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(95px, 0.32fr) minmax(100px, 0.32fr);
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.8rem 1rem;
+  min-height: 82px;
+}
+
+.vs-sa-columns {
+  min-height: 0;
+  padding-block: 0.4rem;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.vs-sa-record small {
+  display: block;
+  margin-block-start: 0.25rem;
+}
+
+.vs-sa-record .vs-status-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  width: min(100%, 110px);
+  justify-content: center;
+}
+
+.vs-sa-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.4rem 0.55rem;
+  border-radius: 0.5rem;
+  text-align: start;
+  color: var(--accent-foreground);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.vs-sa-pagination {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+}
+
+.vs-sa-pagination span {
+  color: var(--muted-foreground);
+}
+
+.vs-sa-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.vs-sa-form-grid {
+  max-width: 690px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.vs-field select.vs-sa-single-input {
+  max-width: 337px;
+}
+
+.vs-sa-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.vs-sa-options legend {
+  font-weight: 650;
+}
+
+.vs-sa-options p {
+  flex: 1 1 100%;
+}
+
+.vs-sa-options label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 0.5rem;
+}
+
+.vs-sa-options input {
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+  accent-color: var(--accent-foreground);
+}
+
+.vs-sa-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 1rem;
+}
+
+.vs-sa-details dt {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.vs-sa-counts,
+.vs-sa-memberships {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+}
+
+.vs-sa-memberships {
+  display: grid;
+}
+
+.vs-sa-memberships li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .vs-management-platform {
+    display: block;
+  }
+
+  .vs-management-platform > .vs-sidebar {
+    display: none;
+  }
+
+  .vs-management-platform .vs-management-mobile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem clamp(1rem, 7vw, 2rem) 0;
+  }
+
+  .vs-management-platform .vs-management-drawer .vs-management-nav {
+    display: grid;
+  }
+
+  .vs-management-platform .vs-dialog:has(.vs-management-drawer) {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(20rem, calc(100% - 3rem));
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0 1rem 1rem 0;
+  }
+
+  .vs-management-platform .vs-management-main {
+    padding-inline: clamp(1rem, 7vw, 2rem);
+  }
+
+  .vs-management-context {
+    color: var(--muted-foreground);
+    font-size: 0.8rem;
+    margin-block-end: 0;
+  }
+
+  .vs-management-context .vs-muted {
+    display: none;
+  }
+
+  .vs-sa-heading h1 {
+    font-size: 1.7rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .vs-management-platform .vs-card {
+    padding: 1rem;
+  }
+
+  .vs-management-platform .vs-sa-list-card {
+    padding: 0;
+    background: transparent;
+  }
+
+  .vs-sa-actions > * {
+    flex: 1 1 100%;
+  }
+
+  .vs-sa-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vs-sa-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vs-sa-filters > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .vs-sa-record {
+    grid-template-columns: minmax(0, 1fr) minmax(5.25rem, 0.42fr);
+    align-items: center;
+    gap: 0.35rem 0.65rem;
+    padding: 1rem;
+    border-radius: 0.75rem;
+    background: var(--card);
+  }
+
+  .vs-sa-record + .vs-sa-record {
+    margin-block-start: 0.75rem;
+  }
+
+  .vs-sa-columns {
+    display: none;
+  }
+
+  .vs-sa-record > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .vs-sa-record .vs-status-chip {
+    min-height: 28px;
+  }
+
+  .vs-sa-link {
+    justify-content: flex-start;
+    padding-inline: 0.35rem;
+  }
+
+  .vs-sa-pagination {
+    justify-content: space-between;
+  }
+}
