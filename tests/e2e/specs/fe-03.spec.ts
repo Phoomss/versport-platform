@@ -72,8 +72,8 @@ test('UX-PUB-03 pinned list, filtered history, published detail and empty states
 
 test('UX-PUB-03 rich text is rendered as text and uploaded cover loads', async ({ page }) => {
   await page.goto('/login');
-  await page.getByLabel('อีเมล').fill('demo@example.test');
-  await page.getByLabel('รหัสผ่าน').fill('versport-demo');
+  await page.getByLabel('บัญชีผู้ใช้').fill('demo@example.test');
+  await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click();
   const link = (path: string) => page.locator(`a[href="${path}"]`).first();
   await link(event + '/manage').click();

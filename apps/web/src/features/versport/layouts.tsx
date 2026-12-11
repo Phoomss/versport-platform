@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { EventTheme, SportEvent } from './contracts';
 import { adminSections, eventPath, type ScreenRoute } from './routes';
 import { ThemeScope } from './theme-scope';
@@ -37,16 +37,33 @@ export function PublicLayout({
   );
 }
 
-export function AuthLayout({ title, children }: { title: string; children: ReactNode }) {
+export function AuthLayout({
+  title,
+  subtitle,
+  headingRef,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  headingRef?: Ref<HTMLHeadingElement>;
+  children: ReactNode;
+}) {
   return (
-    <main className="vs-public vs-auth" id="main-content">
-      <header className="vs-public-header">
-        <Brand />
-        <Action href="/">งานกีฬาสาธารณะ</Action>
-      </header>
-      <h1>{title}</h1>
-      {children}
-    </main>
+    <ThemeScope theme={{ preset: 'Athletic', mode: 'light' }} className="vs-auth-shell">
+      <main className="vs-public vs-auth" id="main-content">
+        <header className="vs-public-header">
+          <Brand />
+        </header>
+        <div className="vs-auth-heading">
+          <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+            {title}
+          </h1>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+        {children}
+        <footer className="vs-auth-footer">VERSPORT · โหมดตัวอย่าง</footer>
+      </main>
+    </ThemeScope>
   );
 }
 
