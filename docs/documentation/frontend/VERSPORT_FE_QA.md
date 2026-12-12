@@ -388,10 +388,25 @@ polling cadence. Server permissions remain part of the FE-OPEN-04 joint tests.
 
 ### FE-06B.6 Final QA and acceptance
 
-Preflight on `feat/web-fe06b-master-data` at `d02a708` confirmed that FE-06A
-`31f8a06` and freshly fetched `origin/develop` at `1b3f210` are ancestors.
-The branch contains the Sports and Divisions commits. The expected Teams & Entries,
-Venues and Members work was already uncommitted. There were no unresolved conflicts.
+Resume preflight (2026-12-12) confirmed a clean `chore/web-fe06b-final-qa` worktree
+at `0e3edf0`, the same tip as `dev/frontend`. FE-06B checkpoint `e264da4` and
+freshly fetched `origin/develop` at `1b3f210` are both ancestors. The focus,
+Dashboard navigation, cross-feature, responsive and production-isolation changes
+are already in the checkpoint. Existing FE-06B rendered screenshots remain in
+`tests/e2e/test-results/`.
+
+Resume status on Windows with Node `24.8.0` and pnpm `11.1.1`:
+
+| Acceptance check | Result |
+|---|---|
+| `pnpm --filter @versport/web lint` | PASS |
+| `pnpm --filter @versport/web typecheck` | PASS |
+| `pnpm --filter @versport/e2e test --workers=2` against the local web dev server | 131 passed, 1 timed out, 0 skipped in 5.3 minutes across `mobile-chrome` and `desktop-chromium`. The FE-01 ten-theme mobile case exhausted its 30-second budget during cold startup. The unchanged targeted rerun passed in 7.9 seconds after warm-up, giving 132/132 verified across the two runs. FE-06B passed 44/44 in the full run. |
+| `pnpm --filter @versport/web build` | PASS. Next.js 14.2.35 produced a fresh production build. |
+| `pnpm --filter @versport/e2e test --config playwright.production.config.ts` | PASS 1/1 on the fresh build after correcting the test's handling of request parameters. Verified 45 route responses, two neutral control routes, linked scripts, all 24 static JS files and six mock mutation POST checks. The suite served the build with its existing `next start` harness. |
+
+The FE-01 rerun used `specs/fe-01.spec.ts --project=mobile-chrome --grep 'all ten Figma theme modes' --workers=1`.
+The full regression and rerun reports are in `%TEMP%/versport-fe06b-72796bd1-b784-40f2-b1cf-7b60bc13a7ef/`.
 
 | Screen group | B6 reference | Mock scope verified |
 |---|---|---|
@@ -409,11 +424,20 @@ appears in both Dashboard counts and Public Sports. The existing cases exercise 
 teams and venues, private membership projections, session cleanup, cross-event references,
 archived reads and mutation failures.
 
-The full regression includes keyboard navigation, focus return, representative 44 px
-targets and axe at 360/390/430/768/1280/1440 px across the existing and expanded FE-06B
-cases. The B6 differences recorded in FE-06B.1–5 remain, including stacked records, inline
-editors, Member dialogs and a single Venue form for both GPS and map-image inputs.
-Existing rendered evidence was reused.
+The first production isolation run flagged a requested demo slug echoed in Next.js
+routing metadata. The test now compares the complete response for each requested
+fixture parameter with a neutral control response after substituting that parameter.
+It scans the neutral HTML and checks rendered content, served scripts, static bundles
+and mutation responses for private fixture markers. The targeted production rerun passed
+against the same build.
+
+Both Chromium projects passed the five screen groups' responsive and accessibility
+cases at 360, 390, 430, 768, 1280 and 1440 px. The cases check representative 44 px
+targets, keyboard activation and zero axe violations in the scanned lists, inline
+editors and Member dialogs. The 360/430/768/1280 px cases also check document width,
+focus on the form heading, Tab to the first field and return to the opener. Existing
+390 and 1440 px screenshots and B6 comparisons document the stacked records, inline
+editors, Member dialogs and single Venue form for both GPS and map-image inputs.
 
 | Accepted in the Mock Edition | Release decisions or integration still pending |
 |---|---|
@@ -423,17 +447,19 @@ Existing rendered evidence was reused.
 | Local map, logo and rulebook previews and public-link venue QR work with mock projections. | Backend-issued venue QR tokens and rotation, real uploads and server-side compression. |
 | Invitations, delivery failures, lookup throttling and session invalidation are simulated. | Real invitation delivery, distributed rate limits and server-side revocation. FE-OPEN-02/04/10 continue to gate protected integration. |
 
-The acceptance delta is `event-admin/dashboard.tsx` and `setup-screens.tsx` under
+The checkpoint acceptance delta is `event-admin/dashboard.tsx` and `setup-screens.tsx` under
 `apps/web/src/features/versport/`, `tests/e2e/specs/fe-06a.spec.ts`,
 `tests/e2e/specs/fe-06b.spec.ts`, `tests/e2e/production/fe-02.spec.ts`, and this QA record.
-The remaining FE-06B worktree changes cover the mock auth and platform fixture adapters,
-the master-data contracts and adapter, setup asset/styles, Public Venues, and the
-Team/Entry, Venue and Member modules. The branch remains at `d02a708`. The worktree has
-13 modified tracked files and five untracked source files, with nothing staged.
-No Backend, shared schemas, database, dependency or lockfile changes were made.
+This resume changed only `tests/e2e/production/fe-02.spec.ts` and this QA record.
+The branch `chore/web-fe06b-final-qa` remains at `0e3edf0` with those two tracked
+files modified, nothing staged and no untracked files. `git diff --check` passed.
 Joint tests requiring protected Backend transport or real delivery, uploads, QR token
 rotation and server revocation were outside this mock acceptance. Manual assistive
 technology and physical QR scans were not run.
+
+**Final acceptance:** FE-06B passes frontend Mock Edition acceptance, bringing
+Frontend MVP v0.0.1 to **25/32 accepted Mock MVP Screen Groups**. The integration
+gates in this record remain open.
 
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
 
