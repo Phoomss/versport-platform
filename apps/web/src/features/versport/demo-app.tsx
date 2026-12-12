@@ -7,7 +7,8 @@ import { AdapterError, type VersportAdapter } from './contracts';
 import { AuthLoading, AuthScreen } from './auth';
 import { Account, SessionGate } from './auth/account';
 import { AuthProvider, useAuth } from './auth/provider';
-import { ManageResults, Scorekeeper } from './competition-screens';
+import { Scorekeeper } from './competition-screens';
+import { ManageResults } from './event-admin/results';
 import { ManageBracket } from './event-admin/bracket';
 import { ScheduleManagement } from './event-admin/schedule';
 import mockAdapter, { mockAuth } from './mock-adapter';
@@ -193,7 +194,13 @@ function ScreenData({
     <EventAdminShell
       route={route}
       event={data.event}
-      heading={route.section === 'overview' ? 'ภาพรวมงานกีฬา' : undefined}
+      heading={
+        route.section === 'overview'
+          ? 'ภาพรวมงานกีฬา'
+          : route.section === 'results' && route.resourceId
+            ? `ตรวจผลการแข่งขัน ${route.resourceId}`
+            : undefined
+      }
     >
       {route.section === 'overview' ? (
         <Dashboard data={screen.data} />

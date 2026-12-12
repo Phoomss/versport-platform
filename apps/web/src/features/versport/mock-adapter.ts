@@ -23,6 +23,8 @@ import { defaultTieBreakers, validateDivision } from './division-config';
 import { activeEntryLimit, validateEntry, validateTeam } from './team-entry-config';
 import { validateVenue } from './venue-config';
 import { createMemberMock } from './event-admin/member-mock';
+import { createResultMock } from './event-admin/result-mock';
+import { resultProtected, tallyPlacements } from './event-admin/result-model';
 import {
   bracketEdges,
   bracketEntryLimit,
@@ -535,13 +537,6 @@ const bracket: BracketSlot[] = [
   },
 ];
 
-const initialMedals = [
-  { teamId: 'sci', team: 'วิทยาศาสตร์', rank: 1, gold: 1, silver: 0, bronze: 0 },
-  { teamId: 'edu', team: 'ครุศาสตร์', rank: 2, gold: 0, silver: 1, bronze: 0 },
-  { teamId: 'hum', team: 'มนุษยศาสตร์', rank: 3, gold: 0, silver: 0, bronze: 1 },
-  { teamId: 'mgt', team: 'วิทยาการจัดการ', rank: 3, gold: 0, silver: 0, bronze: 1 },
-];
-
 interface FixtureEvent {
   event: SportEvent;
   records: typeof seeds;
@@ -715,8 +710,9 @@ function projection(source: FixtureEvent, isPublic = false): EventData {
   const visibleDivisions = isPublic
     ? divisions.filter((division) => visibleSports.some((sport) => sport.id === division.sportId))
     : divisions;
-  const hasMedals =
-    source.event.slug === 'npru-games' && visibleDivisions.some(({ id }) => id === 'football-open');
+  const placements = source.records.placements.filter(({ divisionId }) =>
+    visibleDivisions.some(({ id }) => id === divisionId),
+  );
   return structuredClone({
     event: source.event,
     sports: isPublic
@@ -743,7 +739,17 @@ function projection(source: FixtureEvent, isPublic = false): EventData {
       .filter((match) => visibleDivisions.some((d) => d.id === match.divisionId))
       .map((match) =>
         isPublic
-          ? { ...match, entries: undefined, reportedBy: undefined, verifiedBy: undefined }
+          ? {
+              ...match,
+              entries: undefined,
+              reportedBy: undefined,
+              verifiedBy: undefined,
+              reportedById: undefined,
+              selfVerified: undefined,
+              winnerEntryId: undefined,
+              loserEntryId: undefined,
+              exceptionReason: undefined,
+            }
           : match,
       ),
     bracket: bracketProjection(
@@ -752,8 +758,16 @@ function projection(source: FixtureEvent, isPublic = false): EventData {
       ),
       teams,
     ),
-    medals: hasMedals ? initialMedals : [],
-    medalsByDivision: hasMedals ? { 'football-open': initialMedals } : undefined,
+    medals: tallyPlacements(placements, teams),
+    medalsByDivision: Object.fromEntries(
+      visibleDivisions.map(({ id }) => [
+        id,
+        tallyPlacements(
+          placements.filter(({ divisionId }) => divisionId === id),
+          teams,
+        ),
+      ]),
+    ),
   });
 }
 
@@ -814,7 +828,13 @@ function buildScheduleMatch(
     round: current && roundNumber === numbers?.roundNumber ? current.round : `รอบที่ ${roundNumber}`,
     homeId,
     awayId,
-    entries: input.entries ?? current?.entries,
+    entries:
+      input.entries?.map(
+        (entry) =>
+          current?.entries?.find(
+            ({ slot, entryId }) => slot === entry.slot && entryId === entry.entryId,
+          ) ?? entry,
+      ) ?? current?.entries,
     venueId,
     startsAt:
       input.startAt === undefined
@@ -1029,6 +1049,13 @@ const membership = createMemberMock({
 });
 
 const adapter: VersportAdapter = {
+  ...createResultMock({
+    access(slug, write) {
+      const state = mockScope(slug, 'manage', write);
+      const session = requireSession();
+      return { state, actor: { id: session.username ?? session.email, name: session.name } };
+    },
+  }),
   ...membership,
   async directory() {
     return structuredClone(
@@ -1424,14 +1451,18 @@ const adapter: VersportAdapter = {
     const division = source.records.divisions.find((d) => d.id === match.divisionId);
     if (!division || !assignedSports(source).includes(division.sportId))
       fail('FORBIDDEN', 'กีฬาอยู่นอกขอบเขตที่ได้รับมอบหมาย');
-    const key = `${slug}:${command.commandId}`;
+    const key = JSON.stringify([
+      slug,
+      requireSession().username ?? requireSession().email,
+      command.commandId,
+    ]);
     const fingerprint = JSON.stringify(command);
     if (scoreCommands.has(key)) {
       if (scoreCommands.get(key) === fingerprint) return;
       fail('CONFLICT', 'คำขอเดิมมีข้อมูลแตกต่างกัน');
     }
     requireVersion(match, command.version);
-    if (match.locked || !['live', 'finished'].includes(match.matchStatus))
+    if (resultProtected(match) || !['live', 'finished'].includes(match.matchStatus))
       fail('CONFLICT', 'แมตช์นี้ยังเปิดให้ดูอย่างเดียว');
     if (division.scoreType !== command.score.type)
       fail('VALIDATION', 'ประเภทคะแนนไม่ตรงกับรุ่นการแข่งขัน');
@@ -1439,35 +1470,11 @@ const adapter: VersportAdapter = {
     match.scoreDisplay = scoreDisplay(command.score);
     match.resultStatus = match.matchStatus === 'live' ? 'live_provisional' : 'submitted';
     match.reportedBy = requireSession().name;
+    match.reportedById = requireSession().username ?? requireSession().email;
+    match.winnerEntryId = undefined;
+    match.loserEntryId = undefined;
     match.version++;
     scoreCommands.set(key, fingerprint);
-  },
-  async verify(slug, matchId, version) {
-    const match = matchFor(mockScope(slug, 'manage', true), matchId);
-    requireVersion(match, version);
-    if (match.resultStatus !== 'submitted' || match.locked)
-      fail('CONFLICT', 'ผลการแข่งขันยังไม่พร้อมตรวจรับรอง');
-    match.resultStatus = 'verified';
-    match.verifiedBy = requireSession().name;
-    match.version++;
-  },
-  async previewUnlock(slug, matchId) {
-    const source = mockScope(slug, 'manage', true);
-    const match = matchFor(source, matchId);
-    if (!match.locked) fail('CONFLICT', 'แมตช์ไม่ได้ล็อกอยู่');
-    return {
-      revision: match.version,
-      affected: [
-        matchId,
-        ...[match.nextMatchId, match.loserNextMatchId].filter((id): id is string => Boolean(id)),
-      ],
-    };
-  },
-  async unlock(slug, matchId, revision, reason) {
-    const match = matchFor(mockScope(slug, 'manage', true), matchId);
-    requireVersion(match, revision);
-    if (!reason.trim()) fail('VALIDATION', 'ระบุเหตุผลก่อนดำเนินการ');
-    fail('UNAVAILABLE', 'การปลดล็อกพร้อมปรับผลที่เกี่ยวข้องรอ Backend ที่รองรับ transaction');
   },
 };
 

@@ -1,6 +1,7 @@
 import type { QualificationConfigV1, ScoringConfigV1, TieBreakerRulesV1 } from '@versport/shared';
 import type { Audience } from './routes';
 import type { MembersAdapter } from './event-admin/member-contracts';
+import type { ScoreDetailV1 } from '@versport/shared';
 import type { NewsCommand, NewsStatus, ThemeDraft } from './event-admin/contracts';
 
 export const presets = ['Athletic', 'Sport Tech', 'Future', 'Energy', 'Universal'] as const;
@@ -130,7 +131,7 @@ export interface Match {
   round: string;
   roundNumber?: number;
   matchNumber?: number;
-  entries?: MatchSlot[];
+  entries?: (MatchSlot & { advancedFromMatchId?: string })[];
   bracketConfigured?: boolean;
   stage?: string | null;
   groupName?: string | null;
@@ -152,6 +153,10 @@ export interface Match {
   exceptionReason?: string;
   reportedBy?: string;
   verifiedBy?: string;
+  reportedById?: string;
+  selfVerified?: boolean;
+  winnerEntryId?: string;
+  loserEntryId?: string;
 }
 
 export interface BracketSlot {
@@ -250,8 +255,47 @@ export interface CreateBracketMatch extends UpdateBracketMatch {
 }
 
 export interface ImpactPreview {
-  revision: number;
-  affected: string[];
+  matchId: string;
+  version: number;
+  impactHash: string;
+  downstreamMatches: Pick<Match, 'id' | 'round' | 'matchStatus' | 'resultStatus'>[];
+  affectedPlacements: SetupRecords['placements'][];
+}
+
+export interface ResultCommand {
+  version: number;
+  client_request_id?: string;
+  note?: string;
+}
+
+export interface ScoreEntryInput {
+  entryId: string;
+  scoreNumeric: number;
+  scoreDisplay?: string | null;
+  scoreDetail?: ScoreDetailV1 | null;
+}
+
+export interface ResultScoreCommand extends Omit<ResultCommand, 'note'> {
+  entries: ScoreEntryInput[];
+}
+
+export interface ResultExceptionCommand {
+  version: number;
+  exceptionType: 'walkover' | 'dq' | 'cancelled' | 'postponed';
+  reason: string;
+  winnerEntryId?: string;
+  disqualifiedEntryId?: string;
+  newStartAt?: string | null;
+  newVenueId?: string | null;
+  overrideConflict?: boolean;
+}
+
+export interface UnlockCommand {
+  version: number;
+  expectedImpactHash: string;
+  confirmCascade: true;
+  reason: string;
+  client_request_id?: string;
 }
 
 export type AdapterErrorCode =
@@ -304,7 +348,15 @@ export interface VersportAdapter extends MembersAdapter {
     slug: string,
     command: { matchId: string; score: ScoreValue; version: number; commandId: string },
   ): Promise<void>;
-  verify(slug: string, matchId: string, version: number): Promise<void>;
+  saveProvisional(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
+  submitResult(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
+  verifyResult(slug: string, matchId: string, command: ResultCommand): Promise<void>;
+  officializeResult(slug: string, matchId: string, command: ResultCommand): Promise<void>;
+  recordResultException(
+    slug: string,
+    matchId: string,
+    command: ResultExceptionCommand,
+  ): Promise<void>;
   previewUnlock(slug: string, matchId: string): Promise<ImpactPreview>;
-  unlock(slug: string, matchId: string, revision: number, reason: string): Promise<void>;
+  unlock(slug: string, matchId: string, command: UnlockCommand): Promise<void>;
 }

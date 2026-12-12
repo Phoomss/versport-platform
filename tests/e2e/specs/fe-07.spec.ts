@@ -1,5 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { AdapterError, type ScoreValue } from '../../../apps/web/src/features/versport/contracts';
+import { createResultMock } from '../../../apps/web/src/features/versport/event-admin/result-mock';
+import {
+  evaluateScore,
+  initialScore,
+  resultParticipants,
+  scoreEntries,
+} from '../../../apps/web/src/features/versport/event-admin/result-model';
 import adapter, { mockAuth } from '../../../apps/web/src/features/versport/mock-adapter';
 import {
   eligibleScheduleEntries,
@@ -699,4 +707,593 @@ test('FE-07B supports 32 seeded entries and 31 manual matches across five rounds
     adapter.updateBracketMatch(slug, matches[0]!.id, { stage: 'Too many entries' }),
   ).rejects.toMatchObject({ code: 'VALIDATION' });
   expect(await adapter.management(slug)).toEqual(overCapacity);
+});
+
+const resultsPath = `${manage}/results`;
+const points = (home: number, away: number) => ({ type: 'points', home, away }) as const;
+const scoreCommand = (match: Match, score: ScoreValue, client_request_id?: string) => ({
+  version: match.version,
+  entries: scoreEntries(match, score),
+  client_request_id,
+});
+async function reviewMatch(id: string) {
+  const match = (await adapter.management(slug)).matches.find((item) => item.id === id);
+  if (!match) throw new Error(`Missing match ${id}`);
+  return match;
+}
+
+const footballEntries = [
+  { entryId: 'football-sci', slot: 1 },
+  { entryId: 'football-edu', slot: 2 },
+];
+
+test('FE-07C validates four score types, true zero, draw policy and division scoring configuration', async () => {
+  await adapterLogin();
+  const data = await adapter.management(slug);
+  const base = data.matches.find(({ id }) => id === 'M02')!;
+  const division = data.divisions.find(({ id }) => id === base.divisionId)!;
+  expect(base.score).toBeNull();
+  expect(initialScore('points', base.score)).toMatchObject({ home: NaN, away: NaN });
+  expect(evaluateScore(base, division, scoreEntries(base, points(0, 0)), false).scoreDisplay).toBe(
+    '0 : 0',
+  );
+  expect(() => evaluateScore(base, division, scoreEntries(base, points(0, 0)), true)).toThrow(
+    'ต้องมีผู้ชนะ',
+  );
+  expect(
+    evaluateScore(
+      base,
+      { ...division, format: 'round_robin' },
+      scoreEntries(base, points(0, 0)),
+      true,
+    ).winnerEntryId,
+  ).toBeUndefined();
+
+  const config = {
+    schema_version: 1,
+    win_points: 3,
+    draw_points: 1,
+    loss_points: 0,
+    allow_draw: true,
+    best_of: 3,
+  } as const;
+  const sets = {
+    type: 'sets',
+    sets: [
+      { home: 25, away: 22 },
+      { home: 24, away: 26 },
+      { home: 25, away: 19 },
+    ],
+  } as const;
+  const validSets: ScoreValue = { ...sets, sets: [...sets.sets] };
+  const setDivision = {
+    ...division,
+    scoreType: 'sets',
+    scoringConfig: { ...config, points_per_set: 25, win_by_margin: 2 },
+  } as const;
+  expect(evaluateScore(base, setDivision, scoreEntries(base, validSets), true).scoreDisplay).toBe(
+    '2 : 1',
+  );
+  expect(() =>
+    evaluateScore(
+      base,
+      setDivision,
+      scoreEntries(base, {
+        ...validSets,
+        sets: [
+          { home: 25, away: 24 },
+          { home: 25, away: 19 },
+        ],
+      }),
+      true,
+    ),
+  ).toThrow('จบเซต');
+  expect(() =>
+    evaluateScore(
+      base,
+      setDivision,
+      scoreEntries(base, { ...validSets, sets: [{ home: 25, away: 19 }] }),
+      true,
+    ),
+  ).toThrow('Best of');
+  const elapsed = scoreEntries(base, { type: 'time', homeSeconds: 4.23, awaySeconds: 5 });
+  const timeDivision = { ...division, scoreType: 'time' } as const;
+  expect(evaluateScore(base, timeDivision, elapsed, true).winnerEntryId).toBe(elapsed[0]!.entryId);
+  expect(
+    evaluateScore(
+      base,
+      { ...timeDivision, scoringConfig: { ...config, time_direction: 'highest_wins' } },
+      elapsed,
+      true,
+    ).winnerEntryId,
+  ).toBe(elapsed[1]!.entryId);
+  expect(() =>
+    evaluateScore(
+      base,
+      timeDivision,
+      scoreEntries(base, { type: 'time', homeSeconds: 0, awaySeconds: 4 }),
+      true,
+    ),
+  ).toThrow('มากกว่า 0');
+  const esports = { ...division, scoreType: 'esports', scoringConfig: config } as const;
+  expect(
+    evaluateScore(
+      base,
+      esports,
+      scoreEntries(base, { type: 'esports', home: 2, away: 0, map: 'Arena' }),
+      true,
+    ).score,
+  ).toMatchObject({ type: 'esports', map: 'Arena' });
+  expect(() =>
+    evaluateScore(
+      base,
+      esports,
+      scoreEntries(base, { type: 'esports', home: 2.5, away: 0, map: '' }),
+      true,
+    ),
+  ).toThrow('ชนิดคะแนน');
+  expect(
+    resultParticipants({ ...base, entries: [...footballEntries, { entryId: 'third', slot: 3 }] }),
+  ).toEqual([]);
+  await expect(
+    adapter.saveProvisional(slug, base.id, scoreCommand(base, points(-1, 0))),
+  ).rejects.toMatchObject({ code: 'VALIDATION' });
+});
+
+test('FE-07C checks result transitions, idempotency, self-verification, scope and advancement', async () => {
+  await adapterLogin();
+  const football = (await adapter.management(slug)).divisions.find(
+    ({ id }) => id === 'football-open',
+  )!;
+  const divisionId = 'verification-single-third';
+  await adapter.saveRecord(slug, 'divisions', {
+    ...football,
+    id: divisionId,
+    name: 'Verification single third place',
+    thirdPlace: 'single',
+  });
+  const entries = [];
+  for (const [index, teamId] of ['sci', 'edu'].entries()) {
+    const entryId = `verify-${teamId}`;
+    await adapter.saveRecord(slug, 'entries', { id: entryId, name: teamId, teamId, divisionId });
+    entries.push({ entryId, slot: index + 1 });
+  }
+  const destination = await newBracketMatch(751, { divisionId, roundNumber: 2 });
+  const third = await newBracketMatch(752, { divisionId, roundNumber: 2 });
+  const source = await newBracketMatch(753, {
+    divisionId,
+    entries,
+    nextMatchId: destination.id,
+    nextSlot: 1,
+    loserNextMatchId: third.id,
+    loserNextSlot: 2,
+  });
+  const zero = scoreCommand(source, points(0, 0), 'fe07c-provisional');
+  await expect(
+    adapter.officializeResult(slug, source.id, { version: source.version }),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  await adapter.saveProvisional(slug, source.id, zero);
+  const provisional = await reviewMatch(source.id);
+  expect(provisional).toMatchObject({
+    matchStatus: 'live',
+    resultStatus: 'live_provisional',
+    scoreDisplay: '0 : 0',
+    version: source.version + 1,
+  });
+  await adapter.saveProvisional(slug, source.id, zero);
+  expect(await reviewMatch(source.id)).toEqual(provisional);
+  await expect(
+    adapter.saveProvisional(
+      slug,
+      source.id,
+      scoreCommand(source, points(4, 0), zero.client_request_id),
+    ),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(adapter.submitResult(slug, source.id, { ...zero })).rejects.toMatchObject({
+    code: 'CONFLICT',
+  });
+  const duplicate = scoreCommand(provisional, points(2, 0));
+  duplicate.entries[1] = duplicate.entries[0]!;
+  await expect(adapter.submitResult(slug, source.id, duplicate)).rejects.toMatchObject({
+    code: 'VALIDATION',
+  });
+  await adapter.submitResult(
+    slug,
+    source.id,
+    scoreCommand(provisional, points(2, 0), 'fe07c-submit'),
+  );
+  const submitted = await reviewMatch(source.id);
+  expect(submitted).toMatchObject({ matchStatus: 'finished', resultStatus: 'submitted' });
+  expect((await reviewMatch(destination.id)).homeId).toBe('');
+  await expect(
+    adapter.verifyResult(slug, source.id, { version: provisional.version }),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  const verify = { version: submitted.version, client_request_id: 'fe07c-verify' };
+  await adapterLogin('limited');
+  await expect(adapter.verifyResult(slug, source.id, verify)).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+  });
+  await adapterLogin();
+  await expect(adapter.verifyResult('university-cup', source.id, verify)).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  });
+  await expect(adapter.verifyResult(archived, source.id, verify)).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+  });
+  await adapter.verifyResult(slug, source.id, verify);
+  await adapter.verifyResult(slug, source.id, verify);
+  const verified = await reviewMatch(source.id);
+  expect(verified).toMatchObject({
+    resultStatus: 'verified',
+    locked: true,
+    selfVerified: true,
+    version: submitted.version + 1,
+  });
+  expect(await reviewMatch(destination.id)).toMatchObject({
+    homeId: 'sci',
+    entries: [{ entryId: 'verify-sci', slot: 1, advancedFromMatchId: source.id }],
+  });
+  expect(await reviewMatch(third.id)).toMatchObject({ awayId: 'edu' });
+  await expect(
+    adapter.updateBracketMatch(slug, source.id, { roundNumber: 4 }),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(
+    adapter.saveProvisional(slug, source.id, scoreCommand(verified, points(4, 0))),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  await adapter.officializeResult(slug, source.id, {
+    version: verified.version,
+    client_request_id: 'fe07c-officialize',
+  });
+  const projection = await adapter.publicEvent(slug);
+  expect(projection.matches.find(({ id }) => id === source.id)).toMatchObject({
+    resultStatus: 'official',
+    scoreDisplay: '2 : 0',
+  });
+  expect(projection.matches.find(({ id }) => id === source.id)?.reportedById).toBeUndefined();
+  expect(projection.bracket.find(({ matchId }) => matchId === destination.id)?.home).toBe(
+    'วิทยาศาสตร์',
+  );
+  const sharedTarget = await newBracketMatch(749, { roundNumber: 2 });
+  const sharedSource = await newBracketMatch(750, {
+    entries: footballEntries,
+    loserNextMatchId: sharedTarget.id,
+    loserNextSlot: 2,
+  });
+  await adapter.submitResult(slug, sharedSource.id, scoreCommand(sharedSource, points(2, 1)));
+  await adapter.verifyResult(slug, sharedSource.id, { version: sharedSource.version + 1 });
+  expect((await reviewMatch(sharedTarget.id)).awayId).toBe('');
+});
+
+test('FE-07C records verified exceptions and blocks rescheduling collisions or bypasses', async () => {
+  await adapterLogin();
+  const winnerTarget = await newBracketMatch(754, { roundNumber: 2 });
+  const match = await newBracketMatch(755, {
+    entries: footballEntries,
+    nextMatchId: winnerTarget.id,
+    nextSlot: 1,
+  });
+  await adapter.recordResultException(slug, match.id, {
+    version: match.version,
+    exceptionType: 'walkover',
+    winnerEntryId: 'football-sci',
+    reason: 'Opponent absent',
+  });
+  expect(await reviewMatch(match.id)).toMatchObject({
+    resultStatus: 'verified',
+    matchStatus: 'finished',
+    exception: 'walkover',
+    score: null,
+  });
+  expect(await reviewMatch(winnerTarget.id)).toMatchObject({ homeId: 'sci' });
+  const dq = await newBracketMatch(756, { entries: footballEntries });
+  await adapter.recordResultException(slug, dq.id, {
+    version: dq.version,
+    exceptionType: 'dq',
+    winnerEntryId: 'football-edu',
+    disqualifiedEntryId: 'football-sci',
+    reason: 'Disqualification recorded',
+  });
+  expect(await reviewMatch(dq.id)).toMatchObject({
+    resultStatus: 'verified',
+    exception: 'disqualified',
+    winnerEntryId: 'football-edu',
+  });
+  const cancel = await newBracketMatch(757);
+  await adapter.recordResultException(slug, cancel.id, {
+    version: cancel.version,
+    exceptionType: 'cancelled',
+    reason: 'Venue closed',
+  });
+  expect(await reviewMatch(cancel.id)).toMatchObject({
+    matchStatus: 'cancelled',
+    resultStatus: 'official',
+    score: null,
+  });
+  const postponed = await newBracketMatch(758, { entries: footballEntries });
+  const command = {
+    version: postponed.version,
+    exceptionType: 'postponed' as const,
+    newStartAt: '2026-12-07T14:05:00+07:00',
+    newVenueId: 'venue-01',
+    reason: 'Move fixture',
+  };
+  await expect(adapter.recordResultException(slug, postponed.id, command)).rejects.toMatchObject({
+    code: 'CONFLICT',
+    collisions: expect.any(Array),
+  });
+  await expect(
+    adapter.recordResultException(slug, postponed.id, { ...command, overrideConflict: true }),
+  ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  expect(await reviewMatch(postponed.id)).toEqual(postponed);
+  await adapter.recordResultException(slug, postponed.id, {
+    ...command,
+    newStartAt: '2029-01-01T00:45:00+07:00',
+  });
+  expect(await reviewMatch(postponed.id)).toMatchObject({
+    startsAt: '2028-12-31T17:45:00.000Z',
+    matchStatus: 'scheduled',
+    resultStatus: 'pending',
+  });
+});
+
+test('FE-07C rejects stale cascade previews, stages rollback and preserves unrelated projections', async () => {
+  await adapterLogin();
+  const before = await adapter.management(slug);
+  const root = before.matches.find(({ id }) => id === 'M01')!;
+  const adapterPreview = await adapter.previewUnlock(slug, root.id);
+  expect(adapterPreview.downstreamMatches.map(({ id }) => id)).toEqual(['M03']);
+  expect(adapterPreview.affectedPlacements).toHaveLength(4);
+  const extra = {
+    id: 'unrelated-place',
+    name: 'Unrelated',
+    divisionId: 'basketball-open',
+    teamId: 'sci',
+    rank: 1 as const,
+  };
+  await adapter.saveRecord(slug, 'placements', extra);
+  const state = {
+    matches: structuredClone(before.matches),
+    records: {
+      divisions: before.divisions,
+      venues: before.venues,
+      placements: [...before.placements, extra],
+    },
+  };
+  const grand = { ...root, id: 'cascade-grandchild', nextMatchId: null, nextSlot: null };
+  state.matches = [
+    ...state.matches.map((match) =>
+      match.id === 'M03' ? { ...match, nextMatchId: grand.id, nextSlot: 1 } : match,
+    ),
+    grand,
+  ];
+  let failBeforeCommit = true;
+  const simulated = createResultMock({
+    access: () => ({ state, actor: { id: 'test', name: 'Test' } }),
+    beforeCommit(operation) {
+      if (operation === 'unlock' && failBeforeCommit)
+        throw new AdapterError('UNAVAILABLE', 'Injected failure');
+    },
+  });
+  const first = await simulated.previewUnlock(slug, root.id);
+  expect(first.downstreamMatches.map(({ id }) => id)).toEqual(['M03', grand.id]);
+  const command = {
+    version: first.version,
+    expectedImpactHash: first.impactHash,
+    confirmCascade: true as const,
+    reason: 'Correct the match result',
+  };
+  await expect(
+    simulated.unlock(slug, root.id, { ...command, reason: '  x  ' }),
+  ).rejects.toMatchObject({ code: 'VALIDATION' });
+  await expect(
+    simulated.unlock(slug, root.id, { ...command, version: first.version + 1 }),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  state.matches.find(({ id }) => id === grand.id)!.version++;
+  const snapshot = structuredClone(state);
+  await expect(simulated.unlock(slug, root.id, command)).rejects.toMatchObject({
+    code: 'CONFLICT',
+  });
+  expect(state).toEqual(snapshot);
+  const latest = await simulated.previewUnlock(slug, root.id);
+  const fresh = { ...command, expectedImpactHash: latest.impactHash };
+  await expect(simulated.unlock(slug, root.id, fresh)).rejects.toMatchObject({
+    code: 'UNAVAILABLE',
+  });
+  expect(state).toEqual(snapshot);
+  failBeforeCommit = false;
+  await simulated.unlock(slug, root.id, fresh);
+  expect(state.matches.find(({ id }) => id === root.id)).toMatchObject({
+    resultStatus: 'live_provisional',
+    matchStatus: 'live',
+    locked: false,
+    scoreDisplay: root.scoreDisplay,
+  });
+  for (const id of ['M03', grand.id])
+    expect(state.matches.find((match) => match.id === id)).toMatchObject({
+      resultStatus: 'pending',
+      matchStatus: 'scheduled',
+      score: null,
+      scoreDisplay: null,
+      homeId: '',
+      awayId: '',
+    });
+  expect(state.matches.find(({ id }) => id === 'M02')).toEqual(
+    snapshot.matches.find(({ id }) => id === 'M02'),
+  );
+  expect(state.records.placements).toEqual([extra]);
+
+  await adapter.unlock(slug, root.id, {
+    ...command,
+    version: adapterPreview.version,
+    expectedImpactHash: adapterPreview.impactHash,
+  });
+  const published = await adapter.publicEvent(slug);
+  expect(published.medalsByDivision?.['football-open']).toEqual([]);
+  expect(published.medalsByDivision?.['basketball-open']).toContainEqual(
+    expect.objectContaining({ teamId: 'sci', gold: 1 }),
+  );
+  expect(published.matches.find(({ id }) => id === 'M03')).toMatchObject({
+    score: null,
+    startsAt: before.matches.find(({ id }) => id === 'M03')?.startsAt,
+  });
+  expect(published.bracket.find(({ matchId }) => matchId === 'M03')).toMatchObject({
+    home: 'รอผู้ชนะ M01',
+  });
+});
+
+test('FE-07C reconciles an uncertain score response without replaying a changed command', async () => {
+  await adapterLogin();
+  const { matches, divisions, venues, placements } = await adapter.management(slug);
+  const state = { matches, records: { divisions, venues, placements } };
+  let attempts = 0;
+  const simulated = createResultMock({
+    access: () => ({ state, actor: { id: 'test', name: 'Test' } }),
+    afterCommit() {
+      attempts++;
+      throw new AdapterError('UNKNOWN_OUTCOME', 'Response lost after mock commit');
+    },
+  });
+  const match = matches.find(({ id }) => id === 'M02')!;
+  const command = scoreCommand(match, points(0, 1), 'uncertain-result');
+  await expect(simulated.saveProvisional(slug, match.id, command)).rejects.toMatchObject({
+    code: 'UNKNOWN_OUTCOME',
+  });
+  expect(state.matches.find(({ id }) => id === match.id)).toMatchObject({
+    version: match.version + 1,
+    scoreDisplay: '0 : 1',
+  });
+  await expect(
+    simulated.saveProvisional(
+      slug,
+      match.id,
+      scoreCommand(match, points(0, 2), command.client_request_id),
+    ),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  await simulated.saveProvisional(slug, match.id, command);
+  expect(attempts).toBe(1);
+});
+
+test('FE-07C result queue and Admin score review are keyboard accessible and label official status after officialization', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  await login(page, manage);
+  await page.getByRole('main').getByRole('link', { name: 'ตรวจรับรองผล', exact: true }).click();
+  const search = page.getByLabel('ค้นหาผลการแข่งขัน');
+  const rows = page.getByRole('list', { name: 'รายการผลการแข่งขัน' }).getByRole('listitem');
+  await expect(rows).toHaveCount(8);
+  await page.getByRole('button', { name: 'ถัดไป' }).click();
+  await expect(rows).toHaveCount(2);
+  await search.fill('ไม่พบ');
+  await expect(page.getByText('ไม่พบผลการแข่งขันตามตัวกรอง')).toBeVisible();
+  await search.fill('M02');
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await page.screenshot({
+      path: testInfo.outputPath(`result-queue-${width}.png`),
+      fullPage: true,
+      scale: 'css',
+    });
+  }
+  const open = page.getByRole('link', { name: 'เปิดรายละเอียด M02' });
+  expect((await open.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await open.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(`${resultsPath}/M02`);
+  const form = page.locator('main form');
+  await expect(form.getByRole('spinbutton').first()).toHaveValue('');
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await page.screenshot({
+      path: testInfo.outputPath(`result-detail-${width}.png`),
+      fullPage: true,
+      scale: 'css',
+    });
+  }
+  await form.getByRole('spinbutton').first().fill('0');
+  await form.getByRole('spinbutton').last().fill('2');
+  await form.getByRole('button', { name: 'บันทึกคะแนนชั่วคราว' }).click();
+  await expect(page.getByText('บันทึกคะแนนชั่วคราวแล้ว (จำลอง)')).toBeVisible();
+  await expect(form.getByRole('spinbutton').first()).toHaveValue('0');
+  await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+  await page.screenshot({
+    path: testInfo.outputPath('admin-result-score.png'),
+    fullPage: true,
+    scale: 'css',
+  });
+  await form.getByRole('button', { name: 'ส่งผลจบแมตช์ (จำลอง)' }).click();
+  await page.getByRole('button', { name: 'ตรวจรับรองผล', exact: true }).click();
+  const review = page.getByRole('dialog', { name: 'ยืนยันการตรวจรับรองผล' });
+  await expect(review.getByText('คุณเป็นผู้ส่งผลและจะตรวจรับรองด้วยบัญชีเดียวกัน')).toBeVisible();
+  await review.getByRole('button', { name: 'ยืนยัน (จำลอง)' }).click();
+  await expect(review.getByRole('alert')).toContainText('สนามหรือทีมมีช่วงเวลาแข่งขันซ้อนทับ');
+  await expect(review.getByRole('listitem')).toContainText('M06');
+  await review.getByRole('button', { name: 'ปิด' }).click();
+  await openAdminLink(page, schedule);
+  await page.getByLabel('ค้นหาแมตช์').fill('M03');
+  await page.getByRole('button', { name: 'เปิดรายละเอียด M03' }).click();
+  await form.getByLabel(startLabel).fill('2026-12-07T18:05');
+  await form.getByRole('button', { name: saveName }).click();
+  await expect(page.getByText('บันทึกตารางการแข่งขันแล้ว (จำลอง)')).toBeVisible();
+  await openAdminLink(page, resultsPath);
+  await page.getByRole('link', { name: 'เปิดรายละเอียด M02' }).click();
+  await page.getByRole('button', { name: 'ตรวจรับรองผล', exact: true }).click();
+  await review.getByRole('button', { name: 'ยืนยัน (จำลอง)' }).click();
+  await expect(page.getByText('ตรวจรับรองผลแล้ว (จำลอง)')).toBeVisible();
+  await expect(page.getByText('ผลอย่างเป็นทางการ', { exact: true })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('result-verified.png'), fullPage: true, scale: 'css' });
+  await page.getByRole('button', { name: 'ประกาศผลอย่างเป็นทางการ' }).click();
+  await page
+    .getByRole('dialog', { name: 'ยืนยันการประกาศผลอย่างเป็นทางการ' })
+    .getByRole('button', { name: 'ยืนยัน (จำลอง)' })
+    .click();
+  await expect(page.getByText('ประกาศผลอย่างเป็นทางการแล้ว (จำลอง)')).toBeVisible();
+  await expect(form.getByRole('spinbutton')).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('result-official.png'), fullPage: true, scale: 'css' });
+  await page.getByRole('link', { name: 'ดูผลสาธารณะ' }).click();
+  await expect(page.locator('main')).toContainText('0 : 2');
+  await expect(page.locator('main')).toContainText('ผลทางการ');
+});
+
+test('FE-07C Controlled Unlock requires a reason and two explicit confirmations', async ({
+  page,
+}, testInfo) => {
+  await login(page, `${resultsPath}/M01`);
+  await page.getByRole('button', { name: 'ดูผลกระทบก่อนปลดล็อก' }).click();
+  const first = page.getByRole('dialog', { name: 'ผลกระทบก่อนปลดล็อก' });
+  await expect(first).toContainText('M03');
+  await expect(first).toContainText('อันดับ 1');
+  const reason = first.getByLabel('เหตุผลในการปลดล็อก');
+  await reason.fill('x');
+  await expect(first.getByRole('button', { name: 'ยืนยันขั้นที่ 1' })).toBeDisabled();
+  await reason.fill('ตรวจสอบคะแนนจากรายงานกรรมการ');
+  await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+  await page.screenshot({
+    path: testInfo.outputPath('unlock-impact.png'),
+    fullPage: true,
+    scale: 'css',
+  });
+  await first.getByRole('button', { name: 'ยืนยันขั้นที่ 1' }).click();
+  const second = page.getByRole('dialog', { name: 'ยืนยันการแก้ผลย้อนหลัง ขั้นที่ 2' });
+  await expect(second.getByLabel('เหตุผลในการปลดล็อก')).toHaveAttribute('readonly', '');
+  await expect(page.getByText('ปลดล็อกผลและปรับข้อมูลที่เกี่ยวข้องแล้ว (จำลอง)')).toHaveCount(0);
+  await page.screenshot({
+    path: testInfo.outputPath('unlock-confirmation.png'),
+    fullPage: true,
+    scale: 'css',
+  });
+  await second.getByRole('button', { name: 'ยืนยันการปลดล็อก (จำลอง)' }).click();
+  await expect(page.getByText('ปลดล็อกผลและปรับข้อมูลที่เกี่ยวข้องแล้ว (จำลอง)')).toBeVisible();
+  await expect(page.locator('main form').getByRole('spinbutton').first()).toHaveValue('2');
+  await login(page, `/e/${archived}/manage/results`);
+  await expect(page.getByText('พื้นที่นี้เปิดให้อ่านอย่างเดียว')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'ดูผลกระทบก่อนปลดล็อก' })).toHaveCount(0);
 });

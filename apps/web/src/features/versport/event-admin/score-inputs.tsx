@@ -1,0 +1,150 @@
+'use client';
+
+import type { ScoreValue } from '../contracts';
+import { Field } from '../ui';
+
+function ScoreStepper({
+  title,
+  value,
+  onChange,
+  step = 1,
+  decimal = step !== 1,
+}: {
+  title: string;
+  value: number;
+  onChange: (value: number) => void;
+  step?: number;
+  decimal?: boolean;
+}) {
+  return (
+    <div className="vs-card vs-stack">
+      <h3>{title}</h3>
+      <div className="vs-stepper">
+        <button
+          className="vs-button"
+          type="button"
+          aria-label={`ลดคะแนน ${title}`}
+          disabled={value <= 0}
+          onClick={() => onChange(Math.max(0, Number((value - step).toFixed(3))))}
+        >
+          −
+        </button>
+        <input
+          aria-label={title}
+          type="number"
+          min="0"
+          step={decimal ? 'any' : '1'}
+          required
+          value={Number.isFinite(value) ? value : ''}
+          onChange={(event) =>
+            onChange(event.target.value === '' ? NaN : event.target.valueAsNumber)
+          }
+        />
+        <button
+          className="vs-button vs-primary"
+          type="button"
+          aria-label={`เพิ่มคะแนน ${title}`}
+          onClick={() => onChange(Number(((value || 0) + step).toFixed(3)))}
+        >
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function ScoreInputs({
+  draft,
+  setDraft,
+  names,
+  blankSets = true,
+  maxSets = 32,
+}: {
+  draft: ScoreValue;
+  setDraft: (value: ScoreValue) => void;
+  names: readonly [string, string];
+  blankSets?: boolean;
+  maxSets?: number;
+}) {
+  return (
+    <>
+      {draft.type === 'sets' ? (
+        <>
+          {draft.sets.map((set, index) => (
+            <fieldset key={index} className="vs-stack">
+              <legend>เซต {index + 1}</legend>
+              {(['home', 'away'] as const).map((side) => (
+                <ScoreStepper
+                  title={`${names[side === 'home' ? 0 : 1]} เซต ${index + 1}`}
+                  key={side}
+                  value={set[side]}
+                  onChange={(value) =>
+                    setDraft({
+                      ...draft,
+                      sets: draft.sets.map((current, j) =>
+                        j === index ? { ...current, [side]: value } : current,
+                      ),
+                    })
+                  }
+                />
+              ))}
+            </fieldset>
+          ))}
+          <div className="vs-actions">
+            <button
+              className="vs-button"
+              type="button"
+              disabled={draft.sets.length >= maxSets}
+              onClick={() =>
+                setDraft({
+                  ...draft,
+                  sets: [...draft.sets, { home: blankSets ? NaN : 0, away: blankSets ? NaN : 0 }],
+                })
+              }
+            >
+              เพิ่มเซต
+            </button>
+            <button
+              className="vs-button"
+              type="button"
+              disabled={draft.sets.length < 2}
+              onClick={() => setDraft({ ...draft, sets: draft.sets.slice(0, -1) })}
+            >
+              ลบเซตสุดท้าย
+            </button>
+          </div>
+        </>
+      ) : draft.type === 'time' ? (
+        (['homeSeconds', 'awaySeconds'] as const).map((key, i) => (
+          <ScoreStepper
+            key={key}
+            title={`${names[i]} (วินาที)`}
+            step={0.1}
+            value={draft[key]}
+            onChange={(value) => setDraft({ ...draft, [key]: value })}
+          />
+        ))
+      ) : (
+        (['home', 'away'] as const).map((key) => (
+          <ScoreStepper
+            key={key}
+            decimal={blankSets && draft.type === 'points'}
+            title={names[key === 'home' ? 0 : 1]}
+            value={draft[key]}
+            onChange={(value) => setDraft({ ...draft, [key]: value })}
+          />
+        ))
+      )}
+      {draft.type === 'esports' && (
+        <Field label="แผนที่/รอบ">
+          <input
+            required={!blankSets}
+            maxLength={blankSets ? 64 : undefined}
+            value={draft.map}
+            onChange={(event) => setDraft({ ...draft, map: event.target.value })}
+          />
+        </Field>
+      )}
+    </>
+  );
+}

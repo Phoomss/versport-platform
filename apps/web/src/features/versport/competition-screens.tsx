@@ -5,23 +5,20 @@ import { useMutation } from '@tanstack/react-query';
 import {
   AdapterError,
   type EventData,
-  type ImpactPreview,
   type Match,
   type ScoreType,
-  type ScoreValue,
   type VersportAdapter,
 } from './contracts';
 import { eventPath, type ScreenRoute } from './routes';
+import { initialScore } from './event-admin/result-model';
+import { ScoreInputs } from './event-admin/score-inputs';
 import {
   Action,
   Empty,
   ErrorNotice,
-  Field,
   MatchCard,
   matchStatusLabels,
-  Modal,
   Notice,
-  RecordLink,
   resultStatusLabels,
 } from './ui';
 
@@ -34,8 +31,6 @@ interface ScreenProps {
 const readOnly = (data: EventData) => ['archived', 'suspended'].includes(data.event.status);
 const teamName = (data: EventData, id: string) =>
   data.teams.find((team) => team.id === id)?.name ?? 'รอคู่แข่งขัน';
-const matchTitle = (data: EventData, match: Match) =>
-  `${match.id} · ${teamName(data, match.homeId)} — ${teamName(data, match.awayId)}`;
 export function Scorekeeper({ route, data, adapter, refresh }: ScreenProps) {
   const path = eventPath(data.event.slug, '/scorekeeper');
   if (route.section === 'assigned')
@@ -76,62 +71,6 @@ export function Scorekeeper({ route, data, adapter, refresh }: ScreenProps) {
   );
 }
 
-function initialScore(type: ScoreType, score: Match['score']): ScoreValue {
-  if (score?.type === type) return score;
-  if (type === 'sets') return { type, sets: [{ home: 0, away: 0 }] };
-  if (type === 'time') return { type, homeSeconds: 0, awaySeconds: 0 };
-  if (type === 'esports') return { type, home: 0, away: 0, map: '' };
-  return { type, home: 0, away: 0 };
-}
-
-function ScoreStepper({
-  title,
-  value,
-  onChange,
-  step = 1,
-}: {
-  title: string;
-  value: number;
-  onChange: (value: number) => void;
-  step?: number;
-}) {
-  return (
-    <div className="vs-card vs-stack">
-      <h3>{title}</h3>
-      <div className="vs-stepper">
-        <button
-          className="vs-button"
-          type="button"
-          aria-label={`ลดคะแนน ${title}`}
-          disabled={value <= 0}
-          onClick={() => onChange(Math.max(0, Number((value - step).toFixed(3))))}
-        >
-          −
-        </button>
-        <input
-          aria-label={title}
-          type="number"
-          min="0"
-          step={step === 1 ? '1' : 'any'}
-          required
-          value={Number.isFinite(value) ? value : ''}
-          onChange={(event) =>
-            onChange(event.target.value === '' ? NaN : event.target.valueAsNumber)
-          }
-        />
-        <button
-          className="vs-button vs-primary"
-          type="button"
-          aria-label={`เพิ่มคะแนน ${title}`}
-          onClick={() => onChange(Number(((value || 0) + step).toFixed(3)))}
-        >
-          +
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function ScoreForm({
   match,
   data,
@@ -147,7 +86,7 @@ function ScoreForm({
   refresh: () => Promise<void>;
   back: string;
 }) {
-  const [draft, setDraft] = useState(() => initialScore(scoreType, match.score));
+  const [draft, setDraft] = useState(() => initialScore(scoreType, match.score, 0));
   const [version, setVersion] = useState(match.version);
   const locked =
     readOnly(data) || match.locked || !['live', 'finished'].includes(match.matchStatus);
@@ -174,7 +113,7 @@ function ScoreForm({
     save.error instanceof AdapterError && ['CONFLICT', 'UNKNOWN_OUTCOME'].includes(save.error.code);
   const stale = version !== match.version;
   function syncDraft() {
-    setDraft(initialScore(scoreType, match.score));
+    setDraft(initialScore(scoreType, match.score, 0));
     setVersion(match.version);
     save.reset();
   }
@@ -193,75 +132,13 @@ function ScoreForm({
       </p>
       {locked && <Notice kind="warning">แมตช์นี้เปิดให้อ่านอย่างเดียว</Notice>}
       <fieldset className="vs-stack" disabled={locked || stale || uncertain || save.isPending}>
-        {draft.type === 'sets' ? (
-          <>
-            {draft.sets.map((set, index) => (
-              <fieldset key={index} className="vs-stack">
-                <legend>เซต {index + 1}</legend>
-                {(['home', 'away'] as const).map((side) => (
-                  <ScoreStepper
-                    title={`${names[side === 'home' ? 0 : 1]} เซต ${index + 1}`}
-                    key={side}
-                    value={set[side]}
-                    onChange={(value) =>
-                      setDraft({
-                        ...draft,
-                        sets: draft.sets.map((current, j) =>
-                          j === index ? { ...current, [side]: value } : current,
-                        ),
-                      })
-                    }
-                  />
-                ))}
-              </fieldset>
-            ))}
-            <div className="vs-actions">
-              <button
-                className="vs-button"
-                type="button"
-                onClick={() => setDraft({ ...draft, sets: [...draft.sets, { home: 0, away: 0 }] })}
-              >
-                เพิ่มเซต
-              </button>
-              <button
-                className="vs-button"
-                type="button"
-                disabled={draft.sets.length < 2}
-                onClick={() => setDraft({ ...draft, sets: draft.sets.slice(0, -1) })}
-              >
-                ลบเซตสุดท้าย
-              </button>
-            </div>
-          </>
-        ) : draft.type === 'time' ? (
-          (['homeSeconds', 'awaySeconds'] as const).map((key, i) => (
-            <ScoreStepper
-              key={key}
-              title={`${names[i]} (วินาที)`}
-              step={0.1}
-              value={draft[key]}
-              onChange={(value) => setDraft({ ...draft, [key]: value })}
-            />
-          ))
-        ) : (
-          (['home', 'away'] as const).map((key) => (
-            <ScoreStepper
-              key={key}
-              title={names[key === 'home' ? 0 : 1]}
-              value={draft[key]}
-              onChange={(value) => setDraft({ ...draft, [key]: value })}
-            />
-          ))
-        )}
-        {draft.type === 'esports' && (
-          <Field label="แผนที่/รอบ">
-            <input
-              required
-              value={draft.map}
-              onChange={(event) => setDraft({ ...draft, map: event.target.value })}
-            />
-          </Field>
-        )}
+        <ScoreInputs
+          draft={draft}
+          setDraft={setDraft}
+          names={names}
+          blankSets={false}
+          maxSets={Infinity}
+        />
         {!locked && (
           <button className="vs-button vs-primary">
             {save.isPending ? 'กำลังส่งผล…' : 'ส่งผลจบแมตช์ (จำลอง)'}
@@ -288,155 +165,5 @@ function ScoreForm({
       )}
       <Action href={back}>กลับรายการแมตช์</Action>
     </form>
-  );
-}
-
-export function ManageResults({ route, data, adapter, refresh }: ScreenProps) {
-  const slug = data.event.slug;
-  const match = data.matches.find((item) => item.id === route.resourceId);
-  if (!route.resourceId) {
-    const results = data.matches.filter(
-      (item) => item.resultStatus !== 'pending' || item.matchStatus === 'finished',
-    );
-    return results.length ? (
-      <div className="vs-stack">
-        {results.map((item) => (
-          <RecordLink
-            key={item.id}
-            href={eventPath(slug, `/manage/results/${item.id}`)}
-            title={matchTitle(data, item)}
-            description={resultStatusLabels[item.resultStatus]}
-          />
-        ))}
-      </div>
-    ) : (
-      <Empty>ยังไม่มีผลรอตรวจสอบ</Empty>
-    );
-  }
-  return match ? (
-    <ReviewResult key={match.id} match={match} data={data} adapter={adapter} refresh={refresh} />
-  ) : (
-    <Notice kind="error">ไม่พบผลการแข่งขัน</Notice>
-  );
-}
-
-function ReviewResult({
-  match,
-  data,
-  adapter,
-  refresh,
-}: {
-  match: Match;
-  data: EventData;
-  adapter: VersportAdapter;
-  refresh: () => Promise<void>;
-}) {
-  const [verification, setVerification] = useState<number>();
-  const [impact, setImpact] = useState<ImpactPreview>();
-  const [reason, setReason] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
-  const slug = data.event.slug;
-  const verify = useMutation({
-    mutationFn: async (version: number) => {
-      await adapter.verify(slug, match.id, version);
-      await refresh();
-    },
-    onSuccess: () => setVerification(undefined),
-    retry: false,
-  });
-  const preview = useMutation({
-    mutationFn: () => adapter.previewUnlock(slug, match.id),
-    onSuccess: (next) => {
-      setReason('');
-      setConfirmed(false);
-      setImpact(next);
-    },
-    retry: false,
-  });
-  const unlock = useMutation({
-    mutationFn: () => adapter.unlock(slug, match.id, impact!.revision, reason),
-    retry: false,
-  });
-  return (
-    <div className="vs-stack">
-      <MatchCard match={match} data={data} />
-      <div className="vs-card vs-stack">
-        <h2>{matchTitle(data, match)}</h2>
-        <p>
-          ผล: {resultStatusLabels[match.resultStatus]} · {match.locked ? 'ล็อกแล้ว' : 'ยังไม่ล็อก'}
-        </p>
-        {match.reportedBy && <p>ผู้ส่งผล: {match.reportedBy}</p>}
-        {match.verifiedBy && <p>ผู้ตรวจรับรอง: {match.verifiedBy}</p>}
-        {!readOnly(data) && match.resultStatus === 'submitted' && !match.locked && (
-          <button
-            className="vs-button vs-primary"
-            onClick={() => {
-              verify.reset();
-              setVerification(match.version);
-            }}
-          >
-            ตรวจรับรองผล
-          </button>
-        )}
-        {!readOnly(data) && match.locked && (
-          <button
-            className="vs-button"
-            disabled={preview.isPending}
-            onClick={() => {
-              unlock.reset();
-              preview.mutate();
-            }}
-          >
-            ดูผลกระทบก่อนปลดล็อก
-          </button>
-        )}
-        {verify.isSuccess && <Notice kind="success">ตรวจรับรองในโหมดตัวอย่างแล้ว</Notice>}
-        {preview.isError && <ErrorNotice error={preview.error} />}
-      </div>
-      <Action href={eventPath(slug, '/manage/results')}>กลับรายการผลการแข่งขัน</Action>
-      {verification !== undefined && (
-        <Modal title="ยืนยันการตรวจรับรองผล" onClose={() => setVerification(undefined)}>
-          <p>
-            {match.id} · {match.scoreDisplay ?? '–'}
-          </p>
-          {verify.isError && <ErrorNotice error={verify.error} />}
-          <button
-            className="vs-button vs-primary"
-            disabled={verify.isPending}
-            onClick={() => verify.mutate(verification)}
-          >
-            ยืนยันผล (จำลอง)
-          </button>
-        </Modal>
-      )}
-      {impact && (
-        <Modal title="ผลกระทบก่อนปลดล็อก" onClose={() => setImpact(undefined)}>
-          <p>แมตช์ที่เกี่ยวข้อง</p>
-          <ul>
-            {impact.affected.map((id) => (
-              <li key={id}>{id}</li>
-            ))}
-          </ul>
-          <Field label="เหตุผลในการปลดล็อก">
-            <textarea value={reason} onChange={(event) => setReason(event.target.value)} />
-          </Field>
-          <Field label="ฉันตรวจสอบผลกระทบแล้ว">
-            <input
-              type="checkbox"
-              checked={confirmed}
-              onChange={(event) => setConfirmed(event.target.checked)}
-            />
-          </Field>
-          {unlock.isError && <ErrorNotice error={unlock.error} />}
-          <button
-            className="vs-button vs-primary"
-            disabled={!reason.trim() || !confirmed || unlock.isPending}
-            onClick={() => unlock.mutate()}
-          >
-            ยืนยันการปลดล็อก
-          </button>
-        </Modal>
-      )}
-    </div>
   );
 }

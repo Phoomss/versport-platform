@@ -19,6 +19,7 @@ const availableSetup = new Set([
   'members',
   'schedule',
   'bracket',
+  'results',
 ]);
 
 const sameDay = (value: string | null, now: Date) => {

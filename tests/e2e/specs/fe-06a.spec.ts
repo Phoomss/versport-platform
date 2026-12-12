@@ -70,7 +70,11 @@ test('UX-EA-01 requires an Event Admin membership and shows scoped dashboard act
     'href',
     `${manage}/bracket`,
   );
-  await expect(main.getByRole('button', { name: 'ตรวจรับรองผล', exact: true })).toBeDisabled();
+  await expect(main.getByRole('link', { name: 'ตรวจรับรองผล', exact: true })).toHaveAttribute(
+    'href',
+    `${manage}/results`,
+  );
+  await expect(main.getByRole('button', { name: 'อันดับและเหรียญ', exact: true })).toBeDisabled();
   await expect(main.locator(`a[href="${manage}/schedule"]`)).toHaveCount(1);
   await page.getByRole('link', { name: 'เปิด Theme Studio' }).click();
   await expect(page.getByLabel('ชื่อสถาบัน')).toHaveValue('มหาวิทยาลัยราชภัฏนครปฐม');

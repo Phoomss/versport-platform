@@ -139,9 +139,14 @@ export function validateBracketGraph(matches: Match[]) {
       const key = `${next.id}:${edge.slot}`;
       const assigned = edge.slot === 1 ? next.homeId : next.awayId;
       const advanced = match.homeId || match.awayId;
+      const advancedByAdapter = next.entries?.some(
+        ({ slot, advancedFromMatchId }) => slot === edge.slot && advancedFromMatchId === match.id,
+      );
       if (
         targets.has(key) ||
-        (assigned && !(match.isBye && edge.kind === 'winner' && advanced === assigned))
+        (assigned &&
+          !advancedByAdapter &&
+          !(match.isBye && edge.kind === 'winner' && advanced === assigned))
       ) {
         throw new AdapterError('CONFLICT', `ช่องปลายทาง ${next.id} / ${edge.slot} ถูกใช้แล้ว`);
       }
