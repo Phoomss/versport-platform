@@ -525,6 +525,74 @@ scheduled for FE-07E.
 **Review status:** UX-EA-08 brings Frontend MVP v0.0.1 to **26/32 Mock MVP Screen Groups
 ready for review**.
 
+### FE-07B Bracket Editor (UX-EA-09)
+
+The clean starting point was FE-07A checkpoint `24c8b45` on `feat/web-fe07-competition`.
+`/e/:slug/manage/bracket/:divisionId` supports division selection, a visual preview and
+a keyboard-editable list grouped by round. Event Admin Dashboard and Schedule link to
+the editor. The form configures an existing scheduled match or creates a match with
+round and match numbers, optional stage and group, eligible entry slots, and separate
+winner and loser destination slots. Entry choices show the FE-06B seed where present.
+Blank slots display TBD. Bye is explicit. The manual editor supports the 32-entry,
+31-match, five-round knockout case. A division with more than 32 active eligible entries
+opens for review only and displays the actual count.
+
+Match records are the source of the graph and public bracket rows. Schedule metadata
+and scored results are preserved. The mock validates same-event and same-division
+references, both link/slot pairs, cycles, duplicate entries and positions within a
+match, and conflicting feeder or directly occupied target slots. Writes preserve prior
+state when validation fails, including a Bye whose destination would introduce a
+schedule collision. Protected matches and paths into protected destinations stay
+readonly. FE-07A collision checks also protect changes to participants, including
+Schedule edits to configured bracket matches.
+
+The Backend uses protected match `POST`/`PATCH` and public
+`GET /api/v1/public/e/:slug/divisions/:divisionId/bracket`. The editor uses the actual
+`nextMatchId`, `nextSlot`, `loserNextMatchId`, `loserNextSlot`, `isBye` and `entries`
+fields in mock commands. The public Backend query returns every match in the division.
+The mock preview includes the explicitly configured bracket matches. The Backend DTO
+accepts slot positions 1–32. The mock uses slots A/B for head-to-head matches.
+
+The Backend validates cycles, same-division links and duplicate slots/entries on each
+match. Its Bye POST records a finished/official Bye and advances the sole entry when
+a winner destination and slot are supplied. Its PATCH stores `isBye` without those
+effects. The mock permits new Bye creation with exactly one entry and no loser link,
+and mirrors the observed POST effects atomically in the adapter. Existing Bye flags are
+readonly in the editor. The Backend Bye upsert can replace an occupied slot. The
+mock rejects occupied destinations and competing feeders. These differences and
+protected writes remain pending joint verification under FE-OPEN-02/04/06/07/08/10.
+Controlled Unlock, scoring and official result advancement remain gated.
+
+Developer Handoff `101:632` maps UX-EA-09 to preview `76:8198`. Reviewed edit
+`76:8284`, list `76:8382`, Bye `76:8475`, validation `76:8563`, saved states
+`76:8629` and `76:8692`, and mobile `80:9382` and `80:9402`. The existing management
+shell and Public Bracket board are reused. The preview labels winner and loser
+destinations on the match cards. Validation and save receipts appear inline. The
+editable list uses keyboard-operable controls and reads the event's match records.
+
+| Verification | Result |
+|---|---|
+| `fe-07.spec.ts` | **20/20 PASS** across mobile and desktop Chromium, including **8/8 Bracket** and **12/12 Schedule** cases. The adapter checks include a manual 31-match graph, the 33-entry block, both link types, capacity, and atomic rejection of invalid graphs and Bye schedule collisions. |
+| Affected `fe-02.spec.ts`, `fe-06a.spec.ts`, `fe-06b.spec.ts` | **68/68 PASS**. Covers public bracket navigation and the existing 32-team display, Dashboard navigation and Master Data regressions. |
+| Web lint and typecheck | PASS |
+| Responsive, keyboard and accessibility | The list and editor passed at 390 and 1440 px across both projects, including representative 44 px controls, focus entry and return, no horizontal document overflow, and zero axe violations in the scanned list and form. |
+
+Rendered preview, list, form, Bye and invalid-state screenshots and Playwright reports
+are in `%TEMP%/versport-fe07b-20261212/`. The two Bracket browser flows passed their
+final visual rerun in both projects (4/4). The comparison includes B6's round columns,
+compact mobile rows, two-column desktop editor and validation presentation.
+
+Changed web files include the match contracts, `mock-adapter.ts`, competition fixtures
+and screen wiring, the Public Bracket board, and `event-admin/bracket.tsx`,
+`bracket-model.ts`, `dashboard.tsx`, `schedule.tsx`, `schedule-model.ts` and `screens.css`.
+Added coverage in `fe-07.spec.ts` and updated the Dashboard navigation assertion in
+`fe-06a.spec.ts`. `git diff --check` passed. The branch remains at `24c8b45` with
+these changes unstaged.
+Full regression and production checks are reserved for FE-07E.
+
+**Review status:** UX-EA-09 brings Frontend MVP v0.0.1 to **27/32 Mock MVP Screen Groups
+ready for review**.
+
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
 
 | ID | Execute | Expected (FE §18.4) | Trace / gate |

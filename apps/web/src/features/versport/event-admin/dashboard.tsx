@@ -11,7 +11,15 @@ const status = {
   suspended: 'ระงับ',
   archived: 'Archived',
 };
-const availableSetup = new Set(['sports', 'divisions', 'teams', 'venues', 'members', 'schedule']);
+const availableSetup = new Set([
+  'sports',
+  'divisions',
+  'teams',
+  'venues',
+  'members',
+  'schedule',
+  'bracket',
+]);
 
 const sameDay = (value: string | null, now: Date) => {
   if (!value) return false;

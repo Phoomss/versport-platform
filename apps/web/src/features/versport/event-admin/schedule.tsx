@@ -12,9 +12,10 @@ import {
   type VersportAdapter,
 } from '../contracts';
 import { Button, StatusChip } from '../primitives';
-import type { ScreenRoute } from '../routes';
+import { eventPath, type ScreenRoute } from '../routes';
 import { bangkokInput, SelectField } from '../setup-screens';
 import {
+  Action,
   dateLabel,
   Empty,
   ErrorNotice,
@@ -92,11 +93,23 @@ function ScheduleList({
 
   return (
     <div className="vs-stack vs-schedule">
-      {!isReadonly(data.event) && (
+      {(!isReadonly(data.event) || data.divisions.length > 0) && (
         <div className="vs-actions vs-schedule-actions">
-          <Button primary onClick={(event) => open(undefined, event.currentTarget)}>
-            สร้างแมตช์
-          </Button>
+          {!isReadonly(data.event) && (
+            <Button primary onClick={(event) => open(undefined, event.currentTarget)}>
+              สร้างแมตช์
+            </Button>
+          )}
+          {data.divisions.length > 0 && (
+            <Action
+              href={eventPath(
+                data.event.slug,
+                `/manage/bracket${filters.division ? `/${encodeURIComponent(filters.division)}` : ''}`,
+              )}
+            >
+              เปิดสายแข่งขัน
+            </Action>
+          )}
         </div>
       )}
       <section className="vs-card vs-form-grid vs-schedule-filters" aria-label="ตัวกรองตารางแข่งขัน">

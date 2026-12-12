@@ -8,7 +8,17 @@ import { eventPath, type ScreenRoute } from '../routes';
 import { Action, Empty, matchStatusLabels, Notice, resultStatusLabels } from '../ui';
 import { FilterSelect, Heading } from './controls';
 
-function BracketCard({ slot, match, slug }: { slot: BracketSlot; match: Match; slug: string }) {
+function BracketCard({
+  slot,
+  match,
+  slug,
+  onSelect,
+}: {
+  slot: BracketSlot;
+  match: Match;
+  slug: string;
+  onSelect?: (id: string, button: HTMLButtonElement) => void;
+}) {
   const awaiting = !match.homeId || !match.awayId;
   const official = match.resultStatus === 'official';
   const status = slot.bye
@@ -18,24 +28,101 @@ function BracketCard({ slot, match, slug }: { slot: BracketSlot; match: Match; s
       : match.scoreDisplay === null
         ? matchStatusLabels[match.matchStatus]
         : `${resultStatusLabels[match.resultStatus]}${official ? '' : ' · ไม่เป็นทางการ'}`;
-  return (
-    <Link className="vs-bracket-node" href={eventPath(slug, `/matches/${slot.matchId}`)}>
+  const content = (
+    <>
       <small>
         {slot.matchId} · {slot.label}
       </small>
       <strong>
-        {slot.home}
+        {slot.bye && !match.homeId ? 'บาย' : slot.home}
         {match.score?.type === 'points' && ` ${match.score.home}`}
       </strong>
       <strong>
-        {slot.bye ? 'บาย' : slot.away}
+        {slot.bye && !match.awayId ? 'บาย' : slot.away}
         {match.score?.type === 'points' && ` ${match.score.away}`}
       </strong>
       {match.scoreDisplay !== null && match.score?.type !== 'points' && (
         <span className="vs-score">{match.scoreDisplay}</span>
       )}
       <span className="vs-bracket-status">{status}</span>
+      {onSelect && slot.nextMatchId && (
+        <small>
+          ผู้ชนะ → {slot.nextMatchId} / {slot.nextSlot === 'home' ? 'A' : 'B'}
+        </small>
+      )}
+      {onSelect && slot.loserNextMatchId && (
+        <small>
+          ผู้แพ้ → {slot.loserNextMatchId} / {slot.loserNextSlot === 'home' ? 'A' : 'B'}
+        </small>
+      )}
+    </>
+  );
+  return onSelect ? (
+    <button
+      className="vs-bracket-node vs-bracket-edit-node"
+      type="button"
+      onClick={(event) => onSelect(match.id, event.currentTarget)}
+    >
+      {content}
+    </button>
+  ) : (
+    <Link className="vs-bracket-node" href={eventPath(slug, `/matches/${slot.matchId}`)}>
+      {content}
     </Link>
+  );
+}
+
+export function groupBracketRounds(data: EventData, divisionId: string | undefined) {
+  const matches = new Map(
+    data.matches.filter((item) => item.divisionId === divisionId).map((item) => [item.id, item]),
+  );
+  const rounds = new Map<string, { slot: BracketSlot; match: Match }[]>();
+  for (const slot of data.bracket) {
+    const match = matches.get(slot.matchId);
+    if (!match) continue;
+    const items = rounds.get(slot.label) ?? [];
+    items.push({ slot, match });
+    rounds.set(slot.label, items);
+  }
+  return rounds;
+}
+
+export function BracketBoard({
+  rounds,
+  slug,
+  list = false,
+  selectedRound = '',
+  onSelect,
+}: {
+  rounds: ReturnType<typeof groupBracketRounds>;
+  slug: string;
+  list?: boolean;
+  selectedRound?: string;
+  onSelect?: (id: string, button: HTMLButtonElement) => void;
+}) {
+  return (
+    <div
+      className={`vs-card vs-bracket-board ${rounds.size > 3 ? 'vs-bracket-board-extended' : ''} ${list ? 'vs-bracket-list' : ''}`}
+      aria-label={list ? 'รายการตามรอบ' : 'สายการแข่งขันตามรอบ'}
+    >
+      <div className="vs-bracket-rounds">
+        {[...rounds]
+          .filter(([round]) => !selectedRound || selectedRound === round)
+          .map(([round, records]) => (
+            <section key={round}>
+              <h2>{round}</h2>
+              <ol>
+                {records.map(({ slot, match }) => (
+                  <li key={slot.matchId}>
+                    <BracketCard slot={slot} match={match} slug={slug} onSelect={onSelect} />
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
+      </div>
+      {!onSelect && <p className="vs-muted">สายการแข่งขันตามข้อมูลที่เผยแพร่</p>}
+    </div>
   );
 }
 
@@ -46,17 +133,7 @@ export function Bracket({ route, data }: { route: ScreenRoute; data: EventData }
   const slug = data.event.slug;
   const division = data.divisions.find((item) => item.id === route.resourceId);
   const sport = data.sports.find((item) => item.id === division?.sportId);
-  const matches = new Map(
-    data.matches.filter((item) => item.divisionId === division?.id).map((item) => [item.id, item]),
-  );
-  const rounds = new Map<string, { slot: BracketSlot; match: Match }[]>();
-  for (const slot of data.bracket) {
-    const match = matches.get(slot.matchId);
-    if (!match) continue;
-    const items = rounds.get(slot.label) ?? [];
-    items.push({ slot, match });
-    rounds.set(slot.label, items);
-  }
+  const rounds = groupBracketRounds(data, division?.id);
   const format =
     division?.format === 'group_knockout'
       ? 'Group Knockout'
@@ -64,7 +141,6 @@ export function Bracket({ route, data }: { route: ScreenRoute; data: EventData }
         ? 'Round Robin'
         : 'Knockout';
   const extended = rounds.size > 3;
-  const visibleRounds = [...rounds].filter(([round]) => !selectedRound || selectedRound === round);
   const viewToggle = (
     <Button aria-pressed={list} onClick={() => setList(!list)}>
       {list ? 'ดูผังสายการแข่งขัน' : 'ดูแบบรายการตามรอบ'}
@@ -111,26 +187,7 @@ export function Bracket({ route, data }: { route: ScreenRoute; data: EventData }
             <>
               {extended && roundFilter}
               {extended && viewToggle}
-              <div
-                className={`vs-card vs-bracket-board ${extended ? 'vs-bracket-board-extended' : ''} ${list ? 'vs-bracket-list' : ''}`}
-                aria-label={list ? 'รายการตามรอบ' : 'สายการแข่งขันตามรอบ'}
-              >
-                <div className="vs-bracket-rounds">
-                  {visibleRounds.map(([round, records]) => (
-                    <section key={round}>
-                      <h2>{round}</h2>
-                      <ol>
-                        {records.map(({ slot, match }) => (
-                          <li key={slot.matchId}>
-                            <BracketCard slot={slot} match={match} slug={slug} />
-                          </li>
-                        ))}
-                      </ol>
-                    </section>
-                  ))}
-                </div>
-                <p className="vs-muted">สายการแข่งขันตามข้อมูลที่เผยแพร่</p>
-              </div>
+              <BracketBoard rounds={rounds} slug={slug} list={list} selectedRound={selectedRound} />
               {!extended && viewToggle}
             </>
           ) : (

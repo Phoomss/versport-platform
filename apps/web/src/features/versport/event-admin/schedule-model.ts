@@ -50,6 +50,7 @@ export function parseScheduleCommand(command: unknown, match?: Match) {
 
 export const scheduleLocked = (match: Match) =>
   match.locked ||
+  Boolean(match.isBye) ||
   match.resultStatus !== 'pending' ||
   ['live', 'finished'].includes(match.matchStatus);
 

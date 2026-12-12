@@ -6,6 +6,11 @@ import {
   scheduleCollisions,
 } from '../../../apps/web/src/features/versport/event-admin/schedule-model';
 import { bangkokInput } from '../../../apps/web/src/features/versport/setup-screens';
+import type {
+  CreateBracketMatch,
+  Match,
+  UpdateBracketMatch,
+} from '../../../apps/web/src/features/versport/contracts';
 
 const slug = 'npru-games';
 const event = `/e/${slug}`;
@@ -14,6 +19,8 @@ const schedule = `${manage}/schedule`;
 const archived = 'npru-games-2568';
 const saveName = 'ตรวจและบันทึก (จำลอง)';
 const startLabel = 'วัน / เวลาเริ่ม (เวลาไทย)';
+const bracketPath = `${manage}/bracket/football-open`;
+const bracketSave = 'ตรวจและบันทึกสาย (จำลอง)';
 
 async function login(page: Page, target = schedule) {
   await page.goto(`/login?returnTo=${encodeURIComponent(target)}`);
@@ -53,6 +60,10 @@ test('FE-07A creates and edits a match, validates fields and updates Dashboard a
   const before = Number(await count.textContent());
   await page.getByRole('main').getByRole('link', { name: 'ตารางแข่งขัน', exact: true }).click();
   await expect(page).toHaveURL(schedule);
+  await expect(page.getByRole('link', { name: 'เปิดสายแข่งขัน' })).toHaveAttribute(
+    'href',
+    `${manage}/bracket`,
+  );
   const form = await startForm(page);
   await expect(form.getByLabel('ทีมเหย้า').locator('option')).toHaveCount(3);
   await expect(form.getByLabel('ทีมเหย้า').locator('option[value="hum"]')).toHaveCount(0);
@@ -373,4 +384,319 @@ test('FE-07A keeps all 33 reactivated eligible entries selectable', async () => 
   expect((await adapter.management(slug)).matches).toContainEqual(
     expect.objectContaining({ divisionId: capacityDivision.id, homeId: last.teamId }),
   );
+});
+
+async function newBracketMatch(number: number, values: Partial<CreateBracketMatch> = {}) {
+  const command = { divisionId: 'football-open', roundNumber: 1, matchNumber: number, ...values };
+  await adapter.createBracketMatch(slug, command);
+  const match = (await adapter.management(slug)).matches.find(
+    ({ matchNumber, divisionId }) =>
+      matchNumber === command.matchNumber && divisionId === command.divisionId,
+  );
+  if (!match) throw new Error('Expected the new bracket match');
+  return match;
+}
+
+test('FE-07B selects a division and edits a match from the keyboard round list', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  await login(page, manage);
+  await page.getByRole('main').getByRole('link', { name: 'สายแข่งขัน', exact: true }).click();
+  await page.locator(`main a[href="${bracketPath}"]`).click();
+  await expect(page).toHaveURL(bracketPath);
+  const diagram = page.getByLabel('สายการแข่งขันตามรอบ', { exact: true });
+  await expect(diagram.getByRole('button', { name: /^M03/ })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('bracket-preview.png'),
+    fullPage: true,
+    scale: 'css',
+  });
+  await page.getByRole('button', { name: 'ดูรายการตามรอบ' }).click();
+  const list = page.getByLabel('รายการตามรอบ', { exact: true });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const edit = list.getByRole('button', { name: 'เปิดรายละเอียด M02' });
+    expect((await edit.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await page.screenshot({
+      path: testInfo.outputPath(`bracket-list-${width}.png`),
+      fullPage: true,
+      scale: 'css',
+    });
+    await edit.focus();
+    await page.keyboard.press('Enter');
+    const form = page.locator('main form');
+    await expect(form.getByRole('heading')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(form.getByLabel('รอบการแข่งขัน')).toBeFocused();
+    await expect(form.getByLabel('แมตช์ถัดไปของผู้ชนะ')).toHaveValue('M03');
+    await expect(form.getByLabel('รายการสมัครช่อง A').getByText('Seed 1 · วิทยาศาสตร์')).toHaveCount(1);
+    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await page.screenshot({
+      path: testInfo.outputPath(`bracket-form-${width}.png`),
+      fullPage: true,
+      scale: 'css',
+    });
+    await form.getByRole('button', { name: 'กลับสายแข่งขัน' }).click();
+    await expect(edit).toBeFocused();
+  }
+  await list.getByRole('button', { name: 'เปิดรายละเอียด M03' }).click();
+  const invalid = page.locator('main form');
+  await invalid.getByLabel('แมตช์ถัดไปของผู้ชนะ').selectOption('M02');
+  await invalid.getByLabel('ช่องปลายทางผู้ชนะ').selectOption('1');
+  await invalid.getByRole('button', { name: bracketSave }).click();
+  await expect(invalid.getByText('สายแข่งขันมีลิงก์วน')).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('bracket-invalid.png'),
+    fullPage: true,
+    scale: 'css',
+  });
+  await invalid.getByRole('button', { name: 'กลับสายแข่งขัน' }).click();
+  await list.getByRole('button', { name: 'เปิดรายละเอียด M01' }).click();
+  await expect(page.locator('main form').getByLabel('เลขแมตช์')).toBeDisabled();
+  await expect(page.getByRole('button', { name: bracketSave })).toHaveCount(0);
+  await login(page, `/e/${archived}/manage/bracket`);
+  await expect(page.getByText('พื้นที่นี้เปิดให้อ่านอย่างเดียว')).toBeVisible();
+  await expect(page.getByText('ยังไม่มีรุ่นการแข่งขัน')).toBeVisible();
+});
+
+test('FE-07B saves manual TBD and Bye matches and projects both into Public Bracket', async ({
+  page,
+}, testInfo) => {
+  await login(page, bracketPath);
+  const create = page.getByRole('button', { name: 'สร้างแมตช์ในสาย' });
+  const form = page.locator('main form');
+  await create.click();
+  await form.getByLabel('รอบการแข่งขัน').fill('4');
+  await form.getByLabel('เลขแมตช์').fill('614');
+  await form.getByLabel('ช่วงการแข่งขัน').fill('รอบทดสอบ');
+  await form.getByLabel('กลุ่ม').fill('A');
+  await form.getByRole('button', { name: bracketSave }).click();
+  await expect(page.getByText('บันทึกสายแข่งขันแล้ว (จำลอง)')).toBeVisible();
+  const finalRound = page.getByRole('heading', { name: 'รอบที่ 4', exact: true }).locator('..');
+  const targetId =
+    (await finalRound.getByRole('button').locator('small').textContent())?.split(' · ')[0] ?? '';
+  expect(targetId).toMatch(/^M-/);
+  await expect(finalRound.getByRole('button')).toContainText('TBD');
+
+  await create.click();
+  await form.getByLabel('รอบการแข่งขัน').fill('3');
+  await form.getByLabel('เลขแมตช์').fill('613');
+  await form.getByLabel('Bye · ผ่านรอบโดยไม่มีคู่แข่งขัน').check();
+  await form.getByRole('button', { name: bracketSave }).click();
+  await expect(form.getByText('Bye ต้องมีรายการสมัครเดียวและไม่มีปลายทางผู้แพ้')).toBeVisible();
+  await form.getByLabel('รายการสมัครช่อง A').selectOption('football-sci');
+  await form.getByLabel('แมตช์ถัดไปของผู้ชนะ').selectOption(targetId);
+  await form.getByLabel('ช่องปลายทางผู้ชนะ').selectOption('1');
+  await page.screenshot({
+    path: testInfo.outputPath('bracket-bye.png'),
+    fullPage: true,
+    scale: 'css',
+  });
+  await form.getByRole('button', { name: bracketSave }).click();
+  const byeRound = page.getByRole('heading', { name: 'รอบที่ 3', exact: true }).locator('..');
+  await expect(byeRound.getByRole('button')).toContainText('Bye');
+  await expect(finalRound.getByRole('button')).toContainText('วิทยาศาสตร์');
+  await expect(finalRound.getByRole('button')).toContainText('TBD');
+  await page.getByRole('link', { name: 'ดูสายสาธารณะ' }).click();
+  const projected = page.locator(`a[href="${event}/matches/${targetId}"]`);
+  await expect(projected).toContainText('วิทยาศาสตร์');
+  await expect(projected).toContainText('TBD');
+  await projected.click();
+  await expect(page.getByRole('heading', { name: 'รายละเอียดการแข่งขัน' })).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('วิทยาศาสตร์');
+});
+
+test('FE-07B rejects invalid graph changes and preserves schedule, slots and protected results', async () => {
+  await adapterLogin();
+  const target = await newBracketMatch(621, { entries: [{ entryId: 'football-edu', slot: 2 }] });
+  const loser = await newBracketMatch(622);
+  const third = await newBracketMatch(623);
+  const source = await newBracketMatch(624, {
+    nextMatchId: target.id,
+    nextSlot: 1,
+    loserNextMatchId: loser.id,
+    loserNextSlot: 2,
+  });
+  const snapshot = await adapter.management(slug);
+  const current = snapshot.matches.find(({ id }) => id === source.id);
+  expect(current).toMatchObject({
+    nextMatchId: target.id,
+    nextSlot: 1,
+    loserNextMatchId: loser.id,
+    loserNextSlot: 2,
+  });
+  const rejects = async (id: string, fields: UpdateBracketMatch, code: string) => {
+    await expect(adapter.updateBracketMatch(slug, id, fields)).rejects.toMatchObject({ code });
+    expect(await adapter.management(slug)).toEqual(snapshot);
+  };
+  await rejects(source.id, { nextMatchId: source.id, nextSlot: 1 }, 'VALIDATION');
+  await rejects(target.id, { nextMatchId: source.id, nextSlot: 1 }, 'VALIDATION');
+  await rejects(third.id, { nextMatchId: target.id, nextSlot: 1 }, 'CONFLICT');
+  await rejects(third.id, { nextMatchId: target.id, nextSlot: 2 }, 'CONFLICT');
+  await rejects(third.id, { nextMatchId: 'B01', nextSlot: 1 }, 'VALIDATION');
+  await rejects(third.id, { nextMatchId: 'K01', nextSlot: 1 }, 'VALIDATION');
+  await rejects(third.id, { nextMatchId: target.id, nextSlot: null }, 'VALIDATION');
+  await rejects(
+    third.id,
+    {
+      entries: [
+        { entryId: 'football-sci', slot: 1 },
+        { entryId: 'football-edu', slot: 1 },
+      ],
+    },
+    'VALIDATION',
+  );
+  await rejects(
+    third.id,
+    {
+      entries: [
+        { entryId: 'football-sci', slot: 1 },
+        { entryId: 'football-sci', slot: 2 },
+      ],
+    },
+    'VALIDATION',
+  );
+  await rejects(third.id, { entries: [{ entryId: 'foreign-entry', slot: 1 }] }, 'VALIDATION');
+  await rejects(third.id, { isBye: true }, 'VALIDATION');
+  await rejects('M07', { stage: 'อัปเดตผลแล้ว' }, 'CONFLICT');
+  await rejects('M01', { nextMatchId: null, nextSlot: null }, 'CONFLICT');
+  await rejects(third.id, { nextMatchId: 'M01', nextSlot: 1 }, 'CONFLICT');
+  await expect(
+    adapter.createBracketMatch(archived, {
+      divisionId: 'football-open',
+      roundNumber: 1,
+      matchNumber: 629,
+    }),
+  ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(adapter.updateBracketMatch(archived, source.id, {})).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+  });
+
+  await adapter.createScheduleMatch(slug, {
+    divisionId: 'football-open',
+    roundNumber: 1,
+    matchNumber: 625,
+    startAt: '2026-12-07T14:05:00+07:00',
+    durationMinutes: 20,
+  });
+  const scheduled = (await adapter.management(slug)).matches.find(
+    ({ matchNumber }) => matchNumber === 625,
+  )!;
+  await adapter.updateBracketMatch(slug, scheduled.id, { stage: 'Stage', groupName: 'A' });
+  const before = await adapter.management(slug);
+  await expect(
+    adapter.updateBracketMatch(slug, scheduled.id, {
+      entries: [{ entryId: 'football-sci', slot: 1 }],
+    }),
+  ).rejects.toMatchObject({ code: 'CONFLICT', collisions: expect.any(Array) });
+  await expect(
+    adapter.createBracketMatch(slug, {
+      divisionId: 'football-open',
+      roundNumber: 1,
+      matchNumber: 626,
+      isBye: true,
+      entries: [{ entryId: 'football-sci', slot: 1 }],
+      nextMatchId: scheduled.id,
+      nextSlot: 1,
+    }),
+  ).rejects.toMatchObject({ code: 'CONFLICT', collisions: expect.any(Array) });
+  await expect(
+    adapter.updateScheduleMatch(slug, target.id, {
+      entries: [{ entryId: 'football-sci', slot: 1 }],
+    }),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  expect(await adapter.management(slug)).toEqual(before);
+  const projected = (await adapter.publicEvent(slug)).matches.find(({ id }) => id === scheduled.id);
+  expect(projected).toMatchObject({
+    startsAt: scheduled.startsAt,
+    duration: scheduled.duration,
+    venueId: scheduled.venueId,
+    stage: 'Stage',
+    groupName: 'A',
+  });
+});
+
+test('FE-07B supports 32 seeded entries and 31 manual matches across five rounds and blocks 33', async () => {
+  await adapterLogin();
+  const division = (await adapter.management(slug)).divisions.find(
+    ({ id }) => id === 'football-open',
+  )!;
+  const cup = { ...division, id: 'manual-bracket-32', name: 'Manual Bracket 32' };
+  await adapter.saveRecord(slug, 'divisions', cup);
+  const entries = [];
+  for (let index = 1; index <= 33; index++) {
+    const team = {
+      id: `bracket-team-${index}`,
+      name: `Bracket Team ${index}`,
+      abbreviation: '',
+      color: '',
+      description: '',
+    };
+    await adapter.saveRecord(slug, 'teams', team);
+    const entry = {
+      id: `bracket-entry-${index}`,
+      name: team.name,
+      teamId: team.id,
+      divisionId: cup.id,
+      seedNumber: index,
+    };
+    entries.push(entry);
+    await adapter.saveRecord(slug, 'entries', {
+      ...entry,
+      status: index === 33 ? 'withdrawn' : 'active',
+    });
+  }
+  const rounds = new Map<number, Match[]>();
+  for (let round = 5; round >= 1; round--) {
+    const matches = [];
+    const destinations = rounds.get(round + 1);
+    for (let index = 0; index < 2 ** (5 - round); index++) {
+      matches.push(
+        await newBracketMatch(index + 1, {
+          divisionId: cup.id,
+          roundNumber: round,
+          matchNumber: round * 100 + index + 1,
+          entries:
+            round === 1
+              ? [
+                  { entryId: entries[index * 2]!.id, slot: 1 },
+                  { entryId: entries[index * 2 + 1]!.id, slot: 2 },
+                ]
+              : [],
+          nextMatchId: destinations?.[Math.floor(index / 2)]?.id,
+          nextSlot: destinations ? (index % 2) + 1 : undefined,
+        }),
+      );
+    }
+    rounds.set(round, matches);
+  }
+  const data = await adapter.management(slug);
+  const matches = data.matches.filter(({ divisionId }) => divisionId === cup.id);
+  expect(matches).toHaveLength(31);
+  expect([...rounds.values()].map((matches) => matches.length)).toEqual([1, 2, 4, 8, 16]);
+  expect(
+    new Set(matches.flatMap((match) => (match.entries ?? []).map(({ entryId }) => entryId))).size,
+  ).toBe(32);
+  const published = await adapter.publicEvent(slug);
+  expect(
+    published.bracket.filter(({ matchId }) => matches.some(({ id }) => id === matchId)),
+  ).toHaveLength(31);
+  expect(matches.filter(({ nextMatchId }) => nextMatchId)).toHaveLength(30);
+  await adapter.saveRecord(slug, 'entries', { ...entries[32]!, status: 'active' });
+  const overCapacity = await adapter.management(slug);
+  expect(eligibleScheduleEntries(overCapacity.entries, overCapacity.teams, cup.id)).toHaveLength(
+    33,
+  );
+  await expect(
+    adapter.createBracketMatch(slug, { divisionId: cup.id, roundNumber: 1, matchNumber: 699 }),
+  ).rejects.toMatchObject({ code: 'VALIDATION' });
+  await expect(
+    adapter.updateBracketMatch(slug, matches[0]!.id, { stage: 'Too many entries' }),
+  ).rejects.toMatchObject({ code: 'VALIDATION' });
+  expect(await adapter.management(slug)).toEqual(overCapacity);
 });

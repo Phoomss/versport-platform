@@ -72,6 +72,8 @@ export const bracketMatches: { match: Match; slot: BracketSlot }[] = rounds.flat
           awayId: away?.id ?? '',
           venueId: bracketVenue.id,
           round: round.label,
+          roundNumber: roundIndex + 1,
+          matchNumber: round.first + index,
           startsAt: null,
           duration: 60,
           matchStatus: 'scheduled',

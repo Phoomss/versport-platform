@@ -4,7 +4,6 @@ import { useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import {
   AdapterError,
-  type BracketSlot,
   type EventData,
   type ImpactPreview,
   type Match,
@@ -13,7 +12,6 @@ import {
   type VersportAdapter,
 } from './contracts';
 import { eventPath, type ScreenRoute } from './routes';
-import { SelectField } from './setup-screens';
 import {
   Action,
   Empty,
@@ -38,181 +36,6 @@ const teamName = (data: EventData, id: string) =>
   data.teams.find((team) => team.id === id)?.name ?? 'รอคู่แข่งขัน';
 const matchTitle = (data: EventData, match: Match) =>
   `${match.id} · ${teamName(data, match.homeId)} — ${teamName(data, match.awayId)}`;
-export function ManageBracket({ route, data, adapter, refresh }: ScreenProps) {
-  const slug = data.event.slug;
-  const division = data.divisions.find((item) => item.id === route.resourceId);
-  if (route.resourceId && !division) return <Notice kind="error">ไม่พบรุ่นการแข่งขัน</Notice>;
-  if (!division)
-    return data.divisions.length ? (
-      <div className="vs-stack">
-        {data.divisions.map((item) => (
-          <RecordLink
-            key={item.id}
-            href={eventPath(slug, `/manage/bracket/${item.id}`)}
-            title={item.name}
-            description={data.sports.find((sport) => sport.id === item.sportId)?.name}
-          />
-        ))}
-      </div>
-    ) : (
-      <Empty />
-    );
-  const matches = data.matches.filter((item) => item.divisionId === division.id);
-  const initial = data.bracket.filter((slot) => matches.some((match) => match.id === slot.matchId));
-  return (
-    <BracketEditor
-      key={division.id}
-      divisionId={division.id}
-      initial={initial}
-      matches={matches}
-      data={data}
-      adapter={adapter}
-      refresh={refresh}
-    />
-  );
-}
-
-function BracketEditor({
-  divisionId,
-  initial,
-  matches,
-  data,
-  adapter,
-  refresh,
-}: {
-  divisionId: string;
-  initial: BracketSlot[];
-  matches: Match[];
-  data: EventData;
-  adapter: VersportAdapter;
-  refresh: () => Promise<void>;
-}) {
-  const [slots, setSlots] = useState(initial);
-  const [add, setAdd] = useState('');
-  const available = matches.filter((match) => !slots.some((slot) => slot.matchId === match.id));
-  const save = useMutation({
-    mutationFn: async () => {
-      await adapter.saveBracket(data.event.slug, divisionId, slots);
-      await refresh();
-    },
-  });
-  function update(id: string, values: Partial<BracketSlot>) {
-    setSlots((current) => current.map((row) => (row.matchId === id ? { ...row, ...values } : row)));
-    save.reset();
-  }
-  function addMatch() {
-    const match = available.find((item) => item.id === add);
-    if (!match) return;
-    setSlots([
-      ...slots,
-      {
-        matchId: match.id,
-        label: match.round,
-        home: teamName(data, match.homeId),
-        away: teamName(data, match.awayId),
-        nextMatchId: '',
-        nextSlot: 'home',
-      },
-    ]);
-    setAdd('');
-    save.reset();
-  }
-  return (
-    <div className="vs-stack">
-      <div className="vs-actions">
-        <Action href={eventPath(data.event.slug, '/manage/bracket')}>เลือกรุ่นอื่น</Action>
-        <Action href={eventPath(data.event.slug, `/bracket/${divisionId}`)}>ดูสายสาธารณะ</Action>
-      </div>
-      <fieldset className="vs-stack" disabled={readOnly(data) || save.isPending}>
-        <legend>รายการสายแข่งขัน</legend>
-        <div className="vs-actions">
-          <SelectField
-            label="เพิ่มแมตช์เข้าสาย"
-            value={add}
-            onChange={setAdd}
-            optional
-            options={available.map((item) => [item.id, matchTitle(data, item)])}
-          />
-          <button className="vs-button" type="button" disabled={!add} onClick={addMatch}>
-            เพิ่มแมตช์
-          </button>
-        </div>
-        {!slots.length && <Empty>ยังไม่มีแมตช์ในสายนี้</Empty>}
-        {slots.map((slot) => {
-          const options = slots
-            .filter((row) => row.matchId !== slot.matchId)
-            .map((row): [string, string] => [row.matchId, `${row.matchId} · ${row.label}`]);
-          const positions: [string, string][] = [
-            ['home', 'ทีมเหย้า'],
-            ['away', 'ทีมเยือน'],
-          ];
-          return (
-            <section key={slot.matchId} className="vs-card vs-stack">
-              <h2>
-                {slot.matchId} · {slot.label}
-              </h2>
-              <p>
-                {slot.home} — {slot.bye ? 'บาย' : slot.away}
-              </p>
-              <div className="vs-form-grid">
-                <SelectField
-                  label="แมตช์ถัดไปของผู้ชนะ"
-                  value={slot.nextMatchId}
-                  onChange={(nextMatchId) =>
-                    update(slot.matchId, { nextMatchId, nextSlot: slot.nextSlot ?? 'home' })
-                  }
-                  options={options}
-                  optional
-                />
-                <SelectField
-                  label="ช่องของผู้ชนะ"
-                  value={slot.nextSlot ?? 'home'}
-                  onChange={(value) =>
-                    update(slot.matchId, { nextSlot: value === 'away' ? 'away' : 'home' })
-                  }
-                  options={positions}
-                />
-                <SelectField
-                  label="แมตช์ถัดไปของผู้แพ้"
-                  value={slot.loserNextMatchId ?? ''}
-                  onChange={(loserNextMatchId) =>
-                    update(slot.matchId, {
-                      loserNextMatchId,
-                      loserNextSlot: slot.loserNextSlot ?? 'home',
-                    })
-                  }
-                  options={options}
-                  optional
-                />
-                <SelectField
-                  label="ช่องของผู้แพ้"
-                  value={slot.loserNextSlot ?? 'home'}
-                  onChange={(value) =>
-                    update(slot.matchId, { loserNextSlot: value === 'away' ? 'away' : 'home' })
-                  }
-                  options={positions}
-                />
-              </div>
-              <Field label="บาย">
-                <input
-                  type="checkbox"
-                  checked={!!slot.bye}
-                  onChange={(event) => update(slot.matchId, { bye: event.target.checked })}
-                />
-              </Field>
-            </section>
-          );
-        })}
-        <button className="vs-button vs-primary" onClick={() => save.mutate()}>
-          บันทึกสาย (จำลอง)
-        </button>
-      </fieldset>
-      {save.isError && <ErrorNotice error={save.error} />}
-      {save.isSuccess && <Notice kind="success">บันทึกสายในโหมดตัวอย่างแล้ว</Notice>}
-    </div>
-  );
-}
-
 export function Scorekeeper({ route, data, adapter, refresh }: ScreenProps) {
   const path = eventPath(data.event.slug, '/scorekeeper');
   if (route.section === 'assigned')

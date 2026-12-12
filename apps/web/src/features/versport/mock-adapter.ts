@@ -1,6 +1,7 @@
 import {
   AdapterError,
   type BracketSlot,
+  type CreateBracketMatch,
   type CreateScheduleMatch,
   type EventData,
   type ManagementData,
@@ -11,6 +12,7 @@ import {
   type SetupRecordInput,
   type SetupRecords,
   type SportEvent,
+  type UpdateBracketMatch,
   type UpdateScheduleMatch,
   type VersportAdapter,
 } from './contracts';
@@ -21,6 +23,15 @@ import { defaultTieBreakers, validateDivision } from './division-config';
 import { activeEntryLimit, validateEntry, validateTeam } from './team-entry-config';
 import { validateVenue } from './venue-config';
 import { createMemberMock } from './event-admin/member-mock';
+import {
+  bracketEdges,
+  bracketEntryLimit,
+  bracketFixture,
+  bracketLocked,
+  bracketProjection,
+  parseBracketCommand,
+  validateBracketGraph,
+} from './event-admin/bracket-model';
 import {
   eligibleScheduleEntries,
   parseScheduleCommand,
@@ -514,6 +525,14 @@ const bracket: BracketSlot[] = [
     nextSlot: 'away',
   },
   { matchId: 'M03', label: 'รอบชิงชนะเลิศ', home: 'รอผู้ชนะ M01', away: 'รอผู้ชนะ M02', nextMatchId: '' },
+  {
+    matchId: 'B01',
+    label: 'รอบรองชนะเลิศ',
+    home: 'วิทยาศาสตร์',
+    away: '',
+    nextMatchId: '',
+    bye: true,
+  },
 ];
 
 const initialMedals = [
@@ -527,7 +546,6 @@ interface FixtureEvent {
   event: SportEvent;
   records: typeof seeds;
   matches: Match[];
-  brackets: Record<string, BracketSlot[]>;
   deletedNews?: Map<string, string>;
   deletedSports?: Set<string>;
   athleteTeamIds?: readonly string[];
@@ -548,8 +566,9 @@ function makeFixture(event: SportEvent): FixtureEvent {
         members: [],
         placements: [],
       }),
-      matches: structuredClone(bracketMatches.map(({ match }) => match)),
-      brackets: { [bracketDivision.id]: structuredClone(bracketMatches.map(({ slot }) => slot)) },
+      matches: structuredClone(
+        bracketMatches.map(({ match, slot }) => bracketFixture(match, slot)),
+      ),
     };
   }
   return {
@@ -568,26 +587,18 @@ function makeFixture(event: SportEvent): FixtureEvent {
             placements: [],
           },
     ),
-    matches: event.slug === 'npru-games' ? structuredClone(matches) : [],
+    matches:
+      event.slug === 'npru-games'
+        ? structuredClone(
+            matches.map((match) => {
+              const slot = bracket.find(({ matchId }) => matchId === match.id);
+              return slot ? bracketFixture(match, slot) : match;
+            }),
+          )
+        : [],
     ...(event.slug === 'npru-games'
       ? { athleteTeamIds: ['edu'], rosterEntryIds: ['football-sci'] }
       : {}),
-    brackets:
-      event.slug === 'npru-games'
-        ? {
-            'football-open': structuredClone(bracket),
-            'basketball-open': [
-              {
-                matchId: 'B01',
-                label: 'รอบรองชนะเลิศ',
-                home: 'วิทยาศาสตร์',
-                away: '',
-                nextMatchId: '',
-                bye: true,
-              },
-            ],
-          }
-        : {},
   };
 }
 
@@ -735,7 +746,12 @@ function projection(source: FixtureEvent, isPublic = false): EventData {
           ? { ...match, entries: undefined, reportedBy: undefined, verifiedBy: undefined }
           : match,
       ),
-    bracket: visibleDivisions.flatMap((division) => source.brackets[division.id] ?? []),
+    bracket: bracketProjection(
+      source.matches.filter(({ divisionId }) =>
+        visibleDivisions.some(({ id }) => id === divisionId),
+      ),
+      teams,
+    ),
     medals: hasMedals ? initialMedals : [],
     medalsByDivision: hasMedals ? { 'football-open': initialMedals } : undefined,
   });
@@ -747,7 +763,7 @@ function matchFor(source: FixtureEvent, matchId: string) {
   return match;
 }
 
-function writeScheduleMatch(
+function buildScheduleMatch(
   source: FixtureEvent,
   command: CreateScheduleMatch | UpdateScheduleMatch,
   current?: Match,
@@ -810,9 +826,127 @@ function writeScheduleMatch(
     matchStatus: input.status ?? current?.matchStatus ?? 'scheduled',
     version: (current?.version ?? 0) + 1,
   };
-  const collisions = scheduleCollisions(match, source.matches);
+  return match;
+}
+
+function withMatches(matches: Match[], ...updates: Match[]) {
+  const next = [...matches];
+  for (const update of updates) storeRecord(next, update);
+  return next;
+}
+
+function assertScheduleAvailable(match: Match, matches: Match[]) {
+  const collisions = scheduleCollisions(match, matches);
   if (collisions.length) throw new ScheduleConflict(collisions);
-  storeRecord(source.matches, match);
+}
+
+function writeScheduleMatch(
+  source: FixtureEvent,
+  command: CreateScheduleMatch | UpdateScheduleMatch,
+  current?: Match,
+) {
+  if (
+    current?.bracketConfigured &&
+    command.entries !== undefined &&
+    bracketLocked(current, source.matches)
+  ) {
+    fail('CONFLICT', 'แมตช์ปลายทางเปิดให้อ่านอย่างเดียว');
+  }
+  const match = buildScheduleMatch(source, command, current);
+  assertScheduleAvailable(match, source.matches);
+  const next = withMatches(source.matches, match);
+  if (match.bracketConfigured && command.entries !== undefined) validateBracketGraph(next);
+  source.matches = next;
+}
+
+function writeBracketMatch(
+  source: FixtureEvent,
+  command: CreateBracketMatch | UpdateBracketMatch,
+  current?: Match,
+) {
+  if (current && bracketLocked(current, source.matches)) {
+    fail('CONFLICT', 'แมตช์หรือแมตช์ปลายทางเปิดให้อ่านอย่างเดียว');
+  }
+  const {
+    stage,
+    groupName,
+    isBye,
+    nextMatchId,
+    nextSlot,
+    loserNextMatchId,
+    loserNextSlot,
+    ...schedule
+  } = parseBracketCommand(command, Boolean(current));
+  const match = buildScheduleMatch(source, schedule, current);
+  const eligible = eligibleScheduleEntries(
+    source.records.entries,
+    source.records.teams,
+    match.divisionId,
+  );
+  if (eligible.length > bracketEntryLimit)
+    fail('VALIDATION', 'สายแข่งขันรองรับรายการสมัครที่ใช้งานได้ไม่เกิน 32 รายการ');
+  if (current && isBye !== undefined && isBye !== Boolean(current.isBye)) {
+    fail('VALIDATION', 'กำหนด Bye ได้เมื่อสร้างแมตช์ใหม่เท่านั้น');
+  }
+  Object.assign(match, {
+    bracketConfigured: true,
+    stage: stage === undefined ? (current?.stage ?? null) : stage,
+    groupName: groupName === undefined ? (current?.groupName ?? null) : groupName,
+    isBye: isBye ?? current?.isBye ?? false,
+    nextMatchId: nextMatchId === undefined ? (current?.nextMatchId ?? null) : nextMatchId,
+    nextSlot: nextSlot === undefined ? (current?.nextSlot ?? null) : nextSlot,
+    loserNextMatchId:
+      loserNextMatchId === undefined ? (current?.loserNextMatchId ?? null) : loserNextMatchId,
+    loserNextSlot: loserNextSlot === undefined ? (current?.loserNextSlot ?? null) : loserNextSlot,
+  });
+
+  const previous = new Map(current ? bracketEdges(current).map((edge) => [edge.kind, edge]) : []);
+  for (const edge of bracketEdges(match)) {
+    const prior = previous.get(edge.kind);
+    if (edge.id === prior?.id && edge.slot === prior?.slot) continue;
+    const protectedTarget = source.matches.find(
+      (item) =>
+        item.divisionId === match.divisionId &&
+        (item.id === edge.id || item.id === prior?.id) &&
+        bracketLocked(item, source.matches),
+    );
+    if (protectedTarget) fail('CONFLICT', 'ปลายทางเปิดให้อ่านอย่างเดียว ต้องตรวจสอบการปลดล็อกก่อน');
+  }
+  const next = withMatches(source.matches, match);
+  validateBracketGraph(next);
+  if (!current || match.homeId !== current.homeId || match.awayId !== current.awayId) {
+    assertScheduleAvailable(match, next);
+  }
+
+  if (!current && match.isBye) {
+    if (match.entries?.length !== 1 || match.loserNextMatchId) {
+      fail('VALIDATION', 'Bye ต้องมีรายการสมัครเดียวและไม่มีปลายทางผู้แพ้');
+    }
+    // MatchesScoringService.createMatch records a Bye and advances the sole entry on POST.
+    match.matchStatus = 'finished';
+    match.resultStatus = 'official';
+    match.locked = true;
+    storeRecord(next, match);
+    if (match.nextMatchId && match.nextSlot) {
+      const destination = matchFor(source, match.nextMatchId);
+      const side = match.nextSlot === 1 ? 'homeId' : 'awayId';
+      const entryId = match.entries[0]!.entryId;
+      const teamId = match.homeId || match.awayId;
+      if (destination[side] || destination.homeId === teamId || destination.awayId === teamId) {
+        fail('CONFLICT', 'ช่องปลายทางไม่ว่างหรือมีรายการสมัครนี้แล้ว');
+      }
+      const advanced = {
+        ...destination,
+        [side]: teamId,
+        version: destination.version + 1,
+        entries: [...(destination.entries ?? []), { entryId, slot: match.nextSlot }],
+      };
+      storeRecord(next, advanced);
+      assertScheduleAvailable(advanced, next);
+      validateBracketGraph(next);
+    }
+  }
+  source.matches = next;
 }
 
 function requireVersion(match: Match, version: number) {
@@ -1277,38 +1411,12 @@ const adapter: VersportAdapter = {
     const source = mockScope(slug, 'manage', true);
     writeScheduleMatch(source, command, matchFor(source, matchId));
   },
-  async saveBracket(slug, divisionId, slots) {
+  async createBracketMatch(slug, command) {
+    writeBracketMatch(mockScope(slug, 'manage', true), command);
+  },
+  async updateBracketMatch(slug, matchId, command) {
     const source = mockScope(slug, 'manage', true);
-    const ids = new Set(slots.map((slot) => slot.matchId));
-    if (
-      ids.size !== slots.length ||
-      slots.some(
-        (slot) =>
-          !source.matches.some(
-            (match) => match.id === slot.matchId && match.divisionId === divisionId,
-          ),
-      )
-    )
-      fail('VALIDATION', 'เลือกแมตช์ในรุ่นนี้และใช้แต่ละแมตช์ได้ครั้งเดียว');
-    const edges = new Map(
-      slots.map((slot) => [
-        slot.matchId,
-        [slot.nextMatchId, slot.loserNextMatchId].filter((id): id is string => Boolean(id)),
-      ]),
-    );
-    function invalid(id: string, path: Set<string>): boolean {
-      if (path.has(id) || !edges.has(id)) return true;
-      return edges.get(id)!.some((next) => invalid(next, new Set([...path, id])));
-    }
-    if (slots.some((slot) => invalid(slot.matchId, new Set())))
-      fail('VALIDATION', 'สายแข่งขันมีลิงก์วนหรือปลายทางอยู่นอกรุ่น');
-    const destinations = slots.flatMap((slot) => [
-      ...(slot.nextMatchId ? [`${slot.nextMatchId}:${slot.nextSlot}`] : []),
-      ...(slot.loserNextMatchId ? [`${slot.loserNextMatchId}:${slot.loserNextSlot}`] : []),
-    ]);
-    if (destinations.length !== new Set(destinations).size)
-      fail('CONFLICT', 'มีมากกว่าหนึ่งทีมเข้าสู่ช่องทางเดียวกัน');
-    source.brackets[divisionId] = structuredClone(slots);
+    writeBracketMatch(source, command, matchFor(source, matchId));
   },
   async saveScore(slug, command) {
     const source = mockScope(slug, 'scorekeeper', true);
@@ -1347,12 +1455,11 @@ const adapter: VersportAdapter = {
     const source = mockScope(slug, 'manage', true);
     const match = matchFor(source, matchId);
     if (!match.locked) fail('CONFLICT', 'แมตช์ไม่ได้ล็อกอยู่');
-    const slot = source.brackets[match.divisionId]?.find((item) => item.matchId === matchId);
     return {
       revision: match.version,
       affected: [
         matchId,
-        ...[slot?.nextMatchId, slot?.loserNextMatchId].filter((id): id is string => Boolean(id)),
+        ...[match.nextMatchId, match.loserNextMatchId].filter((id): id is string => Boolean(id)),
       ],
     };
   },
