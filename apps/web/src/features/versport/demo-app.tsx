@@ -7,7 +7,8 @@ import { AdapterError, type VersportAdapter } from './contracts';
 import { AuthLoading, AuthScreen } from './auth';
 import { Account, SessionGate } from './auth/account';
 import { AuthProvider, useAuth } from './auth/provider';
-import { ManageBracket, ManageResults, ManageSchedule, Scorekeeper } from './competition-screens';
+import { ManageBracket, ManageResults, Scorekeeper } from './competition-screens';
+import { ScheduleManagement } from './event-admin/schedule';
 import mockAdapter, { mockAuth } from './mock-adapter';
 import { PublicEvent } from './public-screens';
 import { Directory } from './public-supporting/directory';
@@ -186,6 +187,7 @@ function ScreenData({
     );
   if (route.section === 'theme') return <ThemeStudio {...props} data={screen.data} />;
   if (route.section === 'news') return <NewsManagement {...props} data={screen.data} />;
+  if (route.section === 'schedule') return <ScheduleManagement {...props} />;
   return (
     <EventAdminShell
       route={route}
@@ -194,8 +196,6 @@ function ScreenData({
     >
       {route.section === 'overview' ? (
         <Dashboard data={screen.data} />
-      ) : route.section === 'schedule' ? (
-        <ManageSchedule {...props} />
       ) : route.section === 'bracket' ? (
         <ManageBracket {...props} />
       ) : route.section === 'results' ? (

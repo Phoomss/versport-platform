@@ -128,6 +128,9 @@ export interface Match {
   awayId: string;
   venueId: string;
   round: string;
+  roundNumber?: number;
+  matchNumber?: number;
+  entries?: MatchSlot[];
   startsAt: string | null;
   updatedAt?: string;
   duration: number;
@@ -196,18 +199,27 @@ export interface Session {
   workspaces: Workspace[];
 }
 
-export interface MatchDraft {
-  id?: string;
+export interface MatchSlot {
+  entryId: string;
+  slot: number;
+}
+
+export interface UpdateScheduleMatch {
+  venueId?: string | null;
+  roundNumber?: number;
+  matchNumber?: number;
+  startAt?: string | null;
+  durationMinutes?: number;
+  status?: MatchStatus;
+  entries?: MatchSlot[];
+  overrideConflict?: boolean;
+  overrideReason?: string;
+}
+
+export interface CreateScheduleMatch extends UpdateScheduleMatch {
   divisionId: string;
-  homeId: string;
-  awayId: string;
-  venueId: string;
-  round: string;
-  startsAt: string | null;
-  duration: number;
-  matchStatus: MatchStatus;
-  exception?: Match['exception'];
-  exceptionReason?: string;
+  roundNumber: number;
+  matchNumber: number;
 }
 
 export interface ImpactPreview {
@@ -257,7 +269,8 @@ export interface VersportAdapter extends MembersAdapter {
     record: SetupRecordInput<K>,
   ): Promise<void>;
   removeRecord(slug: string, kind: SetupKind, id: string): Promise<void>;
-  saveMatch(slug: string, draft: MatchDraft): Promise<void>;
+  createScheduleMatch(slug: string, command: CreateScheduleMatch): Promise<void>;
+  updateScheduleMatch(slug: string, matchId: string, command: UpdateScheduleMatch): Promise<void>;
   saveBracket(slug: string, divisionId: string, slots: BracketSlot[]): Promise<void>;
   saveScore(
     slug: string,

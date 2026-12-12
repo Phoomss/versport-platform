@@ -1,6 +1,7 @@
 import {
   AdapterError,
   type BracketSlot,
+  type CreateScheduleMatch,
   type EventData,
   type ManagementData,
   type Match,
@@ -10,6 +11,7 @@ import {
   type SetupRecordInput,
   type SetupRecords,
   type SportEvent,
+  type UpdateScheduleMatch,
   type VersportAdapter,
 } from './contracts';
 import { createMockAuth } from './auth/mock';
@@ -19,6 +21,14 @@ import { defaultTieBreakers, validateDivision } from './division-config';
 import { activeEntryLimit, validateEntry, validateTeam } from './team-entry-config';
 import { validateVenue } from './venue-config';
 import { createMemberMock } from './event-admin/member-mock';
+import {
+  eligibleScheduleEntries,
+  parseScheduleCommand,
+  scheduleCollisions,
+  ScheduleConflict,
+  scheduleLocked,
+  scheduleNumbers,
+} from './event-admin/schedule-model';
 import { findPlatformFixture } from './super-admin/mock';
 
 import {
@@ -721,7 +731,9 @@ function projection(source: FixtureEvent, isPublic = false): EventData {
     matches: source.matches
       .filter((match) => visibleDivisions.some((d) => d.id === match.divisionId))
       .map((match) =>
-        isPublic ? { ...match, reportedBy: undefined, verifiedBy: undefined } : match,
+        isPublic
+          ? { ...match, entries: undefined, reportedBy: undefined, verifiedBy: undefined }
+          : match,
       ),
     bracket: visibleDivisions.flatMap((division) => source.brackets[division.id] ?? []),
     medals: hasMedals ? initialMedals : [],
@@ -733,6 +745,74 @@ function matchFor(source: FixtureEvent, matchId: string) {
   const match = source.matches.find((item) => item.id === matchId);
   if (!match) fail('NOT_FOUND', 'ไม่พบการแข่งขัน');
   return match;
+}
+
+function writeScheduleMatch(
+  source: FixtureEvent,
+  command: CreateScheduleMatch | UpdateScheduleMatch,
+  current?: Match,
+) {
+  if (current && scheduleLocked(current)) fail('CONFLICT', 'แมตช์นี้เปิดให้อ่านอย่างเดียว');
+  const input = parseScheduleCommand(command, current);
+  const divisionId = current?.divisionId ?? ('divisionId' in input ? String(input.divisionId) : '');
+  const division = source.records.divisions.find(({ id }) => id === divisionId);
+  if (!division) fail('NOT_FOUND', 'ไม่พบรุ่นการแข่งขันในงานนี้');
+  const sport = requireDivisionSport(source, division.sportId);
+  if (!current && !sport.active) fail('VALIDATION', 'ชนิดกีฬานี้ไม่ได้เปิดใช้งาน');
+  const venueId = input.venueId === undefined ? (current?.venueId ?? '') : (input.venueId ?? '');
+  if (venueId && !source.records.venues.some(({ id }) => id === venueId)) {
+    fail('VALIDATION', 'สนามแข่งขันต้องอยู่ในงานนี้', ['venueId']);
+  }
+
+  let homeId = current?.homeId ?? '';
+  let awayId = current?.awayId ?? '';
+  if (input.entries) {
+    if (new Set(input.entries.map(({ slot }) => slot)).size !== input.entries.length) {
+      fail('VALIDATION', 'ตำแหน่งคู่แข่งขันซ้ำกัน', ['entries']);
+    }
+    const eligible = eligibleScheduleEntries(
+      source.records.entries,
+      source.records.teams,
+      divisionId,
+    );
+    const teamForSlot = (slot: number) => {
+      const selection = input.entries?.find((entry) => entry.slot === slot);
+      if (!selection) return '';
+      const entry = eligible.find(({ id }) => id === selection.entryId);
+      if (!entry) fail('VALIDATION', 'เลือกรายการสมัครที่ใช้งานอยู่ในรุ่นนี้', ['entries']);
+      return entry.teamId;
+    };
+    homeId = teamForSlot(1);
+    awayId = teamForSlot(2);
+    if (homeId && homeId === awayId) fail('VALIDATION', 'เลือกคู่แข่งขันคนละทีม', ['entries']);
+  }
+
+  const numbers = current && scheduleNumbers(current);
+  const roundNumber = input.roundNumber ?? numbers?.roundNumber ?? 1;
+  const match: Match = {
+    ...(current ?? { resultStatus: 'pending', score: null, scoreDisplay: null, locked: false }),
+    id: current?.id ?? `M-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+    divisionId,
+    roundNumber,
+    matchNumber: input.matchNumber ?? numbers?.matchNumber ?? 1,
+    round: current && roundNumber === numbers?.roundNumber ? current.round : `รอบที่ ${roundNumber}`,
+    homeId,
+    awayId,
+    entries: input.entries ?? current?.entries,
+    venueId,
+    startsAt:
+      input.startAt === undefined
+        ? (current?.startsAt ?? null)
+        : input.startAt
+          ? new Date(input.startAt).toISOString()
+          : null,
+    duration: input.durationMinutes ?? current?.duration ?? 60,
+    matchStatus: input.status ?? current?.matchStatus ?? 'scheduled',
+    version: (current?.version ?? 0) + 1,
+  };
+  const collisions = scheduleCollisions(match, source.matches);
+  if (collisions.length) throw new ScheduleConflict(collisions);
+  storeRecord(source.matches, match);
 }
 
 function requireVersion(match: Match, version: number) {
@@ -1189,41 +1269,13 @@ const adapter: VersportAdapter = {
     sport.active = false;
     (source.deletedSports ??= new Set()).add(id);
   },
-  async saveMatch(slug, draft) {
+  async createScheduleMatch(slug, command) {
     const source = mockScope(slug, 'manage', true);
-    const current = draft.id ? matchFor(source, draft.id) : undefined;
-    if (current?.locked) fail('CONFLICT', 'แมตช์นี้ถูกล็อก');
-    if (draft.homeId && draft.homeId === draft.awayId) fail('VALIDATION', 'เลือกคู่แข่งขันคนละทีม');
-    const start = draft.startsAt ? Date.parse(draft.startsAt) : NaN;
-    const end = start + draft.duration * 60_000;
-    const collisions = source.matches.filter((match) => {
-      if (match.id === draft.id || !match.startsAt || match.matchStatus === 'cancelled')
-        return false;
-      const other = Date.parse(match.startsAt);
-      return (
-        start < other + match.duration * 60_000 &&
-        end > other &&
-        ((!!draft.venueId && match.venueId === draft.venueId) ||
-          [draft.homeId, draft.awayId].some(
-            (team) => team && [match.homeId, match.awayId].includes(team),
-          ))
-      );
-    });
-    if (draft.matchStatus !== 'cancelled' && collisions.length)
-      fail(
-        'CONFLICT',
-        'เวลาแข่งขันชนกับสนามหรือทีม',
-        collisions.map((match) => match.id),
-      );
-    const id = draft.id ?? `M-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-    const baseline = current ?? {
-      resultStatus: 'pending',
-      score: null,
-      scoreDisplay: null,
-      locked: false,
-      version: 0,
-    };
-    storeRecord(source.matches, { ...baseline, ...draft, id, version: baseline.version + 1 });
+    writeScheduleMatch(source, command);
+  },
+  async updateScheduleMatch(slug, matchId, command) {
+    const source = mockScope(slug, 'manage', true);
+    writeScheduleMatch(source, command, matchFor(source, matchId));
   },
   async saveBracket(slug, divisionId, slots) {
     const source = mockScope(slug, 'manage', true);

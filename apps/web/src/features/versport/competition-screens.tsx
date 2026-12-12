@@ -8,16 +8,14 @@ import {
   type EventData,
   type ImpactPreview,
   type Match,
-  type MatchStatus,
   type ScoreType,
   type ScoreValue,
   type VersportAdapter,
 } from './contracts';
 import { eventPath, type ScreenRoute } from './routes';
-import { bangkokInput, SelectField } from './setup-screens';
+import { SelectField } from './setup-screens';
 import {
   Action,
-  dateLabel,
   Empty,
   ErrorNotice,
   Field,
@@ -27,7 +25,6 @@ import {
   Notice,
   RecordLink,
   resultStatusLabels,
-  timeLabel,
 } from './ui';
 
 interface ScreenProps {
@@ -41,210 +38,6 @@ const teamName = (data: EventData, id: string) =>
   data.teams.find((team) => team.id === id)?.name ?? 'รอคู่แข่งขัน';
 const matchTitle = (data: EventData, match: Match) =>
   `${match.id} · ${teamName(data, match.homeId)} — ${teamName(data, match.awayId)}`;
-const exceptionLabels = {
-  walkover: 'ชนะผ่าน',
-  forfeit: 'สละสิทธิ์',
-  disqualified: 'ตัดสิทธิ์',
-  cancelled: 'ยกเลิก',
-  postponed: 'เลื่อนการแข่งขัน',
-};
-
-export function ManageSchedule({ data, adapter, refresh }: ScreenProps) {
-  const [editing, setEditing] = useState<Match | 'new'>();
-  const [saved, setSaved] = useState(false);
-  const initial = editing && editing !== 'new' ? editing : undefined;
-  const isReadOnly = readOnly(data) || !!initial?.locked;
-  const save = useMutation({
-    mutationFn: async (form: FormData) => {
-      const get = (key: string) => String(form.get(key) ?? '').trim();
-      const exception = (get('exception') || undefined) as Match['exception'];
-      const status = get('matchStatus') as MatchStatus;
-      const when = get('startsAt');
-      if (exception && !get('exceptionReason'))
-        throw new AdapterError('VALIDATION', 'ระบุเหตุผลของข้อยกเว้น');
-      if (
-        !when &&
-        status !== 'cancelled' &&
-        status !== 'postponed' &&
-        exception !== 'cancelled' &&
-        exception !== 'postponed'
-      )
-        throw new AdapterError('VALIDATION', 'กรุณาระบุวันและเวลาแข่งขัน');
-      await adapter.saveMatch(data.event.slug, {
-        id: initial?.id,
-        divisionId: get('divisionId'),
-        homeId: get('homeId'),
-        awayId: get('awayId'),
-        venueId: get('venueId'),
-        round: get('round'),
-        startsAt: when ? new Date(`${when}+07:00`).toISOString() : null,
-        duration: Number(get('duration')),
-        matchStatus: exception === 'cancelled' || exception === 'postponed' ? exception : status,
-        exception,
-        exceptionReason: get('exceptionReason') || undefined,
-      });
-      await refresh();
-    },
-    onSuccess: () => {
-      setEditing(undefined);
-      setSaved(true);
-    },
-    retry: false,
-  });
-  const conflict =
-    save.error instanceof AdapterError && save.error.code === 'CONFLICT' ? save.error : undefined;
-  function open(value?: Match | 'new') {
-    setEditing(value);
-    setSaved(false);
-    save.reset();
-  }
-  const currentDivision =
-    data.divisions.find((item) => item.id === initial?.divisionId) ?? data.divisions[0];
-  const manage = eventPath(data.event.slug, '/manage');
-  return (
-    <div className="vs-stack">
-      {saved && <Notice kind="success">บันทึกตารางในโหมดตัวอย่างแล้ว</Notice>}
-      {!editing ? (
-        <>
-          <div className="vs-actions">
-            {!readOnly(data) && (
-              <button className="vs-button vs-primary" onClick={() => open('new')}>
-                สร้างแมตช์
-              </button>
-            )}
-            {currentDivision && (
-              <Action href={`${manage}/bracket/${currentDivision.id}`}>เปิดสายแข่งขัน</Action>
-            )}
-          </div>
-          {data.matches.length ? (
-            <div className="vs-card">
-              {data.matches.map((match) => (
-                <div className="vs-management-record" key={match.id}>
-                  <span>
-                    <strong>{matchTitle(data, match)}</strong>
-                    <small>
-                      {match.round} · {dateLabel(match.startsAt)} {timeLabel(match.startsAt)}
-                    </small>
-                  </span>
-                  <span className="vs-badge">{matchStatusLabels[match.matchStatus]}</span>
-                  <button className="vs-button" onClick={() => open(match)}>
-                    เปิดรายละเอียด
-                  </button>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <Empty>ยังไม่มีการแข่งขัน</Empty>
-          )}
-        </>
-      ) : (
-        <form
-          className="vs-card vs-stack"
-          key={initial?.id ?? 'new'}
-          onSubmit={(event) => {
-            event.preventDefault();
-            save.mutate(new FormData(event.currentTarget));
-          }}
-        >
-          <h2>{initial ? matchTitle(data, initial) : 'สร้างแมตช์'}</h2>
-          {isReadOnly && <Notice>แมตช์นี้เปิดให้อ่านอย่างเดียว</Notice>}
-          <fieldset disabled={isReadOnly || save.isPending} className="vs-form-grid">
-            <Field label="รุ่นการแข่งขัน">
-              <select name="divisionId" required defaultValue={initial?.divisionId ?? ''}>
-                <option value="">เลือก</option>
-                {data.divisions.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {data.sports.find((sport) => sport.id === item.sportId)?.name} · {item.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {(['homeId', 'awayId'] as const).map((key) => (
-              <Field key={key} label={key === 'homeId' ? 'ทีมเหย้า' : 'ทีมเยือน'}>
-                <select name={key} defaultValue={initial?.[key] ?? ''}>
-                  <option value="">รอคู่แข่งขัน</option>
-                  {data.teams.map((team) => (
-                    <option key={team.id} value={team.id}>
-                      {team.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            ))}
-            <Field label="สนามแข่งขัน">
-              <select name="venueId" required defaultValue={initial?.venueId ?? ''}>
-                <option value="">เลือก</option>
-                {data.venues.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="รอบการแข่งขัน">
-              <input name="round" required defaultValue={initial?.round} />
-            </Field>
-            <Field label="เริ่มแข่งขัน (เวลาไทย)">
-              <input
-                name="startsAt"
-                type="datetime-local"
-                defaultValue={bangkokInput(initial?.startsAt)}
-              />
-            </Field>
-            <Field label="ระยะเวลา (นาที)">
-              <input
-                name="duration"
-                type="number"
-                min="1"
-                required
-                defaultValue={initial?.duration ?? 60}
-              />
-            </Field>
-            <Field label="สถานะแมตช์">
-              <select name="matchStatus" defaultValue={initial?.matchStatus ?? 'scheduled'}>
-                {Object.entries(matchStatusLabels).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="ข้อยกเว้น">
-              <select name="exception" defaultValue={initial?.exception ?? ''}>
-                <option value="">ไม่มี</option>
-                {Object.entries(exceptionLabels).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="เหตุผลข้อยกเว้น">
-              <textarea name="exceptionReason" defaultValue={initial?.exceptionReason} />
-            </Field>
-          </fieldset>
-          {save.isError && <ErrorNotice error={save.error} />}
-          {!!conflict?.fields.length && (
-            <Notice kind="warning">
-              แมตช์ที่ชน: {conflict.fields.join(', ')} · แก้เวลา สนาม หรือคู่แข่งขันแล้วลองอีกครั้ง
-            </Notice>
-          )}
-          <div className="vs-actions">
-            {!isReadOnly && (
-              <button className="vs-button vs-primary" disabled={save.isPending}>
-                บันทึกแมตช์ (จำลอง)
-              </button>
-            )}
-            <button className="vs-button" type="button" onClick={() => open()}>
-              กลับรายการ
-            </button>
-          </div>
-        </form>
-      )}
-    </div>
-  );
-}
-
 export function ManageBracket({ route, data, adapter, refresh }: ScreenProps) {
   const slug = data.event.slug;
   const division = data.divisions.find((item) => item.id === route.resourceId);

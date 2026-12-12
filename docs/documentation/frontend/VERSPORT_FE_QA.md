@@ -461,6 +461,70 @@ technology and physical QR scans were not run.
 Frontend MVP v0.0.1 to **25/32 accepted Mock MVP Screen Groups**. The integration
 gates in this record remain open.
 
+### FE-07A Schedule Management (UX-EA-08)
+
+Preflight on 2026-12-12 confirmed a clean `feat/web-fe07-competition` worktree at
+`c4df796`, the `dev/frontend` tip. FE-06B acceptance `4ebc4a8` and freshly fetched
+`origin/develop` at `1b3f210` are ancestors.
+
+`/e/:slug/manage/schedule` uses the existing Event Admin shell and event-scoped mock
+records. The list supports search, sport, division, date, venue and status filters,
+with local pagination. Inline create and detail/edit forms use division entries,
+same-event venues, Thai dates and times, round and match numbers, and UTC ISO writes.
+Editing keeps the division fixed. Dashboard, Public Schedule and Match Detail read
+the same match records. Locked, scored and archived records are readonly in Schedule.
+Legacy fixture pairings with missing or inactive entry records are preserved when only
+schedule fields change. Both matchup selectors retain all eligible entries, including
+the 33rd active entry reachable through the FE-06B reactivation gap.
+
+The tenant matches controller implements `GET` and `POST /api/v1/e/:slug/matches`
+and `GET` and `PATCH /api/v1/e/:slug/matches/:matchId`. The list returns a filtered
+array. `divisionId` is create-only. Schedule uses the DTO's `venueId`, `roundNumber`,
+`matchNumber`, `startAt`, `durationMinutes` and `entries` (`entryId`, `slot`) fields.
+The mock uses its fixture identifiers and the two head-to-head slots rendered by the
+current public match view. The Backend DTO supports up to 32 slots and UUIDs. The
+editor defers scored-state transitions, match exceptions and multi-slot competition
+workflows. Protected transport remains `MOCK_ONLY` with FE-OPEN-02/04/10 pending.
+
+**FE-OPEN-06:** The service accepts `overrideConflict` with a 3–1000 character
+`overrideReason` for an authorized writer and records an audit event. Baseline
+`DEC-BIZ-006` and B6 leave the choice of Hard Block versus Soft Warning unresolved.
+The frontend mock blocks both venue and team overlaps, displays the matches and their
+time ranges, and rejects override requests even from an Event Admin. It uses half-open
+intervals across the event and excludes postponed and cancelled matches, matching the
+Backend detector. A permitted override and its audit behavior await a joint decision.
+
+Figma Developer Handoff `101:632` maps UX-EA-08 to `76:6709`. Reviewed the desktop
+list, create, edit and collision states (`76:6709`, `76:6805`, `76:6914`, `76:7149`)
+and the mobile list/form (`80:9305`, `80:9322`). The implementation retains the B6
+record rows, desktop two-column and mobile stacked fields, Thai time display and
+warning details. The list adds functional filters and paging. The conflict warning
+opens as an accessible dialog. Saving checks actual fixture overlaps in place of the
+prototype's simulated collision trigger. The prototype's Bracket Editor action is
+deferred to the Bracket Editor slice.
+
+Verification on Windows with Node `24.8.0` and pnpm `11.1.1`:
+
+| Check | Result |
+|---|---|
+| `pnpm --filter @versport/web lint` and `pnpm --filter @versport/web typecheck` | PASS |
+| `fe-07.spec.ts` | **12/12 PASS** in the final run across mobile and desktop Chromium. Covers create/edit, scope and validation, local paging and filters, ISO round-trip across midnight, conflict details and override denial, 33 eligible entries, readonly states and public/Dashboard consistency. |
+| Affected FE-02, FE-06A and FE-06B specs | **68/68 verified across runs**. The first run passed 63. Four FE-06B adapter cases passed after migrating two fixture setup calls to the new Schedule command. The FE-06A mobile duplicate-news case timed out while opening its editor and passed on an unchanged targeted rerun. |
+| Keyboard, responsive and axe | Both Chromium projects passed the list and form checks at 390 and 1440 px. The checks include no horizontal document overflow, representative 44 px targets, focus into and out of the editor, unsaved-change confirmation and zero axe violations in the scanned list, form and conflict dialog. |
+
+Playwright reports and rendered screenshots are under `%TEMP%/versport-fe07a-20261212/`.
+
+Changed files under `apps/web/src/features/versport/` include `competition-screens.tsx`,
+`contracts.ts`, `demo-app.tsx`, `mock-adapter.ts`, and `event-admin/dashboard.tsx`,
+`schedule.tsx`, `schedule-model.ts` and `screens.css`. Added `tests/e2e/specs/fe-07.spec.ts`
+and updated the affected `fe-06a.spec.ts` and `fe-06b.spec.ts` cases. This record tracks
+the review. `git diff --check` passed. The branch remains at `c4df796` with the FE-07A
+changes unstaged. Full regression, production build and production isolation are
+scheduled for FE-07E.
+
+**Review status:** UX-EA-08 brings Frontend MVP v0.0.1 to **26/32 Mock MVP Screen Groups
+ready for review**.
+
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
 
 | ID | Execute | Expected (FE §18.4) | Trace / gate |

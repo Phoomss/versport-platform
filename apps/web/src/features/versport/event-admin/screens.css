@@ -357,3 +357,41 @@
     max-width: 42rem;
   }
 }
+.vs-schedule-records {
+  list-style: none;
+  margin: 0;
+}
+
+.vs-schedule .vs-schedule-record {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto;
+  overflow-wrap: anywhere;
+}
+
+.vs-schedule :is(input, select) {
+  min-width: 0;
+}
+
+.vs-schedule .vs-schedule-filters {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.vs-schedule .vs-schedule-actions > button {
+  flex: 0 1 15rem;
+}
+
+@media (max-width: 760px) {
+  .vs-schedule .vs-schedule-record {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  .vs-schedule .vs-schedule-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vs-schedule .vs-schedule-actions > button {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
