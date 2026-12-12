@@ -7,6 +7,7 @@ import {
   type ScoreValue,
   type Session,
   type SetupKind,
+  type SetupRecordInput,
   type SetupRecords,
   type SportEvent,
   type VersportAdapter,
@@ -15,6 +16,10 @@ import { createMockAuth } from './auth/mock';
 import { invalidThemeDates, newsCommandSchema, type NewsStatus } from './event-admin/contracts';
 import { opaqueHex } from './theme';
 import { defaultTieBreakers, validateDivision } from './division-config';
+import { activeEntryLimit, validateEntry, validateTeam } from './team-entry-config';
+import { validateVenue } from './venue-config';
+import { createMemberMock } from './event-admin/member-mock';
+import { findPlatformFixture } from './super-admin/mock';
 
 import {
   bracketDivision,
@@ -282,26 +287,52 @@ const seeds: { [K in SetupKind]: SetupRecords[K][] } = {
     },
   ],
   entries: [
-    { id: 'football-sci', name: 'วิทยาศาสตร์', teamId: 'sci', divisionId: 'football-open', seed: 1 },
-    { id: 'football-edu', name: 'ครุศาสตร์', teamId: 'edu', divisionId: 'football-open', seed: 2 },
+    {
+      id: 'football-sci',
+      name: 'วิทยาศาสตร์',
+      teamId: 'sci',
+      divisionId: 'football-open',
+      seedNumber: 1,
+    },
+    {
+      id: 'football-edu',
+      name: 'ครุศาสตร์',
+      teamId: 'edu',
+      divisionId: 'football-open',
+      seedNumber: 2,
+    },
   ],
   members: [
     {
       id: 'scorekeeper',
+      userId: 'limited',
+      username: 'limited',
       name: 'ผู้บันทึกคะแนนตัวอย่าง',
-      email: 'score@example.test',
+      email: 'limited@example.test',
       role: 'scorekeeper',
       active: true,
       sportIds: ['football', 'volleyball', 'running', 'esports'],
     },
     {
       id: 'team-manager',
+      userId: 'team-manager',
+      username: 'team-manager',
       name: 'ผู้จัดการทีมตัวอย่าง',
-      email: 'team@example.test',
+      email: 'team-manager@example.test',
       role: 'team_manager',
       active: true,
       sportIds: [],
       teamId: 'sci',
+    },
+    {
+      id: 'event-admin',
+      userId: 'event-admin',
+      username: 'event-admin',
+      name: 'ผู้ดูแลงานตัวอย่าง',
+      email: 'event-admin@example.test',
+      role: 'event_admin',
+      active: true,
+      sportIds: [],
     },
   ],
   placements: [
@@ -489,6 +520,8 @@ interface FixtureEvent {
   brackets: Record<string, BracketSlot[]>;
   deletedNews?: Map<string, string>;
   deletedSports?: Set<string>;
+  athleteTeamIds?: readonly string[];
+  rosterEntryIds?: readonly string[];
 }
 
 function makeFixture(event: SportEvent): FixtureEvent {
@@ -526,6 +559,9 @@ function makeFixture(event: SportEvent): FixtureEvent {
           },
     ),
     matches: event.slug === 'npru-games' ? structuredClone(matches) : [],
+    ...(event.slug === 'npru-games'
+      ? { athleteTeamIds: ['edu'], rosterEntryIds: ['football-sci'] }
+      : {}),
     brackets:
       event.slug === 'npru-games'
         ? {
@@ -554,7 +590,34 @@ const allowed = [
   { slug: 'npru-games-2568', audience: 'manage', label: 'ดูแลงาน NPRU Games 2568' },
   { slug: '', audience: 'super-admin', label: 'ดูแลระบบ' },
 ] satisfies Session['workspaces'];
-export const mockAuth = createMockAuth(allowed);
+export const mockAuth = createMockAuth(allowed, (username, baseline) => {
+  const managed = username === 'limited' || username === 'team-manager';
+  const workspaces = managed
+    ? baseline.filter(({ audience }) => audience === 'manage' || audience === 'super-admin')
+    : [...baseline];
+  for (const [slug, source] of fixtures) {
+    for (const member of source.records.members) {
+      if (member.username !== username || !member.active) continue;
+      const audience =
+        member.role === 'event_admin'
+          ? 'manage'
+          : member.role === 'team_manager'
+            ? 'team-manager'
+            : 'scorekeeper';
+      if (
+        !workspaces.some((workspace) => workspace.slug === slug && workspace.audience === audience)
+      )
+        workspaces.push({
+          slug,
+          audience,
+          label:
+            allowed.find((item) => item.slug === slug && item.audience === audience)?.label ??
+            source.event.title,
+        });
+    }
+  }
+  return workspaces;
+});
 const newsReceipts = new Map<string, NewsStatus | 'deleted'>();
 let receiptEpoch = mockAuth.session.getSnapshot().epoch;
 mockAuth.session.subscribe(() => {
@@ -588,7 +651,11 @@ function fixture(slug: string): FixtureEvent {
 }
 
 function scoped(slug: string, audience: Session['workspaces'][number]['audience'], write = false) {
-  if (!requireSession().workspaces.some((x) => x.slug === slug && x.audience === audience)) {
+  if (
+    !mockAuth
+      .workspacesFor(requireSession().username)
+      .some((x) => x.slug === slug && x.audience === audience)
+  ) {
     fail('FORBIDDEN', 'บัญชีนี้ไม่มีสิทธิ์เข้าถึงพื้นที่ดังกล่าว');
   }
   if (audience === 'super-admin') return;
@@ -639,9 +706,13 @@ function projection(source: FixtureEvent, isPublic = false): EventData {
     divisions: visibleDivisions,
     teams,
     venues,
-    entries: entries.filter((entry) =>
-      visibleDivisions.some((division) => division.id === entry.divisionId),
-    ),
+    entries: entries
+      .filter((entry) => visibleDivisions.some((division) => division.id === entry.divisionId))
+      .map((entry) => ({
+        ...entry,
+        name: teams.find(({ id }) => id === entry.teamId)?.name ?? entry.name,
+        status: entry.status ?? 'active',
+      })),
     news: isPublic
       ? currentNews.filter(
           (item) => item.status === 'published' && Date.parse(item.publishedAt) <= now,
@@ -675,9 +746,17 @@ function scoreDisplay(value: ScoreValue): string {
 }
 
 function assignedSports(source: FixtureEvent) {
-  return (
-    source.records.members.find((member) => member.id === 'scorekeeper' && member.active)
-      ?.sportIds ?? []
+  const members = activeMemberships(source, 'scorekeeper');
+  const assigned = members.length
+    ? members.flatMap(({ sportIds }) => sportIds)
+    : (seeds.members[0]?.sportIds ?? []);
+  return assigned.filter((id) => !source.deletedSports?.has(id));
+}
+
+function activeMemberships(source: FixtureEvent, role: SetupRecords['members']['role']) {
+  const username = requireSession().username;
+  return source.records.members.filter(
+    (member) => member.username === username && member.role === role && member.active,
   );
 }
 
@@ -688,11 +767,55 @@ function storeRecord<T extends { id: string }>(records: T[], record: T) {
 }
 
 function requireDivisionSport(source: FixtureEvent, sportId: string) {
-  if (source.deletedSports?.has(sportId) || !source.records.sports.some(({ id }) => id === sportId))
-    fail('NOT_FOUND', 'ไม่พบชนิดกีฬาในงานนี้');
+  const sport = source.records.sports.find(({ id }) => id === sportId);
+  if (source.deletedSports?.has(sportId) || !sport) fail('NOT_FOUND', 'ไม่พบชนิดกีฬาในงานนี้');
+  return sport;
 }
 
+function existsInAnotherEvent(source: FixtureEvent, kind: SetupKind, id: string) {
+  return Array.from(fixtures.values()).some(
+    (event) => event !== source && event.records[kind].some((record) => record.id === id),
+  );
+}
+
+function findMemberAccount(value: string, by: 'id' | 'username' | 'email') {
+  const existing = mockAuth.findAccount(value, by) ?? findPlatformFixture(value, by);
+  if (existing) return existing;
+  // Pending invite identities live with the event memberships and have no demo credentials.
+  for (const source of fixtures.values()) {
+    const pending = source.records.members.find(
+      (member) => member.invited && (by === 'id' ? member.userId : member[by]) === value,
+    );
+    if (pending)
+      return {
+        id: pending.userId,
+        username: pending.username,
+        email: pending.email,
+        fullName: pending.name,
+        isActive: false,
+        isSuperAdmin: false,
+      };
+  }
+  return undefined;
+}
+
+const membership = createMemberMock({
+  scopeFor(slug) {
+    const source = mockScope(slug, 'manage', true);
+    return {
+      ...source.records,
+      sports: source.records.sports.filter(({ id }) => !source.deletedSports?.has(id)),
+    };
+  },
+  findAccount: findMemberAccount,
+  actor: () => requireSession().username ?? requireSession().email,
+  invalidateIfCurrent(username) {
+    if (mockAuth.session.current()?.username === username) mockAuth.session.invalidate();
+  },
+});
+
 const adapter: VersportAdapter = {
+  ...membership,
   async directory() {
     return structuredClone(
       Array.from(fixtures.values(), ({ event }) => event).filter(publicListing),
@@ -707,34 +830,53 @@ const adapter: VersportAdapter = {
     const source = mockScope(slug, 'manage');
     return {
       ...projection(source),
-      members: structuredClone(source.records.members),
+      members: structuredClone(
+        source.records.members.map((member) => {
+          const account = findMemberAccount(member.userId, 'id');
+          return {
+            ...member,
+            accountActive: account?.isActive,
+            protected: member.protected || account?.isSuperAdmin,
+          };
+        }),
+      ),
       placements: structuredClone(source.records.placements),
     };
   },
   async assigned(slug) {
     const source = mockScope(slug, 'scorekeeper');
     const data = projection(source);
-    const ids = new Set(
-      data.divisions.filter((d) => assignedSports(source).includes(d.sportId)).map((d) => d.id),
-    );
-    return { ...data, matches: data.matches.filter((match) => ids.has(match.divisionId)) };
+    const sportIds = new Set(assignedSports(source));
+    const divisions = data.divisions.filter((division) => sportIds.has(division.sportId));
+    const ids = new Set(divisions.map(({ id }) => id));
+    const matches = data.matches.filter((match) => ids.has(match.divisionId));
+    const matchIds = new Set(matches.map(({ id }) => id));
+    return {
+      ...data,
+      divisions,
+      sports: data.sports.filter(({ id }) => sportIds.has(id)),
+      matches,
+      entries: data.entries.filter(({ divisionId }) => ids.has(divisionId)),
+      bracket: data.bracket.filter(({ matchId }) => matchIds.has(matchId)),
+      medals: [],
+      medalsByDivision: undefined,
+    };
   },
   async ownTeam(slug) {
     const source = mockScope(slug, 'team-manager');
-    const member = source.records.members.find((x) => x.id === 'team-manager' && x.active);
-    if (!member?.teamId) fail('FORBIDDEN', 'บัญชีนี้ยังไม่มีทีมที่ได้รับมอบหมาย');
+    const memberships = activeMemberships(source, 'team_manager');
+    const teamIds = new Set(memberships.length ? memberships.map(({ teamId }) => teamId) : ['sci']);
     const data = projection(source);
-    const teamId = member.teamId;
     const ownMatches = data.matches.filter((match) =>
-      [match.homeId, match.awayId].includes(teamId),
+      [match.homeId, match.awayId].some((id) => teamIds.has(id)),
     );
     const opponents = new Set(
-      ownMatches.map((match) => (match.homeId === teamId ? match.awayId : match.homeId)),
+      ownMatches.flatMap((match) => [match.homeId, match.awayId].filter((id) => !teamIds.has(id))),
     );
     return {
       ...data,
-      teams: data.teams.filter((team) => team.id === teamId),
-      entries: data.entries.filter((entry) => entry.teamId === teamId),
+      teams: data.teams.filter((team) => teamIds.has(team.id)),
+      entries: data.entries.filter((entry) => teamIds.has(entry.teamId)),
       matches: ownMatches,
       opponentNames: Object.fromEntries(
         data.teams.filter((team) => opponents.has(team.id)).map((team) => [team.id, team.name]),
@@ -819,20 +961,75 @@ const adapter: VersportAdapter = {
     newsReceipts.delete(slug);
     return receipt;
   },
-  async saveRecord<K extends SetupKind>(slug: string, kind: K, record: SetupRecords[K]) {
+  async saveRecord<K extends SetupKind>(slug: string, kind: K, record: SetupRecordInput<K>) {
     const source = mockScope(slug, 'manage', true);
+    if (kind === 'members') fail('FORBIDDEN', 'ใช้คำสั่งจัดการสมาชิกสำหรับงานนี้');
     const records = source.records[kind] as SetupRecords[K][];
+    if (kind === 'venues') {
+      const venues = source.records.venues;
+      const existing = venues.find(({ id }) => id === record.id);
+      if (!existing && existsInAnotherEvent(source, kind, record.id))
+        fail('NOT_FOUND', 'ไม่พบสนามในงานนี้');
+      const patch = Object.fromEntries(
+        Object.entries(record).filter(([, value]) => value !== undefined),
+      );
+      if (existing && Object.keys(patch).length === 1)
+        fail('VALIDATION', 'ระบุข้อมูลสนามอย่างน้อยหนึ่งช่องเพื่อแก้ไข');
+      storeRecord(venues, validateVenue({ ...existing, ...patch }));
+      return;
+    }
     if (kind === 'entries') {
-      const entry = record as SetupRecords['entries'];
+      const entry = validateEntry(record);
+      const { entries, teams, divisions } = source.records;
+      const existing = entries.find(({ id }) => id === entry.id);
+      const team = teams.find(({ id }) => id === entry.teamId);
+      const division = divisions.find(({ id }) => id === entry.divisionId);
+      if (!team || !division || (!existing && existsInAnotherEvent(source, kind, entry.id)))
+        fail('NOT_FOUND', 'ไม่พบทีมหรือรุ่นการแข่งขันในงานนี้');
       if (
-        source.records.entries.some(
-          (item) =>
-            item.id !== entry.id &&
-            item.teamId === entry.teamId &&
-            item.divisionId === entry.divisionId,
-        )
+        existing &&
+        (existing.teamId !== entry.teamId || existing.divisionId !== entry.divisionId)
       )
+        fail('VALIDATION', 'เปลี่ยนทีมหรือรุ่นของรายการสมัครเดิมไม่ได้');
+      const sport = requireDivisionSport(source, division.sportId);
+      if (sport.sportCategory === 'individual')
+        fail('VALIDATION', 'กีฬาประเภทบุคคลต้องมีนักกีฬา การลงสมัครยังไม่พร้อมในรุ่นนี้');
+      const divisionEntries = entries.filter((row) => row.divisionId === division.id);
+      const status = entry.status ?? existing?.status ?? 'active';
+      if (
+        !existing &&
+        status === 'active' &&
+        divisionEntries.filter((row) => (row.status ?? 'active') === 'active').length >=
+          activeEntryLimit
+      )
+        fail('VALIDATION', 'รุ่นนี้มีรายการสมัครที่ใช้งานครบ 32 รายการแล้ว');
+      if (!existing && divisionEntries.some((row) => row.teamId === entry.teamId))
         fail('CONFLICT', 'ทีมนี้มีรายการสมัครในรุ่นนี้แล้ว');
+      if (
+        entry.seedNumber != null &&
+        divisionEntries.some((row) => row.id !== entry.id && row.seedNumber === entry.seedNumber)
+      )
+        fail('CONFLICT', 'หมายเลขทีมวางนี้ถูกใช้ในรุ่นนี้แล้ว');
+      storeRecord(entries, {
+        ...entry,
+        name: team.name,
+        status,
+        groupName: entry.groupName === undefined ? (existing?.groupName ?? null) : entry.groupName,
+        seedNumber:
+          entry.seedNumber === undefined ? (existing?.seedNumber ?? null) : entry.seedNumber,
+      });
+      return;
+    }
+    if (kind === 'teams') {
+      const team = validateTeam(record);
+      const teams = source.records.teams;
+      const existing = teams.find(({ id }) => id === team.id);
+      if (!existing && existsInAnotherEvent(source, kind, team.id))
+        fail('NOT_FOUND', 'ไม่พบทีมในงานนี้');
+      if (teams.some(({ id, name }) => id !== team.id && name === team.name))
+        fail('CONFLICT', 'ชื่อทีมนี้มีอยู่ในงานนี้แล้ว');
+      storeRecord(teams, { ...team, description: existing?.description ?? '' });
+      return;
     }
     if (kind === 'placements') {
       const row = record as SetupRecords['placements'];
@@ -882,11 +1079,7 @@ const adapter: VersportAdapter = {
       const existing = divisions.find(({ id }) => id === division.id);
       if (
         (existing && existing.sportId !== division.sportId) ||
-        (!existing &&
-          Array.from(fixtures.values()).some(
-            (event) =>
-              event !== source && event.records.divisions.some(({ id }) => id === division.id),
-          ))
+        (!existing && existsInAnotherEvent(source, kind, division.id))
       )
         fail('NOT_FOUND', 'ไม่พบรุ่นการแข่งขันในชนิดกีฬานี้');
       if (
@@ -913,11 +1106,69 @@ const adapter: VersportAdapter = {
       });
       return;
     }
-    storeRecord(records, record);
+    storeRecord(records, record as SetupRecords[K]);
   },
   async removeRecord(slug, kind, id) {
-    if (kind !== 'sports' && kind !== 'divisions') fail('FORBIDDEN', 'การดำเนินการนี้ยังไม่พร้อม');
+    if (
+      kind !== 'sports' &&
+      kind !== 'divisions' &&
+      kind !== 'teams' &&
+      kind !== 'entries' &&
+      kind !== 'venues'
+    )
+      fail('FORBIDDEN', 'การดำเนินการนี้ยังไม่พร้อม');
     const source = mockScope(slug, 'manage', true);
+    if (kind === 'venues') {
+      const venues = source.records.venues;
+      const index = venues.findIndex((venue) => venue.id === id);
+      if (index < 0) fail('NOT_FOUND', 'ไม่พบสนามในงานนี้');
+      if (
+        source.matches.some(({ venueId }) => venueId === id) ||
+        source.records.sports.some(
+          (sport) => sport.venueId === id && !source.deletedSports?.has(sport.id),
+        )
+      )
+        fail('CONFLICT', 'ลบสนามไม่ได้เนื่องจากมีแมตช์หรือชนิดกีฬาอ้างถึง');
+      venues.splice(index, 1);
+      return;
+    }
+    if (kind === 'teams') {
+      const { teams, entries, members, placements } = source.records;
+      const index = teams.findIndex((team) => team.id === id);
+      if (index < 0) fail('NOT_FOUND', 'ไม่พบทีมในงานนี้');
+      if (
+        entries.some(({ teamId }) => teamId === id) ||
+        source.athleteTeamIds?.includes(id) ||
+        members.some(({ teamId }) => teamId === id) ||
+        placements.some(({ teamId }) => teamId === id) ||
+        source.matches.some(({ homeId, awayId }) => homeId === id || awayId === id)
+      )
+        fail('CONFLICT', 'ลบทีมไม่ได้เนื่องจากมีข้อมูลการแข่งขันหรือตัวแทนทีมอ้างถึง');
+      teams.splice(index, 1);
+      return;
+    }
+    if (kind === 'entries') {
+      const { entries, placements } = source.records;
+      const index = entries.findIndex((entry) => entry.id === id);
+      const entry = entries[index];
+      if (!entry) fail('NOT_FOUND', 'ไม่พบรายการสมัครในงานนี้');
+      const division = source.records.divisions.find(({ id }) => id === entry.divisionId);
+      if (!division) fail('NOT_FOUND', 'ไม่พบรุ่นการแข่งขันในงานนี้');
+      requireDivisionSport(source, division.sportId);
+      if (
+        source.rosterEntryIds?.includes(id) ||
+        source.matches.some(
+          ({ divisionId, homeId, awayId }) =>
+            divisionId === entry.divisionId && (homeId === entry.teamId || awayId === entry.teamId),
+        ) ||
+        placements.some(
+          ({ divisionId, teamId }) => divisionId === entry.divisionId && teamId === entry.teamId,
+        )
+      )
+        fail('CONFLICT', 'ลบรายการสมัครไม่ได้เนื่องจากมีแมตช์ รายชื่อผู้เล่น หรืออันดับอ้างถึง');
+      entries.splice(index, 1);
+      return;
+    }
     if (kind === 'divisions') {
       const divisions = source.records.divisions;
       const index = divisions.findIndex((division) => division.id === id);

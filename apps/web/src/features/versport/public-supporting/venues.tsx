@@ -2,7 +2,7 @@ import type { EventData } from '../contracts';
 import { Heading } from '../public-competition/controls';
 import { eventPath } from '../routes';
 import { Action, Empty, Share } from '../ui';
-import { MissingDetail, PublicImage, publicHttpsUrl, SupportingRecord } from './components';
+import { MissingDetail, PublicImage, publicImageSource, SupportingRecord } from './components';
 
 export function Venues({ data, resourceId }: { data: EventData; resourceId?: string }) {
   const { slug, institution } = data.event;
@@ -40,14 +40,14 @@ export function Venues({ data, resourceId }: { data: EventData; resourceId?: str
   }
   const { latitude, longitude } = venue;
   const hasCoordinates =
-    latitude !== undefined &&
-    longitude !== undefined &&
+    latitude != null &&
+    longitude != null &&
     Number.isFinite(latitude) &&
     Math.abs(latitude) <= 90 &&
     Number.isFinite(longitude) &&
     Math.abs(longitude) <= 180;
   const href = `${base}/${encodeURIComponent(venue.id)}`;
-  const map = publicHttpsUrl(venue.mapUrl);
+  const map = publicImageSource(venue.mapUrl);
   const unavailable = <p className="vs-muted">ยังไม่มีแผนที่สำหรับสนามนี้</p>;
   return (
     <>

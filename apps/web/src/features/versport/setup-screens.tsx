@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import {
@@ -8,19 +8,33 @@ import {
   type Entity,
   type ManagementData,
   type SetupKind,
+  type SetupRecordInput,
   type SetupRecords,
   type VersportAdapter,
 } from './contracts';
 import { eventPath, type ScreenRoute } from './routes';
 import { validateDivision } from './division-config';
+import { activeEntryLimit, entryStatuses, validateEntry, validateTeam } from './team-entry-config';
 import { Action, Empty, ErrorNotice, Field, Modal, Notice, RecordLink, Share } from './ui';
-import { readDemoFile, validateDemoFile } from './event-admin/assets';
+import { ImageField, readDemoFile, validateDemoFile } from './event-admin/assets';
+import { MembersManagement } from './event-admin/members';
+import { validateVenue, venueMapMaxBytes } from './venue-config';
 
 type Option = readonly [string, string];
 type FieldSpec = {
   name: string;
   label: string;
-  type?: 'text' | 'textarea' | 'number' | 'email' | 'date' | 'checkbox' | 'multi' | 'pdf' | 'image';
+  type?:
+    | 'text'
+    | 'textarea'
+    | 'number'
+    | 'email'
+    | 'date'
+    | 'checkbox'
+    | 'multi'
+    | 'pdf'
+    | 'image'
+    | 'venue-map';
   options?: Option[];
   optional?: boolean;
   min?: number;
@@ -29,6 +43,8 @@ type FieldSpec = {
   visibleWhen?: (values: FormRecord) => boolean;
   controlsFields?: boolean;
   placeholder?: string;
+  immutable?: boolean;
+  maxLength?: number;
 };
 type FormRecord = Record<string, unknown>;
 const slugPattern = '[a-z0-9]+(-[a-z0-9]+)*';
@@ -99,8 +115,9 @@ interface Editor<K extends SetupKind> {
   fields: FieldSpec[];
   defaults?: FormRecord;
   editValues?: (record: SetupRecords[K]) => FormRecord;
+  formContent?: (values: FormRecord) => React.ReactNode;
   summarize: (record: SetupRecords[K]) => string;
-  parse: (record: FormRecord, previous: FormRecord) => SetupRecords[K];
+  parse: (record: FormRecord, previous: FormRecord) => SetupRecordInput<K>;
 }
 
 interface EditorProps<K extends SetupKind> {
@@ -110,6 +127,7 @@ interface EditorProps<K extends SetupKind> {
   slug: string;
   refresh: () => Promise<void>;
   readOnly?: boolean;
+  creationDisabled?: boolean;
   initial?: SetupRecords[K] | 'new';
   openHref?: (record: SetupRecords[K]) => string;
   createHref?: string;
@@ -161,6 +179,45 @@ function RulebookField({
   );
 }
 
+function VenueMapField({
+  value,
+  disabled,
+  onReading,
+}: {
+  value: string;
+  disabled: boolean;
+  onReading: (change: number) => void;
+}) {
+  const [asset, setAsset] = useState(() =>
+    value.startsWith('data:image/') ? { src: value, name: 'ภาพแผนที่ที่บันทึกไว้' } : undefined,
+  );
+  const [url, setUrl] = useState(asset ? '' : value);
+  return (
+    <div className="vs-stack">
+      <Field label="URL ภาพแผนที่ HTTPS">
+        <input
+          name={asset ? undefined : 'mapUrl'}
+          value={url}
+          disabled={disabled || Boolean(asset)}
+          onChange={(event) => setUrl(event.target.value)}
+        />
+      </Field>
+      <ImageField
+        label="เลือกภาพแผนที่"
+        asset={asset}
+        disabled={disabled}
+        byteLimit={venueMapMaxBytes}
+        onReading={onReading}
+        onChange={(next) => {
+          setAsset(next);
+          setUrl('');
+        }}
+      />
+      {asset && <input type="hidden" name="mapUrl" value={asset.src} />}
+    </div>
+  );
+}
+
 function RecordEditor<K extends SetupKind>({
   spec,
   rows,
@@ -168,6 +225,7 @@ function RecordEditor<K extends SetupKind>({
   slug: eventSlug,
   refresh,
   readOnly,
+  creationDisabled,
   initial,
   openHref,
   createHref,
@@ -179,6 +237,20 @@ function RecordEditor<K extends SetupKind>({
   const [confirm, setConfirm] = useState<SetupRecords[K]>();
   const [feedback, setFeedback] = useState('');
   const [fieldSelections, setFieldSelections] = useState<FormRecord>({});
+  const [assetReads, setAssetReads] = useState(0);
+  const formHeading = useRef<HTMLHeadingElement>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
+  const editButtons = useRef(new Map<string, HTMLButtonElement>());
+  const opener = useRef<string>();
+  useEffect(() => {
+    if (editing) {
+      formHeading.current?.focus();
+    } else if (opener.current) {
+      (editButtons.current.get(opener.current) ?? createButton.current)?.focus();
+      opener.current = undefined;
+    }
+  }, [editing]);
+  const readingAsset = assetReads > 0;
   const previous: FormRecord =
     editing && editing !== 'new' ? { ...editing, ...spec.editValues?.(editing) } : {};
   const values = {
@@ -187,6 +259,7 @@ function RecordEditor<K extends SetupKind>({
   };
   const fields = spec.fields.filter((field) => !field.visibleWhen || field.visibleWhen(values));
   function selectRecord(record?: SetupRecords[K] | 'new') {
+    if (record) opener.current = record === 'new' ? 'new' : record.id;
     setEditing(record);
     setFieldSelections({});
     setFeedback('');
@@ -200,6 +273,10 @@ function RecordEditor<K extends SetupKind>({
         id: editing && editing !== 'new' ? editing.id : crypto.randomUUID(),
       };
       for (const field of fields) {
+        if (field.immutable && previous.id) {
+          values[field.name] = previous[field.name];
+          continue;
+        }
         const raw = form.get(field.name);
         if (field.type === 'checkbox') values[field.name] = raw === 'on';
         else if (field.type === 'multi') values[field.name] = form.getAll(field.name).map(String);
@@ -254,17 +331,27 @@ function RecordEditor<K extends SetupKind>({
           className="vs-card vs-stack"
           onSubmit={(event) => {
             event.preventDefault();
+            if (readOnly || readingAsset || save.isPending) return;
             save.mutate(new FormData(event.currentTarget));
           }}
           key={editing === 'new' ? 'new' : editing.id}
         >
-          <h2>
+          <h2 ref={formHeading} tabIndex={-1}>
             {editing === 'new' ? 'เพิ่ม' : 'แก้ไข'}
             {spec.caption}
           </h2>
           <fieldset className="vs-form-grid" disabled={readOnly || save.isPending}>
             {fields.map((field) => {
               const raw = values[field.name];
+              if (field.type === 'venue-map')
+                return (
+                  <VenueMapField
+                    key={field.name}
+                    value={textValue(values, field.name)}
+                    disabled={Boolean(readOnly) || save.isPending}
+                    onReading={(change) => setAssetReads((current) => current + change)}
+                  />
+                );
               if (field.type === 'pdf')
                 return (
                   <RulebookField
@@ -299,6 +386,7 @@ function RecordEditor<K extends SetupKind>({
                       name={field.name}
                       defaultValue={value}
                       required={!field.optional}
+                      disabled={field.immutable && Boolean(previous.id)}
                       onChange={
                         field.controlsFields
                           ? (event) => {
@@ -345,6 +433,7 @@ function RecordEditor<K extends SetupKind>({
                       placeholder={field.placeholder}
                       min={field.min}
                       max={field.max}
+                      maxLength={field.maxLength}
                       step={field.type === 'number' ? 'any' : undefined}
                     />
                   )}
@@ -352,10 +441,11 @@ function RecordEditor<K extends SetupKind>({
               );
             })}
           </fieldset>
+          {spec.formContent?.(values)}
           {save.isError && <ErrorNotice error={save.error} />}
           <div className="vs-actions">
             {!readOnly && (
-              <button className="vs-button vs-primary" disabled={save.isPending}>
+              <button className="vs-button vs-primary" disabled={save.isPending || readingAsset}>
                 {save.isPending ? 'กำลังบันทึก…' : 'บันทึก (จำลอง)'}
               </button>
             )}
@@ -371,13 +461,18 @@ function RecordEditor<K extends SetupKind>({
       ) : (
         <>
           {!readOnly &&
+            !creationDisabled &&
             (createHref ? (
               <Action href={createHref} primary>
                 เพิ่ม{spec.caption}
               </Action>
             ) : (
               <div>
-                <button className="vs-button vs-primary" onClick={() => selectRecord('new')}>
+                <button
+                  ref={createButton}
+                  className="vs-button vs-primary"
+                  onClick={() => selectRecord('new')}
+                >
                   เพิ่ม{spec.caption}
                 </button>
               </div>
@@ -400,22 +495,32 @@ function RecordEditor<K extends SetupKind>({
                   )}
                   <div className="vs-actions">
                     {!openHref && (
-                      <button className="vs-button" onClick={() => selectRecord(record)}>
+                      <button
+                        ref={(button) => {
+                          if (button) editButtons.current.set(record.id, button);
+                          else editButtons.current.delete(record.id);
+                        }}
+                        className="vs-button"
+                        onClick={() => selectRecord(record)}
+                      >
                         {readOnly ? 'ดูรายละเอียด' : 'เปิดรายละเอียด'}
                       </button>
                     )}
                     {extra?.(record)}
-                    {!readOnly && ['news', 'sports', 'divisions'].includes(spec.kind) && (
-                      <button
-                        className="vs-button"
-                        onClick={() => {
-                          remove.reset();
-                          setConfirm(record);
-                        }}
-                      >
-                        นำออก
-                      </button>
-                    )}
+                    {!readOnly &&
+                      ['news', 'sports', 'divisions', 'teams', 'entries', 'venues'].includes(
+                        spec.kind,
+                      ) && (
+                        <button
+                          className="vs-button"
+                          onClick={() => {
+                            remove.reset();
+                            setConfirm(record);
+                          }}
+                        >
+                          นำออก
+                        </button>
+                      )}
                   </div>
                 </div>
               ))}
@@ -502,9 +607,10 @@ export function SetupScreen({
             ],
             summarize: (v) =>
               `${v.active ? 'เปิดใช้งาน' : 'ซ่อน'} · ${lookup(data.venues, v.venueId)}`,
-            parse: (v) => ({
+            parse: (v, previous) => ({
               ...named(v),
               slug: textValue(v, 'slug'),
+              sportCategory: previous.sportCategory as SetupRecords['sports']['sportCategory'],
               description: textValue(v, 'description'),
               venueId: textValue(v, 'venueId'),
               quota: v.quota as number | undefined,
@@ -701,9 +807,19 @@ export function SetupScreen({
         </div>
       );
     }
-    case 'teams':
+    case 'teams': {
+      const eligibleDivisions = divisionOptions.filter(([id]) => {
+        const division = data.divisions.find((row) => row.id === id);
+        return data.sports.some(
+          (sport) => sport.id === division?.sportId && sport.sportCategory !== 'individual',
+        );
+      });
+      const hasIndividualDivisions = divisionOptions.length > eligibleDivisions.length;
       return (
         <div className="vs-stack">
+          <div>
+            <Action href="#entries">จัดการรายการสมัคร</Action>
+          </div>
           <RecordEditor
             {...common}
             rows={data.teams}
@@ -712,116 +828,125 @@ export function SetupScreen({
               caption: data.event.teamLabel,
               defaults: { color: '#2563EB' },
               fields: [
-                name(`ชื่อ${data.event.teamLabel}`),
-                label('abbreviation', 'ชื่อย่อ'),
-                label('description', 'รายละเอียด', { optional: true }),
-                label('color', 'สีทีม', { pattern: '#[A-Fa-f0-9]{6}' }),
+                label('name', `ชื่อ${data.event.teamLabel}`, { maxLength: 255 }),
+                label('abbreviation', 'ชื่อย่อ', { maxLength: 50, optional: true }),
+                label('color', 'สีทีม', { pattern: '#[A-Fa-f0-9]{6}', optional: true }),
                 label('logoUrl', 'โลโก้ทีม', { type: 'image', optional: true }),
               ],
               summarize: (v) => v.abbreviation,
-              parse: (v) => ({
-                ...named(v),
-                abbreviation: textValue(v, 'abbreviation'),
-                description: textValue(v, 'description'),
-                color: textValue(v, 'color'),
-                logoUrl: textValue(v, 'logoUrl') || undefined,
+              parse: (v, previous) => ({
+                ...validateTeam({ ...v, logoUrl: textValue(v, 'logoUrl') || undefined }),
+                description: textValue(previous, 'description'),
               }),
             }}
           />
-          <h2>รายการสมัคร</h2>
+          <h2 id="entries">รายการสมัคร</h2>
+          {hasIndividualDivisions && (
+            <Notice>กีฬาประเภทบุคคลต้องลงสมัครพร้อมนักกีฬา ฟังก์ชันนี้ยังไม่พร้อม</Notice>
+          )}
+          {(!teamOptions.length || !eligibleDivisions.length) && !common.readOnly && (
+            <Notice>ต้องมีทีมและรุ่นการแข่งขันประเภททีมก่อนเพิ่มรายการสมัคร</Notice>
+          )}
           <RecordEditor
             {...common}
-            rows={data.entries}
+            creationDisabled={!teamOptions.length || !eligibleDivisions.length}
+            rows={data.entries.filter((entry) =>
+              eligibleDivisions.some(([id]) => id === entry.divisionId),
+            )}
             spec={{
               kind: 'entries',
               caption: 'รายการสมัคร',
+              defaults: { status: 'active' },
               fields: [
-                select('teamId', data.event.teamLabel, teamOptions),
-                select('divisionId', 'รุ่นการแข่งขัน', divisionOptions),
-                label('seed', 'ทีมวาง', { type: 'number', min: 1, optional: true }),
+                { ...select('teamId', data.event.teamLabel, teamOptions), immutable: true },
+                {
+                  ...select('divisionId', 'รุ่นการแข่งขัน', eligibleDivisions),
+                  immutable: true,
+                  controlsFields: true,
+                },
+                label('groupName', 'ชื่อกลุ่ม', { optional: true, maxLength: 64 }),
+                label('seedNumber', 'หมายเลขทีมวาง', {
+                  type: 'number',
+                  min: 1,
+                  max: 64,
+                  optional: true,
+                }),
+                select('status', 'สถานะรายการสมัคร', Object.entries(entryStatuses)),
               ],
-              summarize: (v) => lookup(data.divisions, v.divisionId),
+              formContent: (v) =>
+                v.divisionId ? (
+                  <p className="vs-muted" role="status">
+                    รายการสมัครที่ใช้งาน{' '}
+                    {
+                      data.entries.filter(
+                        (entry) =>
+                          entry.divisionId === v.divisionId &&
+                          (entry.status ?? 'active') === 'active',
+                      ).length
+                    }{' '}
+                    / {activeEntryLimit}
+                  </p>
+                ) : null,
+              summarize: (v) =>
+                `${lookup(data.divisions, v.divisionId)} · ${entryStatuses[v.status ?? 'active']}`,
               parse: (v) => ({
-                id: textValue(v, 'id'),
+                ...validateEntry({
+                  ...v,
+                  groupName: textValue(v, 'groupName') || null,
+                  seedNumber: v.seedNumber ?? null,
+                }),
                 name: lookup(data.teams, textValue(v, 'teamId')),
-                teamId: textValue(v, 'teamId'),
-                divisionId: textValue(v, 'divisionId'),
-                seed: v.seed as number | undefined,
               }),
             }}
           />
         </div>
       );
+    }
     case 'venues':
       return (
-        <RecordEditor
-          {...common}
-          rows={data.venues}
-          extra={(item) => (
-            <Share path={eventPath(data.event.slug, `/venues/${item.id}`)} label="QR สนาม" />
-          )}
-          spec={{
-            kind: 'venues',
-            caption: 'สนาม',
-            fields: [
-              name('ชื่อสนาม'),
-              label('notes', 'หมายเหตุ', { optional: true }),
-              label('latitude', 'ละติจูด', { type: 'number', min: -90, max: 90, optional: true }),
-              label('longitude', 'ลองจิจูด', { type: 'number', min: -180, max: 180, optional: true }),
-              label('mapUrl', 'URL ภาพแผนที่ HTTPS', { optional: true }),
-            ],
-            summarize: (v) => v.notes,
-            parse: (v) => {
-              if ((v.latitude === undefined) !== (v.longitude === undefined))
-                throw new AdapterError('VALIDATION', 'กรอกละติจูดและลองจิจูดคู่กัน');
-              const mapUrl = textValue(v, 'mapUrl');
-              if (mapUrl && !/^https:\/\//.test(mapUrl))
-                throw new AdapterError('VALIDATION', 'ลิงก์แผนที่ต้องใช้ HTTPS');
-              return {
-                ...named(v),
-                notes: textValue(v, 'notes'),
-                latitude: v.latitude as number | undefined,
-                longitude: v.longitude as number | undefined,
-                mapUrl,
-              };
-            },
-          }}
-        />
+        <div className="vs-venue-setup">
+          <RecordEditor
+            {...common}
+            rows={data.venues}
+            extra={(item) => (
+              <Share
+                path={eventPath(data.event.slug, `/venues/${encodeURIComponent(item.id)}`)}
+                label="แชร์ลิงก์ / QR สนาม"
+              />
+            )}
+            spec={{
+              kind: 'venues',
+              caption: 'สนาม',
+              fields: [
+                label('name', 'ชื่อสนาม', { maxLength: 255 }),
+                label('notes', 'หมายเหตุ', { optional: true, maxLength: 2000 }),
+                label('latitude', 'ละติจูด', { type: 'number', min: -90, max: 90, optional: true }),
+                label('longitude', 'ลองจิจูด', {
+                  type: 'number',
+                  min: -180,
+                  max: 180,
+                  optional: true,
+                }),
+                label('mapUrl', 'ภาพแผนที่', { type: 'venue-map', optional: true }),
+              ],
+              summarize: (v) => v.notes,
+              formContent: () => (
+                <p className="vs-muted">
+                  ภาพแผนที่เป็นตัวอย่างในโหมดจำลอง ส่วน QR ใช้แชร์ลิงก์หน้าสนามสาธารณะ
+                </p>
+              ),
+              parse: validateVenue,
+            }}
+          />
+        </div>
       );
     case 'members':
       return (
-        <RecordEditor
-          {...common}
-          rows={data.members}
-          spec={{
-            kind: 'members',
-            caption: 'สมาชิก',
-            defaults: { active: true },
-            fields: [
-              name('ชื่อสมาชิก'),
-              label('email', 'อีเมล', { type: 'email' }),
-              select('role', 'บทบาท', [
-                ['scorekeeper', 'ผู้บันทึกคะแนน'],
-                ['team_manager', 'ผู้จัดการทีม'],
-                ['event_admin', 'ผู้ดูแลงาน'],
-              ]),
-              label('sportIds', 'กีฬาที่มอบหมาย', { type: 'multi', options: asOptions(data.sports) }),
-              select('teamId', data.event.teamLabel, teamOptions, true),
-              boolean('active', 'สมาชิกเปิดใช้งาน'),
-            ],
-            summarize: (v) => `${v.email} · ${v.role} · ${v.active ? 'ใช้งาน' : 'ถอนสิทธิ์แล้ว'}`,
-            parse: (v) => ({
-              ...named(v),
-              email: textValue(v, 'email'),
-              role: textValue(v, 'role') as SetupRecords['members']['role'],
-              active: !!v.active,
-              sportIds: textValue(v, 'role') === 'scorekeeper' ? (v.sportIds as string[]) : [],
-              teamId:
-                textValue(v, 'role') === 'team_manager'
-                  ? textValue(v, 'teamId') || undefined
-                  : undefined,
-            }),
-          }}
+        <MembersManagement
+          data={data}
+          adapter={adapter}
+          refresh={refresh}
+          readOnly={common.readOnly}
         />
       );
     case 'placements':

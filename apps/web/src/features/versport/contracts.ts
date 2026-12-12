@@ -1,5 +1,6 @@
 import type { QualificationConfigV1, ScoringConfigV1, TieBreakerRulesV1 } from '@versport/shared';
 import type { Audience } from './routes';
+import type { MembersAdapter } from './event-admin/member-contracts';
 import type { NewsCommand, NewsStatus, ThemeDraft } from './event-admin/contracts';
 
 export const presets = ['Athletic', 'Sport Tech', 'Future', 'Energy', 'Universal'] as const;
@@ -50,6 +51,7 @@ export interface SetupRecords {
   };
   sports: Entity & {
     slug: string;
+    sportCategory?: 'team' | 'individual';
     description: string;
     venueId: string;
     active: boolean;
@@ -71,19 +73,44 @@ export interface SetupRecords {
     qualificationConfig?: QualificationConfigV1 | null;
   };
   teams: Entity & { abbreviation: string; color: string; description: string; logoUrl?: string };
-  entries: Entity & { teamId: string; divisionId: string; seed?: number };
-  venues: Entity & { notes: string; latitude?: number; longitude?: number; mapUrl: string };
+  entries: Entity & {
+    teamId: string;
+    divisionId: string;
+    seedNumber?: number | null;
+    groupName?: string | null;
+    status?: EntryStatus;
+  };
+  venues: Entity & {
+    notes: string;
+    latitude?: number | null;
+    longitude?: number | null;
+    mapUrl: string;
+  };
   members: Entity & {
+    userId: string;
+    username: string;
     email: string;
     role: 'event_admin' | 'scorekeeper' | 'team_manager';
     active: boolean;
     sportIds: string[];
     teamId?: string;
+    invited?: boolean;
+    protected?: boolean;
+    accountActive?: boolean;
   };
   placements: Entity & { divisionId: string; teamId: string; rank: 1 | 2 | 3 };
 }
 
 export type SetupKind = keyof SetupRecords;
+export type VenueDraft = Pick<SetupRecords['venues'], 'id'> &
+  Partial<Omit<SetupRecords['venues'], 'id' | 'notes' | 'mapUrl'>> & {
+    notes?: string | null;
+    mapUrl?: string | null;
+  };
+export type SetupRecordInput<K extends SetupKind> = K extends 'venues'
+  ? VenueDraft
+  : SetupRecords[K];
+export type EntryStatus = 'active' | 'withdrawn' | 'disqualified';
 export type MatchStatus = 'scheduled' | 'live' | 'finished' | 'postponed' | 'cancelled';
 export type ResultStatus =
   'pending' | 'live_provisional' | 'submitted' | 'verified' | 'official' | 'disputed';
@@ -195,6 +222,7 @@ export type AdapterErrorCode =
   | 'NOT_FOUND'
   | 'VALIDATION'
   | 'CONFLICT'
+  | 'RATE_LIMITED'
   | 'UNKNOWN_OUTCOME';
 export class AdapterError extends Error {
   constructor(
@@ -208,7 +236,7 @@ export class AdapterError extends Error {
 }
 
 // Frontend view and command interfaces are provisional until each transport contract reaches G2.
-export interface VersportAdapter {
+export interface VersportAdapter extends MembersAdapter {
   directory(): Promise<SportEvent[]>;
   publicEvent(slug: string): Promise<EventData>;
   management(slug: string): Promise<ManagementData>;
@@ -223,7 +251,11 @@ export interface VersportAdapter {
   ): Promise<void>;
   deleteNews(slug: string, newsId: string): Promise<void>;
   takeNewsReceipt(slug: string): NewsStatus | 'deleted' | undefined;
-  saveRecord<K extends SetupKind>(slug: string, kind: K, record: SetupRecords[K]): Promise<void>;
+  saveRecord<K extends SetupKind>(
+    slug: string,
+    kind: K,
+    record: SetupRecordInput<K>,
+  ): Promise<void>;
   removeRecord(slug: string, kind: SetupKind, id: string): Promise<void>;
   saveMatch(slug: string, draft: MatchDraft): Promise<void>;
   saveBracket(slug: string, divisionId: string, slots: BracketSlot[]): Promise<void>;

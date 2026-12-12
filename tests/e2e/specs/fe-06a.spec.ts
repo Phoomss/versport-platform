@@ -57,8 +57,13 @@ test('UX-EA-01 requires an Event Admin membership and shows scoped dashboard act
   await login(page, manage, 'event-admin');
   await expect(page.getByRole('heading', { name: 'ภาพรวมงานกีฬา' })).toBeVisible();
   await expect(page.getByText('รอตรวจผล', { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'สมาชิกและสิทธิ์' })).toBeDisabled();
-  await expect(page.getByRole('main').locator(`a[href="${manage}/members"]`)).toHaveCount(0);
+  const main = page.getByRole('main');
+  await expect(main.getByRole('link', { name: 'สมาชิกและสิทธิ์' })).toHaveAttribute(
+    'href',
+    manage + '/members',
+  );
+  await expect(main.getByRole('button', { name: 'ตารางแข่งขัน' })).toBeDisabled();
+  await expect(main.locator(`a[href="${manage}/schedule"]`)).toHaveCount(0);
   await page.getByRole('link', { name: 'เปิด Theme Studio' }).click();
   await expect(page.getByLabel('ชื่อสถาบัน')).toHaveValue('มหาวิทยาลัยราชภัฏนครปฐม');
 });

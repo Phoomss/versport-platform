@@ -25,7 +25,11 @@ const personas = [
 ] as const;
 type Persona = (typeof personas)[number];
 
-export function createMockAuth(workspaces: Workspace[]) {
+export function createMockAuth(
+  workspaces: Workspace[],
+  expandWorkspaces: (username: string, baseline: Workspace[]) => Workspace[] = (_, baseline) =>
+    baseline,
+) {
   let user: Persona | undefined;
   let challenge: { token: string; until: number } | undefined;
   let refreshUntil = 0;
@@ -39,7 +43,7 @@ export function createMockAuth(workspaces: Workspace[]) {
     refreshUntil = 0;
   }
 
-  function grant(persona: Persona): SessionGrant {
+  function baselineFor(persona: Persona) {
     const restrictedAudience = {
       limited: 'scorekeeper',
       'event-admin': 'manage',
@@ -48,20 +52,28 @@ export function createMockAuth(workspaces: Workspace[]) {
     const audience = Object.prototype.hasOwnProperty.call(restrictedAudience, persona)
       ? restrictedAudience[persona as keyof typeof restrictedAudience]
       : undefined;
+    return persona === 'empty'
+      ? []
+      : persona === 'platform-admin'
+        ? workspaces.filter((workspace) => workspace.audience === 'super-admin')
+        : audience
+          ? workspaces.filter(
+              (workspace) => workspace.slug === 'npru-games' && workspace.audience === audience,
+            )
+          : structuredClone(workspaces);
+  }
+
+  function workspacesFor(username?: string) {
+    const persona = personas.find((value) => value === username);
+    return persona ? expandWorkspaces(persona, baselineFor(persona)) : [];
+  }
+
+  function grant(persona: Persona): SessionGrant {
     const profile: Session = {
       name: 'ผู้ใช้ตัวอย่าง',
       username: persona,
       email: `${persona}@example.test`,
-      workspaces:
-        persona === 'empty'
-          ? []
-          : persona === 'platform-admin'
-            ? workspaces.filter((workspace) => workspace.audience === 'super-admin')
-            : audience
-              ? workspaces.filter(
-                  (workspace) => workspace.slug === 'npru-games' && workspace.audience === audience,
-                )
-              : structuredClone(workspaces),
+      workspaces: workspacesFor(persona),
       mustChangePassword: forcedChanges.has(persona),
     };
     return { profile, expiresAt: Date.now() + (persona === 'short' ? 15_000 : 15 * 60_000) };
@@ -127,5 +139,23 @@ export function createMockAuth(workspaces: Workspace[]) {
       discard();
     },
   };
-  return { adapter, session: createSessionStore(adapter) };
+  return {
+    adapter,
+    session: createSessionStore(adapter),
+    workspacesFor,
+    findAccount(value: string, by: 'id' | 'username' | 'email') {
+      const persona = personas.find(
+        (name) => value === (by === 'email' ? `${name}@example.test` : name),
+      );
+      if (!persona) return undefined;
+      return {
+        id: persona,
+        username: persona,
+        email: `${persona}@example.test`,
+        fullName: 'ผู้ใช้ตัวอย่าง',
+        isActive: persona !== 'suspended',
+        isSuperAdmin: baselineFor(persona).some(({ audience }) => audience === 'super-admin'),
+      };
+    },
+  };
 }

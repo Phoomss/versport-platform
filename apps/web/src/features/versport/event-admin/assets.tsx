@@ -6,9 +6,9 @@ import { Button, FormField, Input } from '../primitives';
 
 const imageTypes = ['image/png', 'image/jpeg', 'image/webp'] as const;
 
-export async function validateDemoFile(file: File, allowed: readonly string[]) {
+export async function validateDemoFile(file: File, allowed: readonly string[], byteLimit?: number) {
   const pdf = file.type === 'application/pdf';
-  const maxBytes = pdf ? 10 * 1024 * 1024 : 2_000_000;
+  const maxBytes = byteLimit ?? (pdf ? 10 * 1024 * 1024 : 2_000_000);
   if (file.size === 0 || file.size > maxBytes || !allowed.includes(file.type))
     throw new AdapterError('VALIDATION', `ชนิดไฟล์ไม่รองรับหรือขนาดเกิน ${pdf ? 10 : 2} MB`);
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
@@ -29,8 +29,8 @@ export async function validateDemoFile(file: File, allowed: readonly string[]) {
     throw new AdapterError('VALIDATION', 'เนื้อหาไฟล์ไม่ตรงกับชนิดที่เลือก');
 }
 
-export async function readDemoFile(file: File, allowed: readonly string[]) {
-  await validateDemoFile(file, allowed);
+export async function readDemoFile(file: File, allowed: readonly string[], byteLimit?: number) {
+  await validateDemoFile(file, allowed, byteLimit);
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new AdapterError('VALIDATION', 'อ่านไฟล์ไม่สำเร็จ'));
@@ -45,12 +45,14 @@ export function ImageField({
   label,
   asset,
   disabled,
+  byteLimit,
   onChange,
   onReading,
 }: {
   label: string;
   asset?: ImagePreview;
   disabled?: boolean;
+  byteLimit?: number;
   onChange: (asset?: ImagePreview) => void;
   onReading: (change: number) => void;
 }) {
@@ -64,7 +66,7 @@ export function ImageField({
     setReading(true);
     onReading(1);
     try {
-      const src = await readDemoFile(file, imageTypes);
+      const src = await readDemoFile(file, imageTypes, byteLimit);
       const image = new Image();
       image.src = src;
       try {

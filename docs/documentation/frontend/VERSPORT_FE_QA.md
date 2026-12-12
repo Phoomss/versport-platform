@@ -290,6 +290,151 @@ polling cadence. Server permissions remain part of the FE-OPEN-04 joint tests.
   sits above the card. Full regression, production build and production isolation
   remain scheduled for FE-06B.6.
 
+### FE-06B.3 Teams & Entries (Mock Edition)
+
+- UX-EA-06 uses the existing setup lists, confirmation dialog, dynamic team label and
+  event-scoped adapter. The mock maps short name and color to `shortName` and `colorHex`,
+  keeps the local raster logo preview flow, and rejects duplicate team names after trimming.
+  Existing description fixtures remain display data because the Team DTO has no description
+  field. Team deletion checks entries, athlete links and memberships. The mock also protects
+  its team-ID references in matches and placements.
+- Team-sport entry creation validates the team, division and live parent sport within the
+  event, one entry per team per division, and unique non-null seed numbers from 1–64. Group
+  names are optional, trimmed and limited to 64 characters. Teams may share a group name.
+  Entry edits preserve team and division and allow group, seed and status updates. Confirmed
+  deletion checks matches, rosters and placements. Athlete and roster references use private
+  synthetic links. The public entry projection derives the current team name and retains
+  the Backend's entry statuses.
+- `EntriesService.createEntry` enforces the 32-active-entry limit on active creation.
+  `updateEntry` has no corresponding reactivation check. The mock mirrors that gap and the
+  test confirms a reactivation can produce 33 active entries. Individual entries require an
+  athlete belonging to the selected team. The editor excludes those divisions from entry
+  creation and shows the unavailable state when they are present. Athlete registration,
+  roster workflows, E-ID and protected transport remain outside this slice.
+- `pnpm --filter @versport/e2e test specs/fe-06b.spec.ts --workers=1` passed **20/20**
+  across mobile and desktop Chromium (8 Teams & Entries, 12 Sports and Divisions).
+  Tests cover CRUD, duplicate names/teams/seeds, capacity, immutable references, statuses,
+  reference conflicts, cross-event validation, archived writes and public projection.
+  Keyboard and axe checks passed at 390 and 1440 px. Web lint, typecheck and
+  `git diff --check` passed.
+- Compared rendered screens with B6 `63:4750`, `63:5325` and `63:5412`. The implementation
+  uses stacked Teams and Entries cards with inline editors on the same route. B6 shows
+  column-based lists and a separate Entry form. The Division selector includes the sport
+  in each option, and the active-entry count appears below the fields after selection.
+  Full regression, production build and production isolation remain scheduled for FE-06B.6.
+
+### FE-06B.4 Venues (Mock Edition)
+
+- UX-EA-07 validates the Venue DTO field limits and the complete coordinate pair at form
+  submission and after merging a mock update. Latitude accepts −90 to 90 and longitude
+  accepts −180 to 180. Explicit null clears each coordinate, and both must be cleared
+  together. Zero remains a valid coordinate in the editor, adapter and public directions.
+- The existing image picker checks PNG/JPEG/WebP signatures, the Backend's 2 MiB source
+  limit and browser decoding before showing a local preview. HTTPS map links and local
+  raster images are available as public map fallbacks. Confirmed deletion rejects matches
+  and non-deleted sports that reference the venue, including inactive sports. The same
+  event projection serves the admin and public views. Archived and cross-event writes are
+  rejected.
+- The share QR encodes the public venue page URL. The Backend issues a separate 256-bit
+  token, resolves it through the public QR landing endpoint, and exposes its rotation
+  separately. Backend-issued QR, token rotation and map-image upload/compression remain
+  CONTRACT_PENDING. Newly created mock venues exist only in the running browser's memory.
+- The focused Venue run passed **8/8** (6 Venue and 2 related Sports). The combined
+  `pnpm --filter @versport/e2e test specs/fe-06b.spec.ts --workers=1` passed **26/26** across
+  mobile and desktop Chromium. Tests cover create/edit, coordinate bounds and partial
+  updates, invalid images, preview, public directions and QR, deletion/reference guards,
+  tenant scope and archived readonly. Keyboard and axe checks passed at 390 and 1440 px.
+  Web lint, typecheck and `git diff --check` passed.
+- Compared the rendered list and form with B6 `63:5922`, `63:6017` and `63:6335`. The
+  implementation retains the shared stacked records and inline edit/share/delete actions.
+  Coordinates and map inputs appear together on the form, while B6 shows separate GPS
+  and map-image states. Full regression, production build and production isolation remain
+  scheduled for FE-06B.6.
+
+### FE-06B.5 Members (Mock Edition)
+
+- UX-EA-12 lists only the selected event's members, with local search, role and membership
+  status filters, and five records per page. Exact lookup accepts one email or username and
+  reuses the FE-04 identities and FE-05 account fixtures. Lookup returns only memberships
+  in the selected event. The in-memory lookup window simulates the Backend's 20 attempts
+  per actor and event in 15 minutes.
+- Linking and invitations validate roles, team scope and duplicate user/role/team tuples
+  before writes. Team Managers require an event team. Event Admin and platform-protected
+  memberships are outside the member editor's mutation scope. Account status and event
+  membership status are separate. A new invitation creates a pending mock identity with no
+  credentials. The `delivery-failure.example.test` domain simulates a failed delivery
+  after recording the membership, matching the Backend's create-before-activation order.
+- Scorekeeper assignments support adding, replacing and revoking sports. Deleted and
+  foreign sports cannot be assigned. Changing away from Scorekeeper clears old assignments.
+  Active memberships drive mock workspace grants and adapter projections. Changes to the
+  signed-in identity invalidate the local session through the existing epoch and private
+  cache cleanup. FE-05's independently edited per-session platform snapshot remains
+  separate from these seeded identities. Email delivery, distributed rate limiting, server
+  authorization and server-side session revocation remain CONTRACT_PENDING under FE-OPEN-02/04/10.
+- The initial focused Member run passed 8/8 across mobile and desktop Chromium. Four
+  targeted FE-04/05 membership-isolation and direct-route authorization cases also passed.
+  The earlier Team deletion test now creates and deactivates its referenced membership
+  through the dedicated Member adapter, keeping the existing deletion-conflict assertion.
+- The final `pnpm --filter @versport/e2e test specs/fe-06b.spec.ts --workers=1` run passed
+  **34/34** (8 Member cases and 26 earlier FE-06B cases). Member list and assignment
+  keyboard and axe checks passed at 390 and 1440 px. An earlier run had one axe failure
+  before the main landmark rendered. The test now waits for the Member heading and uses
+  the same axe assertions. Web lint, typecheck and `git diff --check` passed.
+- Compared the rendered list, invite and assignment dialogs with B6 `63:6691`, `63:6789` and
+  `63:7159`. The implementation uses stacked member records with filters, pagination and
+  dialogs. B6 uses column-based records and standalone invite and assignment forms.
+  Full FE-01–06B regression, production build and production isolation remain scheduled for
+  FE-06B.6.
+
+### FE-06B.6 Final QA and acceptance
+
+Preflight on `feat/web-fe06b-master-data` at `d02a708` confirmed that FE-06A
+`31f8a06` and freshly fetched `origin/develop` at `1b3f210` are ancestors.
+The branch contains the Sports and Divisions commits. The expected Teams & Entries,
+Venues and Members work was already uncommitted. There were no unresolved conflicts.
+
+| Screen group | B6 reference | Mock scope verified |
+|---|---|---|
+| UX-EA-04 Sports | `62:4392` | Create/edit, PDF metadata, event venue guard and soft deletion |
+| UX-EA-05 Divisions | `62:5294` | Parent-sport scope, V1 configurations, match locks and deletion restrictions |
+| UX-EA-06 Teams & Entries | `63:4750` | CRUD, immutable entry references, uniqueness, status and creation capacity |
+| UX-EA-07 Venues | `63:5922` | Coordinate pairs, map preview, public share QR and reference-safe deletion |
+| UX-EA-12 Members | `63:6691` | Exact lookup, mock invitations, status, assignments and workspace authorization |
+
+Acceptance fixed two verified issues. Inline editors now focus the form heading when opened
+and restore focus to the opening control when closed. Dashboard now links to the five
+completed master-data routes. Its FE-06A assertion verifies the Members link and still
+requires Schedule to remain disabled there. A new browser case checks that a created sport
+appears in both Dashboard counts and Public Sports. The existing cases exercise public
+teams and venues, private membership projections, session cleanup, cross-event references,
+archived reads and mutation failures.
+
+The full regression includes keyboard navigation, focus return, representative 44 px
+targets and axe at 360/390/430/768/1280/1440 px across the existing and expanded FE-06B
+cases. The B6 differences recorded in FE-06B.1–5 remain, including stacked records, inline
+editors, Member dialogs and a single Venue form for both GPS and map-image inputs.
+Existing rendered evidence was reused.
+
+| Accepted in the Mock Edition | Release decisions or integration still pending |
+|---|---|
+| Athlete minimum/maximum and contact text follow supported sport fields. Legacy team quota remains fixture data. | Map distinct team quota and coordinator relationships to approved contracts. |
+| Division configuration is stored and validated, with manual Round Robin configuration. The mock preserves stored configs on a null update. | FE-OPEN-08 format and qualification policy, including Round Robin and automated standings, plus the nullable config clearing contract. |
+| The mock mirrors the 32-active-entry creation cap and the Backend's ability to reactivate beyond it. Individual-sport entry creation is unavailable. | Confirm capacity policy on reactivation and resolve the athlete dependency before enabling individual entry creation. |
+| Local map, logo and rulebook previews and public-link venue QR work with mock projections. | Backend-issued venue QR tokens and rotation, real uploads and server-side compression. |
+| Invitations, delivery failures, lookup throttling and session invalidation are simulated. | Real invitation delivery, distributed rate limits and server-side revocation. FE-OPEN-02/04/10 continue to gate protected integration. |
+
+The acceptance delta is `event-admin/dashboard.tsx` and `setup-screens.tsx` under
+`apps/web/src/features/versport/`, `tests/e2e/specs/fe-06a.spec.ts`,
+`tests/e2e/specs/fe-06b.spec.ts`, `tests/e2e/production/fe-02.spec.ts`, and this QA record.
+The remaining FE-06B worktree changes cover the mock auth and platform fixture adapters,
+the master-data contracts and adapter, setup asset/styles, Public Venues, and the
+Team/Entry, Venue and Member modules. The branch remains at `d02a708`. The worktree has
+13 modified tracked files and five untracked source files, with nothing staged.
+No Backend, shared schemas, database, dependency or lockfile changes were made.
+Joint tests requiring protected Backend transport or real delivery, uploads, QR token
+rotation and server revocation were outside this mock acceptance. Manual assistive
+technology and physical QR scans were not run.
+
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
 
 | ID | Execute | Expected (FE §18.4) | Trace / gate |

@@ -11,6 +11,7 @@ const status = {
   suspended: 'ระงับ',
   archived: 'Archived',
 };
+const availableSetup = new Set(['sports', 'divisions', 'teams', 'venues', 'members']);
 
 const sameDay = (value: string | null, now: Date) => {
   if (!value) return false;
@@ -95,15 +96,21 @@ export function Dashboard({ data }: { data: ManagementData }) {
         <div className="vs-actions vs-ea-actions">
           <Action href={manage + '/news'}>ข่าวสาร</Action>
         </div>
-        <Notice>หน้าจอจัดการข้อมูลและการแข่งขันฉบับเต็มอยู่ในชุดถัดไป</Notice>
+        <Notice>การจัดการการแข่งขันฉบับเต็มอยู่ในชุดถัดไป</Notice>
         <div className="vs-ea-feature-actions">
           {Object.entries(adminSections)
             .filter(([key]) => key !== 'news' && key !== 'theme')
-            .map(([key, [, label]]) => (
-              <Button key={key} disabled>
-                {label}
-              </Button>
-            ))}
+            .map(([key, [, label]]) =>
+              availableSetup.has(key) ? (
+                <Action key={key} href={`${manage}/${key}`}>
+                  {label}
+                </Action>
+              ) : (
+                <Button key={key} disabled>
+                  {label}
+                </Button>
+              ),
+            )}
         </div>
       </section>
     </>
