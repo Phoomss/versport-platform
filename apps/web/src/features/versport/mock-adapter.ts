@@ -14,6 +14,7 @@ import {
 import { createMockAuth } from './auth/mock';
 import { invalidThemeDates, newsCommandSchema, type NewsStatus } from './event-admin/contracts';
 import { opaqueHex } from './theme';
+import { defaultTieBreakers, validateDivision } from './division-config';
 
 import {
   bracketDivision,
@@ -686,6 +687,11 @@ function storeRecord<T extends { id: string }>(records: T[], record: T) {
   else records[index] = structuredClone(record);
 }
 
+function requireDivisionSport(source: FixtureEvent, sportId: string) {
+  if (source.deletedSports?.has(sportId) || !source.records.sports.some(({ id }) => id === sportId))
+    fail('NOT_FOUND', 'ไม่พบชนิดกีฬาในงานนี้');
+}
+
 const adapter: VersportAdapter = {
   async directory() {
     return structuredClone(
@@ -870,9 +876,21 @@ const adapter: VersportAdapter = {
         fail('CONFLICT', 'Slug นี้ถูกใช้งานแล้ว');
     }
     if (kind === 'divisions') {
-      const division = record as SetupRecords['divisions'];
+      const division = validateDivision(record);
+      requireDivisionSport(source, division.sportId);
+      const divisions = source.records.divisions;
+      const existing = divisions.find(({ id }) => id === division.id);
       if (
-        source.records.divisions.some(
+        (existing && existing.sportId !== division.sportId) ||
+        (!existing &&
+          Array.from(fixtures.values()).some(
+            (event) =>
+              event !== source && event.records.divisions.some(({ id }) => id === division.id),
+          ))
+      )
+        fail('NOT_FOUND', 'ไม่พบรุ่นการแข่งขันในชนิดกีฬานี้');
+      if (
+        divisions.some(
           (row) =>
             row.id !== division.id &&
             row.sportId === division.sportId &&
@@ -880,12 +898,41 @@ const adapter: VersportAdapter = {
         )
       )
         fail('CONFLICT', 'ชื่อรุ่นนี้มีอยู่ในกีฬานี้แล้ว');
+      if (
+        existing &&
+        (existing.format !== division.format || existing.scoreType !== division.scoreType) &&
+        source.matches.some(({ divisionId }) => divisionId === division.id)
+      )
+        fail('CONFLICT', 'เปลี่ยนรูปแบบหรือประเภทคะแนนไม่ได้หลังจากสร้างแมตช์แล้ว');
+      storeRecord(divisions, {
+        ...division,
+        scoringConfig: division.scoringConfig ?? existing?.scoringConfig,
+        qualificationConfig: division.qualificationConfig ?? existing?.qualificationConfig,
+        tieBreakerRules:
+          division.tieBreakerRules ?? existing?.tieBreakerRules ?? defaultTieBreakers,
+      });
+      return;
     }
     storeRecord(records, record);
   },
   async removeRecord(slug, kind, id) {
-    if (kind !== 'sports') fail('FORBIDDEN', 'การดำเนินการนี้ยังไม่พร้อม');
+    if (kind !== 'sports' && kind !== 'divisions') fail('FORBIDDEN', 'การดำเนินการนี้ยังไม่พร้อม');
     const source = mockScope(slug, 'manage', true);
+    if (kind === 'divisions') {
+      const divisions = source.records.divisions;
+      const index = divisions.findIndex((division) => division.id === id);
+      const division = divisions[index];
+      if (!division) fail('NOT_FOUND', 'ไม่พบรุ่นการแข่งขันในงานนี้');
+      requireDivisionSport(source, division.sportId);
+      if (
+        source.records.entries.some(({ divisionId }) => divisionId === id) ||
+        source.matches.some(({ divisionId }) => divisionId === id) ||
+        source.records.placements.some(({ divisionId }) => divisionId === id)
+      )
+        fail('CONFLICT', 'ลบรุ่นไม่ได้เนื่องจากมีรายการสมัคร แมตช์ หรืออันดับอ้างถึง');
+      divisions.splice(index, 1);
+      return;
+    }
     const sport = source.records.sports.find((item) => item.id === id);
     if (!sport || source.deletedSports?.has(id)) fail('NOT_FOUND', 'ไม่พบชนิดกีฬา');
     sport.active = false;

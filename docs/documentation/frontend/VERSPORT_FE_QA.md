@@ -262,6 +262,34 @@ polling cadence. Server permissions remain part of the FE-OPEN-04 joint tests.
   `event-admin/assets.tsx`, the focused Playwright spec and this QA record. Full regression,
   production build and production mock-isolation rerun are deferred to FE-06B.6.
 
+### FE-06B.2 Divisions (Mock Edition)
+
+- UX-EA-05 reuses the sport-scoped list and setup editor. Conditional scoring, group
+  qualification and ordered tie-breaker fields use the shared V1 schemas at form submission
+  and adapter write. The mock retains the four score types, both third-place rules, and
+  duplicate-name conflicts within a sport. It rejects missing, deleted and foreign parents,
+  foreign divisions, and attempts to move an existing division to another sport.
+- Existing matches lock changes to format and score type. Deletion requires confirmation
+  and is blocked independently by entries, matches or placements. Archived event writes
+  are forbidden. The archived fixture has no sports or divisions, so browser QA checks the
+  readonly state and absent mutation controls. Adapter tests cover archived writes directly.
+- The Backend DTO accepts null scoring and qualification configs, while the service maps
+  null to an omitted write. The mock preserves stored configs on null or omission and
+  exposes no clear-config action. FE-OPEN-08 still covers approved format/qualification
+  policy and automatic standings. Round Robin stores manual configuration only. Ranking,
+  automatic standings and advancement are outside this slice. The B6 read-only team
+  maximum has no field in the inspected division DTO.
+- `pnpm --filter @versport/e2e test specs/fe-06b.spec.ts --workers=1` passed **12/12** across
+  mobile and desktop Chromium (6 Division, 6 Sports). The targeted suite covered CRUD,
+  structured validation, null updates, match locks, each deletion dependency, scope,
+  archived readonly, keyboard, axe and responsive behavior at 390 and 1440 px. Web lint,
+  typecheck and `git diff --check` passed.
+- Compared rendered list and editor with B6 `62:5294`, `62:5369` and `62:5579`. The editor
+  uses two columns on desktop and additional conditional inputs. The list retains the
+  shared stacked record layout with inline edit and delete actions. The sport context
+  sits above the card. Full regression, production build and production isolation
+  remain scheduled for FE-06B.6.
+
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
 
 | ID | Execute | Expected (FE §18.4) | Trace / gate |

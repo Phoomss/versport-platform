@@ -12,6 +12,7 @@ import {
   type VersportAdapter,
 } from './contracts';
 import { eventPath, type ScreenRoute } from './routes';
+import { validateDivision } from './division-config';
 import { Action, Empty, ErrorNotice, Field, Modal, Notice, RecordLink, Share } from './ui';
 import { readDemoFile, validateDemoFile } from './event-admin/assets';
 
@@ -25,6 +26,9 @@ type FieldSpec = {
   min?: number;
   max?: number;
   pattern?: string;
+  visibleWhen?: (values: FormRecord) => boolean;
+  controlsFields?: boolean;
+  placeholder?: string;
 };
 type FormRecord = Record<string, unknown>;
 const slugPattern = '[a-z0-9]+(-[a-z0-9]+)*';
@@ -94,8 +98,9 @@ interface Editor<K extends SetupKind> {
   caption: string;
   fields: FieldSpec[];
   defaults?: FormRecord;
+  editValues?: (record: SetupRecords[K]) => FormRecord;
   summarize: (record: SetupRecords[K]) => string;
-  parse: (record: FormRecord) => SetupRecords[K];
+  parse: (record: FormRecord, previous: FormRecord) => SetupRecords[K];
 }
 
 interface EditorProps<K extends SetupKind> {
@@ -173,9 +178,17 @@ function RecordEditor<K extends SetupKind>({
   const [editing, setEditing] = useState(initial);
   const [confirm, setConfirm] = useState<SetupRecords[K]>();
   const [feedback, setFeedback] = useState('');
-  const previous: FormRecord = editing && editing !== 'new' ? { ...editing } : {};
+  const [fieldSelections, setFieldSelections] = useState<FormRecord>({});
+  const previous: FormRecord =
+    editing && editing !== 'new' ? { ...editing, ...spec.editValues?.(editing) } : {};
+  const values = {
+    ...(editing && editing !== 'new' ? previous : spec.defaults),
+    ...fieldSelections,
+  };
+  const fields = spec.fields.filter((field) => !field.visibleWhen || field.visibleWhen(values));
   function selectRecord(record?: SetupRecords[K] | 'new') {
     setEditing(record);
+    setFieldSelections({});
     setFeedback('');
     save.reset();
   }
@@ -186,7 +199,7 @@ function RecordEditor<K extends SetupKind>({
         ...(spec.kind === 'sports' ? { quota: previous.quota } : {}),
         id: editing && editing !== 'new' ? editing.id : crypto.randomUUID(),
       };
-      for (const field of spec.fields) {
+      for (const field of fields) {
         const raw = form.get(field.name);
         if (field.type === 'checkbox') values[field.name] = raw === 'on';
         else if (field.type === 'multi') values[field.name] = form.getAll(field.name).map(String);
@@ -212,11 +225,12 @@ function RecordEditor<K extends SetupKind>({
           throw new AdapterError('VALIDATION', `กรุณากรอก ${field.label}`);
         }
       }
-      await adapter.saveRecord(eventSlug, spec.kind, spec.parse(values));
+      await adapter.saveRecord(eventSlug, spec.kind, spec.parse(values, previous));
       await refresh();
     },
     onSuccess: () => {
       setEditing(undefined);
+      setFieldSelections({});
       setFeedback('บันทึกในโหมดตัวอย่างแล้ว');
       if (afterSave) router.push(afterSave);
     },
@@ -232,7 +246,6 @@ function RecordEditor<K extends SetupKind>({
       setFeedback('นำรายการออกในโหมดตัวอย่างแล้ว');
     },
   });
-  const values: FormRecord = editing && editing !== 'new' ? previous : (spec.defaults ?? {});
   return (
     <section className="vs-stack">
       {feedback && <Notice kind="success">{feedback}</Notice>}
@@ -250,7 +263,7 @@ function RecordEditor<K extends SetupKind>({
             {spec.caption}
           </h2>
           <fieldset className="vs-form-grid" disabled={readOnly || save.isPending}>
-            {spec.fields.map((field) => {
+            {fields.map((field) => {
               const raw = values[field.name];
               if (field.type === 'pdf')
                 return (
@@ -282,7 +295,25 @@ function RecordEditor<K extends SetupKind>({
                   {field.type === 'image' ? (
                     <input name={field.name} type="file" accept={fileTypes[field.type].join(',')} />
                   ) : field.options ? (
-                    <select name={field.name} defaultValue={value} required={!field.optional}>
+                    <select
+                      name={field.name}
+                      defaultValue={value}
+                      required={!field.optional}
+                      onChange={
+                        field.controlsFields
+                          ? (event) => {
+                              const form = event.currentTarget.form;
+                              const currentValues = form
+                                ? Object.fromEntries(new FormData(form))
+                                : {};
+                              setFieldSelections((current) => ({
+                                ...current,
+                                ...currentValues,
+                              }));
+                            }
+                          : undefined
+                      }
+                    >
                       <option value="">เลือก</option>
                       {field.options.map(([id, title]) => (
                         <option key={id} value={id}>
@@ -311,6 +342,7 @@ function RecordEditor<K extends SetupKind>({
                       defaultChecked={field.type === 'checkbox' ? Boolean(raw) : undefined}
                       required={field.type !== 'checkbox' && !field.optional}
                       pattern={field.pattern}
+                      placeholder={field.placeholder}
                       min={field.min}
                       max={field.max}
                       step={field.type === 'number' ? 'any' : undefined}
@@ -373,7 +405,7 @@ function RecordEditor<K extends SetupKind>({
                       </button>
                     )}
                     {extra?.(record)}
-                    {!readOnly && (spec.kind === 'news' || spec.kind === 'sports') && (
+                    {!readOnly && ['news', 'sports', 'divisions'].includes(spec.kind) && (
                       <button
                         className="vs-button"
                         onClick={() => {
@@ -504,46 +536,169 @@ export function SetupScreen({
             )}
           </div>
         );
-      if (!data.sports.some((row) => row.id === route.parentId))
-        return <Notice kind="error">ไม่พบชนิดกีฬา</Notice>;
+      const sport = data.sports.find((row) => row.id === route.parentId);
+      if (!sport) return <Notice kind="error">ไม่พบชนิดกีฬา</Notice>;
+      const groupStage = (v: FormRecord) => v.format === 'group_knockout';
+      const leagueStage = (v: FormRecord) => groupStage(v) || v.format === 'round_robin';
+      const usesSets = (v: FormRecord) => v.scoreType === 'sets' || v.scoreType === 'esports';
+      const usesTime = (v: FormRecord) => v.scoreType === 'time';
+      const numberField = (
+        key: string,
+        title: string,
+        min: number,
+        visibleWhen: FieldSpec['visibleWhen'],
+        max?: number,
+      ) => label(key, title, { type: 'number', optional: true, min, max, visibleWhen });
       return (
-        <RecordEditor
-          {...common}
-          rows={data.divisions.filter((item) => item.sportId === route.parentId)}
-          spec={{
-            kind: 'divisions',
-            caption: 'รุ่นการแข่งขัน',
-            defaults: { format: 'knockout', scoreType: 'points', thirdPlace: 'single' },
-            fields: [
-              name('ชื่อรุ่น'),
-              select('format', 'รูปแบบ', [
-                ['knockout', 'แพ้คัดออก'],
-                ['round_robin', 'พบกันหมด'],
-                ['group_knockout', 'รอบกลุ่มและแพ้คัดออก'],
-              ]),
-              select('scoreType', 'ประเภทคะแนน', [
-                ['points', 'แต้ม'],
-                ['sets', 'เซต'],
-                ['time', 'เวลา'],
-                ['esports', 'อีสปอร์ต'],
-              ]),
-              select('thirdPlace', 'กติกาอันดับสาม', [
-                ['single', 'อันดับเดียว'],
-                ['shared', 'อันดับสามร่วม'],
-              ]),
-              label('tieBreakers', 'กติกาตัดสินเมื่อเสมอ', { optional: true }),
-            ],
-            summarize: (v) => `${v.format} · ${v.scoreType}`,
-            parse: (v) => ({
-              ...named(v),
-              sportId: route.parentId!,
-              format: textValue(v, 'format') as SetupRecords['divisions']['format'],
-              scoreType: textValue(v, 'scoreType') as SetupRecords['divisions']['scoreType'],
-              thirdPlace: textValue(v, 'thirdPlace') as SetupRecords['divisions']['thirdPlace'],
-              tieBreakers: textValue(v, 'tieBreakers'),
-            }),
-          }}
-        />
+        <div className="vs-stack vs-division-setup">
+          <div className="vs-division-context">
+            <span>{sport.name}</span>
+            <Action href={`${manage}/sports`}>กลับชนิดกีฬา</Action>
+          </div>
+          <RecordEditor
+            key={sport.id}
+            {...common}
+            rows={data.divisions.filter((item) => item.sportId === sport.id)}
+            spec={{
+              kind: 'divisions',
+              caption: 'รุ่นการแข่งขัน',
+              defaults: { format: 'knockout', scoreType: 'points', thirdPlace: 'single' },
+              editValues: (row) => ({
+                ...row.scoringConfig,
+                ...row.qualificationConfig,
+                allow_draw: row.scoringConfig?.allow_draw?.toString(),
+                criteria: row.tieBreakerRules?.criteria.join(', '),
+              }),
+              fields: [
+                name('ชื่อรุ่น'),
+                {
+                  ...select('format', 'รูปแบบ', [
+                    ['knockout', 'แพ้คัดออก'],
+                    ['round_robin', 'พบกันหมด'],
+                    ['group_knockout', 'รอบกลุ่มและแพ้คัดออก'],
+                  ]),
+                  controlsFields: true,
+                },
+                {
+                  ...select('scoreType', 'ประเภทคะแนน', [
+                    ['points', 'แต้ม'],
+                    ['sets', 'เซต'],
+                    ['time', 'เวลา'],
+                    ['esports', 'อีสปอร์ต'],
+                  ]),
+                  controlsFields: true,
+                },
+                select('thirdPlace', 'กติกาอันดับสาม', [
+                  ['single', 'อันดับเดียว'],
+                  ['shared', 'อันดับสามร่วม'],
+                ]),
+                numberField('win_points', 'คะแนนเมื่อชนะ', 0, leagueStage),
+                numberField('draw_points', 'คะแนนเมื่อเสมอ', 0, leagueStage),
+                numberField('loss_points', 'คะแนนเมื่อแพ้', 0, leagueStage),
+                {
+                  ...select(
+                    'allow_draw',
+                    'อนุญาตผลเสมอ',
+                    [
+                      ['true', 'อนุญาต'],
+                      ['false', 'ไม่อนุญาต'],
+                    ],
+                    true,
+                  ),
+                  visibleWhen: leagueStage,
+                },
+                numberField('walkover_win_score', 'คะแนนชนะเมื่อคู่แข่งไม่ลงแข่ง', 0, (v) => !usesTime(v)),
+                numberField('walkover_loss_score', 'คะแนนแพ้เมื่อไม่ลงแข่ง', 0, (v) => !usesTime(v)),
+                {
+                  ...select(
+                    'best_of',
+                    'จำนวนเซตหรือเกมสูงสุด',
+                    [
+                      ['1', '1'],
+                      ['3', '3'],
+                      ['5', '5'],
+                      ['7', '7'],
+                    ],
+                    true,
+                  ),
+                  visibleWhen: usesSets,
+                },
+                numberField('points_per_set', 'คะแนนต่อเซต', 1, usesSets),
+                numberField('win_by_margin', 'ส่วนต่างคะแนนขั้นต่ำ', 1, usesSets),
+                {
+                  ...select(
+                    'time_direction',
+                    'เกณฑ์ตัดสินตามเวลา',
+                    [
+                      ['lowest_wins', 'เวลาน้อยสุดชนะ'],
+                      ['highest_wins', 'เวลามากสุดชนะ'],
+                    ],
+                    true,
+                  ),
+                  visibleWhen: usesTime,
+                },
+                numberField('group_count', 'จำนวนกลุ่ม', 1, groupStage, 16),
+                numberField('advance_per_group', 'จำนวนทีมเข้ารอบต่อกลุ่ม', 1, groupStage, 8),
+                numberField('best_third_count', 'จำนวนทีมอันดับสามที่เข้ารอบ', 0, groupStage, 8),
+                label('criteria', 'เกณฑ์ตัดสินเมื่อเสมอตามลำดับ (คั่นด้วยจุลภาค)', {
+                  optional: true,
+                  visibleWhen: leagueStage,
+                  placeholder: 'points, head_to_head, goal_difference',
+                }),
+              ],
+              summarize: (v) =>
+                `${v.format} · ${v.scoreType} · ${v.thirdPlace === 'shared' ? 'อันดับสามร่วม' : 'อันดับสามเดียว'}`,
+              parse: (v, previous) => {
+                const scoring = {
+                  win_points: v.win_points,
+                  draw_points: v.draw_points,
+                  loss_points: v.loss_points,
+                  allow_draw: v.allow_draw ? v.allow_draw === 'true' : undefined,
+                  walkover_win_score: v.walkover_win_score,
+                  walkover_loss_score: v.walkover_loss_score,
+                  best_of: v.best_of ? Number(v.best_of) : undefined,
+                  points_per_set: v.points_per_set,
+                  win_by_margin: v.win_by_margin,
+                  time_direction: v.time_direction || undefined,
+                };
+                const entered = Object.fromEntries(
+                  Object.entries(scoring).filter(([, value]) => value !== undefined),
+                );
+                const qualification = {
+                  group_count: v.group_count,
+                  advance_per_group: v.advance_per_group,
+                  best_third_count: v.best_third_count,
+                };
+                const criteria = textValue(v, 'criteria');
+                return validateDivision({
+                  ...named(v),
+                  sportId: sport.id,
+                  format: v.format,
+                  scoreType: v.scoreType,
+                  thirdPlace: v.thirdPlace,
+                  scoringConfig: Object.keys(entered).length
+                    ? {
+                        ...(previous.scoringConfig as SetupRecords['divisions']['scoringConfig']),
+                        ...entered,
+                        schema_version: 1,
+                      }
+                    : undefined,
+                  qualificationConfig: Object.values(qualification).some(
+                    (value) => value !== undefined,
+                  )
+                    ? { ...qualification, schema_version: 1 }
+                    : undefined,
+                  tieBreakerRules: criteria
+                    ? {
+                        schema_version: 1,
+                        criteria: criteria.split(',').map((value) => value.trim()),
+                      }
+                    : undefined,
+                });
+              },
+            }}
+          />
+        </div>
       );
     }
     case 'teams':

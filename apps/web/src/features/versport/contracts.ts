@@ -1,3 +1,4 @@
+import type { QualificationConfigV1, ScoringConfigV1, TieBreakerRulesV1 } from '@versport/shared';
 import type { Audience } from './routes';
 import type { NewsCommand, NewsStatus, ThemeDraft } from './event-admin/contracts';
 
@@ -65,7 +66,9 @@ export interface SetupRecords {
     format: 'knockout' | 'round_robin' | 'group_knockout';
     scoreType: ScoreType;
     thirdPlace: 'single' | 'shared';
-    tieBreakers?: string;
+    tieBreakerRules?: TieBreakerRulesV1;
+    scoringConfig?: ScoringConfigV1 | null;
+    qualificationConfig?: QualificationConfigV1 | null;
   };
   teams: Entity & { abbreviation: string; color: string; description: string; logoUrl?: string };
   entries: Entity & { teamId: string; divisionId: string; seed?: number };
