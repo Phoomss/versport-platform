@@ -88,14 +88,32 @@ test('FE-02–06B production isolates development data and mock mutations', asyn
     /NPRU Sport Games|NPRU Games 2568|กำหนดการแข่งขันประจำวัน|ผลทางการ|ผลไม่เป็นทางการ|ทีมมหาวิทยาลัย 01|ข้อมูลจำลอง|2\s*:\s*1|demo@example\.test/;
   const privateClientData =
     /demo@example\.test|versport-demo|bracket-32-demo|demo-activate-link|demo-reset-link-01|official\.demo|10000000-0000-4000-8000|takeNewsReceipt|delivery-failure\.example\.test|lookupMember|changeMemberSports|limited@example\.test/;
+  const routeParameterControls = [
+    ['bracket-32-demo', 'production-isolation-event'],
+    ['10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000002'],
+  ] as const;
   const scripts = new Set<string>();
   for (const path of paths) {
     const response = await page.goto(path);
     expect(response?.ok(), path).toBe(true);
-    expect(await response?.text(), path).not.toMatch(fixtureText);
-    expect(await response?.text(), path).not.toMatch(privateClientData);
+    const html = await response!.text();
+    expect(html, path).not.toMatch(fixtureText);
+    const routeParameter = routeParameterControls.find(([fixture]) => path.includes(fixture));
+    if (routeParameter) {
+      // Next embeds the requested params in its routing payload. Require the entire
+      // response to match the neutral route after restoring that parameter alone.
+      const [fixture, neutral] = routeParameter;
+      const control = await request.get(path.replace(fixture, neutral));
+      expect(control.ok(), path).toBe(true);
+      const controlHtml = await control.text();
+      expect(controlHtml, path).not.toMatch(privateClientData);
+      expect(html, path).toBe(controlHtml.replaceAll(neutral, fixture));
+    } else {
+      expect(html, path).not.toMatch(privateClientData);
+    }
     await expect(page.getByRole('status')).toHaveText('ส่วนนี้ยังไม่เปิดใช้งาน');
     await expect(page.locator('main'), path).not.toContainText(fixtureText);
+    await expect(page.locator('main'), path).not.toContainText(privateClientData);
     await expect(page.locator('main').getByRole('button')).toHaveCount(0);
     await expect(page.locator('main').getByRole('table')).toHaveCount(0);
     await expect(page.locator('main form, main input')).toHaveCount(0);
