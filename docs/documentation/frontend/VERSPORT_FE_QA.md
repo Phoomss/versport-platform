@@ -232,6 +232,36 @@ the Backend's sanitized HTML content contract. The mock promotes due scheduled i
 for active events, matching the worker's active-event scope without simulating its one-minute
 polling cadence. Server permissions remain part of the FE-OPEN-04 joint tests.
 
+### FE-06B.1 Sports (Mock Edition)
+
+- UX-EA-04 reuses the setup editor and event-scoped adapter. The rulebook field shows the
+  validated filename, PDF type and byte count as text. It checks the PDF signature and 10 MiB
+  ceiling from the Backend storage profile. Saving rechecks the selected file. Files stay in
+  the mock flow.
+- The adapter validates the default venue within the selected event and enforces the DTO's
+  1–200 athlete limits, minimum/maximum order and 255-character contact limit. The legacy
+  mock quota remains fixture data. A separate team-count quota or coordinator membership link
+  has no corresponding sport DTO field in the inspected contract. The supported contact
+  mapping is free text. Protected transport and multipart integration remain gated by
+  FE-OPEN-02/04/10.
+- Simulated deletion follows `softDeleteSport` at Backend `1b3f210`. It marks the sport
+  inactive and deleted, preserves divisions and matches for management history, and excludes
+  the sport and its dependent public projections. The deleted slug can be reused and the
+  deleted record cannot be edited.
+- Targeted evidence in `tests/e2e/specs/fe-06b.spec.ts`: 6/6 passed with
+  `pnpm --filter @versport/e2e test specs/fe-06b.spec.ts --workers=1` across mobile and desktop
+  Chromium. Coverage includes create/edit, duplicate slug, spoofed and oversized PDFs,
+  metadata retention, foreign venue, archived writes, active/public visibility, and preserved
+  history. Web lint and typecheck passed. The list and editor passed axe at 390 and 1440 px.
+  The test also checked keyboard opening, a 44 px add target, and list overflow.
+- Compared the rendered Sports list with B6 `62:4392`. It retains the shared Event Admin shell
+  and solid management surface. The rendered list uses stacked record details and per-row
+  actions where B6 groups slug, venue/quota, status and management in columns. The demo
+  banner and fixture row counts also differ. Screenshots are in the Playwright test output.
+- Changes are confined to `setup-screens.tsx`, `mock-adapter.ts`, `contracts.ts`,
+  `event-admin/assets.tsx`, the focused Playwright spec and this QA record. Full regression,
+  production build and production mock-isolation rerun are deferred to FE-06B.6.
+
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
 
 | ID | Execute | Expected (FE §18.4) | Trace / gate |

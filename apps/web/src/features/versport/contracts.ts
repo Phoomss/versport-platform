@@ -52,8 +52,12 @@ export interface SetupRecords {
     description: string;
     venueId: string;
     active: boolean;
-    quota: number;
+    quota?: number;
+    minAthletesPerTeam?: number;
+    maxAthletesPerTeam?: number;
+    contactInfo?: string;
     ruleUrl: string;
+    rulebookMetadata?: { name: string; size: number };
     imageUrl?: string;
   };
   divisions: Entity & {

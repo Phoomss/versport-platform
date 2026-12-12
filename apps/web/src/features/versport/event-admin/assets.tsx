@@ -6,9 +6,11 @@ import { Button, FormField, Input } from '../primitives';
 
 const imageTypes = ['image/png', 'image/jpeg', 'image/webp'] as const;
 
-export async function readDemoFile(file: File, allowed: readonly string[]) {
-  if (file.size === 0 || file.size > 2_000_000 || !allowed.includes(file.type))
-    throw new AdapterError('VALIDATION', 'ชนิดไฟล์ไม่รองรับหรือขนาดเกิน 2 MB');
+export async function validateDemoFile(file: File, allowed: readonly string[]) {
+  const pdf = file.type === 'application/pdf';
+  const maxBytes = pdf ? 10 * 1024 * 1024 : 2_000_000;
+  if (file.size === 0 || file.size > maxBytes || !allowed.includes(file.type))
+    throw new AdapterError('VALIDATION', `ชนิดไฟล์ไม่รองรับหรือขนาดเกิน ${pdf ? 10 : 2} MB`);
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const prefix = new TextDecoder('ascii').decode(bytes);
   const valid = {
@@ -25,6 +27,10 @@ export async function readDemoFile(file: File, allowed: readonly string[]) {
   };
   if (!valid[file.type as keyof typeof valid])
     throw new AdapterError('VALIDATION', 'เนื้อหาไฟล์ไม่ตรงกับชนิดที่เลือก');
+}
+
+export async function readDemoFile(file: File, allowed: readonly string[]) {
+  await validateDemoFile(file, allowed);
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new AdapterError('VALIDATION', 'อ่านไฟล์ไม่สำเร็จ'));

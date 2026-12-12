@@ -487,6 +487,7 @@ interface FixtureEvent {
   matches: Match[];
   brackets: Record<string, BracketSlot[]>;
   deletedNews?: Map<string, string>;
+  deletedSports?: Set<string>;
 }
 
 function makeFixture(event: SportEvent): FixtureEvent {
@@ -619,13 +620,21 @@ function projection(source: FixtureEvent, isPublic = false): EventData {
         item.status = 'published';
     }
   }
-  const visibleSports = isPublic ? sports.filter((sport) => sport.active) : sports;
-  const visibleDivisions = divisions.filter((division) =>
-    visibleSports.some((sport) => sport.id === division.sportId),
+  const visibleSports = sports.filter(
+    (sport) => !source.deletedSports?.has(sport.id) && (!isPublic || sport.active),
   );
+  const visibleDivisions = isPublic
+    ? divisions.filter((division) => visibleSports.some((sport) => sport.id === division.sportId))
+    : divisions;
+  const hasMedals =
+    source.event.slug === 'npru-games' && visibleDivisions.some(({ id }) => id === 'football-open');
   return structuredClone({
     event: source.event,
-    sports: visibleSports,
+    sports: isPublic
+      ? visibleSports.map(
+          ({ contactInfo: _contactInfo, rulebookMetadata: _metadata, ...sport }) => sport,
+        )
+      : visibleSports,
     divisions: visibleDivisions,
     teams,
     venues,
@@ -643,9 +652,8 @@ function projection(source: FixtureEvent, isPublic = false): EventData {
         isPublic ? { ...match, reportedBy: undefined, verifiedBy: undefined } : match,
       ),
     bracket: visibleDivisions.flatMap((division) => source.brackets[division.id] ?? []),
-    medals: source.event.slug === 'npru-games' ? initialMedals : [],
-    medalsByDivision:
-      source.event.slug === 'npru-games' ? { 'football-open': initialMedals } : undefined,
+    medals: hasMedals ? initialMedals : [],
+    medalsByDivision: hasMedals ? { 'football-open': initialMedals } : undefined,
   });
 }
 
@@ -840,7 +848,25 @@ const adapter: VersportAdapter = {
     }
     if (kind === 'sports') {
       const item = record as SetupRecords['sports'];
-      if (source.records.sports.some((row) => row.id !== item.id && row.slug === item.slug))
+      if (source.deletedSports?.has(item.id)) fail('NOT_FOUND', 'ไม่พบชนิดกีฬา');
+      if (item.venueId && !source.records.venues.some(({ id }) => id === item.venueId))
+        fail('VALIDATION', 'เลือกสนามภายในงานนี้');
+      const { minAthletesPerTeam: min, maxAthletesPerTeam: max } = item;
+      if (
+        [min, max].some(
+          (limit) => limit != null && (!Number.isInteger(limit) || limit < 1 || limit > 200),
+        ) ||
+        (min != null && max != null && min > max)
+      )
+        fail('VALIDATION', 'จำนวนผู้เล่นต่อทีมต้องอยู่ระหว่าง 1 ถึง 200 และค่าต่ำสุดต้องไม่เกินค่าสูงสุด');
+      if (item.contactInfo && item.contactInfo.length > 255)
+        fail('VALIDATION', 'ข้อมูลติดต่อยาวเกิน 255 ตัวอักษร');
+      if (
+        source.records.sports.some(
+          (row) =>
+            row.id !== item.id && row.slug === item.slug && !source.deletedSports?.has(row.id),
+        )
+      )
         fail('CONFLICT', 'Slug นี้ถูกใช้งานแล้ว');
     }
     if (kind === 'divisions') {
@@ -860,10 +886,10 @@ const adapter: VersportAdapter = {
   async removeRecord(slug, kind, id) {
     if (kind !== 'sports') fail('FORBIDDEN', 'การดำเนินการนี้ยังไม่พร้อม');
     const source = mockScope(slug, 'manage', true);
-    if (kind === 'sports' && source.records.divisions.some((division) => division.sportId === id))
-      fail('CONFLICT', 'ยังมีรุ่นการแข่งขันอ้างถึงกีฬานี้');
-    const index = source.records[kind].findIndex((item) => item.id === id);
-    if (index >= 0) source.records[kind].splice(index, 1);
+    const sport = source.records.sports.find((item) => item.id === id);
+    if (!sport || source.deletedSports?.has(id)) fail('NOT_FOUND', 'ไม่พบชนิดกีฬา');
+    sport.active = false;
+    (source.deletedSports ??= new Set()).add(id);
   },
   async saveMatch(slug, draft) {
     const source = mockScope(slug, 'manage', true);

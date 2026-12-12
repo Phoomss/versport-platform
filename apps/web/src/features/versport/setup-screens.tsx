@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import {
@@ -13,7 +13,7 @@ import {
 } from './contracts';
 import { eventPath, type ScreenRoute } from './routes';
 import { Action, Empty, ErrorNotice, Field, Modal, Notice, RecordLink, Share } from './ui';
-import { readDemoFile } from './event-admin/assets';
+import { readDemoFile, validateDemoFile } from './event-admin/assets';
 
 type Option = readonly [string, string];
 type FieldSpec = {
@@ -112,6 +112,50 @@ interface EditorProps<K extends SetupKind> {
   extra?: (record: SetupRecords[K]) => React.ReactNode;
 }
 
+function RulebookField({
+  field,
+  saved,
+}: {
+  field: FieldSpec;
+  saved?: SetupRecords['sports']['rulebookMetadata'];
+}) {
+  const selection = useRef<File>();
+  const [metadata, setMetadata] = useState(saved);
+  const [error, setError] = useState('');
+  return (
+    <div className="vs-stack">
+      <Field label={field.label} error={error || undefined}>
+        <input
+          name={field.name}
+          type="file"
+          accept="application/pdf"
+          onChange={async (event) => {
+            const file = event.currentTarget.files?.[0];
+            selection.current = file;
+            setMetadata(file ? undefined : saved);
+            setError('');
+            if (!file) return;
+            try {
+              await validateDemoFile(file, fileTypes.pdf);
+              if (selection.current === file) setMetadata({ name: file.name, size: file.size });
+            } catch (cause) {
+              if (selection.current === file)
+                setError(cause instanceof AdapterError ? cause.message : 'อ่านไฟล์ไม่สำเร็จ');
+            }
+          }}
+        />
+      </Field>
+      <div role="status" style={{ overflowWrap: 'anywhere' }}>
+        {metadata && (
+          <small>
+            {metadata.name} · PDF · {new Intl.NumberFormat('th-TH').format(metadata.size)} ไบต์
+          </small>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function RecordEditor<K extends SetupKind>({
   spec,
   rows,
@@ -139,6 +183,7 @@ function RecordEditor<K extends SetupKind>({
     mutationFn: async (form: FormData) => {
       const values: FormRecord = {
         ...spec.defaults,
+        ...(spec.kind === 'sports' ? { quota: previous.quota } : {}),
         id: editing && editing !== 'new' ? editing.id : crypto.randomUUID(),
       };
       for (const field of spec.fields) {
@@ -150,6 +195,11 @@ function RecordEditor<K extends SetupKind>({
             raw instanceof File && raw.name
               ? await readDemoFile(raw, fileTypes[field.type])
               : (previous[field.name] ?? '');
+          if (field.type === 'pdf')
+            values.rulebookMetadata =
+              raw instanceof File && raw.name
+                ? { name: raw.name, size: raw.size }
+                : previous.rulebookMetadata;
         } else if (field.type === 'number')
           values[field.name] = raw === '' ? undefined : Number(raw);
         else if (field.type === 'date') values[field.name] = fromBangkok(String(raw ?? ''));
@@ -202,6 +252,14 @@ function RecordEditor<K extends SetupKind>({
           <fieldset className="vs-form-grid" disabled={readOnly || save.isPending}>
             {spec.fields.map((field) => {
               const raw = values[field.name];
+              if (field.type === 'pdf')
+                return (
+                  <RulebookField
+                    key={field.name}
+                    field={field}
+                    saved={values.rulebookMetadata as SetupRecords['sports']['rulebookMetadata']}
+                  />
+                );
               const value = String(raw ?? '');
               if (field.type === 'multi')
                 return (
@@ -221,7 +279,7 @@ function RecordEditor<K extends SetupKind>({
                 );
               return (
                 <Field key={field.name} label={field.label}>
-                  {field.type === 'pdf' || field.type === 'image' ? (
+                  {field.type === 'image' ? (
                     <input name={field.name} type="file" accept={fileTypes[field.type].join(',')} />
                   ) : field.options ? (
                     <select name={field.name} defaultValue={value} required={!field.optional}>
@@ -371,10 +429,9 @@ export function SetupScreen({
   };
   const venueOptions = asOptions(data.venues);
   const teamOptions = asOptions(data.teams);
-  const divisionOptions = data.divisions.map((row): Option => [
-    row.id,
-    `${lookup(data.sports, row.sportId)} · ${row.name}`,
-  ]);
+  const divisionOptions = data.divisions
+    .filter(({ sportId }) => data.sports.some(({ id }) => id === sportId))
+    .map((row): Option => [row.id, `${lookup(data.sports, row.sportId)} · ${row.name}`]);
   const manage = eventPath(data.event.slug, '/manage');
   switch (route.section) {
     case 'sports':
@@ -388,13 +445,25 @@ export function SetupScreen({
           spec={{
             kind: 'sports',
             caption: 'ชนิดกีฬา',
-            defaults: { active: true, quota: 16 },
+            defaults: { active: true },
             fields: [
               name('ชื่อกีฬา'),
               slug,
               label('description', 'รายละเอียด', { type: 'textarea' }),
               select('venueId', 'สนามหลัก', venueOptions, true),
-              label('quota', 'โควตาทีม', { type: 'number', min: 1 }),
+              label('minAthletesPerTeam', 'ผู้เล่นขั้นต่ำต่อทีม', {
+                type: 'number',
+                min: 1,
+                max: 200,
+                optional: true,
+              }),
+              label('maxAthletesPerTeam', 'ผู้เล่นสูงสุดต่อทีม', {
+                type: 'number',
+                min: 1,
+                max: 200,
+                optional: true,
+              }),
+              label('contactInfo', 'ข้อมูลติดต่อผู้ประสานงาน', { optional: true }),
               label('ruleUrl', 'ระเบียบการแข่งขัน PDF', { type: 'pdf', optional: true }),
               label('imageUrl', 'ภาพชนิดกีฬา', { type: 'image', optional: true }),
               boolean('active', 'แสดงชนิดกีฬา'),
@@ -406,8 +475,12 @@ export function SetupScreen({
               slug: textValue(v, 'slug'),
               description: textValue(v, 'description'),
               venueId: textValue(v, 'venueId'),
-              quota: Number(v.quota),
+              quota: v.quota as number | undefined,
+              minAthletesPerTeam: v.minAthletesPerTeam as number | undefined,
+              maxAthletesPerTeam: v.maxAthletesPerTeam as number | undefined,
+              contactInfo: textValue(v, 'contactInfo') || undefined,
               ruleUrl: textValue(v, 'ruleUrl'),
+              rulebookMetadata: v.rulebookMetadata as SetupRecords['sports']['rulebookMetadata'],
               imageUrl: textValue(v, 'imageUrl') || undefined,
               active: !!v.active,
             }),
