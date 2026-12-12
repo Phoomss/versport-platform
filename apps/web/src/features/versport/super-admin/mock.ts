@@ -94,6 +94,10 @@ function seed(actor: string): PlatformSnapshot {
   return { events: [...events], users, cloneSummaries: {} };
 }
 
+export function findPlatformFixture(value: string, by: 'id' | 'username' | 'email') {
+  return seed('platform-admin').users.find((account) => account[by] === value);
+}
+
 export function createSuperAdminMock(session: SessionStore): SuperAdminAdapter {
   let snapshot: PlatformSnapshot | undefined;
   const activationExpiry = new Map<string, number>();

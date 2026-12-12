@@ -33,7 +33,7 @@ test.afterAll(async () => {
   }
 });
 
-test('FE-02–06A production isolates development data and mock mutations', async ({
+test('FE-02–06B production isolates development data and mock mutations', async ({
   page,
   request,
 }) => {
@@ -77,16 +77,23 @@ test('FE-02–06A production isolates development data and mock mutations', asyn
     event + '/manage/news',
     event + '/manage/news/new',
     event + '/manage/news/daily-schedule/edit',
+    event + '/manage/sports',
+    event + '/manage/sports/football/divisions',
+    event + '/manage/teams',
+    event + '/manage/venues',
+    event + '/manage/members',
+    '/e/npru-games-2568/manage/members',
   ];
   const fixtureText =
     /NPRU Sport Games|NPRU Games 2568|กำหนดการแข่งขันประจำวัน|ผลทางการ|ผลไม่เป็นทางการ|ทีมมหาวิทยาลัย 01|ข้อมูลจำลอง|2\s*:\s*1|demo@example\.test/;
   const privateClientData =
-    /demo@example\.test|versport-demo|bracket-32-demo|demo-activate-link|demo-reset-link-01|official\.demo|10000000-0000-4000-8000|takeNewsReceipt/;
+    /demo@example\.test|versport-demo|bracket-32-demo|demo-activate-link|demo-reset-link-01|official\.demo|10000000-0000-4000-8000|takeNewsReceipt|delivery-failure\.example\.test|lookupMember|changeMemberSports|limited@example\.test/;
   const scripts = new Set<string>();
   for (const path of paths) {
     const response = await page.goto(path);
     expect(response?.ok(), path).toBe(true);
     expect(await response?.text(), path).not.toMatch(fixtureText);
+    expect(await response?.text(), path).not.toMatch(privateClientData);
     await expect(page.getByRole('status')).toHaveText('ส่วนนี้ยังไม่เปิดใช้งาน');
     await expect(page.locator('main'), path).not.toContainText(fixtureText);
     await expect(page.locator('main').getByRole('button')).toHaveCount(0);
@@ -111,5 +118,18 @@ test('FE-02–06A production isolates development data and mock mutations', asyn
   for (const file of clientFiles.filter((entry) => entry.isFile() && entry.name.endsWith('.js'))) {
     const code = await readFile(resolve(file.parentPath, file.name), 'utf8');
     expect(code, file.name).not.toMatch(privateClientData);
+  }
+
+  for (const path of [
+    '/sports',
+    '/sports/football/divisions',
+    '/teams',
+    '/divisions/football-open/entries',
+    '/venues',
+    '/memberships',
+  ]) {
+    const response = await request.post(`/api/v1${event}${path}`, { data: {} });
+    expect([404, 405], path).toContain(response.status());
+    expect(await response.text(), path).not.toMatch(privateClientData);
   }
 });
