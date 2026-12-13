@@ -375,6 +375,7 @@ describe('Sprint 2.1 HTTP Integration — Athletes, E-ID Signed JWT, Entry Athle
               teamId?: string;
               isVerified?: boolean;
               id?: { in: string[] };
+              studentCode?: { in: string[] };
               OR?: Array<Record<string, { contains: string }>>;
             };
             skip?: number;
@@ -385,6 +386,8 @@ describe('Sprint 2.1 HTTP Integration — Athletes, E-ID Signed JWT, Entry Athle
               if (where.teamId && a.teamId !== where.teamId) return false;
               if (where.isVerified !== undefined && a.isVerified !== where.isVerified) return false;
               if (where.id?.in && !where.id.in.includes(a.id)) return false;
+              if (where.studentCode?.in && !where.studentCode.in.includes(a.studentCode))
+                return false;
               if (where.OR && where.OR.length > 0) {
                 const term = where.OR[0]?.fullName?.contains?.toLowerCase() ?? '';
                 if (
@@ -1440,6 +1443,75 @@ describe('Sprint 2.1 HTTP Integration — Athletes, E-ID Signed JWT, Entry Athle
         .send({ method: 'manual', athleteId: athleteB1Id })
         .expect(409);
       matches[0]!.status = MatchStatus.scheduled;
+    });
+  });
+
+  describe('P2.1 Bulk Import Athletes (FR-04.2)', () => {
+    it('supports atomic mode rollback on conflict and partial mode selective import with BR-005 protection', async () => {
+      const tmAToken = await signAccessToken(tmTeamAId);
+      const countBefore = athletes.length;
+
+      // 1. Atomic mode with existing studentCode ('660710001') + cross-team code ('660720001') + in-batch duplicate -> 409 (0 inserted)
+      const atomicFailRes = await request(app.getHttpServer())
+        .post(`/api/v1/e/event-a/teams/${teamAId}/athletes/bulk-import`)
+        .set('Authorization', `Bearer ${tmAToken}`)
+        .send({
+          mode: 'atomic',
+          athletes: [
+            { studentCode: '660799001', fullName: 'นายใหม่ หนึ่ง', consentAccepted: true },
+            { studentCode: '660710001', fullName: 'ซ้ำทีมเดียวกัน', consentAccepted: true },
+            { studentCode: '660720001', fullName: 'ซ้ำข้ามทีม BR-005', consentAccepted: true },
+            { studentCode: '660799001', fullName: 'ซ้ำในแบตช์', consentAccepted: true },
+          ],
+        })
+        .expect(409);
+
+      expect(atomicFailRes.body.error.code).toBe('CONFLICT_DUPLICATE');
+      expect(atomicFailRes.body.error.details).toHaveLength(3);
+      expect(athletes.length).toBe(countBefore);
+
+      // 2. Partial mode imports valid rows and skips conflicting rows
+      const partialRes = await request(app.getHttpServer())
+        .post(`/api/v1/e/event-a/teams/${teamAId}/athletes/bulk-import`)
+        .set('Authorization', `Bearer ${tmAToken}`)
+        .send({
+          mode: 'partial',
+          athletes: [
+            { studentCode: '660799001', fullName: 'นายใหม่ หนึ่ง', consentAccepted: true },
+            { studentCode: '660710001', fullName: 'ซ้ำทีมเดียวกัน', consentAccepted: true },
+            { studentCode: '660720001', fullName: 'ซ้ำข้ามทีม BR-005', consentAccepted: true },
+            { studentCode: '660799001', fullName: 'ซ้ำในแบตช์', consentAccepted: true },
+            {
+              studentCode: '660799002',
+              fullName: 'นางสาวใหม่ สอง',
+              identifierType: 'student_code',
+              consentAccepted: true,
+            },
+          ],
+        })
+        .expect(201);
+
+      expect(partialRes.body.mode).toBe('partial');
+      expect(partialRes.body.totalSubmitted).toBe(5);
+      expect(partialRes.body.importedCount).toBe(2);
+      expect(partialRes.body.skippedCount).toBe(3);
+      expect(partialRes.body.imported).toHaveLength(2);
+      expect(partialRes.body.skipped).toHaveLength(3);
+      expect(athletes.length).toBe(countBefore + 2);
+      expect(auditLogs.some((a) => a.action === 'ATHLETES_BULK_IMPORTED')).toBe(true);
+
+      // 3. Atomic mode succeeds cleanly when all rows are unique
+      const atomicOkRes = await request(app.getHttpServer())
+        .post(`/api/v1/e/event-a/teams/${teamAId}/athletes/bulk-import`)
+        .set('Authorization', `Bearer ${tmAToken}`)
+        .send({
+          mode: 'atomic',
+          athletes: [{ studentCode: '660799003', fullName: 'นายใหม่ สาม', consentAccepted: true }],
+        })
+        .expect(201);
+
+      expect(atomicOkRes.body.importedCount).toBe(1);
+      expect(atomicOkRes.body.skippedCount).toBe(0);
     });
   });
 });

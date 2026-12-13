@@ -1,4 +1,13 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   EventStatus,
   NotificationChannel,
@@ -7,6 +16,8 @@ import {
   type TransactionClient,
 } from '@versport/database';
 import { ERROR_CODES } from '@versport/shared';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import type { ApiEnv } from '../../../config/env.schema';
 import { TenantPrismaService } from '../../../infrastructure/database/tenant-prisma.service';
 import type { CreateSubscriptionInput, UnsubscribeInput } from '../dto/notifications.schemas';
 import type { OutboxEnqueueParams, SubscriptionItem } from '../interfaces/notifications.interfaces';
@@ -17,7 +28,12 @@ import type { OutboxEnqueueParams, SubscriptionItem } from '../interfaces/notifi
  */
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly prisma: TenantPrismaService) {}
+  private readonly logger = new Logger(NotificationsService.name);
+
+  constructor(
+    private readonly prisma: TenantPrismaService,
+    @Optional() private readonly configService?: ConfigService<ApiEnv, true>,
+  ) {}
 
   async subscribePublic(slug: string, input: CreateSubscriptionInput): Promise<SubscriptionItem> {
     const event = await this.resolvePublicEvent(slug);
@@ -174,6 +190,76 @@ export class NotificationsService {
       }
     }
     return inserted;
+  }
+
+  /**
+   * LINE Messaging API Webhook Handler (FR-10.1, SRS-IF-INT-02).
+   * Verifies `X-Line-Signature` (HMAC-SHA256) using timing-safe comparison against raw body bytes.
+   * Automatically deactivates LINE subscriptions when users `unfollow` the OA.
+   */
+  async handleLineWebhook(
+    rawBody: Buffer,
+    signatureHeader: string | undefined,
+    payload: {
+      events?: Array<{
+        type?: string;
+        source?: { type?: string; userId?: string };
+      }>;
+    },
+  ): Promise<{ ok: true; processedEvents: number; deactivatedSubscriptions: number }> {
+    const channelSecret = this.configService?.get('LINE_CHANNEL_SECRET', { infer: true });
+    if (!channelSecret) {
+      throw new ServiceUnavailableException({
+        code: 'LINE_WEBHOOK_NOT_CONFIGURED',
+        message: 'LINE_CHANNEL_SECRET is not configured on this server',
+      });
+    }
+
+    if (!signatureHeader || !this.verifyLineSignature(rawBody, signatureHeader, channelSecret)) {
+      throw new UnauthorizedException({
+        code: ERROR_CODES.UNAUTHORIZED,
+        message: 'Invalid X-Line-Signature header',
+      });
+    }
+
+    const events = Array.isArray(payload?.events) ? payload.events : [];
+    let deactivatedSubscriptions = 0;
+
+    for (const ev of events) {
+      const userId = ev?.source?.userId;
+      if (!userId) continue;
+
+      if (ev.type === 'unfollow') {
+        const res = await this.prisma.platform.pushSubscription.updateMany({
+          where: {
+            channel: NotificationChannel.line,
+            lineUserId: userId,
+            isActive: true,
+          },
+          data: { isActive: false },
+        });
+        deactivatedSubscriptions += res.count;
+        this.logger.log(`LINE unfollow webhook deactivated ${res.count} subscription(s) for user`);
+      } else if (ev.type === 'follow') {
+        this.logger.debug('Received LINE OA follow webhook event');
+      }
+    }
+
+    return {
+      ok: true,
+      processedEvents: events.length,
+      deactivatedSubscriptions,
+    };
+  }
+
+  verifyLineSignature(rawBody: Buffer, signatureHeader: string, channelSecret: string): boolean {
+    const expected = createHmac('sha256', channelSecret).update(rawBody).digest('base64');
+    const expectedBuf = Buffer.from(expected, 'utf8');
+    const receivedBuf = Buffer.from(signatureHeader.trim(), 'utf8');
+    if (expectedBuf.length !== receivedBuf.length) {
+      return false;
+    }
+    return timingSafeEqual(expectedBuf, receivedBuf);
   }
 
   private async resolvePublicEvent(slug: string): Promise<{ id: string; themeConfig: unknown }> {

@@ -20,7 +20,7 @@ const isoDateTimeTransformSchema = z
 
 const nullableUrlSchema = z.string().url().max(512).nullable();
 
-export const eventStatusSchema = z.enum(['draft', 'active', 'archived']);
+export const eventStatusSchema = z.enum(['draft', 'pending', 'active', 'suspended', 'archived']);
 export const eventAssetTypeSchema = z.enum(EVENT_ASSET_TYPES);
 export const eventUuidParamSchema = uuidSchema;
 
@@ -192,8 +192,8 @@ export class CloneEventSwaggerDto {
 }
 
 export class UpdateEventStatusSwaggerDto {
-  @ApiProperty({ enum: ['draft', 'active', 'archived'] })
-  status!: 'draft' | 'active' | 'archived';
+  @ApiProperty({ enum: ['draft', 'pending', 'active', 'suspended', 'archived'] })
+  status!: 'draft' | 'pending' | 'active' | 'suspended' | 'archived';
 
   @ApiPropertyOptional({ example: 'Approved for official launch' })
   reason?: string;

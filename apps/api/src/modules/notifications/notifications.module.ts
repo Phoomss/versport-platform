@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { LineWebhookController } from './controllers/line-webhook.controller';
 import { PublicSubscriptionsController } from './controllers/public-subscriptions.controller';
 import { NotificationsService } from './services/notifications.service';
 
@@ -9,7 +10,7 @@ import { NotificationsService } from './services/notifications.service';
  */
 @Global()
 @Module({
-  controllers: [PublicSubscriptionsController],
+  controllers: [PublicSubscriptionsController, LineWebhookController],
   providers: [NotificationsService],
   exports: [NotificationsService],
 })

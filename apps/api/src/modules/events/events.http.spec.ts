@@ -708,4 +708,87 @@ describe('EventsModule HTTP Integration (FR-01.1, FR-01.2, FR-13.4, BR-001)', ()
       .attach('file', Buffer.from('<svg><script>alert(1)</script></svg>'), 'fake.png')
       .expect(422);
   });
+
+  it('supports extended EventStatus lifecycle (draft -> pending -> active -> suspended -> active -> archived) and blocks suspended writes (FR-13.4)', async () => {
+    const superToken = await signTokenFor(superAdminId);
+    const eaToken = await signTokenFor(eventAdminId);
+
+    const createdRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/events')
+      .set('Authorization', `Bearer ${superToken}`)
+      .send({
+        slug: 'lifecycle-extended-2026',
+        institutionName: 'Silpakorn University',
+        name: 'Extended Lifecycle Event',
+        initialEventAdminUserId: eventAdminId,
+      })
+      .expect(201);
+
+    const eventId = createdRes.body.id as string;
+    expect(createdRes.body.status).toBe('draft');
+
+    // draft -> pending
+    const pendingRes = await request(app.getHttpServer())
+      .patch(`/api/v1/admin/events/${eventId}/status`)
+      .set('Authorization', `Bearer ${superToken}`)
+      .send({ status: 'pending', reason: 'Submitted for Super Admin approval' })
+      .expect(200);
+    expect(pendingRes.body.status).toBe('pending');
+
+    // Public catalog hides pending event -> 404
+    await request(app.getHttpServer())
+      .get('/api/v1/public/events/lifecycle-extended-2026')
+      .expect(404);
+
+    // pending -> active
+    const activeRes = await request(app.getHttpServer())
+      .patch(`/api/v1/admin/events/${eventId}/status`)
+      .set('Authorization', `Bearer ${superToken}`)
+      .send({ status: 'active', reason: 'Approved' })
+      .expect(200);
+    expect(activeRes.body.status).toBe('active');
+    expect(activeRes.body.approvedAt).toBeTruthy();
+
+    // active -> suspended
+    const suspendedRes = await request(app.getHttpServer())
+      .patch(`/api/v1/admin/events/${eventId}/status`)
+      .set('Authorization', `Bearer ${superToken}`)
+      .send({ status: 'suspended', reason: 'Temporary weather suspension' })
+      .expect(200);
+    expect(suspendedRes.body.status).toBe('suspended');
+
+    // Public endpoint hides suspended event -> 404
+    await request(app.getHttpServer())
+      .get('/api/v1/public/events/lifecycle-extended-2026')
+      .expect(404);
+
+    // EventLifecycleGuard blocks mutating requests on suspended event -> 403 EVENT_SUSPENDED
+    const blockedRes = await request(app.getHttpServer())
+      .patch('/api/v1/e/lifecycle-extended-2026/settings')
+      .set('Authorization', `Bearer ${eaToken}`)
+      .send({ teamLabel: 'คณะ' })
+      .expect(403);
+    expect(blockedRes.body.error.code).toBe('EVENT_SUSPENDED');
+
+    // Event Admin can still GET settings while suspended
+    await request(app.getHttpServer())
+      .get('/api/v1/e/lifecycle-extended-2026/settings')
+      .set('Authorization', `Bearer ${eaToken}`)
+      .expect(200);
+
+    // suspended -> active (resume)
+    const resumedRes = await request(app.getHttpServer())
+      .patch(`/api/v1/admin/events/${eventId}/status`)
+      .set('Authorization', `Bearer ${superToken}`)
+      .send({ status: 'active', reason: 'Weather cleared' })
+      .expect(200);
+    expect(resumedRes.body.status).toBe('active');
+
+    // Invalid transition active -> pending rejected (409)
+    await request(app.getHttpServer())
+      .patch(`/api/v1/admin/events/${eventId}/status`)
+      .set('Authorization', `Bearer ${superToken}`)
+      .send({ status: 'pending' })
+      .expect(409);
+  });
 });

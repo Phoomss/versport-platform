@@ -1,6 +1,7 @@
 import {
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   NotFoundException,
   Optional,
@@ -53,6 +54,7 @@ import type {
   MatchExceptionInput,
   OfficializeMatchResultInput,
   SubmitMatchResultInput,
+  SyncScoreBatchInput,
   UnlockMatchCascadeInput,
   UpdateLiveScoreInput,
   UpdateMatchInput,
@@ -60,6 +62,8 @@ import type {
 } from '../dto/matches-scoring.schemas';
 import type {
   MatchItem,
+  ScoreBatchOperationOutcome,
+  ScoreBatchSyncResult,
   UnlockCascadeResult,
   UnlockImpactPreview,
 } from '../interfaces/matches-scoring.interfaces';
@@ -486,6 +490,142 @@ export class MatchesScoringService {
     }
 
     return run();
+  }
+
+  /**
+   * Offline Batch Score Sync (FR-06.3).
+   * Replays queued offline scoring mutations sequentially using each item's `clientRequestId`
+   * as an idempotency key. Stops on the first conflict/failure so the client can reconcile
+   * against `latestMatch` without corrupting match state.
+   */
+  async syncOfflineScoreBatch(
+    eventId: string,
+    matchId: string,
+    actor: AuthenticatedUser,
+    memberships: EventMembershipContext[],
+    input: SyncScoreBatchInput,
+    metadata?: RequestMetadata,
+  ): Promise<ScoreBatchSyncResult> {
+    const results: ScoreBatchOperationOutcome[] = [];
+    let appliedCount = 0;
+    let conflictCount = 0;
+    let failedCount = 0;
+    let skippedCount = 0;
+    let halted = false;
+    let latestMatch: MatchItem | null = null;
+
+    for (const op of input.operations) {
+      if (halted) {
+        skippedCount += 1;
+        results.push({
+          clientRequestId: op.clientRequestId,
+          action: op.action,
+          status: 'skipped',
+          message: 'Skipped because a prior operation in the batch conflicted or failed',
+        });
+        continue;
+      }
+
+      const payload = {
+        version: op.version,
+        client_request_id: op.clientRequestId,
+        entries: op.entries,
+      };
+
+      try {
+        const updated =
+          op.action === 'update_score'
+            ? await this.updateLiveScore(
+                eventId,
+                matchId,
+                actor,
+                memberships,
+                payload,
+                op.clientRequestId,
+                metadata,
+              )
+            : await this.submitMatchResult(
+                eventId,
+                matchId,
+                actor,
+                memberships,
+                payload,
+                op.clientRequestId,
+                metadata,
+              );
+
+        latestMatch = updated;
+        appliedCount += 1;
+        results.push({
+          clientRequestId: op.clientRequestId,
+          action: op.action,
+          status: 'applied',
+          httpStatus: 200,
+          matchVersion: updated.version,
+        });
+      } catch (err) {
+        if (err instanceof HttpException) {
+          const httpStatus = err.getStatus();
+          const body = err.getResponse() as string | { code?: string; message?: string | string[] };
+          const errorCode =
+            typeof body === 'object' && body !== null && typeof body.code === 'string'
+              ? body.code
+              : undefined;
+          const message =
+            typeof body === 'string'
+              ? body
+              : typeof body?.message === 'string'
+                ? body.message
+                : Array.isArray(body?.message)
+                  ? body.message.join('; ')
+                  : err.message;
+
+          if (httpStatus === 409) {
+            conflictCount += 1;
+            results.push({
+              clientRequestId: op.clientRequestId,
+              action: op.action,
+              status: 'conflict',
+              httpStatus,
+              errorCode,
+              message,
+            });
+          } else {
+            failedCount += 1;
+            results.push({
+              clientRequestId: op.clientRequestId,
+              action: op.action,
+              status: 'failed',
+              httpStatus,
+              errorCode,
+              message,
+            });
+          }
+          halted = true;
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    if (!latestMatch) {
+      try {
+        latestMatch = await this.getTenantMatchById(eventId, matchId);
+      } catch {
+        latestMatch = null;
+      }
+    }
+
+    return {
+      matchId,
+      totalOperations: input.operations.length,
+      appliedCount,
+      conflictCount,
+      failedCount,
+      skippedCount,
+      results,
+      latestMatch,
+    };
   }
 
   async verifyMatchResult(

@@ -2,13 +2,15 @@ import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import fontkit from '@pdf-lib/fontkit';
 import { MatchStatus, MedalType, ResultStatus } from '@versport/database';
 import { formatThaiDateTime, QUEUE_NAMES } from '@versport/shared';
 import type { Job } from 'bullmq';
 import ExcelJS from 'exceljs';
 import Redis from 'ioredis';
-import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import { PDFDocument, type PDFFont, rgb, StandardFonts } from 'pdf-lib';
 import { WorkerPrismaService } from '../infrastructure/worker-prisma.service';
+import { loadThaiFonts } from '../utils/thai-font.util';
 
 export interface ExportJobData {
   exportJobId?: string;
@@ -34,6 +36,8 @@ export class ExportProcessor extends WorkerHost implements OnModuleDestroy {
   private readonly s3Client: S3Client;
   private readonly redis: Redis;
   private readonly privateBucket: string;
+  private readonly regularFontBytes: Buffer | null;
+  private readonly boldFontBytes: Buffer | null;
 
   constructor(
     private readonly configService: ConfigService,
@@ -63,6 +67,14 @@ export class ExportProcessor extends WorkerHost implements OnModuleDestroy {
       enableReadyCheck: true,
       lazyConnect: true,
     });
+
+    const fonts = loadThaiFonts(this.configService);
+    this.regularFontBytes = fonts.regular;
+    this.boldFontBytes = fonts.bold;
+  }
+
+  get hasThaiFontLoaded(): boolean {
+    return this.regularFontBytes !== null;
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -288,23 +300,44 @@ export class ExportProcessor extends WorkerHost implements OnModuleDestroy {
     isDraft: boolean,
   ): Promise<Buffer> {
     const pdfDoc = await PDFDocument.create();
-    const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
-    const bold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    let font: PDFFont;
+    let bold: PDFFont;
+    let supportsUnicode = false;
+
+    if (this.regularFontBytes) {
+      pdfDoc.registerFontkit(fontkit);
+      font = await pdfDoc.embedFont(this.regularFontBytes, { subset: true });
+      bold = this.boldFontBytes
+        ? await pdfDoc.embedFont(this.boldFontBytes, { subset: true })
+        : font;
+      supportsUnicode = true;
+    } else {
+      font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      bold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    }
+
     const page = pdfDoc.addPage([595.28, 841.89]);
 
-    const safe = (text: string) => text.replace(/[^\x20-\x7E]/g, '?');
+    const safe = (text: string) => (supportsUnicode ? text : text.replace(/[^\x20-\x7E]/g, '?'));
     const navy = rgb(0.08, 0.16, 0.34);
     const red = rgb(0.75, 0.12, 0.12);
 
     let y = 790;
     if (isDraft) {
-      page.drawText('DRAFT — PROVISIONAL RESULTS (CONTAINS NON-OFFICIAL MATCHES)', {
-        x: 40,
-        y,
-        size: 12,
-        font: bold,
-        color: red,
-      });
+      page.drawText(
+        safe(
+          supportsUnicode
+            ? 'ฉบับร่าง (DRAFT) — ผลการแข่งขันบางรายการยังไม่รับรองอย่างเป็นทางการ'
+            : 'DRAFT — PROVISIONAL RESULTS (CONTAINS NON-OFFICIAL MATCHES)',
+        ),
+        {
+          x: 40,
+          y,
+          size: 11,
+          font: bold,
+          color: red,
+        },
+      );
       y -= 24;
     }
 
@@ -326,13 +359,25 @@ export class ExportProcessor extends WorkerHost implements OnModuleDestroy {
     });
     y -= 16;
 
+    const generatedLabel = supportsUnicode
+      ? `จัดทำเมื่อ (พ.ศ.): ${formatThaiDateTime(new Date())}`
+      : `Generated: ${new Date().toISOString()}`;
+    page.drawText(safe(generatedLabel), { x: 40, y, size: 10, font, color: navy });
+    y -= 16;
+
     page.drawText(
       `Total Matches: ${data.matches.length} | Placements Recorded: ${data.placements.length}`,
       { x: 40, y, size: 10, font, color: navy },
     );
     y -= 26;
 
-    page.drawText('Recent Placements:', { x: 40, y, size: 12, font: bold, color: navy });
+    page.drawText(safe(supportsUnicode ? 'สรุปอันดับและเหรียญรางวัล:' : 'Recent Placements:'), {
+      x: 40,
+      y,
+      size: 12,
+      font: bold,
+      color: navy,
+    });
     y -= 18;
 
     for (const p of data.placements.slice(0, 35)) {
