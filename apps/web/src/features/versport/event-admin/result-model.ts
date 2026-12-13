@@ -3,7 +3,6 @@ import { z } from 'zod';
 import {
   AdapterError,
   type Match,
-  type MedalRow,
   type ScoreEntryInput,
   type ScoreType,
   type ScoreValue,
@@ -234,32 +233,4 @@ export function evaluateScore(
     winnerEntryId: decisive ? (homeWins ? home.entryId : away.entryId) : undefined,
     loserEntryId: decisive ? (homeWins ? away.entryId : home.entryId) : undefined,
   };
-}
-
-export function tallyPlacements(
-  placements: SetupRecords['placements'][],
-  teams: SetupRecords['teams'][],
-) {
-  const tally = new Map<string, MedalRow>();
-  for (const placement of placements) {
-    const row = tally.get(placement.teamId) ?? {
-      teamId: placement.teamId,
-      team: teams.find(({ id }) => id === placement.teamId)?.name ?? placement.name,
-      rank: 0,
-      gold: 0,
-      silver: 0,
-      bronze: 0,
-    };
-    const medal = (['gold', 'silver', 'bronze'] as const)[placement.rank - 1]!;
-    row[medal]++;
-    tally.set(row.teamId, row);
-  }
-  const compare = (a: MedalRow, b: MedalRow) =>
-    b.gold - a.gold || b.silver - a.silver || b.bronze - a.bronze;
-  const rows = [...tally.values()].sort(compare);
-  rows.forEach((row, index) => {
-    const previous = rows[index - 1];
-    row.rank = previous && compare(previous, row) === 0 ? previous.rank : index + 1;
-  });
-  return rows;
 }

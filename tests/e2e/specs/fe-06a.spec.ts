@@ -74,7 +74,10 @@ test('UX-EA-01 requires an Event Admin membership and shows scoped dashboard act
     'href',
     `${manage}/results`,
   );
-  await expect(main.getByRole('button', { name: 'อันดับและเหรียญ', exact: true })).toBeDisabled();
+  await expect(main.getByRole('link', { name: 'อันดับและเหรียญ', exact: true })).toHaveAttribute(
+    'href',
+    '/e/npru-games/manage/placements',
+  );
   await expect(main.locator(`a[href="${manage}/schedule"]`)).toHaveCount(1);
   await page.getByRole('link', { name: 'เปิด Theme Studio' }).click();
   await expect(page.getByLabel('ชื่อสถาบัน')).toHaveValue('มหาวิทยาลัยราชภัฏนครปฐม');

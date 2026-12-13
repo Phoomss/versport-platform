@@ -24,7 +24,9 @@ import { activeEntryLimit, validateEntry, validateTeam } from './team-entry-conf
 import { validateVenue } from './venue-config';
 import { createMemberMock } from './event-admin/member-mock';
 import { createResultMock } from './event-admin/result-mock';
-import { resultProtected, tallyPlacements } from './event-admin/result-model';
+import { resultProtected } from './event-admin/result-model';
+import { tallyPlacements } from './event-admin/placement-mock';
+import { placementEntryId, placementReadiness, validatePlacementInputs } from './event-admin/placement-model';
 import {
   bracketEdges,
   bracketEntryLimit,
@@ -324,6 +326,10 @@ const seeds: { [K in SetupKind]: SetupRecords[K][] } = {
       divisionId: 'football-open',
       seedNumber: 2,
     },
+    { id: 'football-hum', name: 'มนุษยศาสตร์', teamId: 'hum', divisionId: 'football-open', status: 'withdrawn' },
+    { id: 'football-mgt', name: 'วิทยาการจัดการ', teamId: 'mgt', divisionId: 'football-open', status: 'withdrawn' },
+    { id: 'running-sci', name: 'วิทยาศาสตร์', teamId: 'sci', divisionId: 'running-open' },
+    { id: 'running-hum', name: 'มนุษยศาสตร์', teamId: 'hum', divisionId: 'running-open' },
   ],
   members: [
     {
@@ -713,6 +719,9 @@ function projection(source: FixtureEvent, isPublic = false): EventData {
   const placements = source.records.placements.filter(({ divisionId }) =>
     visibleDivisions.some(({ id }) => id === divisionId),
   );
+  const placementsByDivision = Object.fromEntries(visibleDivisions.map(({ id }) => [
+    id, placements.filter(({ divisionId }) => divisionId === id).sort((a, b) => a.rank - b.rank),
+  ]));
   return structuredClone({
     event: source.event,
     sports: isPublic
@@ -758,14 +767,11 @@ function projection(source: FixtureEvent, isPublic = false): EventData {
       ),
       teams,
     ),
-    medals: tallyPlacements(placements, teams),
+    medals: tallyPlacements(source.records.placements, teams),
+    ...(isPublic ? { placementsByDivision } : {}),
     medalsByDivision: Object.fromEntries(
-      visibleDivisions.map(({ id }) => [
-        id,
-        tallyPlacements(
-          placements.filter(({ divisionId }) => divisionId === id),
-          teams,
-        ),
+      Object.entries(placementsByDivision).map(([id, rows]) => [
+        id, tallyPlacements(rows, teams.filter((team) => rows.some(({ teamId }) => teamId === team.id))),
       ]),
     ),
   });
@@ -1084,6 +1090,41 @@ const adapter: VersportAdapter = {
       placements: structuredClone(source.records.placements),
     };
   },
+  async replacePlacements(slug, divisionId, input, expectedPlacements) {
+    const source = mockScope(slug, 'manage', true);
+    const { divisions, entries, placements, teams } = source.records;
+    const division = divisions.find(({ id }) => id === divisionId);
+    if (!division) fail('NOT_FOUND', 'ไม่พบรุ่นการแข่งขันในงานนี้');
+    if (source.event.status === 'pending')
+      fail('FORBIDDEN', 'งานรออนุมัติ เปิดให้อ่านอย่างเดียวสำหรับการจัดอันดับ');
+    const divisionEntries = entries.filter((entry) => entry.divisionId === divisionId);
+    const rows = validatePlacementInputs(input, division.thirdPlace, divisionEntries);
+    if (!placementReadiness(source.matches, divisionId).ready)
+      fail('CONFLICT', 'ต้องมีแมตช์ที่ไม่ยกเลิกและรับรองผลครบก่อนบันทึกอันดับ');
+    const existing = placements.filter((placement) => placement.divisionId === divisionId);
+    const snapshot = (list: typeof placements) => [...list]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map(({ id, entryId, teamId, rank, medalType, points }) => [id, entryId, teamId, rank, medalType, points]);
+    if (JSON.stringify(snapshot(existing)) !== JSON.stringify(snapshot(expectedPlacements)))
+      fail('CONFLICT', 'รายการอันดับเปลี่ยนแล้ว กรุณาเปิดรุ่นการแข่งขันใหม่');
+    const previous = new Map(existing.map((row) => [placementEntryId(row, divisionEntries), row]));
+    const replacement = rows.map((row) => {
+      const entry = divisionEntries.find(({ id }) => id === row.entryId)!;
+      const team = teams.find(({ id }) => id === entry.teamId);
+      if (!team) fail('VALIDATION', 'ไม่พบทีมของรายการสมัครในงานนี้');
+      return {
+        ...row,
+        id: previous.get(entry.id)?.id ?? crypto.randomUUID(),
+        name: team.name,
+        divisionId,
+        teamId: entry.teamId,
+      };
+    });
+    source.records.placements = [
+      ...placements.filter((placement) => placement.divisionId !== divisionId),
+      ...replacement,
+    ];
+  },
   async assigned(slug) {
     const source = mockScope(slug, 'scorekeeper');
     const data = projection(source);
@@ -1205,6 +1246,7 @@ const adapter: VersportAdapter = {
   async saveRecord<K extends SetupKind>(slug: string, kind: K, record: SetupRecordInput<K>) {
     const source = mockScope(slug, 'manage', true);
     if (kind === 'members') fail('FORBIDDEN', 'ใช้คำสั่งจัดการสมาชิกสำหรับงานนี้');
+    if (kind === 'placements') fail('FORBIDDEN', 'ใช้คำสั่งบันทึกอันดับทั้งรุ่น');
     const records = source.records[kind] as SetupRecords[K][];
     if (kind === 'venues') {
       const venues = source.records.venues;
@@ -1271,24 +1313,6 @@ const adapter: VersportAdapter = {
         fail('CONFLICT', 'ชื่อทีมนี้มีอยู่ในงานนี้แล้ว');
       storeRecord(teams, { ...team, description: existing?.description ?? '' });
       return;
-    }
-    if (kind === 'placements') {
-      const row = record as SetupRecords['placements'];
-      const division = source.records.divisions.find((item) => item.id === row.divisionId);
-      const duplicates = source.records.placements.filter(
-        (item) => item.id !== row.id && item.divisionId === row.divisionId,
-      );
-      if (duplicates.some((item) => item.teamId === row.teamId))
-        fail('CONFLICT', 'ทีมนี้มีอันดับในรุ่นนี้แล้ว');
-      if (
-        duplicates.some((item) => item.rank === row.rank) &&
-        !(
-          row.rank === 3 &&
-          division?.thirdPlace === 'shared' &&
-          duplicates.filter((item) => item.rank === 3).length < 2
-        )
-      )
-        fail('CONFLICT', 'อันดับนี้ถูกใช้แล้ว');
     }
     if (kind === 'sports') {
       const item = record as SetupRecords['sports'];
@@ -1477,5 +1501,22 @@ const adapter: VersportAdapter = {
     scoreCommands.set(key, fingerprint);
   },
 };
+
+// Historical placements for adapter regressions that exercise referential integrity.
+export function seedPlacementForTest(slug: string, placement: SetupRecords['placements']) {
+  const source = mockScope(slug, 'manage', true);
+  storeRecord(source.records.placements, structuredClone(placement));
+}
+
+export function setCompetitionStateForTest(slug: string, state: {
+  status?: SportEvent['status'];
+  matches?: Match[];
+  placements?: SetupRecords['placements'][];
+}) {
+  const source = mockScope(slug, 'manage');
+  if (state.status) source.event.status = state.status;
+  if (state.matches) source.matches = structuredClone(state.matches);
+  if (state.placements) source.records.placements = structuredClone(state.placements);
+}
 
 export default adapter;

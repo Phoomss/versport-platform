@@ -20,6 +20,7 @@ const availableSetup = new Set([
   'schedule',
   'bracket',
   'results',
+  'placements',
 ]);
 
 const sameDay = (value: string | null, now: Date) => {
@@ -104,6 +105,7 @@ export function Dashboard({ data }: { data: ManagementData }) {
         <h2>จัดการข้อมูลพื้นฐาน</h2>
         <div className="vs-actions vs-ea-actions">
           <Action href={manage + '/news'}>ข่าวสาร</Action>
+          <span>บันทึกอันดับแล้ว {new Set(data.placements.map(({ divisionId }) => divisionId)).size} รุ่น</span>
         </div>
         <Notice>การจัดการการแข่งขันฉบับเต็มอยู่ในชุดถัดไป</Notice>
         <div className="vs-ea-feature-actions">

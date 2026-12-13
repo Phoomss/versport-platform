@@ -8,7 +8,11 @@ import {
   resultParticipants,
   scoreEntries,
 } from '../../../apps/web/src/features/versport/event-admin/result-model';
-import adapter, { mockAuth } from '../../../apps/web/src/features/versport/mock-adapter';
+import adapter, {
+  mockAuth,
+  seedPlacementForTest,
+  setCompetitionStateForTest,
+} from '../../../apps/web/src/features/versport/mock-adapter';
 import {
   eligibleScheduleEntries,
   scheduleCollisions,
@@ -17,6 +21,7 @@ import { bangkokInput } from '../../../apps/web/src/features/versport/setup-scre
 import type {
   CreateBracketMatch,
   Match,
+  PlacementInput,
   UpdateBracketMatch,
 } from '../../../apps/web/src/features/versport/contracts';
 
@@ -1050,7 +1055,7 @@ test('FE-07C rejects stale cascade previews, stages rollback and preserves unrel
     teamId: 'sci',
     rank: 1 as const,
   };
-  await adapter.saveRecord(slug, 'placements', extra);
+  seedPlacementForTest(slug, extra);
   const state = {
     matches: structuredClone(before.matches),
     records: {
@@ -1296,4 +1301,199 @@ test('FE-07C Controlled Unlock requires a reason and two explicit confirmations'
   await login(page, `/e/${archived}/manage/results`);
   await expect(page.getByText('พื้นที่นี้เปิดให้อ่านอย่างเดียว')).toBeVisible();
   await expect(page.getByRole('button', { name: 'ดูผลกระทบก่อนปลดล็อก' })).toHaveCount(0);
+});
+
+test('FE-07D needs non-cancelled official matches and enforces event and division scope', async () => {
+  await adapterLogin();
+  const before = await adapter.management(slug);
+  const running = 'running-open';
+  const input = [{ entryId: 'running-sci', rank: 1, medalType: 'gold' }] satisfies PlacementInput[];
+  const write = () => adapter.replacePlacements(slug, running, input, []);
+  await expect(write()).rejects.toMatchObject({ code: 'CONFLICT' });
+  const official = before.matches.map((match): Match =>
+    match.divisionId === running ? { ...match, resultStatus: 'official' } : match,
+  );
+  try {
+    setCompetitionStateForTest(slug, {
+      matches: official.map((match): Match =>
+        match.divisionId === running ? { ...match, matchStatus: 'cancelled' } : match,
+      ),
+    });
+    await expect(write()).rejects.toMatchObject({ code: 'CONFLICT' });
+    setCompetitionStateForTest(slug, { matches: official });
+    await expect(adapter.replacePlacements('university-cup', running, input, [])).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(adapter.replacePlacements(slug, running, [{ ...input[0], entryId: 'football-sci' }], [])).rejects.toMatchObject({ code: 'VALIDATION' });
+    for (const status of ['pending', 'suspended', 'archived'] as const) {
+      setCompetitionStateForTest(slug, { status });
+      expect((await adapter.management(slug)).event.status).toBe(status);
+      await expect(write()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      if (status === 'archived') await expect(adapter.publicEvent(slug)).resolves.toBeDefined();
+      else await expect(adapter.publicEvent(slug)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    }
+    expect((await adapter.management(slug)).placements).toEqual(before.placements);
+  } finally {
+    setCompetitionStateForTest(slug, { status: before.event.status, matches: before.matches });
+  }
+});
+
+test('FE-07D validates and atomically replaces placements, then recalculates public medals after unlock', async () => {
+  await adapterLogin();
+  const before = await adapter.management(slug);
+  const divisionId = 'football-open';
+  const initial = before.placements.filter((row) => row.divisionId === divisionId);
+  const matches = before.matches.map((match): Match => match.divisionId === divisionId
+    ? { ...match, resultStatus: 'official', matchStatus: 'finished', locked: true }
+    : match);
+  if (matches.every(({ id }) => id !== 'M01')) throw new Error('Missing official match fixture');
+  setCompetitionStateForTest(slug, { matches, placements: initial });
+  const gold = { entryId: 'football-sci', rank: 1, medalType: 'gold', points: 0 } as const;
+  const bronze = { entryId: 'football-hum', rank: 3, medalType: 'bronze', points: 7 } as const;
+  const shared = { ...bronze, entryId: 'football-mgt' };
+  const write = (rows: PlacementInput[]) => adapter.replacePlacements(slug, divisionId, rows, initial);
+  try {
+    const invalid: PlacementInput[][] = [
+      [], [{ ...gold, rank: 0 }], [{ ...gold, rank: 33 }], [{ ...gold, rank: 1.5 }],
+      [{ ...gold, medalType: 'silver' }], [{ ...gold, points: -1 }],
+      [{ ...gold, points: 1001 }], [{ ...gold, points: 0.5 }],
+      [gold, { ...gold, entryId: 'football-edu' }],
+      [bronze, shared, { ...bronze, entryId: 'football-edu' }],
+    ];
+    for (const rows of invalid) {
+      await expect(write(rows)).rejects.toMatchObject({ code: 'VALIDATION' });
+    }
+    await expect(write([gold, gold])).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect((await adapter.management(slug)).placements).toEqual(initial);
+    const none = { entryId: 'football-edu', rank: 4, medalType: 'none', points: 1000 } as const;
+    await write([gold, bronze, shared, none]);
+    const saved = await adapter.management(slug);
+    const published = await adapter.publicEvent(slug);
+    expect(saved.matches).toEqual(matches);
+    expect(published.placementsByDivision?.[divisionId]).toEqual(saved.placements.filter((row) => row.divisionId === divisionId));
+    expect(published.medals).toEqual(saved.medals);
+    expect(published.medals.slice(0, 4).map(({ teamId, rank }) => [teamId, rank])).toEqual([
+      ['sci', 1], ['hum', 2], ['mgt', 2], ['edu', 4],
+    ]);
+    expect(published.medals).toEqual(expect.arrayContaining([
+      expect.objectContaining({ teamId: 'edu', gold: 0, silver: 0, bronze: 0, totalPoints: 1000 }),
+    ]));
+    await expect(write([gold])).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect((await adapter.management(slug)).placements).toEqual(saved.placements);
+    await adapter.replacePlacements(slug, divisionId, [gold, bronze, { ...shared, points: 8 }],
+      saved.placements.filter((row) => row.divisionId === divisionId));
+    const replaced = await adapter.publicEvent(slug);
+    expect(replaced.placementsByDivision?.[divisionId]?.map(({ id }) => id)).toEqual(
+      saved.placements.filter(({ entryId }) => entryId !== none.entryId).map(({ id }) => id),
+    );
+    expect(
+      replaced.medals
+        .filter(({ teamId }) => ['sci', 'mgt', 'hum', 'edu'].includes(teamId))
+        .map(({ teamId, rank, totalPoints }) => [teamId, rank, totalPoints]),
+    ).toEqual([['sci', 1, 0], ['mgt', 2, 8], ['hum', 3, 7], ['edu', 4, 0]]);
+    const preview = await adapter.previewUnlock(slug, 'M01');
+    await adapter.unlock(slug, 'M01', {
+      version: preview.version,
+      expectedImpactHash: preview.impactHash,
+      confirmCascade: true,
+      reason: 'Review official result after placement replacement',
+    });
+    const unlocked = await adapter.publicEvent(slug);
+    expect(unlocked.placementsByDivision?.[divisionId]).toEqual([]);
+    expect(unlocked.medals.every(({ rank, totalPoints, gold, silver, bronze }) =>
+      rank === 1 && totalPoints === 0 && gold === 0 && silver === 0 && bronze === 0,
+    )).toBe(true);
+  } finally {
+    setCompetitionStateForTest(slug, { matches: before.matches, placements: before.placements });
+  }
+});
+
+test('FE-07D uses the single-third rule and blocks duplicate bronze placements', async () => {
+  await adapterLogin();
+  const { matches, placements } = await adapter.management(slug);
+  setCompetitionStateForTest(slug, {
+    matches: matches.map((match): Match => match.id === 'M05'
+      ? { ...match, resultStatus: 'official', locked: true } : match),
+  });
+  const third = { entryId: 'running-sci', rank: 3, medalType: 'bronze' } as const;
+  try {
+    await expect(adapter.replacePlacements(slug, 'running-open', [third, { ...third, entryId: 'running-hum' }], []))
+      .rejects.toMatchObject({ code: 'VALIDATION' });
+    await adapter.replacePlacements(slug, 'running-open', [third], []);
+    expect((await adapter.publicEvent(slug)).medalsByDivision?.['running-open'])
+      .toMatchObject([{ teamId: 'sci', bronze: 1, totalPoints: 0 }]);
+  } finally {
+    setCompetitionStateForTest(slug, { matches, placements });
+  }
+});
+
+test('FE-07D opens, validates, confirms and replaces a division with keyboard and responsive axe checks', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(100_000);
+  const placementsPath = `${manage}/placements`;
+  await login(page, manage);
+  await page.getByRole('main').getByRole('link', { name: 'อันดับและเหรียญ', exact: true }).click();
+  const start = page.getByRole('button', { name: 'บันทึกอันดับรางวัล' });
+  await expect(start).toBeDisabled();
+  await expect(page.getByText('อันดับ 3 ร่วมได้สูงสุด 2 รายการ')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('placements-overview.png'), fullPage: true });
+  await openAdminLink(page, resultsPath);
+  const search = page.getByLabel('ค้นหาผลการแข่งขัน');
+  await search.fill('M05');
+  await page.getByRole('link', { name: 'เปิดรายละเอียด M05' }).click();
+  await page.getByRole('button', { name: 'ตรวจรับรองผล', exact: true }).click();
+  await page.getByRole('dialog', { name: 'ยืนยันการตรวจรับรองผล' }).getByRole('button', { name: 'ยืนยัน (จำลอง)' }).click();
+  await expect(page.getByText('ตรวจรับรองผลแล้ว (จำลอง)')).toBeVisible();
+  await page.getByRole('button', { name: 'ประกาศผลอย่างเป็นทางการ' }).click();
+  await page.getByRole('dialog', { name: 'ยืนยันการประกาศผลอย่างเป็นทางการ' }).getByRole('button', { name: 'ยืนยัน (จำลอง)' }).click();
+  await expect(page.getByText('ประกาศผลอย่างเป็นทางการแล้ว (จำลอง)')).toBeVisible();
+  await openAdminLink(page, placementsPath);
+  await page.getByLabel('ชนิดกีฬา').selectOption('running');
+  await expect(page.getByLabel('รุ่นการแข่งขัน')).toHaveValue('running-open');
+  await expect(start).toBeEnabled();
+  await start.focus();
+  await page.keyboard.press('Enter');
+  const form = page.locator('main form');
+  const add = form.getByRole('button', { name: 'เพิ่มรายการอันดับ' });
+  await add.click();
+  await form.getByLabel('รายการสมัคร', { exact: true }).first().selectOption('running-sci');
+  await form.getByLabel('คะแนน', { exact: true }).first().fill('1001');
+  const review = form.getByRole('button', { name: 'ตรวจอันดับ (จำลอง)' });
+  await review.click();
+  await expect(form.getByRole('alert')).toContainText('0–1000');
+  await page.screenshot({ path: testInfo.outputPath('placements-validation.png'), fullPage: true });
+  await form.getByLabel('คะแนน', { exact: true }).first().fill('10');
+  await add.click();
+  await form.getByLabel('รายการสมัคร', { exact: true }).last().selectOption('running-hum');
+  await form.getByLabel('อันดับ', { exact: true }).last().fill('2');
+  await form.getByLabel('เหรียญ', { exact: true }).last().selectOption('silver');
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await page.screenshot({ path: testInfo.outputPath(`placements-editor-${width}.png`), fullPage: true });
+  }
+  await review.click();
+  const confirmation = page.getByRole('dialog', { name: 'ยืนยันอันดับรางวัล' });
+  const confirm = confirmation.getByRole('button', { name: 'ยืนยัน (จำลอง)' });
+  await expect(confirmation).toContainText('10 คะแนน');
+  await page.keyboard.press('Escape');
+  await expect(confirmation).toHaveCount(0);
+  await review.click();
+  await confirm.click();
+  await expect(page.getByText('บันทึกอันดับและอัปเดตตารางเหรียญแล้ว')).toBeVisible();
+  await start.click();
+  await form.getByRole('button', { name: 'นำรายการ 2 ออกจากแบบร่าง' }).click();
+  await review.click();
+  await expect(confirmation).toContainText('อันดับเดิมที่จะถูกนำออก');
+  await expect(confirmation).toContainText('2 · มนุษยศาสตร์');
+  await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+  await page.screenshot({ path: testInfo.outputPath('placements-confirmation.png'), fullPage: true });
+  await confirm.click();
+  await expect(page.getByRole('list', { name: 'อันดับที่บันทึกแล้ว' }).getByRole('listitem')).toHaveCount(1);
+  await openAdminLink(page, manage);
+  await expect(page.getByText('บันทึกอันดับแล้ว 2 รุ่น')).toBeVisible();
+  await openAdminLink(page, placementsPath);
+  await page.getByRole('link', { name: 'ดูตารางเหรียญสาธารณะ' }).click();
+  await expect(page).toHaveURL(`${event}/medals`);
+  await expect(page.getByRole('row', { name: /วิทยาศาสตร์/ }).getByRole('cell').nth(1)).toHaveText('2');
 });

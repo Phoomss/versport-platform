@@ -20,6 +20,7 @@ import { SuperAdminWorkspace } from './super-admin';
 import { ThemeStudio } from './event-admin/theme-studio';
 import { NewsManagement } from './event-admin/news';
 import { Dashboard } from './event-admin/dashboard';
+import { ManagePlacements } from './event-admin/placements';
 import { EventAdminShell } from './event-admin/shell';
 import { ScorekeeperLayout } from './layouts';
 import { Button, Skeleton } from './primitives';
@@ -197,6 +198,8 @@ function ScreenData({
       heading={
         route.section === 'overview'
           ? 'ภาพรวมงานกีฬา'
+          : route.section === 'placements'
+            ? 'จัดการอันดับและรางวัล'
           : route.section === 'results' && route.resourceId
             ? `ตรวจผลการแข่งขัน ${route.resourceId}`
             : undefined
@@ -208,6 +211,8 @@ function ScreenData({
         <ManageBracket {...props} />
       ) : route.section === 'results' ? (
         <ManageResults {...props} />
+      ) : route.section === 'placements' ? (
+        <ManagePlacements {...props} data={screen.data} />
       ) : (
         <SetupScreen {...props} data={screen.data} />
       )}

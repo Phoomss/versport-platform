@@ -6,7 +6,15 @@ import { eventPath, type ScreenRoute } from '../routes';
 import { Action, Empty, Share } from '../ui';
 import { FilterSelect, Heading, useFilters, withFilters } from './controls';
 
-function MedalTable({ rows, label }: { rows: MedalRow[]; label: string }) {
+export function MedalTable({
+  rows,
+  label,
+  showPoints = false,
+}: {
+  rows: MedalRow[];
+  label: string;
+  showPoints?: boolean;
+}) {
   return (
     <table className="vs-medal-table">
       <caption>สรุปเหรียญตามทีม</caption>
@@ -16,14 +24,17 @@ function MedalTable({ rows, label }: { rows: MedalRow[]; label: string }) {
         <col />
         <col />
         <col />
+        {showPoints && <col />}
       </colgroup>
       <thead>
         <tr>
-          {['อันดับ', label, 'ทอง', 'เงิน', 'ทองแดง'].map((heading) => (
-            <th key={heading} scope="col">
-              {heading}
-            </th>
-          ))}
+          {['อันดับ', label, 'ทอง', 'เงิน', 'ทองแดง', ...(showPoints ? ['คะแนน'] : [])].map(
+            (heading) => (
+              <th key={heading} scope="col">
+                {heading}
+              </th>
+            ),
+          )}
         </tr>
       </thead>
       <tbody>
@@ -34,6 +45,7 @@ function MedalTable({ rows, label }: { rows: MedalRow[]; label: string }) {
             <td>{row.gold}</td>
             <td>{row.silver}</td>
             <td>{row.bronze}</td>
+            {showPoints && <td>{row.totalPoints}</td>}
           </tr>
         ))}
       </tbody>
@@ -53,7 +65,7 @@ export function Medals({ route, data }: { route: ScreenRoute; data: EventData })
   const path = eventPath(data.event.slug, '/medals');
   return (
     <section className="vs-competition">
-      <Heading title={route.title}>อันดับตามทอง → เงิน → ทองแดง</Heading>
+      <Heading title={route.title}>อันดับตามทอง → เงิน → ทองแดง → คะแนน</Heading>
       {rows.length ? (
         <MedalTable rows={rows} label={data.event.teamLabel} />
       ) : (

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import adapter, { mockAuth } from '../../../apps/web/src/features/versport/mock-adapter';
+import adapter, { mockAuth, seedPlacementForTest } from '../../../apps/web/src/features/versport/mock-adapter';
 
 const slug = 'npru-games';
 const sportsPath = `/e/${slug}/manage/sports`;
@@ -280,7 +280,7 @@ test('Division adapter enforces schemas, parent scope, match locks and reference
     teamId: home.id,
     divisionId: entryOnly.id,
   });
-  await adapter.saveRecord(slug, 'placements', {
+  seedPlacementForTest(slug, {
     id: 'fe06b-division-placement',
     name: home.name,
     teamId: home.id,
@@ -521,7 +521,7 @@ test('Teams and Entries adapter enforces DTO fields, tenant boundaries and refer
       status: 'disqualified',
     }),
   );
-  await adapter.saveRecord(slug, 'placements', {
+  seedPlacementForTest(slug, {
     id: 'entry-qa-placement',
     name: team.name,
     divisionId: division.id,

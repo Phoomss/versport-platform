@@ -99,7 +99,22 @@ export interface SetupRecords {
     protected?: boolean;
     accountActive?: boolean;
   };
-  placements: Entity & { divisionId: string; teamId: string; rank: 1 | 2 | 3 };
+  placements: Entity & {
+    divisionId: string;
+    teamId: string;
+    rank: number;
+    entryId?: string;
+    medalType?: MedalType;
+    points?: number;
+  };
+}
+
+export type MedalType = 'gold' | 'silver' | 'bronze' | 'none';
+export interface PlacementInput {
+  entryId: string;
+  rank: number;
+  medalType: MedalType;
+  points?: number;
 }
 
 export type SetupKind = keyof SetupRecords;
@@ -178,6 +193,7 @@ export interface MedalRow {
   gold: number;
   silver: number;
   bronze: number;
+  totalPoints: number;
 }
 
 export type PublicRecords = Pick<
@@ -191,6 +207,7 @@ export type EventData = { [K in keyof PublicRecords]: PublicRecords[K][] } & {
   bracket: BracketSlot[];
   medals: MedalRow[];
   medalsByDivision?: Record<string, MedalRow[]>;
+  placementsByDivision?: Record<string, SetupRecords['placements'][]>;
 };
 
 export interface ManagementData extends EventData {
@@ -340,6 +357,12 @@ export interface VersportAdapter extends MembersAdapter {
     record: SetupRecordInput<K>,
   ): Promise<void>;
   removeRecord(slug: string, kind: SetupKind, id: string): Promise<void>;
+  replacePlacements(
+    slug: string,
+    divisionId: string,
+    placements: PlacementInput[],
+    expectedPlacements: SetupRecords['placements'][],
+  ): Promise<void>;
   createScheduleMatch(slug: string, command: CreateScheduleMatch): Promise<void>;
   updateScheduleMatch(slug: string, matchId: string, command: UpdateScheduleMatch): Promise<void>;
   createBracketMatch(slug: string, command: CreateBracketMatch): Promise<void>;

@@ -676,6 +676,72 @@ production checks are reserved for FE-07E.
 **Review status:** UX-EA-10 brings Frontend MVP v0.0.1 to **28/32 Mock MVP Screen Groups
 ready for review**.
 
+### FE-07D implementation evidence — UX-EA-11 Placements & Awards
+
+The canonical route is `/e/:slug/manage/placements`. FE-07D is `MOCK_ONLY`.
+The clean starting HEAD `7d5af93` contained FE-07C `b040245`, updated
+`dev/frontend` at `4af5eb9`, and freshly fetched `origin/develop` at `eae6d42`.
+The working tree had no unresolved conflicts. The Backend review used `1b3f210`
+as the lower bound and covered the lifecycle guard, tenant-scoped idempotency,
+offline score sync route and runtime verification baseline `6cbf361`. The FE-07C
+QA record supplied the prior audit evidence.
+
+- Tenant `GET/PUT /e/:slug/divisions/:divisionId/placements` and
+  `GET /e/:slug/medals` use event scope. The public controller serves
+  `GET /public/e/:slug/medals` and
+  `GET /public/e/:slug/divisions/:divisionId/placements` for public active or
+  archived events. Backend PUT requires 1–32 rows, integer rank 1–32, matching
+  medal type, integer points 0–1000 with a default of zero, unique division entry
+  IDs, and at least one non-cancelled match with all such matches official.
+  First and second allow one entry each. Single third allows one and shared
+  third allows two.
+- PUT replaces the division's placement set. Omitted placements are previewed
+  in the confirmation dialog. The mock rechecks write scope, readiness and the
+  reviewed placement snapshot before publishing the replacement. The service
+  explicitly blocks removal of active certificate references, and the database
+  relation uses `onDelete: Restrict`. Certificate-dependent writes remain at the
+  integration gate because this mock phase has no certificate records.
+- The updated lifecycle guard permits reads and rejects suspended writes with
+  `EVENT_SUSPENDED` and archived placement writes with
+  `INVALID_STATE_TRANSITION`. Pending is absent from public placements and
+  medals. The mock conservatively makes pending placements readonly. Existing
+  FE-07C demo placements are visible while their division awaits official
+  results, and changes require all non-cancelled matches to become official.
+- The mock adapter computes event medal rows for every team, ordered by gold,
+  silver, bronze, then points descending and Thai team name ascending. Equal
+  medal counts and points share competition rank. Division filters aggregate
+  the selected division's recorded placements. The management summary,
+  Dashboard count, public division rows and medal tally use the same records,
+  including after Controlled Unlock.
+
+Developer Handoff `101:632` maps UX-EA-11 to
+[overview 78:8998](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=78-8998).
+The prototype links to
+[shared-third editor 78:9069](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=78-9069),
+[single-third state 78:9159](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=78-9159),
+[validation 78:9244](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=78-9244)
+and [confirmation 78:9321](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=78-9321).
+Rendered comparisons covered the management shell, division status, two-column
+desktop editor, validation and confirmation. The implementation adds the sport
+and division controls, editable rank/medal/points rows and medal summary.
+Validation appears in the editor, and confirmation uses the shared accessible
+dialog to list both submitted and omitted placements.
+
+| Verification | Result |
+|---|---|
+| FE-07D targeted | **8/8 PASS** in the final focused run, plus four bracket and Controlled Unlock cross-checks. Covers readiness, lifecycle and scope rejection, duplicate/rank/medal/points validation, placement replacement and rollback, ties and points ordering, zero-medal teams and public projection after unlock. |
+| FE-07A/B/C regression | **34/34 PASS** in the FE-07 run after restoring the active Schedule picker baseline. The FE-07D cases that depended on shared mock test state were corrected and passed in the subsequent focused run. |
+| Affected FE-02, FE-06A and FE-06B | **68/68 PASS** in the final combined affected run. The preceding run started before the Dashboard link expectation and historical entry status were updated and also hit browser timeouts. |
+| Web lint, typecheck, `git diff --check` | PASS |
+| Responsive and accessibility | Mobile and desktop Chromium both exercised keyboard entry, Escape from confirmation, 390/1440 px layout without document overflow, and zero axe violations in the editor and confirmation. Screenshots are under `%TEMP%/versport-fe07d/final-focused/`. |
+
+Full regression, the production build and production isolation remain reserved
+for FE-07E. The mock login native GET fallback can expose submitted credentials
+in the URL and remains an explicit **FE-07E acceptance blocker** under FE-OPEN-02.
+
+UX-EA-11 brings Frontend MVP v0.0.1 to **29/32 Mock MVP Screen Groups ready for
+review**.
+
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
 
 | ID | Execute | Expected (FE §18.4) | Trace / gate |
