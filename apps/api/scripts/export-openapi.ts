@@ -22,7 +22,10 @@ async function exportOpenApi(): Promise<void> {
   process.env.S3_ACCESS_KEY_ID ??= 'minioadmin';
   process.env.S3_SECRET_ACCESS_KEY ??= 'minioadmin';
 
-  const app = await NestFactory.create(AppModule, { logger: false });
+  const app = await NestFactory.create(AppModule, {
+    logger: ['error', 'warn'],
+    abortOnError: false,
+  });
   app.setGlobalPrefix('api/v1', {
     exclude: ['health', 'metrics', 'obs/overlay/:token', 'verify/:verify_code'],
   });

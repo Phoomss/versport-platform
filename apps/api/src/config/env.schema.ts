@@ -40,6 +40,10 @@ export const apiEnvSchema = z.object({
   METRICS_TOKEN: z.string().optional(),
   THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(120),
+  LINE_CHANNEL_SECRET: z
+    .string()
+    .optional()
+    .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined)),
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
