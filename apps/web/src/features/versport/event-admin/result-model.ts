@@ -71,7 +71,8 @@ export function resultParticipants(match: Match) {
     !match.awayId ||
     match.homeId === match.awayId ||
     (match.entries?.length ?? 0) > 2 ||
-    (match.entries ?? []).some(({ slot }) => slot !== 1 && slot !== 2)
+    (match.entries ?? []).some(({ slot }) => slot !== 1 && slot !== 2) ||
+    new Set(match.entries?.map(({ slot }) => slot)).size !== (match.entries?.length ?? 0)
   )
     return [];
   const sides = [match.homeId, match.awayId].map((teamId, index) => ({
@@ -99,7 +100,7 @@ export function initialScore(type: ScoreType, score: Match['score'], value = NaN
   return { type, home: value, away: value };
 }
 
-function totals(score: ScoreValue): [number, number] {
+export function scoreTotals(score: ScoreValue): [number, number] {
   if (score.type === 'time') return [score.homeSeconds, score.awaySeconds];
   if (score.type === 'sets')
     return [
@@ -110,7 +111,7 @@ function totals(score: ScoreValue): [number, number] {
 }
 
 export function scoreEntries(match: Match, score: ScoreValue): ScoreEntryInput[] {
-  const numeric = totals(score);
+  const numeric = scoreTotals(score);
   return resultParticipants(match).map(({ entryId }, index) => ({
     entryId,
     scoreNumeric: numeric[index]!,
@@ -175,7 +176,7 @@ export function evaluateScore(
       away: validated(setPoints, second[index]!.value),
     }));
     score = { type, sets };
-    if (totals(score)[0] !== a || totals(score)[1] !== b)
+    if (scoreTotals(score)[0] !== a || scoreTotals(score)[1] !== b)
       throw new AdapterError('VALIDATION', 'จำนวนเซตที่ชนะไม่ตรงกับคะแนนแต่ละเซต');
     if (
       final &&
@@ -191,7 +192,7 @@ export function evaluateScore(
       throw new AdapterError('VALIDATION', 'คะแนนแต่ละเซตยังไม่ตรงเงื่อนไขการจบเซต');
     }
     if (final && config?.best_of) {
-      const wins = totals({ type, sets: sets.slice(0, -1) });
+      const wins = scoreTotals({ type, sets: sets.slice(0, -1) });
       if (Math.max(...wins) >= Math.ceil(config.best_of / 2))
         throw new AdapterError('VALIDATION', 'มีเซตเพิ่มเติมหลังจากตัดสินผู้ชนะแล้ว');
     }

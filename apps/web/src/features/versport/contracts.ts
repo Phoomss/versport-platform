@@ -341,6 +341,8 @@ export interface VersportAdapter extends MembersAdapter {
   publicEvent(slug: string): Promise<EventData>;
   management(slug: string): Promise<ManagementData>;
   assigned(slug: string, matchId?: string): Promise<EventData>;
+  saveAssignedScore(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
+  submitAssignedResult(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
   ownTeam(slug: string): Promise<EventData>;
   saveTheme(slug: string, theme: ThemeDraft): Promise<void>;
   saveNews(

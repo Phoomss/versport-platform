@@ -110,7 +110,7 @@ test('schedule filters, zero scores, share QR and mobile navigation', async ({ p
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('protected deep link requires login, then admin submits and reviews the same assigned match', async ({
+test('protected deep link requires login, then Scorekeeper submits and Admin reviews the same match', async ({
   page,
 }) => {
   await page.goto(event + '/scorekeeper/matches/M06');
@@ -118,20 +118,24 @@ test('protected deep link requires login, then admin submits and reviews the sam
   await login(page, 'limited');
   await open(page, event + '/scorekeeper');
   await page.getByRole('link', { name: /เปิดแมตช์ M06/ }).click();
-  await expect(page.getByText('ยังไม่เปิดให้บันทึกคะแนน · ดูรายละเอียดได้อย่างเดียว')).toBeVisible();
+  const score = page.locator('main form');
+  await score.getByRole('spinbutton').first().fill('2');
+  await score.getByRole('button', { name: 'ส่งผลจบแมตช์ (จำลอง)' }).click();
+  await expect(page.getByRole('heading', { name: 'ส่งผลแล้ว (จำลอง)' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'ส่งผลจบแมตช์ (จำลอง)' })).toHaveCount(0);
   await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).click();
   await expect(page).toHaveURL('/login');
-  await login(page);
+  await page.getByLabel('บัญชีผู้ใช้').fill('demo@example.test');
+  await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
+  await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
+  await expect(page).toHaveURL('/workspace');
   await open(page, manage);
   await open(page, manage + '/results');
   await page.getByLabel('ค้นหาผลการแข่งขัน').fill('M06');
   await page.getByRole('link', { name: 'เปิดรายละเอียด M06' }).click();
   await expect(page).toHaveURL(manage + '/results/M06');
-  const score = page.locator('main form');
-  await score.getByRole('spinbutton').first().fill('1');
-  await score.getByRole('button', { name: 'ส่งผลจบแมตช์ (จำลอง)' }).click();
-  await expect(page.getByText('ส่งผลจบแมตช์แล้ว (จำลอง)')).toBeVisible();
+  await expect(page.getByText('2 : 0', { exact: true })).toBeVisible();
+  await expect(page.getByText(/แมตช์: จบการแข่งขัน · ผล: ส่งผลแล้ว · Version 5/)).toBeVisible();
   await page.getByRole('button', { name: 'ตรวจรับรองผล', exact: true }).click();
   await page.getByRole('dialog', { name: 'ยืนยันการตรวจรับรองผล' })
     .getByRole('button', { name: 'ยืนยัน (จำลอง)' }).click();

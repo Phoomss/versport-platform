@@ -15,6 +15,7 @@ import mockAdapter, { mockAuth } from './mock-adapter';
 import { PublicEvent } from './public-screens';
 import { Directory } from './public-supporting/directory';
 import { eventPath, type ScreenRoute } from './routes';
+import { ScoreEntry } from './score-entry';
 import { SetupScreen } from './setup-screens';
 import { SuperAdminWorkspace } from './super-admin';
 import { ThemeStudio } from './event-admin/theme-studio';
@@ -138,6 +139,7 @@ function ScreenData({
   epoch: number;
 }) {
   const client = useQueryClient();
+  const scoreDetail = route.audience === 'scorekeeper' && route.section === 'score';
   const key = [
     'versport',
     route.audience === 'public' ? 'public' : 'private',
@@ -149,6 +151,8 @@ function ScreenData({
   const result = useQuery({
     queryKey: key,
     queryFn: () => loadScreen(route, adapter),
+    refetchOnWindowFocus: !scoreDetail,
+    refetchOnReconnect: !scoreDetail,
   });
   async function refresh() {
     await client.cancelQueries({ queryKey: ['versport'] });
@@ -183,14 +187,27 @@ function ScreenData({
   if (screen.kind === 'public') return <PublicEvent route={route} data={screen.data} />;
   const data = screen.data;
   const props = { route, data, adapter, refresh };
+  if (screen.kind === 'scorekeeper' && scoreDetail) {
+    return (
+      <ScoreEntry
+        data={data}
+        adapter={adapter}
+        publish={(latest) => {
+          if (mockAuth.session.getSnapshot().epoch !== epoch) return;
+          void client.invalidateQueries({ queryKey: ['versport'], refetchType: 'none' });
+          client.setQueryData(key, { kind: 'scorekeeper', data: latest });
+        }}
+      />
+    );
+  }
   if (screen.kind === 'scorekeeper' || screen.kind === 'team-manager')
     return (
       <ScorekeeperLayout
         event={data.event}
-        title={screen.kind === 'scorekeeper' && route.section === 'score' ? 'รายละเอียดแมตช์' : route.title}
+        title={route.title}
         scorekeeperActions={screen.kind === 'scorekeeper' ? <LogoutActions /> : undefined}
       >
-        {screen.kind === 'scorekeeper' ? <Scorekeeper route={route} data={data} /> : <TeamWorkspace data={data} />}
+        {screen.kind === 'scorekeeper' ? <Scorekeeper data={data} /> : <TeamWorkspace data={data} />}
       </ScorekeeperLayout>
     );
   if (route.section === 'theme') return <ThemeStudio {...props} data={screen.data} />;

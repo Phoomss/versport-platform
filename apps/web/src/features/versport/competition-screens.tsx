@@ -3,9 +3,9 @@
 import { useId, useState } from 'react';
 import type { EventData } from './contracts';
 import { Button, FormField, Select } from './primitives';
-import { eventPath, type ScreenRoute } from './routes';
+import { eventPath } from './routes';
 import { bangkokInput } from './setup-screens';
-import { Action, dateLabel, Empty, MatchCard, matchStatusLabels, Notice } from './ui';
+import { dateLabel, Empty, MatchCard, matchStatusLabels, Notice } from './ui';
 
 const initialFilters = { date: '', sport: '', status: '' };
 const readonlyMessages = {
@@ -14,7 +14,7 @@ const readonlyMessages = {
   archived: 'งานนี้เก็บถาวร · เปิดให้อ่านอย่างเดียว',
 };
 
-export function Scorekeeper({ route, data }: { route: ScreenRoute; data: EventData }) {
+export function Scorekeeper({ data }: { data: EventData }) {
   const [filters, setFilters] = useState(initialFilters);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersId = useId();
@@ -24,18 +24,6 @@ export function Scorekeeper({ route, data }: { route: ScreenRoute; data: EventDa
     event.status in readonlyMessages
       ? readonlyMessages[event.status as keyof typeof readonlyMessages]
       : undefined;
-  if (route.section === 'score') {
-    const match = matches[0];
-    return (
-      <>
-        {readonly && <Notice kind="warning">{readonly}</Notice>}
-        {match && <MatchCard match={match} data={data} scorekeeper />}
-        <Notice kind="warning">ยังไม่เปิดให้บันทึกคะแนน · ดูรายละเอียดได้อย่างเดียว</Notice>
-        <Action href={back}>กลับแมตช์ที่ได้รับมอบหมาย</Action>
-      </>
-    );
-  }
-
   const matchDate = (value: string | null) => bangkokInput(value).slice(0, 10) || 'unscheduled';
   const dates = [...new Set(matches.map(({ startsAt }) => matchDate(startsAt)))].sort();
   const matchesInView = matches.filter(

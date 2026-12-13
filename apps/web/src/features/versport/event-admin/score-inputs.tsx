@@ -9,37 +9,42 @@ function ScoreStepper({
   onChange,
   step = 1,
   decimal = step !== 1,
+  compact = false,
 }: {
   title: string;
   value: number;
   onChange: (value: number) => void;
   step?: number;
   decimal?: boolean;
+  compact?: boolean;
 }) {
+  const input = (
+    <input
+      aria-label={title}
+      type="number"
+      min="0"
+      step={decimal ? 'any' : '1'}
+      required
+      value={Number.isFinite(value) ? value : ''}
+      onChange={(event) => onChange(event.target.value === '' ? NaN : event.target.valueAsNumber)}
+    />
+  );
+  if (compact) return <Field label={title}>{input}</Field>;
+
   return (
     <div className="vs-card vs-stack">
-      <h3>{title}</h3>
+      <strong>{title}</strong>
       <div className="vs-stepper">
         <button
           className="vs-button"
           type="button"
           aria-label={`ลดคะแนน ${title}`}
-          disabled={value <= 0}
+          disabled={!Number.isFinite(value) || value <= 0}
           onClick={() => onChange(Math.max(0, Number((value - step).toFixed(3))))}
         >
           −
         </button>
-        <input
-          aria-label={title}
-          type="number"
-          min="0"
-          step={decimal ? 'any' : '1'}
-          required
-          value={Number.isFinite(value) ? value : ''}
-          onChange={(event) =>
-            onChange(event.target.value === '' ? NaN : event.target.valueAsNumber)
-          }
-        />
+        {input}
         <button
           className="vs-button vs-primary"
           type="button"
@@ -59,25 +64,28 @@ export function ScoreInputs({
   names,
   blankSets = true,
   maxSets = 32,
+  compactSets = false,
 }: {
   draft: ScoreValue;
   setDraft: (value: ScoreValue) => void;
   names: readonly [string, string];
   blankSets?: boolean;
   maxSets?: number;
+  compactSets?: boolean;
 }) {
   return (
     <>
       {draft.type === 'sets' ? (
         <>
           {draft.sets.map((set, index) => (
-            <fieldset key={index} className="vs-stack">
+            <fieldset key={index} className={compactSets ? 'vs-score-set' : 'vs-stack'}>
               <legend>เซต {index + 1}</legend>
               {(['home', 'away'] as const).map((side) => (
                 <ScoreStepper
                   title={`${names[side === 'home' ? 0 : 1]} เซต ${index + 1}`}
                   key={side}
                   value={set[side]}
+                  compact={compactSets}
                   onChange={(value) =>
                     setDraft({
                       ...draft,

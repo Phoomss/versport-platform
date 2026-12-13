@@ -891,8 +891,82 @@ regression, production build and isolation are reserved for FE-08D.
 
 UX-SK-01 brings Frontend MVP v0.0.1 to **30/32 Mock MVP Screen Groups ready for
 review**. The mock list has no remaining review blockers. FE-OPEN-04 remains
-the Backend assigned-sport authorization gate. Score Entry remains deferred
-and full regression, production build, and isolation remain reserved for
+the Backend assigned-sport authorization gate. FE-08A deferred Score Entry
+to FE-08B. Full regression, production build, and isolation are reserved for FE-08D.
+
+### FE-08B Score Entry — UX-SK-02
+
+The clean starting checkpoint was `feat/web-fe08-staff` at `300951a`, with
+FE-08A, FE-07 acceptance and the Login/MFA submission fix at `b801d98`,
+and Backend baseline `eae6d42`. The mock-only route is
+`/e/:slug/scorekeeper/matches/:matchId`.
+
+[Developer Handoff 101:632](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=101-632)
+maps UX-SK-02 to [points 79:9039](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9039).
+The linked references cover [points at a draw 79:8940](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-8940),
+[sets 79:9266](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9266),
+[validation 79:9177](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9177),
+[submitted points 79:9230](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9230)
+and [submitted sets 79:9353](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9353).
+The implementation follows UX Spec §5.3 using the existing theme and brand
+asset, 64 px steppers, paired set fields and a stacked action layout. It adds
+the venue and latest stored score, an explicit provisional action, inline
+validation that keeps the score controls visible, and reconciliation on the
+same screen. The normal workflow is open the match, enter the score, then
+save or submit. The editable points example is M02 because the shared M01
+fixture is already verified. The M04 division uses the handoff's Best of 3.
+Time and esports use the same Score Entry layout and shared inputs. The
+submitted screen directs Scorekeepers back to their match list and leaves
+the review action in the Event Admin workspace.
+
+**Contracts and gates**
+
+- `GET /api/v1/e/:slug/matches/:matchId` has an event-scoped lookup and
+  role guard. The live calls are `PATCH .../:matchId/score` and
+  `POST .../:matchId/submit`. Both accept integer `version >= 1`, optional
+  `client_request_id` up to 128 characters, and two to 32 entry rows with
+  UUIDs, numeric scores and optional display/detail. The controller gives
+  `Idempotency-Key` precedence over the body key. The mock keeps its
+  existing two-slot limit and fixture IDs, sending the body key to the
+  existing result adapter.
+- Scorekeeper reads and writes use current active event membership and
+  assigned-sport scope. Scope, lifecycle and RULE-03 checks run before a
+  write or replay, including both bracket destinations. The existing FE-08A
+  response allowlist remains in place. Admin review, officialization,
+  exception and unlock remain on their existing privileged paths.
+- A stale version or uncertain write requires a scoped read before the
+  user can resend. The draft stays in memory for the open screen and
+  current session. Reapplying a draft
+  to a newer version requires an explicit choice and matching participants.
+  An identical command keeps its request ID. The shared match record feeds
+  Event Admin and Public. Public projects provisional and submitted scores
+  without private actor data.
+- **FE-OPEN-04/06** remain open. The current Backend detail predicate omits
+  assigned-sport filtering, and its idempotency service can return a stored
+  response before the mutation handler's sport and RULE-03 checks. Joint
+  integration still needs authorized replay, conflict and reconciliation
+  evidence. **FE-OPEN-02/07/08/10/11** remain open for protected transport,
+  officialization and advancement, supported format policy, API contracts,
+  and eventual offline/realtime work.
+
+**Changed files** — `score-entry.tsx`, `demo-app.tsx`, `layouts.tsx`,
+`competition-screens.tsx`, `globals.css`, `contracts.ts`, `mock-adapter.ts`,
+`event-admin/{result-model.ts,result-mock.ts,score-inputs.tsx}`,
+`tests/e2e/specs/{fe-08.spec.ts,versport.spec.ts}`, and this QA record.
+
+**Verification**
+
+| Check | Result |
+|---|---|
+| FE-08B | **16/16** across mobile and desktop Chromium. Browser flows covered the four score types, offline draft preservation, rapid double submit, focus, touch and axe. Adapter cases covered all score types, zero and blank, stale versions, altered replay and a lost response after commit, lifecycle and scope denials, both RULE-03 destinations, administrative permissions and shared projections. |
+| FE-08A | **14/14**, including locked deep-link and assignment regressions. |
+| Affected regression | **44/44** across FE-07C (14), auth and Login/MFA (24), FE-06B membership (4) and Scorekeeper-to-Admin smoke (2). |
+| Web lint, typecheck and `git diff --check` | PASS |
+| Rendered comparison | Reviewed the 390 px points, sets, knockout validation and both submitted states against the linked Figma frames. The Playwright captures are in `tests/e2e/test-results/fe08b/`. The points flow also checked 320 px and 1280 px for overflow, dimensions and axe. |
+
+UX-SK-02 brings Frontend MVP v0.0.1 to **31/32 Mock MVP Screen Groups ready
+for review**. The mock retains a two-slot score model and in-memory drafts.
+Full regression, production build and production isolation are reserved for
 FE-08D.
 
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.

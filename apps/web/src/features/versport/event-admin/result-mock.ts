@@ -152,10 +152,12 @@ function impactFor(state: ResultState, root: Match): ImpactPreview {
 
 export function createResultMock({
   access,
+  accessAssigned,
   beforeCommit,
   afterCommit,
 }: {
   access: (slug: string, write: boolean) => Context;
+  accessAssigned?: (slug: string, matchId: string) => Context;
   beforeCommit?: (operation: Operation) => void;
   afterCommit?: (operation: Operation) => void;
 }) {
@@ -166,8 +168,8 @@ export function createResultMock({
     operation: Operation,
     command: { version: number; client_request_id?: string },
     reduce: (context: Context, match: Match) => Changes,
+    context = access(slug, true),
   ) {
-    const context = access(slug, true);
     const { state, actor } = context;
     const match = findMatch(state, id);
     const key = command.client_request_id && JSON.stringify([actor.id, command.client_request_id]);
@@ -192,34 +194,58 @@ export function createResultMock({
     afterCommit?.(operation);
   }
 
-  function writeScore(slug: string, id: string, raw: ResultScoreCommand, final: boolean) {
+  function writeScore(
+    slug: string,
+    id: string,
+    raw: ResultScoreCommand,
+    final: boolean,
+    context: Context,
+  ) {
     const command = validated(scoreCommandSchema, raw);
-    mutate(slug, id, final ? 'submit' : 'score', command, ({ state, actor }, match) => {
-      const division = state.records.divisions.find(({ id }) => id === match.divisionId);
-      if (!division || !canEnterScore(match))
-        throw new AdapterError('CONFLICT', 'แมตช์นี้เปิดให้อ่านอย่างเดียวหรือไม่มีคู่แข่งขันสองช่อง');
-      const evaluation = evaluateScore(match, division, command.entries, final);
-      return {
-        matches: withMatch(state.matches, {
-          ...match,
-          ...evaluation,
-          version: match.version + 1,
-          matchStatus: final ? 'finished' : 'live',
-          resultStatus: final ? 'submitted' : 'live_provisional',
-          reportedBy: actor.name,
-          reportedById: actor.id,
-          updatedAt: new Date().toISOString(),
-        }),
-      };
-    });
+    mutate(
+      slug,
+      id,
+      final ? 'submit' : 'score',
+      command,
+      ({ state, actor }, match) => {
+        const division = state.records.divisions.find(({ id }) => id === match.divisionId);
+        if (!division || !canEnterScore(match))
+          throw new AdapterError('CONFLICT', 'แมตช์นี้เปิดให้อ่านอย่างเดียวหรือไม่มีคู่แข่งขันสองช่อง');
+        const evaluation = evaluateScore(match, division, command.entries, final);
+        return {
+          matches: withMatch(state.matches, {
+            ...match,
+            ...evaluation,
+            version: match.version + 1,
+            matchStatus: final ? 'finished' : 'live',
+            resultStatus: final ? 'submitted' : 'live_provisional',
+            reportedBy: actor.name,
+            reportedById: actor.id,
+            updatedAt: new Date().toISOString(),
+          }),
+        };
+      },
+      context,
+    );
+  }
+
+  function assignedContext(slug: string, id: string) {
+    if (!accessAssigned) throw new AdapterError('FORBIDDEN', 'ไม่มีสิทธิ์บันทึกคะแนน');
+    return accessAssigned(slug, id);
   }
 
   return {
     async saveProvisional(slug: string, id: string, command: ResultScoreCommand) {
-      writeScore(slug, id, command, false);
+      writeScore(slug, id, command, false, access(slug, true));
     },
     async submitResult(slug: string, id: string, command: ResultScoreCommand) {
-      writeScore(slug, id, command, true);
+      writeScore(slug, id, command, true, access(slug, true));
+    },
+    async saveAssignedScore(slug: string, id: string, command: ResultScoreCommand) {
+      writeScore(slug, id, command, false, assignedContext(slug, id));
+    },
+    async submitAssignedResult(slug: string, id: string, command: ResultScoreCommand) {
+      writeScore(slug, id, command, true, assignedContext(slug, id));
     },
     async verifyResult(slug: string, id: string, raw: ResultCommand) {
       const command = validated(resultCommandSchema, raw);
