@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type ComponentPropsWithoutRef } from 'react';
+import { useRef, useState, type ComponentPropsWithoutRef, type Ref } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { IconButton, Input } from '../primitives';
 import { Field, Notice } from '../ui';
@@ -53,11 +53,13 @@ export function useSubmission() {
 export function PasswordField({
   label,
   name,
+  inputRef,
   autoComplete,
   invalid,
 }: {
   label: string;
-  name: string;
+  name?: string;
+  inputRef?: Ref<HTMLInputElement>;
   autoComplete: ComponentPropsWithoutRef<'input'>['autoComplete'];
   invalid?: boolean;
 }) {
@@ -66,6 +68,7 @@ export function PasswordField({
     <div className="vs-auth-password">
       <Field label={label}>
         <Input
+          ref={inputRef}
           name={name}
           type={visible ? 'text' : 'password'}
           autoComplete={autoComplete}

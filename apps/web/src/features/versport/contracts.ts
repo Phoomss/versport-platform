@@ -1,6 +1,7 @@
 import type { QualificationConfigV1, ScoringConfigV1, TieBreakerRulesV1 } from '@versport/shared';
 import type { Audience } from './routes';
 import type { MembersAdapter } from './event-admin/member-contracts';
+import type { ScoreDetailV1 } from '@versport/shared';
 import type { NewsCommand, NewsStatus, ThemeDraft } from './event-admin/contracts';
 
 export const presets = ['Athletic', 'Sport Tech', 'Future', 'Energy', 'Universal'] as const;
@@ -98,7 +99,22 @@ export interface SetupRecords {
     protected?: boolean;
     accountActive?: boolean;
   };
-  placements: Entity & { divisionId: string; teamId: string; rank: 1 | 2 | 3 };
+  placements: Entity & {
+    divisionId: string;
+    teamId: string;
+    rank: number;
+    entryId?: string;
+    medalType?: MedalType;
+    points?: number;
+  };
+}
+
+export type MedalType = 'gold' | 'silver' | 'bronze' | 'none';
+export interface PlacementInput {
+  entryId: string;
+  rank: number;
+  medalType: MedalType;
+  points?: number;
 }
 
 export type SetupKind = keyof SetupRecords;
@@ -128,6 +144,17 @@ export interface Match {
   awayId: string;
   venueId: string;
   round: string;
+  roundNumber?: number;
+  matchNumber?: number;
+  entries?: (MatchSlot & { advancedFromMatchId?: string })[];
+  bracketConfigured?: boolean;
+  stage?: string | null;
+  groupName?: string | null;
+  isBye?: boolean;
+  nextMatchId?: string | null;
+  nextSlot?: number | null;
+  loserNextMatchId?: string | null;
+  loserNextSlot?: number | null;
   startsAt: string | null;
   updatedAt?: string;
   duration: number;
@@ -141,6 +168,10 @@ export interface Match {
   exceptionReason?: string;
   reportedBy?: string;
   verifiedBy?: string;
+  reportedById?: string;
+  selfVerified?: boolean;
+  winnerEntryId?: string;
+  loserEntryId?: string;
 }
 
 export interface BracketSlot {
@@ -162,6 +193,7 @@ export interface MedalRow {
   gold: number;
   silver: number;
   bronze: number;
+  totalPoints: number;
 }
 
 export type PublicRecords = Pick<
@@ -175,6 +207,7 @@ export type EventData = { [K in keyof PublicRecords]: PublicRecords[K][] } & {
   bracket: BracketSlot[];
   medals: MedalRow[];
   medalsByDivision?: Record<string, MedalRow[]>;
+  placementsByDivision?: Record<string, SetupRecords['placements'][]>;
 };
 
 export interface ManagementData extends EventData {
@@ -196,23 +229,90 @@ export interface Session {
   workspaces: Workspace[];
 }
 
-export interface MatchDraft {
-  id?: string;
+export interface MatchSlot {
+  entryId: string;
+  slot: number;
+}
+
+export interface UpdateScheduleMatch {
+  venueId?: string | null;
+  roundNumber?: number;
+  matchNumber?: number;
+  startAt?: string | null;
+  durationMinutes?: number;
+  status?: MatchStatus;
+  entries?: MatchSlot[];
+  overrideConflict?: boolean;
+  overrideReason?: string;
+}
+
+export interface CreateScheduleMatch extends UpdateScheduleMatch {
   divisionId: string;
-  homeId: string;
-  awayId: string;
-  venueId: string;
-  round: string;
-  startsAt: string | null;
-  duration: number;
-  matchStatus: MatchStatus;
-  exception?: Match['exception'];
-  exceptionReason?: string;
+  roundNumber: number;
+  matchNumber: number;
+}
+
+export interface UpdateBracketMatch {
+  roundNumber?: number;
+  matchNumber?: number;
+  stage?: string | null;
+  groupName?: string | null;
+  entries?: MatchSlot[];
+  isBye?: boolean;
+  nextMatchId?: string | null;
+  nextSlot?: number | null;
+  loserNextMatchId?: string | null;
+  loserNextSlot?: number | null;
+}
+
+export interface CreateBracketMatch extends UpdateBracketMatch {
+  divisionId: string;
+  roundNumber: number;
+  matchNumber: number;
 }
 
 export interface ImpactPreview {
-  revision: number;
-  affected: string[];
+  matchId: string;
+  version: number;
+  impactHash: string;
+  downstreamMatches: Pick<Match, 'id' | 'round' | 'matchStatus' | 'resultStatus'>[];
+  affectedPlacements: SetupRecords['placements'][];
+}
+
+export interface ResultCommand {
+  version: number;
+  client_request_id?: string;
+  note?: string;
+}
+
+export interface ScoreEntryInput {
+  entryId: string;
+  scoreNumeric: number;
+  scoreDisplay?: string | null;
+  scoreDetail?: ScoreDetailV1 | null;
+}
+
+export interface ResultScoreCommand extends Omit<ResultCommand, 'note'> {
+  entries: ScoreEntryInput[];
+}
+
+export interface ResultExceptionCommand {
+  version: number;
+  exceptionType: 'walkover' | 'dq' | 'cancelled' | 'postponed';
+  reason: string;
+  winnerEntryId?: string;
+  disqualifiedEntryId?: string;
+  newStartAt?: string | null;
+  newVenueId?: string | null;
+  overrideConflict?: boolean;
+}
+
+export interface UnlockCommand {
+  version: number;
+  expectedImpactHash: string;
+  confirmCascade: true;
+  reason: string;
+  client_request_id?: string;
 }
 
 export type AdapterErrorCode =
@@ -257,13 +357,29 @@ export interface VersportAdapter extends MembersAdapter {
     record: SetupRecordInput<K>,
   ): Promise<void>;
   removeRecord(slug: string, kind: SetupKind, id: string): Promise<void>;
-  saveMatch(slug: string, draft: MatchDraft): Promise<void>;
-  saveBracket(slug: string, divisionId: string, slots: BracketSlot[]): Promise<void>;
+  replacePlacements(
+    slug: string,
+    divisionId: string,
+    placements: PlacementInput[],
+    expectedPlacements: SetupRecords['placements'][],
+  ): Promise<void>;
+  createScheduleMatch(slug: string, command: CreateScheduleMatch): Promise<void>;
+  updateScheduleMatch(slug: string, matchId: string, command: UpdateScheduleMatch): Promise<void>;
+  createBracketMatch(slug: string, command: CreateBracketMatch): Promise<void>;
+  updateBracketMatch(slug: string, matchId: string, command: UpdateBracketMatch): Promise<void>;
   saveScore(
     slug: string,
     command: { matchId: string; score: ScoreValue; version: number; commandId: string },
   ): Promise<void>;
-  verify(slug: string, matchId: string, version: number): Promise<void>;
+  saveProvisional(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
+  submitResult(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
+  verifyResult(slug: string, matchId: string, command: ResultCommand): Promise<void>;
+  officializeResult(slug: string, matchId: string, command: ResultCommand): Promise<void>;
+  recordResultException(
+    slug: string,
+    matchId: string,
+    command: ResultExceptionCommand,
+  ): Promise<void>;
   previewUnlock(slug: string, matchId: string): Promise<ImpactPreview>;
-  unlock(slug: string, matchId: string, revision: number, reason: string): Promise<void>;
+  unlock(slug: string, matchId: string, command: UnlockCommand): Promise<void>;
 }

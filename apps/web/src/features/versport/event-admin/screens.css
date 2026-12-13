@@ -357,3 +357,101 @@
     max-width: 42rem;
   }
 }
+.vs-schedule-records {
+  list-style: none;
+  margin: 0;
+}
+
+.vs-schedule .vs-schedule-record {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto;
+  overflow-wrap: anywhere;
+}
+
+.vs-schedule :is(input, select) {
+  min-width: 0;
+}
+
+.vs-schedule .vs-schedule-filters {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.vs-schedule .vs-schedule-actions > :is(button, a) {
+  flex: 0 1 15rem;
+}
+
+@media (max-width: 760px) {
+  .vs-schedule .vs-schedule-record {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  .vs-schedule .vs-schedule-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vs-schedule .vs-schedule-actions > :is(button, a) {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+.vs-bracket-editor .vs-bracket-actions > :is(button, a) {
+  flex: 0 1 12rem;
+}
+
+.vs-bracket-editor .vs-bracket-edit-node {
+  width: 100%;
+  min-height: 44px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.vs-bracket-editor .vs-bracket-records {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.vs-bracket-records small {
+  display: block;
+}
+
+.vs-results-admin .vs-result-records {
+  list-style: none;
+  margin: 0;
+}
+
+.vs-results-admin .vs-result-filters {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.vs-result-filters :is(input, select) {
+  min-width: 0;
+}
+
+.vs-results-admin .vs-stepper {
+  max-width: 25rem;
+}
+
+.vs-results-admin .vs-stepper input {
+  border: 1px solid var(--input);
+  border-radius: 0.65rem;
+}
+
+.vs-result-actions > :is(a, button) {
+  flex: 0 1 15rem;
+}
+
+@media (max-width: 760px) {
+  .vs-results-admin .vs-result-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vs-result-actions > :is(a, button) {
+    flex: 1 1 100%;
+  }
+
+  .vs-bracket-editor .vs-bracket-actions > :is(button, a) {
+    flex: 1 1 9rem;
+  }
+}

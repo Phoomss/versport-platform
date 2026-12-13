@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import adapter, { mockAuth } from '../../../apps/web/src/features/versport/mock-adapter';
+import adapter, { mockAuth, seedPlacementForTest } from '../../../apps/web/src/features/versport/mock-adapter';
 
 const slug = 'npru-games';
 const sportsPath = `/e/${slug}/manage/sports`;
@@ -269,7 +269,7 @@ test('Division adapter enforces schemas, parent scope, match locks and reference
   ).rejects.toMatchObject({ code: 'NOT_FOUND' });
 
   const { teams, venues, sports } = await adapter.management(slug);
-  const [home, away] = teams;
+  const [home] = teams;
   const entryOnly = { ...draft, id: 'division-entry', name: 'Entry only' };
   const placementOnly = { ...draft, id: 'division-placement', name: 'Placement only' };
   await adapter.saveRecord(slug, 'divisions', entryOnly);
@@ -280,22 +280,18 @@ test('Division adapter enforces schemas, parent scope, match locks and reference
     teamId: home.id,
     divisionId: entryOnly.id,
   });
-  await adapter.saveRecord(slug, 'placements', {
+  seedPlacementForTest(slug, {
     id: 'fe06b-division-placement',
     name: home.name,
     teamId: home.id,
     divisionId: placementOnly.id,
     rank: 1,
   });
-  await adapter.saveMatch(slug, {
+  await adapter.createScheduleMatch(slug, {
     divisionId: draft.id,
-    homeId: home.id,
-    awayId: away.id,
     venueId: venues[0].id,
-    round: 'Test',
-    startsAt: null,
-    duration: 60,
-    matchStatus: 'scheduled',
+    roundNumber: 1,
+    matchNumber: 1,
   });
   for (const field of [{ format: 'knockout' }, { scoreType: 'sets' }] as const) {
     await expect(
@@ -525,7 +521,7 @@ test('Teams and Entries adapter enforces DTO fields, tenant boundaries and refer
       status: 'disqualified',
     }),
   );
-  await adapter.saveRecord(slug, 'placements', {
+  seedPlacementForTest(slug, {
     id: 'entry-qa-placement',
     name: team.name,
     divisionId: division.id,
@@ -609,15 +605,14 @@ test('Entry capacity blocks a 33rd active creation and preserves Backend reactiv
   );
   expect(active).toHaveLength(33);
   const [home, away] = entries;
-  await adapter.saveMatch(slug, {
+  await adapter.createScheduleMatch(slug, {
     divisionId: division.id,
-    homeId: home.teamId,
-    awayId: away.teamId,
-    venueId: '',
-    round: 'Test',
-    startsAt: null,
-    duration: 60,
-    matchStatus: 'scheduled',
+    entries: [
+      { entryId: home.id, slot: 1 },
+      { entryId: away.id, slot: 2 },
+    ],
+    roundNumber: 1,
+    matchNumber: 1,
   });
   await expect(adapter.removeRecord(slug, 'entries', home.id)).rejects.toMatchObject({
     code: 'CONFLICT',
@@ -795,15 +790,11 @@ test('Venue adapter merges coordinate patches and protects referenced venues', a
   expect(await readPublic()).toBeUndefined();
   const matchVenue = { id: 'fe06b-match-venue', name: 'Match Venue QA' };
   await adapter.saveRecord(slug, 'venues', matchVenue);
-  await adapter.saveMatch(slug, {
+  await adapter.createScheduleMatch(slug, {
     divisionId: event.divisions.find(({ sportId }) => sportId === 'volleyball')!.id,
-    homeId: event.teams[0].id,
-    awayId: event.teams[1].id,
     venueId: matchVenue.id,
-    round: 'Test',
-    startsAt: null,
-    duration: 60,
-    matchStatus: 'scheduled',
+    roundNumber: 1,
+    matchNumber: 1,
   });
   await expect(adapter.removeRecord(slug, 'venues', matchVenue.id)).rejects.toMatchObject({
     code: 'CONFLICT',

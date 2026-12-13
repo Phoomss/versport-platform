@@ -7,7 +7,10 @@ import { AdapterError, type VersportAdapter } from './contracts';
 import { AuthLoading, AuthScreen } from './auth';
 import { Account, SessionGate } from './auth/account';
 import { AuthProvider, useAuth } from './auth/provider';
-import { ManageBracket, ManageResults, ManageSchedule, Scorekeeper } from './competition-screens';
+import { Scorekeeper } from './competition-screens';
+import { ManageResults } from './event-admin/results';
+import { ManageBracket } from './event-admin/bracket';
+import { ScheduleManagement } from './event-admin/schedule';
 import mockAdapter, { mockAuth } from './mock-adapter';
 import { PublicEvent } from './public-screens';
 import { Directory } from './public-supporting/directory';
@@ -17,6 +20,7 @@ import { SuperAdminWorkspace } from './super-admin';
 import { ThemeStudio } from './event-admin/theme-studio';
 import { NewsManagement } from './event-admin/news';
 import { Dashboard } from './event-admin/dashboard';
+import { ManagePlacements } from './event-admin/placements';
 import { EventAdminShell } from './event-admin/shell';
 import { ScorekeeperLayout } from './layouts';
 import { Button, Skeleton } from './primitives';
@@ -186,20 +190,29 @@ function ScreenData({
     );
   if (route.section === 'theme') return <ThemeStudio {...props} data={screen.data} />;
   if (route.section === 'news') return <NewsManagement {...props} data={screen.data} />;
+  if (route.section === 'schedule') return <ScheduleManagement {...props} />;
   return (
     <EventAdminShell
       route={route}
       event={data.event}
-      heading={route.section === 'overview' ? 'ภาพรวมงานกีฬา' : undefined}
+      heading={
+        route.section === 'overview'
+          ? 'ภาพรวมงานกีฬา'
+          : route.section === 'placements'
+            ? 'จัดการอันดับและรางวัล'
+          : route.section === 'results' && route.resourceId
+            ? `ตรวจผลการแข่งขัน ${route.resourceId}`
+            : undefined
+      }
     >
       {route.section === 'overview' ? (
         <Dashboard data={screen.data} />
-      ) : route.section === 'schedule' ? (
-        <ManageSchedule {...props} />
       ) : route.section === 'bracket' ? (
         <ManageBracket {...props} />
       ) : route.section === 'results' ? (
         <ManageResults {...props} />
+      ) : route.section === 'placements' ? (
+        <ManagePlacements {...props} data={screen.data} />
       ) : (
         <SetupScreen {...props} data={screen.data} />
       )}

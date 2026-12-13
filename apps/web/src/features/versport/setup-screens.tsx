@@ -949,34 +949,6 @@ export function SetupScreen({
           readOnly={common.readOnly}
         />
       );
-    case 'placements':
-      return (
-        <RecordEditor
-          {...common}
-          rows={data.placements}
-          spec={{
-            kind: 'placements',
-            caption: 'อันดับ',
-            fields: [
-              select('teamId', data.event.teamLabel, teamOptions),
-              select('divisionId', 'รุ่นการแข่งขัน', divisionOptions),
-              select('rank', 'อันดับและเหรียญ', [
-                ['1', '1 · ทอง'],
-                ['2', '2 · เงิน'],
-                ['3', '3 · ทองแดง'],
-              ]),
-            ],
-            summarize: (v) => `อันดับ ${v.rank} · ${lookup(data.divisions, v.divisionId)}`,
-            parse: (v) => ({
-              id: textValue(v, 'id'),
-              name: lookup(data.teams, textValue(v, 'teamId')),
-              teamId: textValue(v, 'teamId'),
-              divisionId: textValue(v, 'divisionId'),
-              rank: Number(v.rank) as SetupRecords['placements']['rank'],
-            }),
-          }}
-        />
-      );
     default:
       return null;
   }
