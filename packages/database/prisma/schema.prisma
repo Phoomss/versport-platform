@@ -29,7 +29,9 @@ datasource db {
 
 enum EventStatus {
   draft
+  pending
   active
+  suspended
   archived
 
   @@map("event_status")

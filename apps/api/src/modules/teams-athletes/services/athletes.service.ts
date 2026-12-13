@@ -16,6 +16,7 @@ import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import type { UploadedFilePayload } from '../../events/interfaces/events.interfaces';
 import type { EventMembershipContext } from '../../tenant-context/interfaces/tenant-context.interfaces';
 import type {
+  BulkImportAthletesInput,
   CreateAthleteInput,
   ListAthletesQuery,
   UpdateAthleteInput,
@@ -23,6 +24,8 @@ import type {
 import type {
   AthleteEidCard,
   AthleteItem,
+  BulkImportAthletesResult,
+  BulkImportSkippedRow,
   PaginatedAthletes,
 } from '../interfaces/athletes.interfaces';
 import { EidJwtService } from './eid-jwt.service';
@@ -30,6 +33,7 @@ import { TeamsService } from './teams.service';
 
 export const ATHLETE_AUDIT_ACTIONS = {
   ATHLETE_CREATED: 'ATHLETE_CREATED',
+  ATHLETES_BULK_IMPORTED: 'ATHLETES_BULK_IMPORTED',
   ATHLETE_UPDATED: 'ATHLETE_UPDATED',
   ATHLETE_PHOTO_UPLOADED: 'ATHLETE_PHOTO_UPLOADED',
   ATHLETE_VERIFIED: 'ATHLETE_VERIFIED',
@@ -213,6 +217,135 @@ export class AthletesService {
     });
 
     return this.mapAthlete(created as AthleteWithTeam, false);
+  }
+
+  /**
+   * Bulk Import Athletes for a Team (FR-04.2, BR-005, DEC-BIZ-014).
+   * - `atomic` mode: rejects the entire batch with 409 Conflict if any row conflicts.
+   * - `partial` mode: inserts all non-conflicting rows in one ACID transaction and reports skipped rows.
+   */
+  async bulkImportAthletes(
+    eventId: string,
+    teamId: string,
+    actor: AuthenticatedUser,
+    memberships: EventMembershipContext[],
+    input: BulkImportAthletesInput,
+    metadata?: RequestMetadata,
+  ): Promise<BulkImportAthletesResult> {
+    await this.teamsService.assertTeamBelongsToEvent(eventId, teamId);
+    await this.assertRegistrationWindowOpenIfTeamManager(eventId, actor, memberships);
+
+    const uniqueCodes = Array.from(new Set(input.athletes.map((row) => row.studentCode.trim())));
+
+    const { createdRows, skipped } = await this.prisma.withTenant(eventId, async (tx) => {
+      const existingRows = await tx.athlete.findMany({
+        where: {
+          eventId,
+          studentCode: { in: uniqueCodes },
+        },
+        select: { id: true, teamId: true, studentCode: true },
+      });
+
+      const existingByCode = new Map(existingRows.map((row) => [row.studentCode, row]));
+      const seenInBatch = new Set<string>();
+      const toCreate: Array<{ row: CreateAthleteInput; normalizedCode: string }> = [];
+      const skippedRows: BulkImportSkippedRow[] = [];
+
+      for (let i = 0; i < input.athletes.length; i += 1) {
+        const row = input.athletes[i]!;
+        const normalizedCode = row.studentCode.trim();
+        const existing = existingByCode.get(normalizedCode);
+
+        if (existing) {
+          skippedRows.push({
+            rowIndex: i,
+            studentCode: normalizedCode,
+            code: ERROR_CODES.CONFLICT_DUPLICATE,
+            reason:
+              existing.teamId === teamId
+                ? `Student code '${normalizedCode}' is already registered in this team`
+                : `Student code '${normalizedCode}' is already registered in another team in this event (BR-005)`,
+          });
+          continue;
+        }
+
+        if (seenInBatch.has(normalizedCode)) {
+          skippedRows.push({
+            rowIndex: i,
+            studentCode: normalizedCode,
+            code: ERROR_CODES.CONFLICT_DUPLICATE,
+            reason: `Duplicate student code '${normalizedCode}' within the same import batch`,
+          });
+          continue;
+        }
+
+        seenInBatch.add(normalizedCode);
+        toCreate.push({ row, normalizedCode });
+      }
+
+      if (input.mode === 'atomic' && skippedRows.length > 0) {
+        throw new ConflictException({
+          code: ERROR_CODES.CONFLICT_DUPLICATE,
+          message: `Bulk import aborted in atomic mode: ${skippedRows.length} conflicting athlete row(s) detected`,
+          details: skippedRows.map((s) => ({
+            field: `athletes.${s.rowIndex}.studentCode`,
+            code: s.code,
+            message: s.reason,
+          })),
+        });
+      }
+
+      const now = new Date();
+      const inserted: AthleteWithTeam[] = [];
+      for (const item of toCreate) {
+        const created = await tx.athlete.create({
+          data: {
+            eventId,
+            teamId,
+            identifierType: item.row.identifierType,
+            studentCode: item.normalizedCode,
+            fullName: item.row.fullName,
+            eIdQrToken: `pending:${generateUuidV7()}`,
+            isVerified: false,
+            rejectionReason: null,
+            consentAt: now,
+          },
+          include: { team: { select: { id: true, name: true } } },
+        });
+        inserted.push(created as AthleteWithTeam);
+      }
+
+      if (inserted.length > 0) {
+        await this.auditService.recordTenantTx(tx, eventId, {
+          action: ATHLETE_AUDIT_ACTIONS.ATHLETES_BULK_IMPORTED,
+          actorUserId: actor.id,
+          targetTable: 'athletes',
+          targetId: teamId,
+          newValue: {
+            teamId,
+            mode: input.mode,
+            totalSubmitted: input.athletes.length,
+            importedCount: inserted.length,
+            skippedCount: skippedRows.length,
+            importedIds: inserted.map((row) => row.id),
+          },
+          metadata,
+        });
+      }
+
+      return { createdRows: inserted, skipped: skippedRows };
+    });
+
+    const imported = await Promise.all(createdRows.map((row) => this.mapAthlete(row, false)));
+
+    return {
+      mode: input.mode,
+      totalSubmitted: input.athletes.length,
+      importedCount: imported.length,
+      skippedCount: skipped.length,
+      imported,
+      skipped,
+    };
   }
 
   async updateAthlete(

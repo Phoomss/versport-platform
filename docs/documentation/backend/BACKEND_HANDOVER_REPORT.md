@@ -1,12 +1,12 @@
 # Versport Platform — Backend Handover & Continuation Report
 
-> **อัปเดตล่าสุด:** 2026-12-10
-> **Branch ปัจจุบัน:** `chore/backend-hardening` (`ec88fb7`)
+> **อัปเดตล่าสุด:** 2026-12-13
+> **Branch ปัจจุบัน:** `feat/backend-polish-p2`
 > **ขอบเขต:** Backend-Only (`packages/shared`, `packages/database`, `apps/api`, `apps/worker`, `tests/load`) — ไม่แตะ `apps/web`
 > **เอกสารอ้างอิงหลัก:**
 > - แผนการพัฒนา: `docs/documentation/backend/VERSPORT_BE_DEV_PLAN.md`
 > - รายงานความพร้อม Production: `docs/documentation/backend/BACKEND_READINESS_REPORT.md`
-> - สัญญา API (OpenAPI 3.1): `docs/documentation/backend/openapi.json` (**121 paths**)
+> - สัญญา API (OpenAPI 3.1): `docs/documentation/backend/openapi.json` (**125 paths**)
 
 ---
 
@@ -18,9 +18,9 @@
 |---|---|
 | Domain Modules (`apps/api`) | **15/15 Modules** ครบ (`audit`, `auth`, `tenant-context`, `users`, `events`, `venues`, `sports-divisions`, `teams-athletes`, `entries`, `matches-scoring`, `realtime`, `notifications`, `disputes`, `placements-certificates`, `news-media`) |
 | Background Workers (`apps/worker`) | **5/5 Processors** (`email`, `media`, `certificate`, `notification`, `export`) + **5/5 Schedulers** (`idempotency-cleanup`, `news-publisher`, `match-reminder`, `outbox-poller`, `pdpa-anonymizer`) |
-| OpenAPI 3.1 Contract | **121 paths** ส่งออกอัตโนมัติที่ `docs/documentation/backend/openapi.json` |
-| API Tests (`@versport/api test:cov`) | **24/24 Test Suites, 133/133 Tests PASS** (Stmts `91.75%` / Branches `71.76%` / Funcs `92.05%` / Lines `91.95%`) |
-| Worker Tests (`@versport/worker test`) | **6/6 Tests PASS** (รวม **139 Backend Tests PASS 100%**) |
+| OpenAPI 3.1 Contract | **125 paths** ส่งออกอัตโนมัติที่ `docs/documentation/backend/openapi.json` |
+| API Tests (`@versport/api test:cov`) | **24/24 Test Suites, 139/139 Tests PASS** (Stmts `91.93%` / Branches `71.39%` / Funcs `92.28%` / Lines `92.13%`) |
+| Worker Tests (`@versport/worker test`) | **6/6 Tests PASS** (รวม **145 Backend Tests PASS 100%**) |
 | Lint / Typecheck / Format / Build | **PASS (0 errors, 0 warnings)** ทุกแพ็กเกจ Backend |
 
 ### ลำดับ Stacked Branches จาก `develop` → `HEAD`
@@ -38,7 +38,9 @@
 | 9 | `feat/auto-scheduler-standings` | `04f8304` | Sprint 3.1: `AutoSchedulerService` (Knockout/Round-Robin/Group-Knockout/Ranking + Constraint Solver) & `StandingsService` (Multi-Way Tie-Breaker + Redis Cache) |
 | 10 | `feat/disputes-certificates` | `0984dca` | Sprint 3.2: `DisputesModule` (30m window, private evidence, `FOR UPDATE`, review) + E-Certificates API + `GET /verify/:verify_code` (PDPA Whitelist) + Zero-Chromium `CertificateProcessor` (`pdf-lib`) |
 | 11 | `feat/outbox-exports-pdpa` | `867c9c4` | Sprint 3.3: `NotificationsModule` (Web Push/LINE OA + Outbox), Official Exports (`XLSX`/`PDF`), Super Admin Reports, Worker `MatchReminder`/`OutboxPoller`/`Notification`/`Export`/`PdpaAnonymizer` (**จบ Phase 3**) |
-| 12 | `chore/backend-hardening` | `ec88fb7` | Phase 4: Security/RLS/Fuzzing/Concurrency Suite, Worker Unit Tests, OpenAPI 3.1 Export Script, 500-VU k6 Stress Script, Readiness Report (**HEAD ปัจจุบัน**) |
+| 12 | `chore/backend-hardening` | `ec88fb7` / `efd862a` | Phase 4: Security/RLS/Fuzzing/Concurrency Suite, Worker Unit Tests, OpenAPI 3.1 Export Script, 500-VU k6 Stress Script, Readiness & Handover Reports |
+| 13 | `feat/backend-polish-p1` | `4ee6329` | P1 Production Polish: Real ISO/IEC 18004 QR Code & Sarabun Thai TTF Fonts in Worker PDFs, LINE OA Webhook HMAC-SHA256 (`POST /api/v1/webhooks/line`), Venue QR Verification |
+| 14 | `feat/backend-polish-p2` | `HEAD` | P2 Enhancements: `EventStatus` `pending`/`suspended` migration & guard (`FR-13.4`), Bulk Import Athletes (`FR-04.2`), Offline Batch Score Sync (`FR-06.3`), Zero-Chromium Social Card PNG (`FR-09.2`) |
 
 ---
 
@@ -53,18 +55,18 @@
 
 ---
 
-### กลุ่ม P2 — Feature เสริม (Optional / ทำเมื่อฝั่ง Frontend หรือผู้ใช้ร้องขอ)
+### กลุ่ม P2 — Feature เสริม (**เสร็จครบ 100% บน branch `feat/backend-polish-p2`**)
 
-- [ ] **P2.1 Bulk Import นักกีฬา (`FR-04.2`):** เพิ่ม `POST /api/v1/e/:slug/teams/:teamId/athletes/bulk-import` (รับ JSON array หรือ CSV) สำหรับ Team Manager พร้อมบังคับตรวจ PDPA consent, registration window และ BR-005 duplicate check แบบ all-or-nothing หรือ partial report
-- [ ] **P2.2 Offline Batch Score Sync (`FR-06.3`):** เพิ่ม `POST /api/v1/e/:slug/matches/:matchId/score/sync-batch` สำหรับรับคิวอัปเดตสกอร์ออฟไลน์หลายรายการรวดเดียว (ปัจจุบัน Frontend replay ทีละรายการด้วย `Idempotency-Key` + `version` บน `PATCH /score` ได้แล้ว)
-- [ ] **P2.3 ขยาย `EventStatus` Enum เป็น `pending` / `suspended` (`FR-13.4`):** หากต้องการครบตาม FR-13.4 ให้เพิ่ม Prisma migration ขยาย enum `EventStatus` (`draft | pending | active | suspended | archived`) และปรับ `EventLifecycleGuard` + `EventsService` state machine
-- [ ] **P2.4 Server-Side Social Card PNG (`FR-09.2`):** หากไม่สร้างบน Frontend Canvas ให้เพิ่ม `GET /api/v1/public/e/:slug/matches/:matchId/social-card.png` ใช้ `sharp` (composite SVG text + team colors + score) แคชใน Redis/S3
+- [x] **P2.1 Bulk Import นักกีฬา (`FR-04.2`):** เพิ่ม `POST /api/v1/e/:slug/teams/:teamId/athletes/bulk-import` (`TeamAthletesController` + `AthletesService.bulkImportAthletes`) รองรับโหมด `atomic` (rollback ทั้งชุดด้วย `409`) และ `partial` (นำเข้าแถวที่ถูกต้อง + รายงานแถวซ้ำ) พร้อมตรวจ PDPA consent, registration window และ BR-005 duplicate check
+- [x] **P2.2 Offline Batch Score Sync (`FR-06.3`):** เพิ่ม `POST /api/v1/e/:slug/matches/:matchId/score/sync-batch` (`TenantMatchesController` + `MatchesScoringService.syncOfflineScoreBatch`) ประมวลผลคิวออฟไลน์เรียงตามลำดับพร้อม `Idempotency-Key`, หยุดทันทีเมื่อเจอ `conflict`/`failed`, ทำเครื่องหมายรายการถัดไปเป็น `skipped`, และคืน `latestMatch` สำหรับ client reconcile
+- [x] **P2.3 ขยาย `EventStatus` Enum เป็น `pending` / `suspended` (`FR-13.4`):** เพิ่ม Prisma migration `20261213000001_extend_event_status_lifecycle` ขยาย enum `event_status` เป็น `draft | pending | active | suspended | archived`, อัปเดต `ALLOWED_EVENT_STATUS_TRANSITIONS` + `PlatformReportsService`, บล็อก mutating request เมื่อ `suspended` ด้วย `403 EVENT_SUSPENDED` ใน `EventLifecycleGuard` และซ่อนจาก Public/OBS endpoints
+- [x] **P2.4 Server-Side Social Card PNG (`FR-09.2`):** เพิ่ม `GET /api/v1/public/e/:slug/matches/:matchId/social-card.png` (`PublicLiveMatchController` + `SocialCardService`) เรนเดอร์การ์ดผลแข่งขัน `1200x630` PNG แบบ Zero-Chromium (SVG → PNG ด้วย `sharp`) พร้อมป้าย `PROVISIONAL`/`OFFICIAL RESULT` (`BR-007`) และ XML escaping ป้องกัน injection
 
 ---
 
 ### กลุ่ม P3 — Runtime & Infrastructure Verification (ต้องรันเมื่อเปิด Docker Infra จริง)
 
-> ปัจจุบันเทสต์ 139 ข้อรันผ่านด้วย Mock DB/Redis/S3 — ก่อนขึ้น Production ต้องรันตรวจสอบบน Infra จริงดังนี้:
+> ปัจจุบันเทสต์ 145 ข้อรันผ่านด้วย Mock DB/Redis/S3 — ก่อนขึ้น Production ต้องรันตรวจสอบบน Infra จริงดังนี้:
 
 - [ ] **P3.1 PostgreSQL 16 RLS Live Integration Test (`T06`):**
   1. `pnpm infra:up && pnpm db:migrate:deploy && pnpm db:seed`
@@ -103,5 +105,5 @@ pnpm --filter @versport/api openapi:export
 ```
 
 ### หมายเหตุเรื่อง Git Merge เข้า `develop`
-- ปัจจุบันทุก branch ของ Backend ถูก stack เรียงต่อกันจนถึง `chore/backend-hardening` (`ec88fb7`)
-- หากต้องการรวมทั้งหมดเข้า `develop` ในครั้งเดียวสามารถเปิด PR จาก `chore/backend-hardening` → `develop` หรือเปิด PR ทีละ Sprint ตามลำดับในตารางหัวข้อ 1 ได้ทันที (หลังแก้ P1 เสร็จค่อยรวมเข้าสายเดียวกัน)
+- ปัจจุบันทุก branch ของ Backend ถูก stack เรียงต่อกันจนถึง `feat/backend-polish-p2`
+- งานโค้ด Backend (Sprint 0 → Phase 4 + P1 + P2) เสร็จสมบูรณ์ 100% เหลือเฉพาะ P3 (Runtime & Infrastructure Verification บน Docker Infra จริง) และเปิด PR รวมเข้า `develop`

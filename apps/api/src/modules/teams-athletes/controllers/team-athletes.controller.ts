@@ -46,6 +46,9 @@ import type {
 } from '../../tenant-context/interfaces/tenant-context.interfaces';
 import {
   athleteUuidParamSchema,
+  type BulkImportAthletesInput,
+  BulkImportAthletesSwaggerDto,
+  bulkImportAthletesSchema,
   type CreateAthleteInput,
   CreateAthleteSwaggerDto,
   createAthleteSchema,
@@ -59,6 +62,7 @@ import { teamUuidParamSchema } from '../dto/teams.schemas';
 import type {
   AthleteEidCard,
   AthleteItem,
+  BulkImportAthletesResult,
   PaginatedAthletes,
 } from '../interfaces/athletes.interfaces';
 import { AthletesService } from '../services/athletes.service';
@@ -120,6 +124,39 @@ export class TeamAthletesController {
   ): Promise<AthleteItem> {
     applyNoStoreHeaders(response);
     return this.athletesService.createAthlete(
+      event.id,
+      teamId,
+      actor,
+      request.eventMemberships ?? [],
+      body,
+      extractRequestMetadata(request),
+    );
+  }
+
+  @Post('bulk-import')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary:
+      'Bulk import athletes under a team (FR-04.2: supports atomic & partial modes with BR-005 duplicate protection)',
+  })
+  @ApiBody({ type: BulkImportAthletesSwaggerDto })
+  @ApiResponse({ status: 201, description: 'Athletes bulk-imported with summary report' })
+  @ApiResponse({ status: 403, description: 'Registration window closed or cross-team forbidden' })
+  @ApiResponse({
+    status: 409,
+    description: 'Duplicate student code detected in atomic mode (BR-005)',
+  })
+  @ApiResponse({ status: 422, description: 'Missing PDPA consent or validation error' })
+  async bulkImportAthletes(
+    @CurrentEvent() event: ResolvedEventContext,
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('teamId', new ZodValidationPipe(teamUuidParamSchema)) teamId: string,
+    @Body(new ZodValidationPipe(bulkImportAthletesSchema)) body: BulkImportAthletesInput,
+    @Req() request: TenantAuthenticatedRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<BulkImportAthletesResult> {
+    applyNoStoreHeaders(response);
+    return this.athletesService.bulkImportAthletes(
       event.id,
       teamId,
       actor,

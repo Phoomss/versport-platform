@@ -67,7 +67,7 @@ export class PlatformReportsService {
       }
     }
 
-    const byStatus = { draft: 0, active: 0, archived: 0 };
+    const byStatus = { draft: 0, pending: 0, active: 0, suspended: 0, archived: 0 };
     const institutions = new Set<string>();
     let totalTeams = 0;
     let totalAthletes = 0;

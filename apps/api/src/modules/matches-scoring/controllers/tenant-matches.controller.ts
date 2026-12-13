@@ -48,6 +48,9 @@ import {
   ScoreUpdateSwaggerDto,
   type SubmitMatchResultInput,
   submitMatchResultSchema,
+  type SyncScoreBatchInput,
+  SyncScoreBatchSwaggerDto,
+  syncScoreBatchSchema,
   type UnlockMatchCascadeInput,
   UnlockMatchCascadeSwaggerDto,
   unlockMatchCascadeSchema,
@@ -61,6 +64,7 @@ import {
 } from '../dto/matches-scoring.schemas';
 import type {
   MatchItem,
+  ScoreBatchSyncResult,
   UnlockCascadeResult,
   UnlockImpactPreview,
 } from '../interfaces/matches-scoring.interfaces';
@@ -201,6 +205,39 @@ export class TenantMatchesController {
       request.eventMemberships ?? [],
       body,
       extractIdempotencyKey(request, body),
+      extractRequestMetadata(request),
+    );
+  }
+
+  @Post(':matchId/score/sync-batch')
+  @HttpCode(HttpStatus.OK)
+  @EventRoles(EVENT_ROLES.SCOREKEEPER, EVENT_ROLES.EVENT_ADMIN)
+  @AllowSuperAdmin()
+  @ApiOperation({
+    summary:
+      'Sync queued offline score mutations sequentially with idempotency & reconciliation response (FR-06.3)',
+  })
+  @ApiBody({ type: SyncScoreBatchSwaggerDto })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Batch reconciliation summary with per-operation outcomes (applied/conflict/failed/skipped) and latestMatch',
+  })
+  async syncScoreBatch(
+    @CurrentEvent() event: ResolvedEventContext,
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('matchId', new ZodValidationPipe(matchUuidParamSchema)) matchId: string,
+    @Body(new ZodValidationPipe(syncScoreBatchSchema)) body: SyncScoreBatchInput,
+    @Req() request: TenantAuthenticatedRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ScoreBatchSyncResult> {
+    applyNoStoreHeaders(response);
+    return this.matchesScoringService.syncOfflineScoreBatch(
+      event.id,
+      matchId,
+      actor,
+      request.eventMemberships ?? [],
+      body,
       extractRequestMetadata(request),
     );
   }
