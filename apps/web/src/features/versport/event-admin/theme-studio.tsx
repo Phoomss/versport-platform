@@ -357,7 +357,7 @@ export function ThemeStudio({
               </Action>
             </Hero>
             {sampleMatch && (
-              <MatchCard match={sampleMatch} data={{ ...data, event: { ...event, ...draft } }} />
+              <MatchCard match={sampleMatch} data={data} />
             )}
             <PublicNav slug={event.slug} selected="schedule" />
           </ThemeScope>

@@ -4,9 +4,9 @@ import AxeBuilder from '@axe-core/playwright';
 const event = '/e/npru-games';
 const manage = event + '/manage';
 
-async function login(page: Page) {
+async function login(page: Page, username = 'demo@example.test') {
   await page.goto('/login');
-  await page.getByLabel('บัญชีผู้ใช้').fill('demo@example.test');
+  await page.getByLabel('บัญชีผู้ใช้').fill(username);
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click();
   await expect(page.getByRole('heading', { name: 'เลือกพื้นที่ทำงาน' })).toBeVisible();
@@ -110,23 +110,32 @@ test('schedule filters, zero scores, share QR and mobile navigation', async ({ p
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('protected deep link requires login, then score submits and admin reviews the same match', async ({
+test('protected deep link requires login, then Scorekeeper submits and Admin reviews the same match', async ({
   page,
 }) => {
   await page.goto(event + '/scorekeeper/matches/M06');
   await expect(page.locator('#main-content').getByRole('alert')).toContainText('กรุณาเข้าสู่ระบบ');
-  await login(page);
+  await login(page, 'limited');
   await open(page, event + '/scorekeeper');
   await page.getByRole('link', { name: /เปิดแมตช์ M06/ }).click();
-  await page.getByRole('button', { name: 'เพิ่มคะแนน วิทยาการจัดการ' }).click();
-  await page.getByRole('button', { name: 'ส่งผลจบแมตช์ (จำลอง)' }).click();
-  await expect(page.getByText('รับผลในโหมดตัวอย่างแล้ว')).toBeVisible();
-  await open(page, '/workspace');
+  const score = page.locator('main form');
+  await score.getByRole('spinbutton').first().fill('2');
+  await score.getByRole('button', { name: 'ส่งผลจบแมตช์ (จำลอง)' }).click();
+  await expect(page.getByRole('heading', { name: 'ส่งผลแล้ว (จำลอง)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'ส่งผลจบแมตช์ (จำลอง)' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).click();
+  await expect(page).toHaveURL('/login');
+  await page.getByLabel('บัญชีผู้ใช้').fill('demo@example.test');
+  await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
+  await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
+  await expect(page).toHaveURL('/workspace');
   await open(page, manage);
   await open(page, manage + '/results');
   await page.getByLabel('ค้นหาผลการแข่งขัน').fill('M06');
   await page.getByRole('link', { name: 'เปิดรายละเอียด M06' }).click();
   await expect(page).toHaveURL(manage + '/results/M06');
+  await expect(page.getByText('2 : 0', { exact: true })).toBeVisible();
+  await expect(page.getByText(/แมตช์: จบการแข่งขัน · ผล: ส่งผลแล้ว · Version 5/)).toBeVisible();
   await page.getByRole('button', { name: 'ตรวจรับรองผล', exact: true }).click();
   await page.getByRole('dialog', { name: 'ยืนยันการตรวจรับรองผล' })
     .getByRole('button', { name: 'ยืนยัน (จำลอง)' }).click();
@@ -173,10 +182,11 @@ test('workspace, account recovery and platform navigation', async ({ page }) => 
     await page.goto(path);
     await expect(page.locator('#main-content form')).toBeVisible();
   }
-  await login(page);
+  await login(page, 'team-manager');
   await open(page, event + '/team-manager');
   await expect(page.getByRole('heading', { name: 'วิทยาศาสตร์' })).toBeVisible();
   await open(page, '/workspace');
+  await login(page);
   await open(page, '/super-admin/events');
   await open(page, '/super-admin/events/new');
   await expect(page.getByLabel('ชื่องาน')).toBeVisible();

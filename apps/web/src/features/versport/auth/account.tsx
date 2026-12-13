@@ -34,7 +34,7 @@ export function SessionGate({ pathname, forbidden }: { pathname: string; forbidd
   );
 }
 
-function LogoutActions({ allDevices }: { allDevices?: boolean }) {
+export function LogoutActions({ allDevices }: { allDevices?: boolean }) {
   const { logout } = useAuth();
   const router = useRouter();
   function end(all: boolean) {

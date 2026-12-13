@@ -26,7 +26,7 @@ import { createMemberMock } from './event-admin/member-mock';
 import { createResultMock } from './event-admin/result-mock';
 import { resultProtected } from './event-admin/result-model';
 import { tallyPlacements } from './event-admin/placement-mock';
-import { placementEntryId, placementReadiness, validatePlacementInputs } from './event-admin/placement-model';
+import { medalForRank, placementEntryId, placementReadiness, validatePlacementInputs } from './event-admin/placement-model';
 import {
   bracketEdges,
   bracketEntryLimit,
@@ -186,6 +186,14 @@ const seeds: { [K in SetupKind]: SetupRecords[K][] } = {
       format: 'knockout',
       scoreType: 'sets',
       thirdPlace: 'single',
+      scoringConfig: {
+        schema_version: 1,
+        win_points: 3,
+        draw_points: 1,
+        loss_points: 0,
+        allow_draw: false,
+        best_of: 3,
+      },
     },
     {
       id: 'basketball-open',
@@ -614,9 +622,10 @@ const allowed = [
 ] satisfies Session['workspaces'];
 export const mockAuth = createMockAuth(allowed, (username, baseline) => {
   const managed = username === 'limited' || username === 'team-manager';
-  const workspaces = managed
+  const workspaces = (managed
     ? baseline.filter(({ audience }) => audience === 'manage' || audience === 'super-admin')
-    : [...baseline];
+    : baseline.filter(({ audience }) => audience !== 'scorekeeper'))
+    .filter(({ audience }) => audience !== 'team-manager');
   for (const [slug, source] of fixtures) {
     for (const member of source.records.members) {
       if (member.username !== username || !member.active) continue;
@@ -649,7 +658,6 @@ mockAuth.session.subscribe(() => {
     receiptEpoch = nextEpoch;
   }
 });
-const scoreCommands = new Map<string, string>();
 
 function fail(
   code: ConstructorParameters<typeof AdapterError>[0],
@@ -975,29 +983,66 @@ function writeBracketMatch(
   source.matches = next;
 }
 
-function requireVersion(match: Match, version: number) {
-  if (match.version !== version) fail('CONFLICT', 'ข้อมูลมีการเปลี่ยนแปลง กรุณาตรวจสอบข้อมูลล่าสุด');
-}
-
-function scoreDisplay(value: ScoreValue): string {
-  if (value.type === 'time') return `${value.homeSeconds} : ${value.awaySeconds}`;
-  if (value.type === 'sets') return value.sets.map((set) => `${set.home}:${set.away}`).join(' · ');
-  return `${value.home} : ${value.away}`;
-}
-
-function assignedSports(source: FixtureEvent) {
-  const members = activeMemberships(source, 'scorekeeper');
-  const assigned = members.length
-    ? members.flatMap(({ sportIds }) => sportIds)
-    : (seeds.members[0]?.sportIds ?? []);
-  return assigned.filter((id) => !source.deletedSports?.has(id));
-}
-
 function activeMemberships(source: FixtureEvent, role: SetupRecords['members']['role']) {
   const username = requireSession().username;
   return source.records.members.filter(
     (member) => member.username === username && member.role === role && member.active,
   );
+}
+
+function assignedScope(slug: string) {
+  const source = mockScope(slug, 'scorekeeper');
+  const memberships = activeMemberships(source, 'scorekeeper');
+  if (!memberships.length) fail('FORBIDDEN', 'ไม่มีสิทธิ์เปิดพื้นที่ผู้บันทึกคะแนน');
+  const sportIds = new Set(memberships.flatMap((member) => member.sportIds));
+  const sports = source.records.sports.filter(
+    ({ id }) => sportIds.has(id) && !source.deletedSports?.has(id),
+  );
+  const divisionIds = new Set(
+    source.records.divisions
+      .filter(({ sportId }) => sports.some(({ id }) => id === sportId))
+      .map(({ id }) => id),
+  );
+  return { source, sports, divisionIds };
+}
+
+function assignedMatch(matches: Match[], divisionIds: Set<string>, matchId: string) {
+  const match = matches.find(({ id, divisionId }) => id === matchId && divisionIds.has(divisionId));
+  if (!match) fail('NOT_FOUND', 'ไม่พบแมตช์ในรายการที่ได้รับมอบหมาย');
+  return match;
+}
+
+function scorekeeperLocked(match: Match, matches: Match[]) {
+  return (
+    resultProtected(match) ||
+    match.matchStatus === 'cancelled' ||
+    bracketEdges(match).some(({ id }) => {
+      if (!id) return false;
+      const next = matches.find((item) => item.id === id && item.divisionId === match.divisionId);
+      return !next || next.matchStatus === 'live' || next.matchStatus === 'finished';
+    })
+  );
+}
+
+function assignedMatchView(match: Match, locked: boolean): Match {
+  const {
+    id, divisionId, homeId, awayId, venueId, round, roundNumber, matchNumber, entries,
+    bracketConfigured, stage, groupName, isBye, nextMatchId, nextSlot, loserNextMatchId,
+    loserNextSlot, startsAt, updatedAt, duration, matchStatus, resultStatus,
+    score, scoreDisplay, version, exception,
+  } = match;
+  return {
+    id, divisionId, homeId, awayId, venueId, round, roundNumber, matchNumber,
+    entries: entries?.map(({ entryId, slot }) => ({ entryId, slot })),
+    bracketConfigured, stage, groupName, isBye, nextMatchId, nextSlot, loserNextMatchId,
+    loserNextSlot, startsAt, updatedAt, duration, matchStatus, resultStatus,
+    score, scoreDisplay, version, exception, locked,
+  };
+}
+
+function resultActor() {
+  const session = requireSession();
+  return { id: session.username ?? session.email, name: session.name };
 }
 
 function storeRecord<T extends { id: string }>(records: T[], record: T) {
@@ -1058,8 +1103,15 @@ const adapter: VersportAdapter = {
   ...createResultMock({
     access(slug, write) {
       const state = mockScope(slug, 'manage', write);
-      const session = requireSession();
-      return { state, actor: { id: session.username ?? session.email, name: session.name } };
+      return { state, actor: resultActor() };
+    },
+    accessAssigned(slug, matchId) {
+      const { source, divisionIds } = assignedScope(slug);
+      const match = assignedMatch(source.matches, divisionIds, matchId);
+      if (source.event.status !== 'active') fail('FORBIDDEN', 'พื้นที่นี้เปิดให้อ่านอย่างเดียว');
+      if (scorekeeperLocked(match, source.matches))
+        fail('FORBIDDEN', 'ล็อกผล · ติดต่อผู้ดูแลงาน');
+      return { state: source, actor: resultActor() };
     },
   }),
   ...membership,
@@ -1125,48 +1177,91 @@ const adapter: VersportAdapter = {
       ...replacement,
     ];
   },
-  async assigned(slug) {
-    const source = mockScope(slug, 'scorekeeper');
+  async assigned(slug, matchId) {
+    const { source, sports, divisionIds } = assignedScope(slug);
+    const scopedMatches =
+      matchId === undefined
+        ? source.matches.filter(({ divisionId }) => divisionIds.has(divisionId))
+        : [assignedMatch(source.matches, divisionIds, matchId)];
     const data = projection(source);
-    const sportIds = new Set(assignedSports(source));
-    const divisions = data.divisions.filter((division) => sportIds.has(division.sportId));
-    const ids = new Set(divisions.map(({ id }) => id));
-    const matches = data.matches.filter((match) => ids.has(match.divisionId));
+    const matches = scopedMatches.map((match) => assignedMatchView(match, scorekeeperLocked(match, source.matches)));
     const matchIds = new Set(matches.map(({ id }) => id));
+    const teamIds = new Set(matches.flatMap(({ homeId, awayId }) => [homeId, awayId]));
+    const venueIds = new Set(matches.map(({ venueId }) => venueId));
     return {
-      ...data,
-      divisions,
-      sports: data.sports.filter(({ id }) => sportIds.has(id)),
-      matches,
-      entries: data.entries.filter(({ divisionId }) => ids.has(divisionId)),
-      bracket: data.bracket.filter(({ matchId }) => matchIds.has(matchId)),
-      medals: [],
-      medalsByDivision: undefined,
-    };
-  },
-  async ownTeam(slug) {
-    const source = mockScope(slug, 'team-manager');
-    const memberships = activeMemberships(source, 'team_manager');
-    const teamIds = new Set(memberships.length ? memberships.map(({ teamId }) => teamId) : ['sci']);
-    const data = projection(source);
-    const ownMatches = data.matches.filter((match) =>
-      [match.homeId, match.awayId].some((id) => teamIds.has(id)),
-    );
-    const opponents = new Set(
-      ownMatches.flatMap((match) => [match.homeId, match.awayId].filter((id) => !teamIds.has(id))),
-    );
-    return {
-      ...data,
-      teams: data.teams.filter((team) => teamIds.has(team.id)),
-      entries: data.entries.filter((entry) => teamIds.has(entry.teamId)),
-      matches: ownMatches,
-      opponentNames: Object.fromEntries(
-        data.teams.filter((team) => opponents.has(team.id)).map((team) => [team.id, team.name]),
+      event: data.event,
+      divisions: data.divisions.filter(({ id }) => divisionIds.has(id)),
+      sports: sports.map(({ id, name, slug, active, description, venueId, ruleUrl }) =>
+        ({ id, name, slug, active, description, venueId, ruleUrl })),
+      matches: structuredClone(matches),
+      teams: data.teams.filter(({ id }) => teamIds.has(id)),
+      venues: data.venues.filter(({ id }) => venueIds.has(id)),
+      entries: data.entries.filter(
+        ({ divisionId, teamId }) =>
+          divisionIds.has(divisionId) &&
+          (matchId === undefined || (matches[0]?.divisionId === divisionId && teamIds.has(teamId))),
       ),
       news: [],
-      bracket: [],
+      bracket: data.bracket.filter(({ matchId }) => matchIds.has(matchId)),
       medals: [],
     };
+  },
+  async ownTeam(slug, requestedTeam) {
+    const source = mockScope(slug, 'team-manager');
+    const memberships = activeMemberships(source, 'team_manager');
+    if (!memberships.length) fail('FORBIDDEN', 'ไม่มีสิทธิ์เปิดพื้นที่ผู้จัดการทีม');
+    const assigned = new Set(memberships.map(({ teamId }) => teamId));
+    const { teams, sports, entries, divisions, venues, placements } = source.records;
+    const teamOptions = teams.filter(({ id }) => assigned.has(id)).map(({ id, name }) => ({ id, name }));
+    const teamId = requestedTeam ?? teamOptions[0]?.id;
+    if (requestedTeam !== undefined && !teamOptions.some(({ id }) => id === requestedTeam))
+      fail('NOT_FOUND', 'ไม่พบทีมในรายการที่ได้รับมอบหมาย');
+    const ownTeams = teams.filter(({ id }) => id === teamId);
+    const ownMatches = source.matches.filter(
+      ({ homeId, awayId }) => homeId === teamId || awayId === teamId,
+    ).map(({ id, divisionId, homeId, awayId, venueId, round, startsAt, matchStatus, resultStatus, scoreDisplay }) =>
+      ({ id, divisionId, homeId, awayId, venueId, round, startsAt, matchStatus, resultStatus, scoreDisplay }),
+    );
+    const ownEntries = divisions.flatMap(({ id }) =>
+      eligibleScheduleEntries(entries, ownTeams, id).map(({ id, divisionId }) => ({ id, divisionId })),
+    );
+    const ownPlacements = placements.filter((row) => row.teamId === teamId)
+      .map(({ id, divisionId, rank, medalType }) => ({ id, divisionId, rank, medalType: medalType ?? medalForRank(rank) }));
+    const divisionIds = new Set([...ownEntries, ...ownMatches, ...ownPlacements].map(({ divisionId }) => divisionId));
+    const ownDivisions = divisions.filter(({ id }) => divisionIds.has(id))
+      .map(({ id, name, sportId }) => ({ id, name, sportId }));
+    const opponents = new Set(ownMatches.flatMap(({ homeId, awayId }) => [homeId, awayId]));
+    const venueIds = new Set(ownMatches.map(({ venueId }) => venueId));
+    const { title, teamLabel, visibility, status, theme } = source.event;
+    const { preset, mode, brand, font, assets } = theme;
+    const logo = assets?.logo;
+    const banner = assets?.banner;
+    return structuredClone({
+      event: {
+        slug, title, teamLabel, visibility, status,
+        theme: {
+          preset, mode, brand, font,
+          assets: {
+            logo: logo && { name: logo.name, src: logo.src },
+            banner: banner && { name: banner.name, src: banner.src },
+          },
+        },
+      },
+      teamOptions,
+      teams: ownTeams.map(({ id, name, abbreviation, description, color, logoUrl }) =>
+        ({ id, name, abbreviation, description, color, logoUrl })),
+      entries: ownEntries,
+      divisions: ownDivisions,
+      sports: sports.filter(({ id }) => ownDivisions.some(({ sportId }) => sportId === id))
+        .map(({ id, name }) => ({ id, name })),
+      venues: venues.filter(({ id }) => venueIds.has(id)).map(({ id, name }) => ({ id, name })),
+      matches: ownMatches,
+      opponentNames: Object.fromEntries(
+        teams.filter(({ id }) => id !== teamId && opponents.has(id)).map(({ id, name }) => [id, name]),
+      ),
+      placements: ownPlacements,
+      medals: ownPlacements.length ? tallyPlacements(placements, teams).filter((row) => row.teamId === teamId) : [],
+    });
   },
   async saveTheme(slug, values) {
     const source = mockScope(slug, 'manage', true);
@@ -1469,37 +1564,7 @@ const adapter: VersportAdapter = {
     const source = mockScope(slug, 'manage', true);
     writeBracketMatch(source, command, matchFor(source, matchId));
   },
-  async saveScore(slug, command) {
-    const source = mockScope(slug, 'scorekeeper', true);
-    const match = matchFor(source, command.matchId);
-    const division = source.records.divisions.find((d) => d.id === match.divisionId);
-    if (!division || !assignedSports(source).includes(division.sportId))
-      fail('FORBIDDEN', 'กีฬาอยู่นอกขอบเขตที่ได้รับมอบหมาย');
-    const key = JSON.stringify([
-      slug,
-      requireSession().username ?? requireSession().email,
-      command.commandId,
-    ]);
-    const fingerprint = JSON.stringify(command);
-    if (scoreCommands.has(key)) {
-      if (scoreCommands.get(key) === fingerprint) return;
-      fail('CONFLICT', 'คำขอเดิมมีข้อมูลแตกต่างกัน');
-    }
-    requireVersion(match, command.version);
-    if (resultProtected(match) || !['live', 'finished'].includes(match.matchStatus))
-      fail('CONFLICT', 'แมตช์นี้ยังเปิดให้ดูอย่างเดียว');
-    if (division.scoreType !== command.score.type)
-      fail('VALIDATION', 'ประเภทคะแนนไม่ตรงกับรุ่นการแข่งขัน');
-    match.score = structuredClone(command.score);
-    match.scoreDisplay = scoreDisplay(command.score);
-    match.resultStatus = match.matchStatus === 'live' ? 'live_provisional' : 'submitted';
-    match.reportedBy = requireSession().name;
-    match.reportedById = requireSession().username ?? requireSession().email;
-    match.winnerEntryId = undefined;
-    match.loserEntryId = undefined;
-    match.version++;
-    scoreCommands.set(key, fingerprint);
-  },
+
 };
 
 // Historical placements for adapter regressions that exercise referential integrity.
@@ -1512,7 +1577,6 @@ export function resetCompetitionFixturesForTest() {
   for (const event of demoEvents) {
     fixtures.set(event.slug, makeFixture(structuredClone(event)));
   }
-  scoreCommands.clear();
   mockAuth.session.invalidate();
 }
 
@@ -1520,11 +1584,13 @@ export function setCompetitionStateForTest(slug: string, state: {
   status?: SportEvent['status'];
   matches?: Match[];
   placements?: SetupRecords['placements'][];
+  members?: SetupRecords['members'][];
 }) {
   const source = mockScope(slug, 'manage');
   if (state.status) source.event.status = state.status;
   if (state.matches) source.matches = structuredClone(state.matches);
   if (state.placements) source.records.placements = structuredClone(state.placements);
+  if (state.members) source.records.members = structuredClone(state.members);
 }
 
 export default adapter;

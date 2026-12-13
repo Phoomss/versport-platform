@@ -820,6 +820,291 @@ ran a mutating Master Data case.
 **Final acceptance** — UX-EA-08 through UX-EA-11 pass Mock Edition acceptance.
 Frontend MVP v0.0.1 has **29/32 accepted Mock MVP Screen Groups**.
 
+### FE-08A Scorekeeper Match List — UX-SK-01
+
+The clean starting branch was `feat/web-fe08-staff` at `8e6f3a5`. HEAD
+contained `dev/frontend`, FE-07E acceptance `b801d98`, and freshly fetched
+`origin/develop` at `eae6d42`. The list at `/e/:slug/scorekeeper` is mock-only
+and reuses Event Admin Schedule records and FE-06B memberships.
+
+Developer Handoff `101:632` maps UX-SK-01 to
+[assigned list 79:8735](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-8735).
+The linked [additional match examples 79:8760](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-8760)
+cover Time and Esports. The mock list uses actual assigned divisions
+for both sports. The prototype's score links target `79:8940` and `79:9266`
+under UX-SK-02. Direct match navigation in FE-08A shows scoped match facts and
+an explicit readonly availability notice. The unfinished Scorekeeper write
+path was removed. FE-07 Event Admin score entry remains available.
+
+The adapter requires a current active Scorekeeper membership in the selected
+event and derives the visible divisions from its assigned sports. A direct
+match request resolves inside the same scope and excludes other match records.
+An unassigned or missing match gets the same response. Zero assignments produce
+an empty list. Member updates to the current principal invalidate the existing
+session and private query cache. Membership and assignment changes are held in
+mock runtime memory. Separate mock tabs have independent fixture state, while
+logout uses the existing cross-tab session invalidation channel.
+
+**FE-OPEN-04** — `GET /api/v1/e/:slug/matches` and
+`GET /api/v1/e/:slug/matches/:matchId` use tenant-scoped reads and the event role
+guard. Both allow the existing Super Admin bypass. The service receives the
+event and requested filters or match ID, with no actor assignment in the read
+predicate. The optional `sportId` filter limits the view requested by the caller.
+Assigned-sport enforcement remains a Backend integration gate. The mock
+requires explicit active Scorekeeper membership even for a platform account.
+The Backend lifecycle guard permits authorized reads and blocks suspended and
+archived writes. FE-08A displays pending, suspended and archived matches as
+readonly. Its lock label combines existing mock locks and bye records with
+the result, cancellation and downstream match conditions. No protected
+transport or offline feature was activated.
+
+The rendered 390 px list preserves the prototype's single-column cards and
+workspace navigation. It adds a collapsible filter above the match cards,
+Bangkok dates and venues, separate match and result status, and a lock label.
+The 1280 px review uses the existing centered Scorekeeper layout. The
+snapshots include the assigned list and the readonly detail under
+`%TEMP%/versport-fe08a/review/`.
+
+| Verification | Result |
+|---|---|
+| Initial FE-08A focused run | **8/10 passed**. The revocation setup attempted to grant Event Admin through the Event Admin membership adapter, which correctly rejected escalation. The rerun seeds the dual-role fixture and exercises the original revocation commands. |
+| Final FE-08A focused run | **10/10 PASS** across mobile and desktop Chromium. Covers live assignment changes, lifecycle reads, stale grants, missing and unassigned details, tenant and role rejection, Schedule projection, filters, keyboard, logout, representative 44 px touch targets and axe. |
+| Private response follow-up | **6/6 PASS** after making the Scorekeeper response an explicit field allowlist. Assertions cover exclusion of unassigned match, entry and bracket data, plus the absence of division medal data. |
+| Web lint, typecheck, `git diff --check` | PASS |
+| Affected authorization and competition regression | **80/80 PASS** across both Chromium projects. Includes FE-04 auth, FE-06B Members, the 44-case FE-07 suite and the Scorekeeper/Admin and account-workspace smoke cases. |
+| Closeout checks | **4/4 PASS** across both Chromium projects. Rendered the existing Scorekeeper component with scoped mock responses to verify the distinct no-matches and no-assignments states and the readonly notices for pending, suspended, and archived events. Restricted lists retained assigned matches, excluded unassigned links, and exposed no entry form. |
+
+Closeout confirmed Match List navigation, date/sport/match-status filters,
+assigned-sport scope, empty states, lifecycle restrictions, keyboard and
+44 px targets, 390/1280 px layout, axe, and comparison against the linked
+Figma frames. The cumulative result is **14/14 FE-08A cases** and
+**80/80 affected cases**, or **94/94 distinct cases verified across runs**.
+The six private-response checks reran a subset of the focused cases and
+are excluded from the distinct count.
+
+The changes are in the Scorekeeper view, shared card and layout, auth
+logout control, route and adapter contracts, mock adapter, FE-08 browser and
+adapter tests, and the existing same-match smoke test. The smoke test now
+opens the assigned match as a Scorekeeper and verifies score submission and
+review through the Event Admin workflow. Changes remain unstaged. Full
+regression, production build and isolation are reserved for FE-08D.
+
+UX-SK-01 brings Frontend MVP v0.0.1 to **30/32 Mock MVP Screen Groups ready for
+review**. The mock list has no remaining review blockers. FE-OPEN-04 remains
+the Backend assigned-sport authorization gate. FE-08A deferred Score Entry
+to FE-08B. Full regression, production build, and isolation are reserved for FE-08D.
+
+### FE-08B Score Entry — UX-SK-02
+
+The clean starting checkpoint was `feat/web-fe08-staff` at `300951a`, with
+FE-08A, FE-07 acceptance and the Login/MFA submission fix at `b801d98`,
+and Backend baseline `eae6d42`. The mock-only route is
+`/e/:slug/scorekeeper/matches/:matchId`.
+
+[Developer Handoff 101:632](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=101-632)
+maps UX-SK-02 to [points 79:9039](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9039).
+The linked references cover [points at a draw 79:8940](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-8940),
+[sets 79:9266](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9266),
+[validation 79:9177](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9177),
+[submitted points 79:9230](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9230)
+and [submitted sets 79:9353](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9353).
+The implementation follows UX Spec §5.3 using the existing theme and brand
+asset, 64 px steppers, paired set fields and a stacked action layout. It adds
+the venue and latest stored score, an explicit provisional action, inline
+validation that keeps the score controls visible, and reconciliation on the
+same screen. The normal workflow is open the match, enter the score, then
+save or submit. The editable points example is M02 because the shared M01
+fixture is already verified. The M04 division uses the handoff's Best of 3.
+Time and esports use the same Score Entry layout and shared inputs. The
+submitted screen directs Scorekeepers back to their match list and leaves
+the review action in the Event Admin workspace.
+
+**Contracts and gates**
+
+- `GET /api/v1/e/:slug/matches/:matchId` has an event-scoped lookup and
+  role guard. The live calls are `PATCH .../:matchId/score` and
+  `POST .../:matchId/submit`. Both accept integer `version >= 1`, optional
+  `client_request_id` up to 128 characters, and two to 32 entry rows with
+  UUIDs, numeric scores and optional display/detail. The controller gives
+  `Idempotency-Key` precedence over the body key. The mock keeps its
+  existing two-slot limit and fixture IDs, sending the body key to the
+  existing result adapter.
+- Scorekeeper reads and writes use current active event membership and
+  assigned-sport scope. Scope, lifecycle and RULE-03 checks run before a
+  write or replay, including both bracket destinations. The existing FE-08A
+  response allowlist remains in place. Admin review, officialization,
+  exception and unlock remain on their existing privileged paths.
+- A stale version or uncertain write requires a scoped read before the
+  user can resend. The draft stays in memory for the open screen and
+  current session. Reapplying a draft
+  to a newer version requires an explicit choice and matching participants.
+  An identical command keeps its request ID. The shared match record feeds
+  Event Admin and Public. Public projects provisional and submitted scores
+  without private actor data.
+- **FE-OPEN-04/06** remain open. The current Backend detail predicate omits
+  assigned-sport filtering, and its idempotency service can return a stored
+  response before the mutation handler's sport and RULE-03 checks. Joint
+  integration still needs authorized replay, conflict and reconciliation
+  evidence. **FE-OPEN-02/07/08/10/11** remain open for protected transport,
+  officialization and advancement, supported format policy, API contracts,
+  and eventual offline/realtime work.
+
+**Changed files** — `score-entry.tsx`, `demo-app.tsx`, `layouts.tsx`,
+`competition-screens.tsx`, `globals.css`, `contracts.ts`, `mock-adapter.ts`,
+`event-admin/{result-model.ts,result-mock.ts,score-inputs.tsx}`,
+`tests/e2e/specs/{fe-08.spec.ts,versport.spec.ts}`, and this QA record.
+
+**Verification**
+
+| Check | Result |
+|---|---|
+| FE-08B | **16/16** across mobile and desktop Chromium. Browser flows covered the four score types, offline draft preservation, rapid double submit, focus, touch and axe. Adapter cases covered all score types, zero and blank, stale versions, altered replay and a lost response after commit, lifecycle and scope denials, both RULE-03 destinations, administrative permissions and shared projections. |
+| FE-08A | **14/14**, including locked deep-link and assignment regressions. |
+| Affected regression | **44/44** across FE-07C (14), auth and Login/MFA (24), FE-06B membership (4) and Scorekeeper-to-Admin smoke (2). |
+| Web lint, typecheck and `git diff --check` | PASS |
+| Rendered comparison | Reviewed the 390 px points, sets, knockout validation and both submitted states against the linked Figma frames. The Playwright captures are in `tests/e2e/test-results/fe08b/`. The points flow also checked 320 px and 1280 px for overflow, dimensions and axe. |
+
+UX-SK-02 brings Frontend MVP v0.0.1 to **31/32 Mock MVP Screen Groups ready
+for review**. The mock retains a two-slot score model and in-memory drafts.
+Full regression, production build and production isolation are reserved for
+FE-08D.
+
+### FE-08C Team Manager Workspace — UX-TM-01
+
+Started on clean `feat/web-fe08-staff` at `88a082f`, with FE-08A/B, FE-07
+acceptance and Login/MFA fix `b801d98`, and Backend baseline `eae6d42` in
+its ancestry. `/e/:slug/team-manager` is mock-only.
+
+[Developer Handoff 101:632](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=101-632)
+maps UX-TM-01 to [workspace 79:9562](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9562).
+The prototype links [team matches 79:9582](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9582),
+[team match detail 79:9597](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9597)
+and [theme preview 79:9615](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9615).
+The workspace keeps these views on the canonical route. An optional `team`
+query selects among the teams authorized by current memberships. The default
+is the first assigned team in event record order. The workspace adds eligible
+entries, own placements, the team's event medal row, and logout. The preview
+uses the event's saved theme mode and assets within its own theme scope.
+
+The adapter builds an allowlisted DTO from the shared FE-06B/FE-07 records.
+Only the selected team gets full identity fields. Other assigned teams provide
+selector ID and name, and opponents on visible matches provide display
+identity only. Scoped match status and result status follow the shared
+records, including provisional results after Controlled Unlock. Placements
+come from persisted rows, and Controlled Unlock removes affected medal data.
+Pending, suspended and archived events retain scoped readonly views. Current
+membership is checked on every read. Reassignment and revocation invalidate
+the current principal's mock session and private cache.
+
+**FE-OPEN-04/10**
+
+- `GET /api/v1/e/:slug/teams` and `GET .../teams/:teamId` require Event
+  Admin or the annotated Super Admin bypass. They cannot supply the Team
+  Manager's protected identity or entry data. The self-membership contract
+  provides active membership context with `teamId`. A scoped own-team
+  workspace projection still needs an approved contract.
+- `TeamScopeGuard` checks active Team Manager membership against the requested
+  team ID on the athlete controller, where Event Admin and Super Admin can
+  bypass the team check. That controller also includes athlete writes and
+  E-ID, which are outside UX-TM-01. `EventRoleGuard` loads active
+  memberships per event, but the tenant match reads and placement/medal reads
+  authorize by role and return event or division data without a Team Manager
+  team predicate.
+- `GET .../settings` admits Team Manager and returns the shared event
+  summary, including approval actor and cloning metadata. `PATCH .../settings`
+  is Event Admin-only with an annotated Super Admin bypass. Integration
+  requires a readonly theme allowlist and agreed team-scoped read,
+  lifecycle, error and revocation contracts. The mock does not use these
+  protected endpoints.
+
+**Changed files** — `team-workspace.tsx`, `demo-app.tsx`, `contracts.ts`,
+`mock-adapter.ts`, `ui.tsx`, `globals.css`, `public-supporting/teams.tsx`,
+`event-admin/theme-studio.tsx`, `tests/e2e/specs/{fe-08.spec.ts,versport.spec.ts}`
+and this QA record.
+
+| Verification | Result |
+|---|---|
+| FE-08C focused rerun | **10/10 PASS** across mobile and desktop Chromium. Covers all scoped fields, multiple-team selection, lifecycle reads, direct privilege denials, reassignment and revocation, shared competition state, workspace switching, logout, readonly preview, 44 px targets, keyboard, touch and axe. |
+| FE-08A/B | **30/30 PASS**. |
+| Affected authorization and competition | **68/68 verified across runs**. Includes FE-04 auth and Login/MFA, FE-06B membership, FE-07A/C/D/E, and both workspace smoke cases. The combined run passed 105/108. An unchanged mobile Login/Enter rerun passed after the initial failure to render the protected destination. The two Team Manager browser cases passed after the tests used same-document navigation for a forged team query, preserving the in-memory session. |
+| Web lint, typecheck, `git diff --check` | PASS. |
+| Figma comparison | Reviewed the 390 px workspace, matches, detail and preview against the four linked frames and checked the workspace at 1280 px. Captures are in `tests/e2e/test-results/fe08c-final/`. The match list shows the team's full scoped schedule and results. The preview uses the event's saved dark mode, with an isolated background and text colors verified by axe. |
+
+UX-TM-01 brings Frontend MVP v0.0.1 to **32/32 Mock MVP Screen Groups ready
+for review**. Protected integration remains gated by FE-OPEN-04/10. Full
+regression, production build, and production isolation are reserved for FE-08D.
+
+### FE-08D Staff Workspace Final Acceptance
+
+Preflight started clean on `feat/web-fe08-staff` at `23b0b6c`. HEAD contains
+`dev/frontend`, FE-07 acceptance and Login/MFA fix `b801d98`, FE-08A
+`300951a`, FE-08B `88a082f`, and FE-08C `23b0b6c`. The fetch of
+`origin/develop` returned `eae6d42`, which is also an ancestor of HEAD.
+
+The Scorekeeper response passed through actor names and IDs on authorized
+matches. FE-08D projects the match fields explicitly and omits private actor
+metadata, administrative exception notes, outcome entry IDs, and sport contact
+and rulebook metadata. A detail request now limits its entry rows to the
+requested match's division and participants. Scope, write authorization and
+the Team Manager's readonly projection continue to be enforced by the mock
+adapter.
+
+The acceptance suite adds one cross-role run on the same mock records,
+extends the three Staff screen checks to 360/390/430/768/1280/1440 px, and
+extends production coverage to Staff routes, navigation payloads and
+privileged requests. The Figma comparisons for those routes are recorded in
+FE-08A, FE-08B and FE-08C above.
+
+| Screen group | Acceptance evidence |
+|---|---|
+| UX-SK-01 Scorekeeper Match List | **14/14**. Current event and assigned-sport filtering, pending/suspended/archived readonly notices, distinct empty states, locked detail, keyboard navigation and sign-out. Revocation invalidates the session and the previous grant cannot restore scope. |
+| UX-SK-02 Score Entry | **16/16**. Points, sets, time and esports, null versus zero, knockout and best-of validation, version conflicts, deduplicated submission, lost outcome, explicit reconciliation and preservation of the open draft. Both downstream bracket destinations enforce RULE-03. Scorekeepers cannot verify, officialize, record exceptions or unlock. |
+| UX-TM-01 Team Manager Workspace | **10/10**. Explicit authorized team selection, minimal opponent identity, readonly theme preview, lifecycle and membership denials, reassignment, logout and shared own-team results and placements. Administrative reads and mutations are rejected. |
+
+A cross-role test passed on both Chromium projects. Event Admin created the
+division and entries, scheduled and linked the matches, and assigned the
+sport. Scorekeeper saved 0–0 provisionally and submitted both results. Event
+Admin verified, officialized, and placed the team. The result reached Public
+Medal Tally and the assigned Team Manager's scoped view. Controlled Unlock
+restored the source score to provisional, reset the linked match and removed
+its team visibility and placements. It restored the prior public medal tally
+and preserved unrelated Admin matches and placements.
+
+Responsive checks passed at **360, 390, 430, 768, 1280 and 1440 px** on all
+three views. They covered horizontal overflow, representative 44 px targets,
+64 px point controls, keyboard activation, touch, focus after submit and axe.
+The Scorekeeper smoke followed the three-step open, enter, submit flow. New
+captures supplement the existing Figma comparisons. The FE-07E Login/MFA
+regressions ran as part of the full suite.
+
+| Final verification | Result |
+|---|---|
+| Initial full FE-01–08 regression and smoke | **226 passed, 0 failed, 0 skipped** in 6.9 minutes across mobile and desktop Chromium. This includes 42 Staff cases. Evidence is in `tests/e2e/test-results/fe08d/`. |
+| Focused verification and failure reruns | The independent desktop cross-role run passed **1/1**. The initial full run had no failures to rerun. |
+| Web lint, typecheck and `git diff --check` | PASS. |
+| Fresh production build | PASS with Next.js 14.2.35 after moving the development output out of `apps/web/.next`. The build generated the standalone server artifact. |
+| Initial production mock isolation | **1/1 PASS** against the fresh build. Covered 59 rendered and HTML routes, 17 navigation payloads, two neutral-route controls, linked scripts, all 24 static JS files, 19 mutation probes and three protected-read probes. Responses exposed no private fixture data or synthetic credentials and all privileged mutation probes returned 404 or 405. No rerun was required. |
+
+The existing local production harness started the fresh build on port 3100
+with `next start`. Next.js emitted the `output: standalone` warning and
+served the build for the complete suite. This verifies local production
+responses and assets with workspace dependencies. The generated standalone
+server and deployment packaging were outside this harness.
+
+**Changed files** — `apps/web/src/features/versport/mock-adapter.ts`,
+`tests/e2e/specs/fe-08.spec.ts`, `tests/e2e/production/fe-02.spec.ts`, and
+this QA record. The four files are uncommitted on `feat/web-fe08-staff` at
+`23b0b6c`, with no integration branch changes.
+
+**Final acceptance** — **32/32 Mock MVP Screen Groups accepted**. FE-OPEN-02
+(real auth), FE-OPEN-04 (Backend staff read scope), FE-OPEN-06 (scoring and
+idempotency), FE-OPEN-07 (officialization and Controlled Unlock), FE-OPEN-08
+(format policies), FE-OPEN-10 (wire contracts), and FE-OPEN-11 (offline and
+realtime) remain open. The two-slot score model and per-runtime mock
+persistence remain in effect. This acceptance establishes frontend Mock
+Edition behavior. Backend security, database enforcement and deployment
+verification require separate evidence.
+
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
 
 | ID | Execute | Expected (FE §18.4) | Trace / gate |

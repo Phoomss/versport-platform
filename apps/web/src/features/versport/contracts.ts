@@ -215,6 +215,21 @@ export interface ManagementData extends EventData {
   placements: SetupRecords['placements'][];
 }
 
+export type TeamWorkspaceData = {
+  event: Pick<SportEvent, 'slug' | 'title' | 'teamLabel' | 'theme' | 'status' | 'visibility'>;
+  teamOptions: Entity[];
+  teams: SetupRecords['teams'][];
+  entries: Pick<SetupRecords['entries'], 'id' | 'divisionId'>[];
+  divisions: Pick<SetupRecords['divisions'], 'id' | 'name' | 'sportId'>[];
+  sports: Entity[];
+  venues: Entity[];
+  opponentNames: Record<string, string>;
+  matches: Pick<Match, 'id' | 'divisionId' | 'homeId' | 'awayId' | 'venueId' | 'round' |
+    'startsAt' | 'matchStatus' | 'resultStatus' | 'scoreDisplay'>[];
+  placements: Pick<SetupRecords['placements'], 'id' | 'divisionId' | 'rank' | 'medalType'>[];
+  medals: MedalRow[];
+};
+
 export interface Workspace {
   slug: string;
   audience: Exclude<Audience, 'auth' | 'public'>;
@@ -340,8 +355,10 @@ export interface VersportAdapter extends MembersAdapter {
   directory(): Promise<SportEvent[]>;
   publicEvent(slug: string): Promise<EventData>;
   management(slug: string): Promise<ManagementData>;
-  assigned(slug: string): Promise<EventData>;
-  ownTeam(slug: string): Promise<EventData>;
+  assigned(slug: string, matchId?: string): Promise<EventData>;
+  saveAssignedScore(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
+  submitAssignedResult(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
+  ownTeam(slug: string, teamId?: string): Promise<TeamWorkspaceData>;
   saveTheme(slug: string, theme: ThemeDraft): Promise<void>;
   saveNews(
     slug: string,
@@ -367,10 +384,6 @@ export interface VersportAdapter extends MembersAdapter {
   updateScheduleMatch(slug: string, matchId: string, command: UpdateScheduleMatch): Promise<void>;
   createBracketMatch(slug: string, command: CreateBracketMatch): Promise<void>;
   updateBracketMatch(slug: string, matchId: string, command: UpdateBracketMatch): Promise<void>;
-  saveScore(
-    slug: string,
-    command: { matchId: string; score: ScoreValue; version: number; commandId: string },
-  ): Promise<void>;
   saveProvisional(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
   submitResult(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
   verifyResult(slug: string, matchId: string, command: ResultCommand): Promise<void>;

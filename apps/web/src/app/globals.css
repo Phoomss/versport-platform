@@ -394,6 +394,9 @@ small {
   font-size: 0.875rem;
   font-weight: 650;
 }
+.vs-scorekeeper-card {
+  gap: var(--spacing-8);
+}
 .vs-public-nav {
   position: fixed;
   z-index: 10;
@@ -529,6 +532,71 @@ small {
   font-size: 1.65rem;
   font-weight: 750;
   text-align: center;
+}
+.vs-score-workspace {
+  padding-inline: clamp(1rem, 7vw, 1.6875rem);
+  gap: var(--spacing-12);
+}
+.vs-score-workspace > h1 {
+  margin-block: 0;
+  font-size: 1.625rem;
+}
+.vs-team-workspace .vs-team-matches-action {
+  justify-content: flex-start;
+  border-color: transparent;
+  color: var(--accent-foreground);
+  padding-inline: 0;
+}
+.vs-team-workspace .vs-team-theme {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--versport-font);
+  border-radius: var(--radius-12);
+}
+.vs-team-theme .vs-hero-title {
+  font-size: 2rem;
+}
+.vs-team-workspace li + li {
+  margin-block-start: var(--spacing-8);
+}
+.vs-team-workspace .vs-medal-table col:last-child {
+  width: 19%;
+}
+.vs-score-entry,
+.vs-score-entry form {
+  gap: var(--spacing-12);
+}
+.vs-score-entry article {
+  gap: var(--spacing-8);
+}
+.vs-score-entry .vs-muted {
+  font-size: 0.875rem;
+}
+.vs-score-fields,
+.vs-score-set {
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.vs-score-entry .vs-stepper input {
+  font-family: var(--vs-font-numeric);
+  font-size: 2rem;
+}
+.vs-score-entry .vs-button {
+  min-height: 48px;
+}
+.vs-score-entry .vs-stepper .vs-button {
+  min-height: 64px;
+}
+.vs-score-set {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-8);
+}
+.vs-score-set input {
+  min-height: 48px;
+  width: 100%;
 }
 .vs-dialog {
   width: min(440px, calc(100% - 2rem));

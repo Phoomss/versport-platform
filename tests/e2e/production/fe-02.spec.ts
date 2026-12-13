@@ -33,7 +33,7 @@ test.afterAll(async () => {
   }
 });
 
-test('FE-02–07 production isolates development data and mock mutations', async ({
+test('FE-02–08 production isolates development data and mock mutations', async ({
   page,
   request,
 }) => {
@@ -45,6 +45,16 @@ test('FE-02–07 production isolates development data and mock mutations', async
     event + '/manage/results/M01',
     event + '/manage/placements',
     '/e/npru-games-2568/manage/placements',
+  ];
+  const staffPaths = [
+    event + '/scorekeeper',
+    event + '/scorekeeper/matches/M01',
+    event + '/scorekeeper/matches/M07',
+    event + '/team-manager',
+    event + '/team-manager?team=sci',
+    event + '/team-manager?team=edu',
+    '/e/university-cup/scorekeeper/matches/M01',
+    '/e/university-cup/team-manager',
   ];
   const paths = [
     '/',
@@ -66,7 +76,7 @@ test('FE-02–07 production isolates development data and mock mutations', async
     event + '/about',
     '/e/npru-games-2568',
     '/e/bracket-32-demo/bracket/cup-open',
-    event + '/scorekeeper/matches/M01',
+    ...staffPaths,
     '/login',
     '/login?returnTo=%2Faccount',
     '/activate',
@@ -97,7 +107,7 @@ test('FE-02–07 production isolates development data and mock mutations', async
   const fixtureText =
     /NPRU Sport Games|NPRU Games 2568|กำหนดการแข่งขันประจำวัน|ผลทางการ|ผลไม่เป็นทางการ|ทีมมหาวิทยาลัย 01|ข้อมูลจำลอง|2\s*:\s*1|demo@example\.test/;
   const privateClientData =
-    /demo@example\.test|versport-demo|bracket-32-demo|demo-activate-link|demo-reset-link-01|official\.demo|10000000-0000-4000-8000|takeNewsReceipt|delivery-failure\.example\.test|lookupMember|changeMemberSports|limited@example\.test|football-sci|placement-1|replacePlacements|previewUnlock|saveProvisional|expectedImpactHash/;
+    /demo@example\.test|versport-demo|bracket-32-demo|demo-activate-link|demo-reset-link-01|official\.demo|10000000-0000-4000-8000|takeNewsReceipt|delivery-failure\.example\.test|lookupMember|changeMemberSports|limited@example\.test|team-manager@example\.test|football-sci|placement-1|replacePlacements|previewUnlock|saveProvisional|saveAssignedScore|submitAssignedResult|expectedImpactHash/;
   const routeParameterControls = [
     ['bracket-32-demo', 'production-isolation-event'],
     ['10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000002'],
@@ -134,7 +144,7 @@ test('FE-02–07 production isolates development data and mock mutations', async
     }
   }
 
-  for (const path of competitionPaths) {
+  for (const path of [...competitionPaths, ...staffPaths, '/workspace', '/login']) {
     const response = await request.get(path, { headers: { RSC: '1' } });
     expect(response.ok(), path).toBe(true);
     expect(response.headers()['content-type']).toContain('text/x-component');
@@ -175,13 +185,27 @@ test('FE-02–07 production isolates development data and mock mutations', async
     ['PATCH', `/api/v1${event}/matches/M01`],
     ['PATCH', `/api/v1${event}/matches/M01/score`],
     ...['submit', 'verify', 'officialize', 'unlock'].map((action) => [
-      'POST', `/api/v1${event}/matches/M01/${action}`,
+      'POST',
+      `/api/v1${event}/matches/M01/${action}`,
     ]),
     ['PUT', `/api/v1${event}/divisions/football-open/placements`],
+    ['PATCH', `/api/v1${event}/settings`],
+    ['PATCH', `/api/v1${event}/teams/sci`],
+    ['PATCH', `/api/v1${event}/memberships/scorekeeper`],
+    ['POST', `/api/v1${event}/matches/M01/exception`],
   ];
   for (const [method, path] of mutations) {
     const response = await request.fetch(path, { method, data: { version: 4 } });
     expect([404, 405], `${method} ${path}`).toContain(response.status());
+    expect(await response.text(), path).not.toMatch(privateClientData);
+  }
+  for (const path of [
+    `/api/v1${event}/matches/M01`,
+    `/api/v1${event}/teams/sci`,
+    `/api/v1${event}/settings`,
+  ]) {
+    const response = await request.get(path);
+    expect([404, 405], path).toContain(response.status());
     expect(await response.text(), path).not.toMatch(privateClientData);
   }
 });

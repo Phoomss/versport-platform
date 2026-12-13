@@ -83,22 +83,42 @@ export function AuthLayout({
 export function ScorekeeperLayout({
   event,
   title,
+  headingRef,
+  scorekeeperActions,
+  scoreEntry = false,
   children,
 }: {
   event: SportEvent;
   title: string;
+  headingRef?: Ref<HTMLHeadingElement>;
+  scorekeeperActions?: ReactNode;
+  scoreEntry?: boolean;
   children: ReactNode;
 }) {
   return (
     <ThemeScope className="vs-surface" theme={{ ...event.theme, mode: 'light' }}>
-      <main id="main-content" className="vs-public vs-role vs-stack">
+      <main
+        id="main-content"
+        className={`vs-public vs-role vs-stack${scoreEntry ? ' vs-score-workspace' : ''}`}
+      >
         <header className="vs-public-header">
           <Brand />
-          <Action href="/workspace">เลือกพื้นที่ทำงาน</Action>
+          {!scorekeeperActions && <Action href="/workspace">เลือกพื้นที่ทำงาน</Action>}
         </header>
-        <p className="vs-muted">{event.title}</p>
-        <h1>{title}</h1>
+        <p className="vs-muted">{event.title}{scorekeeperActions && ' · ผู้บันทึกคะแนน'}</p>
+        <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+          {title}
+        </h1>
         {children}
+        {scorekeeperActions && (
+          <nav className="vs-stack" aria-label="พื้นที่ผู้บันทึกคะแนน">
+            {event.visibility === 'public' && ['active', 'archived'].includes(event.status) && (
+              <Action href={eventPath(event.slug)}>หน้าสาธารณะ</Action>
+            )}
+            <Action href="/workspace">เลือกพื้นที่ทำงาน</Action>
+            {scorekeeperActions}
+          </nav>
+        )}
       </main>
     </ThemeScope>
   );

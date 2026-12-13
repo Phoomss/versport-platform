@@ -2,10 +2,10 @@
 
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { AdapterError, type VersportAdapter } from './contracts';
 import { AuthLoading, AuthScreen } from './auth';
-import { Account, SessionGate } from './auth/account';
+import { Account, LogoutActions, SessionGate } from './auth/account';
 import { AuthProvider, useAuth } from './auth/provider';
 import { Scorekeeper } from './competition-screens';
 import { ManageResults } from './event-admin/results';
@@ -14,7 +14,9 @@ import { ScheduleManagement } from './event-admin/schedule';
 import mockAdapter, { mockAuth } from './mock-adapter';
 import { PublicEvent } from './public-screens';
 import { Directory } from './public-supporting/directory';
-import { eventPath, type ScreenRoute } from './routes';
+import type { ScreenRoute } from './routes';
+import { ScoreEntry } from './score-entry';
+import { TeamWorkspace } from './team-workspace';
 import { SetupScreen } from './setup-screens';
 import { SuperAdminWorkspace } from './super-admin';
 import { ThemeStudio } from './event-admin/theme-studio';
@@ -24,13 +26,12 @@ import { ManagePlacements } from './event-admin/placements';
 import { EventAdminShell } from './event-admin/shell';
 import { ScorekeeperLayout } from './layouts';
 import { Button, Skeleton } from './primitives';
-import { ThemeScope } from './theme-scope';
-import { Action, Brand, Empty, ErrorNotice, MatchCard } from './ui';
+import { Action, Brand, ErrorNotice } from './ui';
 import './event-admin/screens.css';
 
 type CompetitionRoute = ScreenRoute & { audience: Exclude<ScreenRoute['audience'], 'super-admin'> };
 
-async function loadScreen(route: CompetitionRoute, transport: VersportAdapter) {
+async function loadScreen(route: CompetitionRoute, transport: VersportAdapter, teamId?: string) {
   const slug = route.slug ?? '';
   switch (route.audience) {
     case 'auth':
@@ -38,9 +39,9 @@ async function loadScreen(route: CompetitionRoute, transport: VersportAdapter) {
     case 'manage':
       return { kind: 'manage', data: await transport.management(slug) } as const;
     case 'scorekeeper':
-      return { kind: 'scorekeeper', data: await transport.assigned(slug) } as const;
+      return { kind: 'scorekeeper', data: await transport.assigned(slug, route.resourceId) } as const;
     case 'team-manager':
-      return { kind: 'team-manager', data: await transport.ownTeam(slug) } as const;
+      return { kind: 'team-manager', data: await transport.ownTeam(slug, teamId) } as const;
     case 'public':
       return slug
         ? ({ kind: 'public', data: await transport.publicEvent(slug) } as const)
@@ -138,16 +139,23 @@ function ScreenData({
   epoch: number;
 }) {
   const client = useQueryClient();
+  const params = useSearchParams();
+  const teamId = route.audience === 'team-manager' ? params.get('team') ?? undefined : undefined;
+  const scoreDetail = route.audience === 'scorekeeper' && route.section === 'score';
   const key = [
     'versport',
     route.audience === 'public' ? 'public' : 'private',
     route.audience,
     route.slug ?? '',
     route.audience === 'public' ? null : epoch,
+    ...(route.audience === 'scorekeeper' ? [route.resourceId ?? null] : []),
+    ...(route.audience === 'team-manager' ? [teamId ?? null] : []),
   ];
   const result = useQuery({
     queryKey: key,
-    queryFn: () => loadScreen(route, adapter),
+    queryFn: () => loadScreen(route, adapter, teamId),
+    refetchOnWindowFocus: !scoreDetail,
+    refetchOnReconnect: !scoreDetail,
   });
   async function refresh() {
     await client.cancelQueries({ queryKey: ['versport'] });
@@ -163,8 +171,11 @@ function ScreenData({
         </header>
         <h1>{route.title}</h1>
         <ErrorNotice error={result.error} />
-        {route.audience === 'manage' && (
+        {(route.audience === 'manage' || route.audience === 'scorekeeper' || route.audience === 'team-manager') && (
           <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
+        )}
+        {route.audience === 'team-manager' && teamId !== undefined && (
+          <Action href={`/e/${encodeURIComponent(route.slug ?? '')}/team-manager`}>กลับพื้นที่ทีม</Action>
         )}
         {result.error instanceof AdapterError && result.error.code === 'UNAUTHENTICATED' && (
           <Action href="/login" primary>
@@ -180,12 +191,30 @@ function ScreenData({
   if (screen.kind === 'auth') return <AuthScreen route={route} />;
   if (screen.kind === 'directory') return <Directory events={screen.data} />;
   if (screen.kind === 'public') return <PublicEvent route={route} data={screen.data} />;
+  if (screen.kind === 'team-manager') return <TeamWorkspace key={teamId ?? ''} data={screen.data} />;
   const data = screen.data;
   const props = { route, data, adapter, refresh };
-  if (screen.kind === 'scorekeeper' || screen.kind === 'team-manager')
+  if (screen.kind === 'scorekeeper' && scoreDetail) {
     return (
-      <ScorekeeperLayout event={data.event} title={route.title}>
-        {screen.kind === 'scorekeeper' ? <Scorekeeper {...props} /> : <TeamWorkspace data={data} />}
+      <ScoreEntry
+        data={data}
+        adapter={adapter}
+        publish={(latest) => {
+          if (mockAuth.session.getSnapshot().epoch !== epoch) return;
+          void client.invalidateQueries({ queryKey: ['versport'], refetchType: 'none' });
+          client.setQueryData(key, { kind: 'scorekeeper', data: latest });
+        }}
+      />
+    );
+  }
+  if (screen.kind === 'scorekeeper')
+    return (
+      <ScorekeeperLayout
+        event={data.event}
+        title={route.title}
+        scorekeeperActions={<LogoutActions />}
+      >
+        <Scorekeeper data={data} />
       </ScorekeeperLayout>
     );
   if (route.section === 'theme') return <ThemeStudio {...props} data={screen.data} />;
@@ -217,47 +246,5 @@ function ScreenData({
         <SetupScreen {...props} data={screen.data} />
       )}
     </EventAdminShell>
-  );
-}
-
-function TeamWorkspace({ data }: { data: Awaited<ReturnType<VersportAdapter['ownTeam']>> }) {
-  const [preview, setPreview] = useState(false);
-  return (
-    <div className="vs-stack">
-      {data.teams.length ? (
-        data.teams.map((team) => (
-          <section key={team.id} className="vs-card vs-stack">
-            <h2>{team.name}</h2>
-            <p>{team.description}</p>
-          </section>
-        ))
-      ) : (
-        <Empty>ยังไม่มีทีมที่ได้รับมอบหมาย</Empty>
-      )}
-      <button className="vs-button" onClick={() => setPreview(!preview)} aria-expanded={preview}>
-        ดูธีมงาน
-      </button>
-      {preview && (
-        <ThemeScope className="vs-card" theme={data.event.theme} preview>
-          <p>
-            {data.event.title} · {data.event.theme.preset} · {data.event.theme.mode}
-          </p>
-          <p>เปิดให้อ่านอย่างเดียว</p>
-        </ThemeScope>
-      )}
-      <h2>ตารางของทีม</h2>
-      {data.matches.length ? (
-        data.matches.map((match) => (
-          <MatchCard
-            key={match.id}
-            match={match}
-            data={data}
-            href={eventPath(data.event.slug, `/matches/${match.id}`)}
-          />
-        ))
-      ) : (
-        <Empty>ยังไม่มีการแข่งขันของทีม</Empty>
-      )}
-    </div>
   );
 }
