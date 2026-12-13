@@ -1,7 +1,7 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { NotificationStatus } from '@versport/database';
+import { EventStatus, NotificationStatus } from '@versport/database';
 import { QUEUE_NAMES } from '@versport/shared';
 import type { Queue } from 'bullmq';
 import { WorkerPrismaService } from '../infrastructure/worker-prisma.service';
@@ -24,12 +24,37 @@ export class OutboxPollerScheduler {
 
   @Cron(CronExpression.EVERY_30_SECONDS)
   async pollOutbox(): Promise<number> {
-    const pending = await this.prisma.platform.notificationLog.findMany({
-      where: { status: NotificationStatus.queued },
-      select: { id: true, eventId: true },
-      orderBy: { createdAt: 'asc' },
-      take: OUTBOX_BATCH_SIZE,
-    });
+    let pending: Array<{ id: string; eventId: string }> = [];
+
+    if (
+      typeof this.prisma.withTenant === 'function' &&
+      typeof this.prisma.platform.event?.findMany === 'function'
+    ) {
+      const events = await this.prisma.platform.event.findMany({
+        where: { status: { in: [EventStatus.active, EventStatus.archived] } },
+        select: { id: true },
+      });
+      for (const ev of events) {
+        const remaining = OUTBOX_BATCH_SIZE - pending.length;
+        if (remaining <= 0) break;
+        const rows = await this.prisma.withTenant(ev.id, (tx) =>
+          tx.notificationLog.findMany({
+            where: { eventId: ev.id, status: NotificationStatus.queued },
+            select: { id: true, eventId: true },
+            orderBy: { createdAt: 'asc' },
+            take: remaining,
+          }),
+        );
+        pending.push(...rows);
+      }
+    } else {
+      pending = await this.prisma.platform.notificationLog.findMany({
+        where: { status: NotificationStatus.queued },
+        select: { id: true, eventId: true },
+        orderBy: { createdAt: 'asc' },
+        take: OUTBOX_BATCH_SIZE,
+      });
+    }
 
     if (pending.length === 0) {
       return 0;

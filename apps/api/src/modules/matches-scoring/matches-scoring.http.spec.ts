@@ -346,6 +346,46 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
         }),
     });
 
+    const idempotencyKeyMock = {
+      findUnique: jest.fn(
+        async ({
+          where,
+        }: {
+          where: { userId_clientRequestId: { userId: string; clientRequestId: string } };
+        }) => {
+          const k = `${where.userId_clientRequestId.userId}::${where.userId_clientRequestId.clientRequestId}`;
+          return idempotencyStore.get(k) ?? null;
+        },
+      ),
+      create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        const k = `${data.userId as string}::${data.clientRequestId as string}`;
+        const row = { id: generateUuidV7(), ...data };
+        idempotencyStore.set(k, row);
+        return row;
+      }),
+      update: jest.fn(
+        async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          for (const [k, row] of idempotencyStore.entries()) {
+            if (row.id === where.id) {
+              const updated = { ...row, ...data };
+              idempotencyStore.set(k, updated);
+              return updated;
+            }
+          }
+          throw new Error('Not found');
+        },
+      ),
+      delete: jest.fn(async ({ where }: { where: { id: string } }) => {
+        for (const [k, row] of idempotencyStore.entries()) {
+          if (row.id === where.id) {
+            idempotencyStore.delete(k);
+            return row;
+          }
+        }
+        return null;
+      }),
+    };
+
     const mockPrisma = {
       platform: {
         user: {
@@ -358,45 +398,7 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
             where.slug === 'event-a' ? eventRow : null,
           ),
         },
-        idempotencyKey: {
-          findUnique: jest.fn(
-            async ({
-              where,
-            }: {
-              where: { userId_clientRequestId: { userId: string; clientRequestId: string } };
-            }) => {
-              const k = `${where.userId_clientRequestId.userId}::${where.userId_clientRequestId.clientRequestId}`;
-              return idempotencyStore.get(k) ?? null;
-            },
-          ),
-          create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
-            const k = `${data.userId as string}::${data.clientRequestId as string}`;
-            const row = { id: generateUuidV7(), ...data };
-            idempotencyStore.set(k, row);
-            return row;
-          }),
-          update: jest.fn(
-            async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-              for (const [k, row] of idempotencyStore.entries()) {
-                if (row.id === where.id) {
-                  const updated = { ...row, ...data };
-                  idempotencyStore.set(k, updated);
-                  return updated;
-                }
-              }
-              throw new Error('Not found');
-            },
-          ),
-          delete: jest.fn(async ({ where }: { where: { id: string } }) => {
-            for (const [k, row] of idempotencyStore.entries()) {
-              if (row.id === where.id) {
-                idempotencyStore.delete(k);
-                return row;
-              }
-            }
-            return null;
-          }),
-        },
+        idempotencyKey: idempotencyKeyMock,
       },
       withTenant: jest.fn(async (scopedEventId: string, fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
@@ -632,6 +634,7 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
               return { id: generateUuidV7(), ...data };
             }),
           },
+          idempotencyKey: idempotencyKeyMock,
         };
         return fn(tx);
       }),

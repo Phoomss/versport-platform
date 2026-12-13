@@ -383,23 +383,45 @@ export class VenuesService {
   }
 
   async getPublicVenueByQrToken(qrCodeToken: string): Promise<PublicVenueQrLanding> {
-    const venue = await this.prisma.platform.venue.findUnique({
-      where: { qrCodeToken },
-      include: {
-        event: {
-          select: {
-            id: true,
-            slug: true,
-            name: true,
-            institutionName: true,
-            teamLabel: true,
-            themeConfig: true,
-            isPublic: true,
-            status: true,
-          },
+    const include = {
+      event: {
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          institutionName: true,
+          teamLabel: true,
+          themeConfig: true,
+          isPublic: true,
+          status: true,
         },
       },
-    });
+    } as const;
+
+    let venue: Awaited<
+      ReturnType<
+        typeof this.prisma.platform.venue.findUnique<{
+          where: { qrCodeToken: string };
+          include: typeof include;
+        }>
+      >
+    > = null;
+    if (typeof this.prisma.platform.$queryRaw === 'function') {
+      const rows = await this.prisma.platform.$queryRaw<Array<{ event_id: string | null }>>`
+        SELECT public.resolve_venue_qr_event_id(${qrCodeToken}) AS event_id
+      `;
+      const resolvedEventId = rows[0]?.event_id;
+      if (resolvedEventId) {
+        venue = await this.prisma.withTenant(resolvedEventId, (tx) =>
+          tx.venue.findUnique({ where: { qrCodeToken }, include }),
+        );
+      }
+    } else {
+      venue = await this.prisma.platform.venue.findUnique({
+        where: { qrCodeToken },
+        include,
+      });
+    }
 
     if (
       !venue ||

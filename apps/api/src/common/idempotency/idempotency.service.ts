@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, UnprocessableEntityException } from '@nestjs/common';
-import { Prisma } from '@versport/database';
+import { Prisma, type TransactionClient } from '@versport/database';
 import { ERROR_CODES } from '@versport/shared';
 import { createHash } from 'node:crypto';
 import type { Request } from 'express';
@@ -80,52 +80,58 @@ export class IdempotencyService {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + ttlSeconds * 1000);
 
-    // 1. Check for existing non-expired record
-    const existing = await this.prisma.platform.idempotencyKey.findUnique({
-      where: {
-        userId_clientRequestId: {
-          userId: input.userId,
-          clientRequestId: key,
+    // 1. Check for existing non-expired record (scoped to tenant RLS when eventId is provided)
+    const existing = await this.withScope(input.eventId, (db) =>
+      db.idempotencyKey.findUnique({
+        where: {
+          userId_clientRequestId: {
+            userId: input.userId,
+            clientRequestId: key,
+          },
         },
-      },
-    });
+      }),
+    );
 
     if (existing) {
       if (existing.expiresAt > now) {
         return this.resolveExistingRecord<T>(existing, input.endpoint, requestHash);
       }
       // Expired key — clean up before reserving fresh entry
-      await this.prisma.platform.idempotencyKey
-        .delete({ where: { id: existing.id } })
-        .catch(() => undefined);
+      await this.withScope(input.eventId, (db) =>
+        db.idempotencyKey.delete({ where: { id: existing.id } }),
+      ).catch(() => undefined);
     }
 
     // 2. Reserve key atomically before running handler
     let reservationId: string;
     try {
-      const created = await this.prisma.platform.idempotencyKey.create({
-        data: {
-          eventId: input.eventId ?? null,
-          userId: input.userId,
-          clientRequestId: key,
-          endpoint: input.endpoint,
-          requestHash,
-          responseStatus: null,
-          responseBody: Prisma.JsonNull,
-          expiresAt,
-        },
-      });
+      const created = await this.withScope(input.eventId, (db) =>
+        db.idempotencyKey.create({
+          data: {
+            eventId: input.eventId ?? null,
+            userId: input.userId,
+            clientRequestId: key,
+            endpoint: input.endpoint,
+            requestHash,
+            responseStatus: null,
+            responseBody: Prisma.JsonNull,
+            expiresAt,
+          },
+        }),
+      );
       reservationId = created.id;
     } catch (error) {
       if (this.isUniqueConstraintError(error)) {
-        const raced = await this.prisma.platform.idempotencyKey.findUnique({
-          where: {
-            userId_clientRequestId: {
-              userId: input.userId,
-              clientRequestId: key,
+        const raced = await this.withScope(input.eventId, (db) =>
+          db.idempotencyKey.findUnique({
+            where: {
+              userId_clientRequestId: {
+                userId: input.userId,
+                clientRequestId: key,
+              },
             },
-          },
-        });
+          }),
+        );
         if (raced) {
           return this.resolveExistingRecord<T>(raced, input.endpoint, requestHash);
         }
@@ -137,13 +143,15 @@ export class IdempotencyService {
     try {
       const result = await handler();
 
-      await this.prisma.platform.idempotencyKey.update({
-        where: { id: reservationId },
-        data: {
-          responseStatus: result.statusCode,
-          responseBody: result.body as Prisma.InputJsonValue,
-        },
-      });
+      await this.withScope(input.eventId, (db) =>
+        db.idempotencyKey.update({
+          where: { id: reservationId },
+          data: {
+            responseStatus: result.statusCode,
+            responseBody: result.body as Prisma.InputJsonValue,
+          },
+        }),
+      );
 
       return {
         replayed: false,
@@ -151,11 +159,25 @@ export class IdempotencyService {
         body: result.body,
       };
     } catch (error) {
-      await this.prisma.platform.idempotencyKey
-        .delete({ where: { id: reservationId } })
-        .catch(() => undefined);
+      await this.withScope(input.eventId, (db) =>
+        db.idempotencyKey.delete({ where: { id: reservationId } }),
+      ).catch(() => undefined);
       throw error;
     }
+  }
+
+  /**
+   * Executes idempotency table operations within tenant RLS context when `eventId` is present
+   * (`idempotency_keys` uses dual-scope PostgreSQL FORCE RLS: tenant rows require `app.current_event_id`).
+   */
+  private withScope<R>(
+    eventId: string | null | undefined,
+    fn: (db: Pick<TransactionClient, 'idempotencyKey'>) => Promise<R>,
+  ): Promise<R> {
+    if (eventId && typeof this.prisma.withTenant === 'function') {
+      return this.prisma.withTenant(eventId, (tx) => fn(tx));
+    }
+    return fn(this.prisma.platform);
   }
 
   private resolveExistingRecord<T>(

@@ -1,14 +1,14 @@
 # syntax=docker/dockerfile:1
 # Note (Guardrail #1): NO Puppeteer / Chromium installed here — uses pdf-lib + sharp
 # to stay well within 2 vCPU / 4 GB RAM target (NFR-07).
-FROM node:20-alpine AS base
+FROM node:22-alpine AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 RUN corepack enable
 
 FROM base AS builder
 WORKDIR /app
-COPY pnpm-workspace.yaml package.json turbo.json tsconfig.base.json ./
+COPY pnpm-workspace.yaml pnpm-lock.yaml package.json turbo.json tsconfig.base.json ./
 COPY packages/shared/package.json packages/shared/
 COPY packages/database/package.json packages/database/
 COPY apps/worker/package.json apps/worker/
