@@ -719,3 +719,294 @@ test('FE-08B enters elapsed time for a running match created in Admin Schedule',
   await expect(page.getByRole('heading', { name: 'ส่งผลแล้ว (จำลอง)' })).toBeVisible();
   await expect(page.getByLabel(latestScore)).toHaveText('คะแนนล่าสุด 54.6 : 56.1');
 });
+
+const teamWorkspace = `/e/${slug}/team-manager`;
+
+test('FE-08C limits private fields and denies unassigned reads and administrative writes', async () => {
+  await session('demo');
+  const admin = await adapter.management(slug);
+  await expect(adapter.ownTeam(slug)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await session('team-manager');
+  const data = await adapter.ownTeam(slug);
+  expect(Object.keys(data).sort()).toEqual([
+    'divisions',
+    'entries',
+    'event',
+    'matches',
+    'medals',
+    'opponentNames',
+    'placements',
+    'sports',
+    'teamOptions',
+    'teams',
+    'venues',
+  ]);
+  expect(Object.keys(data.event).sort()).toEqual([
+    'slug',
+    'status',
+    'teamLabel',
+    'theme',
+    'title',
+    'visibility',
+  ]);
+  expect(data.teamOptions).toEqual([{ id: 'sci', name: 'วิทยาศาสตร์' }]);
+  expect(data.teams.map(({ id }) => id)).toEqual(['sci']);
+  expect(data.entries).toEqual(
+    admin.entries
+      .filter(({ teamId, status }) => teamId === 'sci' && status === 'active')
+      .map(({ id, divisionId }) => ({ id, divisionId })),
+  );
+  expect(data.matches.map(({ id }) => id)).toEqual(
+    admin.matches
+      .filter(({ homeId, awayId }) => homeId === 'sci' || awayId === 'sci')
+      .map(({ id }) => id),
+  );
+  for (const match of data.matches)
+    expect(Object.keys(match).sort()).toEqual([
+      'awayId',
+      'divisionId',
+      'homeId',
+      'id',
+      'matchStatus',
+      'resultStatus',
+      'round',
+      'scoreDisplay',
+      'startsAt',
+      'venueId',
+    ]);
+  expect(data.placements).toEqual([
+    { id: 'placement-1', divisionId: 'football-open', rank: 1, medalType: 'gold' },
+  ]);
+  expect(data.medals).toMatchObject([{ teamId: 'sci', gold: 1 }]);
+  expect(Object.keys(data.venues[0]!).sort()).toEqual(['id', 'name']);
+  expect(Object.keys(data.sports[0]!).sort()).toEqual(['id', 'name']);
+  expect(Object.keys(data.opponentNames).sort()).toEqual(['edu', 'hum', 'mgt']);
+  await expect(adapter.ownTeam(slug, 'edu')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(adapter.ownTeam('university-cup', 'sci')).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+  });
+  await expect(adapter.management(slug)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(adapter.saveRecord(slug, 'teams', admin.teams[0]!)).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+  });
+  await expect(adapter.saveTheme(slug, admin.event)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(adapter.replacePlacements(slug, 'football-open', [], [])).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+  });
+  await expect(adapter.verifyResult(slug, 'M01', { version: 4 })).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+  });
+  await session('platform-admin');
+  await expect(adapter.ownTeam(slug)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+});
+
+test('FE-08C validates each selection, including after reassignment and revocation', async () => {
+  await session('demo');
+  const { members } = await adapter.management(slug);
+  const manager = members.find(({ role }) => role === 'team_manager')!;
+  setCompetitionStateForTest(slug, {
+    members: [
+      ...members,
+      { ...manager, id: 'second-team', teamId: 'edu' },
+      { ...manager, id: 'inactive-team', teamId: 'mgt', active: false },
+      { ...manager, id: 'dual-role-manager', role: 'event_admin', teamId: undefined },
+    ],
+  });
+  const grant = await session('team-manager');
+  expect((await adapter.ownTeam(slug)).teamOptions.map(({ id }) => id)).toEqual(['sci', 'edu']);
+  const edu = await adapter.ownTeam(slug, 'edu');
+  expect(edu.teams.map(({ id }) => id)).toEqual(['edu']);
+  expect(edu.matches.every(({ homeId, awayId }) => homeId === 'edu' || awayId === 'edu')).toBe(
+    true,
+  );
+  expect(edu.medals).toMatchObject([{ teamId: 'edu', silver: 1 }]);
+  await expect(adapter.ownTeam(slug, 'mgt')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await adapter.updateMember(slug, manager.id, { teamId: 'hum' });
+  await expect(adapter.ownTeam(slug)).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+  mockAuth.session.accept(grant, mockAuth.session.getSnapshot().epoch);
+  await expect(adapter.ownTeam(slug, 'sci')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  expect((await adapter.ownTeam(slug, 'hum')).teams.map(({ id }) => id)).toEqual(['hum']);
+  await session('demo');
+  setCompetitionStateForTest(slug, {
+    members: members.map((row) => (row.id === manager.id ? { ...row, teamId: undefined } : row)),
+  });
+  await session('team-manager');
+  expect(await adapter.ownTeam(slug)).toMatchObject({
+    teams: [],
+    teamOptions: [],
+    entries: [],
+    matches: [],
+    medals: [],
+  });
+  await session('demo');
+  setCompetitionStateForTest(slug, {
+    members: members.map((row) => (row.id === manager.id ? { ...row, active: false } : row)),
+  });
+  mockAuth.session.accept(grant, mockAuth.session.getSnapshot().epoch);
+  await expect(adapter.ownTeam(slug)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+});
+
+test('FE-08C reflects Schedule, result transitions, Controlled Unlock and readonly lifecycles', async () => {
+  await session('demo');
+  await adapter.createScheduleMatch(slug, {
+    divisionId: 'football-open',
+    venueId: 'venue-01',
+    matchNumber: 983,
+    roundNumber: 2,
+    startAt: '2028-01-25T14:00:00+07:00',
+    entries: [
+      { entryId: 'football-sci', slot: 1 },
+      { entryId: 'football-edu', slot: 2 },
+    ],
+  });
+  const admin = await adapter.management(slug);
+  const added = admin.matches.find(({ matchNumber }) => matchNumber === 983)!;
+  async function read(status: Match['resultStatus'], display: string | null) {
+    await session('team-manager');
+    const view = await adapter.ownTeam(slug);
+    expect(view.matches.find(({ id }) => id === added.id)).toMatchObject({
+      scoreDisplay: display,
+      resultStatus: status,
+      startsAt: '2028-01-25T07:00:00.000Z',
+    });
+    await session('demo');
+  }
+  await read('pending', null);
+  await adapter.submitResult(slug, added.id, command(added, points(2, 0)));
+  await read('submitted', '2 : 0');
+  await adapter.verifyResult(slug, added.id, { version: added.version + 1 });
+  await read('verified', '2 : 0');
+  await adapter.officializeResult(slug, added.id, { version: added.version + 2 });
+  await read('official', '2 : 0');
+  const root = admin.matches.find(({ id }) => id === 'M01')!;
+  const impact = await adapter.previewUnlock(slug, root.id);
+  await adapter.unlock(slug, root.id, {
+    version: impact.version,
+    expectedImpactHash: impact.impactHash,
+    confirmCascade: true,
+    reason: 'Controlled Unlock QA',
+  });
+  for (const status of ['pending', 'suspended', 'archived'] as const) {
+    await session('demo');
+    setCompetitionStateForTest(slug, { status });
+    await session('team-manager');
+    const view = await adapter.ownTeam(slug);
+    expect(view.event.status).toBe(status);
+    expect(view.matches.find(({ id }) => id === root.id)?.resultStatus).toBe('live_provisional');
+    expect(view.placements).toEqual([]);
+    expect(view.medals).toEqual([]);
+    await expect(adapter.saveTheme(slug, admin.event)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  }
+});
+
+test('FE-08C renders the workspace, matches and readonly theme with keyboard and touch', async ({
+  page,
+}, testInfo) => {
+  await page.goto(`/login?returnTo=${encodeURIComponent(teamWorkspace)}`);
+  await page.getByLabel('บัญชีผู้ใช้').fill('team-manager');
+  await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
+  await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
+  await expect(page).toHaveURL(teamWorkspace);
+  const matches = page.getByRole('button', { name: 'ดูการแข่งขันของทีม' });
+  const theme = page.getByRole('button', { name: 'ดูตัวอย่างธีม (อ่านอย่างเดียว)' });
+  await expect(page.getByRole('heading', { name: 'วิทยาศาสตร์' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'สรุปเหรียญตามทีม' })).toBeVisible();
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    expect((await matches.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect((await theme.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await page.screenshot({
+      path: testInfo.outputPath(`team-workspace-${width}.png`),
+      fullPage: true,
+      scale: 'css',
+    });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await matches.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'การแข่งขันของทีม', exact: true })).toBeFocused();
+  await page.screenshot({
+    path: testInfo.outputPath('team-matches.png'),
+    fullPage: true,
+    scale: 'css',
+  });
+  await page.getByRole('button', { name: 'ดูรายละเอียด M01', exact: true }).click();
+  await expect(page.getByText('สถานะผล ตรวจรับรองแล้ว')).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('team-match.png'),
+    fullPage: true,
+    scale: 'css',
+  });
+  await page.getByRole('button', { name: 'กลับรายการแข่งขันของทีม' }).click();
+  await page.getByRole('button', { name: 'กลับพื้นที่ทีม' }).click();
+  const shell = page.getByRole('main').locator('..');
+  const before = await shell.getAttribute('data-versport-theme');
+  if (testInfo.project.name === 'mobile-chrome') await theme.tap();
+  else await theme.click();
+  await expect(page.locator('[data-theme-preview]')).toBeVisible();
+  await expect(shell).toHaveAttribute('data-versport-theme', before!);
+  await expect(page.locator('main').locator('form, input, textarea')).toHaveCount(0);
+  await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+  await page.screenshot({
+    path: testInfo.outputPath('team-theme.png'),
+    fullPage: true,
+    scale: 'css',
+  });
+  await page.getByRole('button', { name: 'กลับพื้นที่ทีม' }).click();
+  await page.getByRole('link', { name: 'เลือกพื้นที่ทำงาน' }).click();
+  await expect(page).toHaveURL('/workspace');
+  await page.locator(`a[href="${teamWorkspace}"]`).click();
+  await expect(page).toHaveURL(teamWorkspace);
+  await expect(matches).toBeVisible();
+  await page.evaluate((url) => history.pushState(null, '', url), `${teamWorkspace}?team=edu`);
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
+    'ไม่พบทีมในรายการที่ได้รับมอบหมาย',
+  );
+  await expect(page.getByRole('heading', { name: 'ครุศาสตร์' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'กลับพื้นที่ทีม' }).click();
+  await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).click();
+  await expect(page).toHaveURL('/login');
+});
+
+test('FE-08C selects a second authorized team without showing the first team records', async ({
+  page,
+}) => {
+  const path = `/e/${slug}/manage/members`;
+  await page.goto(`/login?returnTo=${encodeURIComponent(path)}`);
+  await page.getByLabel('บัญชีผู้ใช้').fill('demo');
+  await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
+  await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
+  await expect(page).toHaveURL(path);
+  await page.getByRole('button', { name: 'เชื่อมบัญชีเดิม' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('ค้นหาด้วย').selectOption('username');
+  await dialog.getByLabel('ชื่อผู้ใช้ที่ตรงกัน').fill('team-manager');
+  await dialog.getByRole('button', { name: 'ค้นหาบัญชี' }).click();
+  await expect(dialog.getByText('team-manager@example.test · บัญชีเปิดใช้งาน')).toBeVisible();
+  await dialog.getByLabel('บทบาทสมาชิก').selectOption('team_manager');
+  await dialog.getByLabel('คณะ', { exact: true }).selectOption('edu');
+  await dialog.getByRole('button', { name: 'บันทึก (จำลอง)' }).click();
+  await expect(dialog).toHaveCount(0);
+  const menu = page.getByRole('button', { name: 'เปิดเมนูจัดการงาน' });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole('button', { name: 'ออกจากระบบ (จำลอง)' }).click();
+  await expect(page).toHaveURL('/login');
+  await page.getByLabel('บัญชีผู้ใช้').fill('team-manager');
+  await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
+  await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
+  await expect(page).toHaveURL('/workspace');
+  await page.locator(`a[href="${teamWorkspace}"]`).click();
+  const select = page.getByLabel('ทีมที่ได้รับมอบหมาย');
+  await expect(select.locator('option')).toHaveCount(2);
+  await select.selectOption('edu');
+  await expect(page).toHaveURL(`${teamWorkspace}?team=edu`);
+  await expect(page.getByRole('heading', { name: 'ครุศาสตร์', exact: true })).toBeVisible();
+  await expect(page.getByRole('table').getByRole('rowheader', { name: 'วิทยาศาสตร์' })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole('table').getByRole('rowheader', { name: 'ครุศาสตร์' })).toBeVisible();
+});

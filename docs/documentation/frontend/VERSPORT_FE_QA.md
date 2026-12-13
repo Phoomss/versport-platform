@@ -969,6 +969,71 @@ for review**. The mock retains a two-slot score model and in-memory drafts.
 Full regression, production build and production isolation are reserved for
 FE-08D.
 
+### FE-08C Team Manager Workspace — UX-TM-01
+
+Started on clean `feat/web-fe08-staff` at `88a082f`, with FE-08A/B, FE-07
+acceptance and Login/MFA fix `b801d98`, and Backend baseline `eae6d42` in
+its ancestry. `/e/:slug/team-manager` is mock-only.
+
+[Developer Handoff 101:632](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=101-632)
+maps UX-TM-01 to [workspace 79:9562](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9562).
+The prototype links [team matches 79:9582](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9582),
+[team match detail 79:9597](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9597)
+and [theme preview 79:9615](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9615).
+The workspace keeps these views on the canonical route. An optional `team`
+query selects among the teams authorized by current memberships. The default
+is the first assigned team in event record order. The workspace adds eligible
+entries, own placements, the team's event medal row, and logout. The preview
+uses the event's saved theme mode and assets within its own theme scope.
+
+The adapter builds an allowlisted DTO from the shared FE-06B/FE-07 records.
+Only the selected team gets full identity fields. Other assigned teams provide
+selector ID and name, and opponents on visible matches provide display
+identity only. Scoped match status and result status follow the shared
+records, including provisional results after Controlled Unlock. Placements
+come from persisted rows, and Controlled Unlock removes affected medal data.
+Pending, suspended and archived events retain scoped readonly views. Current
+membership is checked on every read. Reassignment and revocation invalidate
+the current principal's mock session and private cache.
+
+**FE-OPEN-04/10**
+
+- `GET /api/v1/e/:slug/teams` and `GET .../teams/:teamId` require Event
+  Admin or the annotated Super Admin bypass. They cannot supply the Team
+  Manager's protected identity or entry data. The self-membership contract
+  provides active membership context with `teamId`. A scoped own-team
+  workspace projection still needs an approved contract.
+- `TeamScopeGuard` checks active Team Manager membership against the requested
+  team ID on the athlete controller, where Event Admin and Super Admin can
+  bypass the team check. That controller also includes athlete writes and
+  E-ID, which are outside UX-TM-01. `EventRoleGuard` loads active
+  memberships per event, but the tenant match reads and placement/medal reads
+  authorize by role and return event or division data without a Team Manager
+  team predicate.
+- `GET .../settings` admits Team Manager and returns the shared event
+  summary, including approval actor and cloning metadata. `PATCH .../settings`
+  is Event Admin-only with an annotated Super Admin bypass. Integration
+  requires a readonly theme allowlist and agreed team-scoped read,
+  lifecycle, error and revocation contracts. The mock does not use these
+  protected endpoints.
+
+**Changed files** — `team-workspace.tsx`, `demo-app.tsx`, `contracts.ts`,
+`mock-adapter.ts`, `ui.tsx`, `globals.css`, `public-supporting/teams.tsx`,
+`event-admin/theme-studio.tsx`, `tests/e2e/specs/{fe-08.spec.ts,versport.spec.ts}`
+and this QA record.
+
+| Verification | Result |
+|---|---|
+| FE-08C focused rerun | **10/10 PASS** across mobile and desktop Chromium. Covers all scoped fields, multiple-team selection, lifecycle reads, direct privilege denials, reassignment and revocation, shared competition state, workspace switching, logout, readonly preview, 44 px targets, keyboard, touch and axe. |
+| FE-08A/B | **30/30 PASS**. |
+| Affected authorization and competition | **68/68 verified across runs**. Includes FE-04 auth and Login/MFA, FE-06B membership, FE-07A/C/D/E, and both workspace smoke cases. The combined run passed 105/108. An unchanged mobile Login/Enter rerun passed after the initial failure to render the protected destination. The two Team Manager browser cases passed after the tests used same-document navigation for a forged team query, preserving the in-memory session. |
+| Web lint, typecheck, `git diff --check` | PASS. |
+| Figma comparison | Reviewed the 390 px workspace, matches, detail and preview against the four linked frames and checked the workspace at 1280 px. Captures are in `tests/e2e/test-results/fe08c-final/`. The match list shows the team's full scoped schedule and results. The preview uses the event's saved dark mode, with an isolated background and text colors verified by axe. |
+
+UX-TM-01 brings Frontend MVP v0.0.1 to **32/32 Mock MVP Screen Groups ready
+for review**. Protected integration remains gated by FE-OPEN-04/10. Full
+regression, production build, and production isolation are reserved for FE-08D.
+
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
 
 | ID | Execute | Expected (FE §18.4) | Trace / gate |

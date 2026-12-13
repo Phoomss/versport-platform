@@ -215,6 +215,21 @@ export interface ManagementData extends EventData {
   placements: SetupRecords['placements'][];
 }
 
+export type TeamWorkspaceData = {
+  event: Pick<SportEvent, 'slug' | 'title' | 'teamLabel' | 'theme' | 'status' | 'visibility'>;
+  teamOptions: Entity[];
+  teams: SetupRecords['teams'][];
+  entries: Pick<SetupRecords['entries'], 'id' | 'divisionId'>[];
+  divisions: Pick<SetupRecords['divisions'], 'id' | 'name' | 'sportId'>[];
+  sports: Entity[];
+  venues: Entity[];
+  opponentNames: Record<string, string>;
+  matches: Pick<Match, 'id' | 'divisionId' | 'homeId' | 'awayId' | 'venueId' | 'round' |
+    'startsAt' | 'matchStatus' | 'resultStatus' | 'scoreDisplay'>[];
+  placements: Pick<SetupRecords['placements'], 'id' | 'divisionId' | 'rank' | 'medalType'>[];
+  medals: MedalRow[];
+};
+
 export interface Workspace {
   slug: string;
   audience: Exclude<Audience, 'auth' | 'public'>;
@@ -343,7 +358,7 @@ export interface VersportAdapter extends MembersAdapter {
   assigned(slug: string, matchId?: string): Promise<EventData>;
   saveAssignedScore(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
   submitAssignedResult(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
-  ownTeam(slug: string): Promise<EventData>;
+  ownTeam(slug: string, teamId?: string): Promise<TeamWorkspaceData>;
   saveTheme(slug: string, theme: ThemeDraft): Promise<void>;
   saveNews(
     slug: string,

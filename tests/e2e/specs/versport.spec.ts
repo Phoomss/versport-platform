@@ -182,10 +182,11 @@ test('workspace, account recovery and platform navigation', async ({ page }) => 
     await page.goto(path);
     await expect(page.locator('#main-content form')).toBeVisible();
   }
-  await login(page);
+  await login(page, 'team-manager');
   await open(page, event + '/team-manager');
   await expect(page.getByRole('heading', { name: 'วิทยาศาสตร์' })).toBeVisible();
   await open(page, '/workspace');
+  await login(page);
   await open(page, '/super-admin/events');
   await open(page, '/super-admin/events/new');
   await expect(page.getByLabel('ชื่องาน')).toBeVisible();

@@ -4,7 +4,7 @@ import { eventPath } from '../routes';
 import { Action, Empty, MatchCard } from '../ui';
 import { MissingDetail, PublicImage, publicImageSource, SupportingRecord } from './components';
 
-function TeamLogo({ team, detail }: { team: SetupRecords['teams']; detail?: boolean }) {
+export function TeamLogo({ team, detail }: { team: SetupRecords['teams']; detail?: boolean }) {
   return (
     <PublicImage
       key={team.logoUrl}

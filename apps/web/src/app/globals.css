@@ -541,6 +541,27 @@ small {
   margin-block: 0;
   font-size: 1.625rem;
 }
+.vs-team-workspace .vs-team-matches-action {
+  justify-content: flex-start;
+  border-color: transparent;
+  color: var(--accent-foreground);
+  padding-inline: 0;
+}
+.vs-team-workspace .vs-team-theme {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--versport-font);
+  border-radius: var(--radius-12);
+}
+.vs-team-theme .vs-hero-title {
+  font-size: 2rem;
+}
+.vs-team-workspace li + li {
+  margin-block-start: var(--spacing-8);
+}
+.vs-team-workspace .vs-medal-table col:last-child {
+  width: 19%;
+}
 .vs-score-entry,
 .vs-score-entry form {
   gap: var(--spacing-12);

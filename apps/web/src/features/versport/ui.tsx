@@ -127,7 +127,7 @@ export function PublicNav({ slug, selected }: { slug: string; selected: string }
   );
 }
 
-export function Hero({ event, children }: { event: SportEvent; children?: ReactNode }) {
+export function Hero({ event, children }: { event: Pick<SportEvent, 'title' | 'theme'>; children?: ReactNode }) {
   return (
     <section className="vs-hero">
       <span className="vs-art vs-art-speed-lines" aria-hidden="true" />
@@ -160,8 +160,15 @@ export function MatchCard({
   scoreOnly = false,
   scorekeeper = false,
 }: {
-  match: Match;
-  data: EventData;
+  match: Pick<Match, 'id' | 'divisionId' | 'homeId' | 'awayId' | 'venueId' | 'round' |
+    'startsAt' | 'matchStatus' | 'resultStatus' | 'scoreDisplay' | 'matchNumber'> & Partial<Pick<Match, 'locked'>>;
+  data: {
+    teams: Pick<EventData['teams'][number], 'id' | 'name'>[];
+    divisions: Pick<EventData['divisions'][number], 'id' | 'sportId'>[];
+    sports: Pick<EventData['sports'][number], 'id' | 'name'>[];
+    venues: Pick<EventData['venues'][number], 'id' | 'name'>[];
+    opponentNames?: EventData['opponentNames'];
+  };
   href?: string;
   featured?: boolean;
   scoreOnly?: boolean;
