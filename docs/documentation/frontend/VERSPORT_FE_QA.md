@@ -735,12 +735,90 @@ dialog to list both submitted and omitted placements.
 | Web lint, typecheck, `git diff --check` | PASS |
 | Responsive and accessibility | Mobile and desktop Chromium both exercised keyboard entry, Escape from confirmation, 390/1440 px layout without document overflow, and zero axe violations in the editor and confirmation. Screenshots are under `%TEMP%/versport-fe07d/final-focused/`. |
 
-Full regression, the production build and production isolation remain reserved
-for FE-07E. The mock login native GET fallback can expose submitted credentials
-in the URL and remains an explicit **FE-07E acceptance blocker** under FE-OPEN-02.
+FE-07D reserved full regression, the production build and production isolation
+for FE-07E. The mock login native GET fallback was carried into FE-07E as an
+acceptance blocker under FE-OPEN-02. Its disposition is recorded below.
 
 UX-EA-11 brings Frontend MVP v0.0.1 to **29/32 Mock MVP Screen Groups ready for
 review**.
+
+### FE-07E final QA and security acceptance
+
+The work started on a clean `feat/web-fe07-competition` at `04540df` (FE-07D).
+HEAD contains the FE-06B acceptance merge `c4df796`, FE-07A `24c8b45`,
+FE-07B `d826798`, FE-07C `b040245` and parent `dev/frontend` at `4af5eb9`.
+The fetched `origin/develop` was `eae6d42` and is an ancestor of HEAD. This
+acceptance reused the FE-07D Backend baseline and the B6 references recorded
+in FE-07A–D.
+
+The login form relied on React's submit handler to cancel a native form
+submission. Without the handler, the browser used the default GET method
+and serialized the named account and password controls into the query.
+A Chromium probe with JavaScript disabled reproduced both query parameters
+using synthetic values. The test intercepted the navigation before it reached
+the server and reported only the boolean result. [HTML form submission rules](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#form-submission-algorithm)
+
+The login and MFA forms now use explicit POST semantics and leave account,
+password and TOTP inputs unnamed. The initialized React handler reads them
+through refs and clears the password or TOTP field after each attempt. The
+submit button starts disabled and becomes available after mount. With
+JavaScript disabled, the form displays a JavaScript requirement. Forcing a
+native submission sends an empty POST. The frontend defect is closed by
+browser evidence. FE-OPEN-02 real authentication remains pending.
+
+| FE-07 scope | Acceptance evidence |
+|---|---|
+| UX-EA-08 Schedule Management | Scoped entries, schedule conflicts and preserved drafts. Keyboard opens the editor, focuses its heading and returns to the opener. |
+| UX-EA-09 Bracket Editor | Round list and editor, slot and graph validation, focus restoration and public bracket projection. |
+| UX-EA-10 Result Verification | Officialization, stale versions, idempotency, failed transitions and both Controlled Unlock confirmations. |
+| UX-EA-11 Placements & Awards | Official match readiness, replacement and omitted-entry review, focus restoration, event-scoped medal ordering and public projection. |
+
+The combined mock workflow creates Master Data entries, schedules a match,
+wires bracket advancement, submits, verifies and officializes both matches,
+records placements and reads the public tally. Controlled Unlock clears the
+affected placements and downstream result while preserving unrelated matches
+and placements and restoring the previous medal totals. The regression also
+covers role and tenant scoping, stale versions, duplicate requests, failure
+rollback and session cleanup.
+
+| Acceptance check | Result |
+|---|---|
+| Initial focused auth | **4/12 passed**. Eight new assertions failed because the Next route announcer matched an unscoped alert locator and the request event preceded the route handler. The rerun scopes the alert to the form page and waits for the intercepted response before asserting count and body. |
+| Targeted FE-07E rerun | **10/10 PASS** across mobile and desktop Chromium, including eight login cases and two complete competition workflow cases. Login checks cover failed and successful Enter submissions, deferred scripts, failed initialization, JavaScript disabled, and credential-free request and navigation URLs. |
+| Responsive and accessibility | **8/8 PASS** across both Chromium projects. Representative Schedule, Bracket, Results and Placements states passed at 360, 390, 430, 768, 1280 and 1440 px. Checks cover overflow, representative 44 px targets, keyboard activation, focus restoration and axe. Screenshots are under `%TEMP%/versport-fe07e/visual/`. |
+| Web lint and typecheck | PASS |
+| Initial full FE-01–07 regression and smoke | **177 passed, 7 failed, 0 skipped out of 184**. Failures were three stale smoke scenarios, one FE-07A test inheriting a soft-deleted sport from a previous fixture mutation, one Public detail loading timeout, and two desktop FE-07A cases loading a changed test hook against a cached module during the run. |
+| Targeted regression rerun | **12/12 PASS**. Covered Public fallbacks, FE-06B Sports fixture mutation, FE-07A Schedule adapter validation and all three updated legacy smoke cases for conflicts, same-match review and management navigation. |
+| Final FE-07 rerun | **44/44 PASS** with a fresh Playwright process, including both desktop Schedule cases that hit the stale test module. All **184/184** FE-01–07 and smoke cases were verified across the full run and reruns. |
+| Fresh production build | **PASS** on Next.js 14.2.35 from a clean output directory. |
+| Production mock isolation | **1/1 PASS** against the fresh build. Checked 52 HTML and rendered routes, seven FE-07 navigation payloads, two neutral route controls, linked scripts, all 24 static JavaScript files and 15 mutation probes. The existing `next start` harness emitted Next's standalone startup warning and served the build for the entire suite. |
+
+The Backend rejects suspended writes with `EVENT_SUSPENDED` and archived
+placement writes with `INVALID_STATE_TRANSITION`. The mock uses
+`FORBIDDEN` for both and preserves authorized readonly access. Public
+placement reads exclude pending and suspended events. The mock additionally
+makes pending placement writes readonly, while the synchronized Backend
+placement guard does not independently reject them. No P2/P3 feature was enabled.
+
+Remaining integration gates are FE-OPEN-02/04 (protected transport and
+authorization), FE-OPEN-06 (schedule conflicts, scoring and idempotency),
+FE-OPEN-07 (officialization and Controlled Unlock), FE-OPEN-08 (competition
+format policy) and FE-OPEN-10 (wire verification). Two-slot head-to-head,
+the 32-active-entry creation cap versus reactivation behavior, certificate
+dependencies and mock-only persistence remain unresolved. Browser and mock
+adapter evidence establishes frontend behavior only. Real Backend,
+database and ACID verification remain outside this acceptance.
+
+The FE-07E delta covers `auth/login.tsx`, `auth/forms.tsx`, `mock-adapter.ts`,
+`tests/e2e/specs/fe-04.spec.ts`, `tests/e2e/specs/fe-07.spec.ts`,
+`tests/e2e/specs/versport.spec.ts`, `tests/e2e/production/fe-02.spec.ts` and
+this QA record. The branch remains at `04540df` with unstaged changes and
+no unresolved conflicts. FE-07 adapter tests reset their fixtures so that
+the rejection assertions also run against fresh data when a worker previously
+ran a mutating Master Data case.
+
+**Final acceptance** — UX-EA-08 through UX-EA-11 pass Mock Edition acceptance.
+Frontend MVP v0.0.1 has **29/32 accepted Mock MVP Screen Groups**.
 
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
 

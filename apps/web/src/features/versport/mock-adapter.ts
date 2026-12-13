@@ -603,7 +603,7 @@ function makeFixture(event: SportEvent): FixtureEvent {
   };
 }
 
-const fixtures = new Map(demoEvents.map((event) => [event.slug, makeFixture(event)]));
+const fixtures = new Map(demoEvents.map((event) => [event.slug, makeFixture(structuredClone(event))]));
 const allowed = [
   { slug: 'npru-games', audience: 'manage', label: 'ดูแลงานกีฬา' },
   { slug: 'npru-games', audience: 'scorekeeper', label: 'บันทึกคะแนน' },
@@ -1506,6 +1506,14 @@ const adapter: VersportAdapter = {
 export function seedPlacementForTest(slug: string, placement: SetupRecords['placements']) {
   const source = mockScope(slug, 'manage', true);
   storeRecord(source.records.placements, structuredClone(placement));
+}
+
+export function resetCompetitionFixturesForTest() {
+  for (const event of demoEvents) {
+    fixtures.set(event.slug, makeFixture(structuredClone(event)));
+  }
+  scoreCommands.clear();
+  mockAuth.session.invalidate();
 }
 
 export function setCompetitionStateForTest(slug: string, state: {

@@ -15,9 +15,13 @@ export function Login() {
   const router = useRouter();
   const params = useSearchParams();
   const [challenge, setChallenge] = useState<{ token: string; epoch: number } | null>(null);
+  const [ready, setReady] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const identifier = useRef<HTMLInputElement>(null);
+  const secret = useRef<HTMLInputElement>(null);
   const submission = useSubmission();
   const mfa = challenge && challenge.epoch === state.epoch ? challenge : null;
+  useEffect(() => setReady(true), []);
   useEffect(() => {
     if (mfa) heading.current?.focus();
   }, [mfa]);
@@ -40,37 +44,34 @@ export function Login() {
       {params.get('logout') === 'unconfirmed' && (
         <Notice kind="warning">ล้างเซสชันบนอุปกรณ์นี้แล้ว แต่ยังยืนยันผลการออกจากระบบกับเซิร์ฟเวอร์ไม่ได้</Notice>
       )}
+      <noscript>เปิดใช้งาน JavaScript เพื่อเข้าสู่ระบบ</noscript>
       <form
+        method="post"
         className="vs-stack vs-auth-form"
         key={mfa ? 'mfa' : 'login'}
         onSubmit={(event) => {
           event.preventDefault();
-          const form = event.currentTarget;
-          const fields = new FormData(form);
+          const input = secret.current;
+          if (!ready || !input) return;
+          // Credentials stay outside native form serialization even before hydration.
           const { epoch } = state;
           void submission.run(async () => {
             try {
               if (mfa) {
-                const code = String(fields.get('code') ?? '');
+                const code = input.value;
                 if (!validTotp(code)) throw new AuthError('INVALID_TOTP');
                 open(await adapter.verifyMfa(mfa.token, code), mfa.epoch);
               } else {
                 const result = await adapter.login(
-                  String(fields.get('identifier') ?? ''),
-                  String(fields.get('password') ?? ''),
+                  identifier.current?.value ?? '',
+                  input.value,
                 );
                 if (session.getSnapshot().epoch !== epoch) throw new AuthError('SESSION_EXPIRED');
                 if (result.kind === 'mfa') setChallenge({ token: result.mfaToken, epoch });
                 else open(result.grant, epoch);
               }
             } finally {
-              if (mfa) {
-                const code = form.elements.namedItem('code') as HTMLInputElement | null;
-                if (code) code.value = '';
-              } else {
-                const password = form.elements.namedItem('password') as HTMLInputElement | null;
-                if (password) password.value = '';
-              }
+              input.value = '';
             }
           });
         }}
@@ -78,7 +79,7 @@ export function Login() {
         {mfa ? (
           <Field label="รหัส TOTP">
             <Input
-              name="code"
+              ref={secret}
               inputMode="numeric"
               autoComplete="one-time-code"
               aria-invalid={submission.error ? true : undefined}
@@ -88,14 +89,14 @@ export function Login() {
         ) : (
           <>
             <Field label="บัญชีผู้ใช้">
-              <Input name="identifier" autoComplete="username" required maxLength={255} />
+              <Input ref={identifier} autoComplete="username" required maxLength={255} />
             </Field>
             <p className="vs-auth-help">ใช้ชื่อผู้ใช้หรืออีเมล</p>
-            <PasswordField label="รหัสผ่าน" name="password" autoComplete="current-password" />
+            <PasswordField label="รหัสผ่าน" inputRef={secret} autoComplete="current-password" />
           </>
         )}
         <AuthFeedback error={submission.error} />
-        <Button primary type="submit" disabled={submission.pending}>
+        <Button primary type="submit" disabled={!ready || submission.pending}>
           {submission.pending ? 'กำลังดำเนินการ…' : mfa ? 'ยืนยันรหัส' : 'เข้าสู่ระบบ'}
         </Button>
         {mfa ? (

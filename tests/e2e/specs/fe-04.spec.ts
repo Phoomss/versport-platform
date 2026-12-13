@@ -18,6 +18,97 @@ async function newPassword(page: Page, value: string, confirmation = value) {
   await page.getByLabel('ยืนยันรหัสผ่านใหม่', { exact: true }).fill(confirmation);
 }
 
+function monitorLoginUrls(page: Page, ...canaries: string[]) {
+  let exposed = false;
+  function inspect(value: string) {
+    const url = new URL(value);
+    const decoded = decodeURIComponent(url.href);
+    exposed ||= ['identifier', 'username', 'password', 'code'].some((key) => url.searchParams.has(key))
+      || canaries.some((canary) => decoded.includes(canary));
+  }
+  page.on('request', (request) => inspect(request.url()));
+  page.on('framenavigated', (frame) => inspect(frame.url()));
+  return () => expect(exposed, 'Credential data appeared in a request or navigation URL').toBe(false);
+}
+
+test('FE-07E login rejects and accepts Enter submissions without credentials in URLs', async ({ page }) => {
+  const checkUrls = monitorLoginUrls(page, 'native-check@example.test', 'native-check-secret', 'versport-demo');
+  const destination = '/e/npru-games/manage/placements';
+  await page.goto(`/login?returnTo=${encodeURIComponent(destination)}`);
+  const identifier = page.getByLabel('บัญชีผู้ใช้');
+  const password = page.getByLabel('รหัสผ่าน', { exact: true });
+  const submit = page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true });
+  await expect(submit).toBeEnabled();
+  await identifier.fill('native-check@example.test');
+  await password.fill('native-check-secret');
+  await password.press('Enter');
+  await expect(page.locator('main').getByRole('alert')).toContainText('บัญชีผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+  await expect(password).toBeEmpty();
+  await identifier.fill('demo');
+  await password.fill('versport-demo');
+  await password.press('Enter');
+  await expect(page).toHaveURL(destination);
+  await expect(page.getByRole('heading', { name: 'จัดการอันดับและรางวัล' })).toBeVisible();
+  checkUrls();
+});
+
+for (const mode of ['delayed hydration', 'failed initialization', 'JavaScript disabled'] as const) {
+  test(`FE-07E login fails closed with ${mode}`, async ({ browser, page, baseURL }) => {
+    const fallback = mode === 'JavaScript disabled'
+      ? await browser.newPage({ baseURL, javaScriptEnabled: false })
+      : page;
+    let releaseScripts!: () => void;
+    const gate = new Promise<void>((resolve) => { releaseScripts = resolve; });
+    if (mode !== 'JavaScript disabled') {
+      await fallback.route('**/_next/**/*.js*', async (route) => {
+        if (mode === 'failed initialization') return route.abort();
+        await gate;
+        await route.continue();
+      });
+    }
+    const checkUrls = monitorLoginUrls(fallback, 'native-check@example.test', 'native-check-secret');
+    let nativeRequests = 0;
+    let nativeData = false;
+    await fallback.route('**/login**', async (route) => {
+      const request = route.request();
+      if (request.method() === 'POST' || new URL(request.url()).searchParams.has('identifier')) {
+        nativeRequests++;
+        nativeData ||= Boolean(request.postData());
+        await route.fulfill({ status: 204 });
+      } else await route.continue();
+    });
+    try {
+      await fallback.goto('/login', { waitUntil: 'commit' });
+      const form = fallback.locator('main form');
+      const password = fallback.getByLabel('รหัสผ่าน', { exact: true });
+      const submit = form.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true });
+      await expect(submit).toBeDisabled();
+      await fallback.getByLabel('บัญชีผู้ใช้').fill('native-check@example.test');
+      await password.fill('native-check-secret');
+      await password.press('Enter');
+      expect(nativeRequests).toBe(0);
+      expect(await form.evaluate((element: HTMLFormElement) => [...new FormData(element)].length))
+        .toBe(0);
+      const attempted = fallback.waitForResponse((response) =>
+        response.request().isNavigationRequest() && response.request().method() === 'POST',
+      );
+      await form.evaluate((element: HTMLFormElement) => element.submit());
+      await attempted;
+      expect(nativeRequests).toBe(1);
+      expect(nativeData).toBe(false);
+      await expect(fallback).toHaveURL('/login');
+      if (mode === 'delayed hydration') {
+        releaseScripts();
+        await expect(submit).toBeEnabled();
+      }
+      checkUrls();
+    } finally {
+      releaseScripts();
+      if (fallback !== page) await fallback.close();
+    }
+  });
+}
+
 test('UX-AUT-01 username login, visibility, generic credentials and access restrictions', async ({
   page,
 }) => {

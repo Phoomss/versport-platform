@@ -38,15 +38,21 @@ test('Event Admin can publish a news item and scheduling reports an overlapping 
   await expect(page.getByRole('link', { name: /ข่าวจากการทดสอบ/ })).toBeVisible();
   await open(page, manage + '/schedule');
   await page.getByRole('button', { name: 'สร้างแมตช์' }).click();
-  await page.getByLabel('รุ่นการแข่งขัน').selectOption('football-open');
-  await page.getByLabel('ทีมเหย้า').selectOption('sci');
-  await page.getByLabel('ทีมเยือน').selectOption('edu');
-  await page.getByLabel('สนามแข่งขัน').selectOption('venue-01');
-  await page.getByLabel('รอบการแข่งขัน').fill('รอบคัดเลือก');
-  await page.getByLabel('เริ่มแข่งขัน (เวลาไทย)').fill('2026-12-07T14:15');
-  await page.getByRole('button', { name: 'บันทึกแมตช์ (จำลอง)' }).click();
-  await expect(page.locator('#main-content').getByRole('alert')).toContainText('เวลาแข่งขันชน');
-  await expect(page.getByText(/แมตช์ที่ชน: M01/)).toBeVisible();
+  const form = page.locator('main form');
+  await form.getByLabel('ชนิดกีฬา').selectOption('football');
+  await form.getByLabel('รุ่นการแข่งขัน').selectOption('football-open');
+  await form.getByLabel('ทีมเหย้า').selectOption('football-sci');
+  await form.getByLabel('ทีมเยือน').selectOption('football-edu');
+  await form.getByLabel('สนามแข่งขัน').selectOption('venue-01');
+  await form.getByLabel('วัน / เวลาเริ่ม (เวลาไทย)').fill('2026-12-07T14:15');
+  await form.getByRole('button', { name: 'ตรวจและบันทึก (จำลอง)' }).click();
+  const conflict = page.getByRole('dialog', { name: 'พบช่วงเวลาแข่งขันซ้อนทับ' });
+  await expect(conflict).toContainText('M01');
+  await expect(conflict).toContainText('14:00–15:00');
+  await conflict.getByRole('button', { name: 'กลับแก้ไขเวลา' }).click();
+  await form.getByRole('button', { name: 'กลับตาราง' }).click();
+  await page.getByRole('dialog', { name: 'ละทิ้งการเปลี่ยนแปลงหรือไม่' })
+    .getByRole('button', { name: 'ละทิ้งการเปลี่ยนแปลง', exact: true }).click();
   await open(page, event);
   await open(page, event + '/more');
   await open(page, event + '/news');
@@ -107,22 +113,25 @@ test('schedule filters, zero scores, share QR and mobile navigation', async ({ p
 test('protected deep link requires login, then score submits and admin reviews the same match', async ({
   page,
 }) => {
-  await page.goto(event + '/scorekeeper/matches/M01');
+  await page.goto(event + '/scorekeeper/matches/M06');
   await expect(page.locator('#main-content').getByRole('alert')).toContainText('กรุณาเข้าสู่ระบบ');
   await login(page);
   await open(page, event + '/scorekeeper');
-  await page.getByRole('link', { name: /เปิดแมตช์ M01/ }).click();
-  await page.getByRole('button', { name: 'เพิ่มคะแนน วิทยาศาสตร์' }).click();
+  await page.getByRole('link', { name: /เปิดแมตช์ M06/ }).click();
+  await page.getByRole('button', { name: 'เพิ่มคะแนน วิทยาการจัดการ' }).click();
   await page.getByRole('button', { name: 'ส่งผลจบแมตช์ (จำลอง)' }).click();
   await expect(page.getByText('รับผลในโหมดตัวอย่างแล้ว')).toBeVisible();
   await open(page, '/workspace');
   await open(page, manage);
   await open(page, manage + '/results');
-  await open(page, manage + '/results/M01');
-  await page.getByRole('button', { name: 'ตรวจรับรองผล' }).click();
-  await page.getByRole('button', { name: 'ยืนยันผล (จำลอง)' }).click();
-  await expect(page.getByText('ตรวจรับรองในโหมดตัวอย่างแล้ว')).toBeVisible();
-  await expect(page.getByText(/ผล: ตรวจรับรองแล้ว/)).toBeVisible();
+  await page.getByLabel('ค้นหาผลการแข่งขัน').fill('M06');
+  await page.getByRole('link', { name: 'เปิดรายละเอียด M06' }).click();
+  await expect(page).toHaveURL(manage + '/results/M06');
+  await page.getByRole('button', { name: 'ตรวจรับรองผล', exact: true }).click();
+  await page.getByRole('dialog', { name: 'ยืนยันการตรวจรับรองผล' })
+    .getByRole('button', { name: 'ยืนยัน (จำลอง)' }).click();
+  await expect(page.getByText('ตรวจรับรองผลแล้ว (จำลอง)')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'ประกาศผลอย่างเป็นทางการ' })).toBeVisible();
 });
 
 test('management registry and event-scoped preview', async ({ page }) => {
@@ -138,7 +147,7 @@ test('management registry and event-scoped preview', async ({ page }) => {
     ['schedule', 'ตารางแข่งขัน'],
     ['bracket', 'สายแข่งขัน'],
     ['results', 'ตรวจรับรองผล'],
-    ['placements', 'อันดับและเหรียญ'],
+    ['placements', 'จัดการอันดับและรางวัล'],
     ['members', 'สมาชิกและสิทธิ์'],
   ];
   for (const [section, title] of sections) {
