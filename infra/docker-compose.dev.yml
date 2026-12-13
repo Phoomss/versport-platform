@@ -10,7 +10,7 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     ports:
-      - '5432:5432'
+      - '${POSTGRES_PORT:-5432}:5432'
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-versport_owner}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_owner_password}
@@ -44,7 +44,7 @@ services:
       - redis_dev_data:/data
 
   minio:
-    image: minio/minio:latest
+    image: cgr.dev/chainguard/minio:latest
     restart: unless-stopped
     ports:
       - '9000:9000'

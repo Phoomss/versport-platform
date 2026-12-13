@@ -15,23 +15,32 @@ import { check, group, sleep } from 'k6';
  *   DIVISION_ID=<uuid> MATCH_ID=<uuid> OBS_TOKEN=<256-bit-token> \
  *   k6 run tests/load/k6-scoreboard-stress.js
  */
+const FAST_PROFILE = __ENV.K6_PROFILE === 'fast';
+
 export const options = {
   scenarios: {
     public_spectators: {
       executor: 'ramping-vus',
       startVUs: 20,
-      stages: [
-        { duration: '1m', target: 150 },
-        { duration: '2m', target: 450 },
-        { duration: '2m', target: 450 },
-        { duration: '1m', target: 0 },
-      ],
+      stages: FAST_PROFILE
+        ? [
+            { duration: '10s', target: 150 },
+            { duration: '15s', target: 450 },
+            { duration: '15s', target: 450 },
+            { duration: '5s', target: 0 },
+          ]
+        : [
+            { duration: '1m', target: 150 },
+            { duration: '2m', target: 450 },
+            { duration: '2m', target: 450 },
+            { duration: '1m', target: 0 },
+          ],
       exec: 'spectatorFlow',
     },
     obs_broadcast_pollers: {
       executor: 'constant-vus',
       vus: 50,
-      duration: '6m',
+      duration: FAST_PROFILE ? '45s' : '6m',
       exec: 'obsOverlayFlow',
     },
   },

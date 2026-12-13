@@ -20,21 +20,54 @@ export class MatchReminderScheduler {
     const windowStart = new Date(now + 14 * 60_000);
     const windowEnd = new Date(now + 16 * 60_000);
 
-    const upcomingMatches = await this.prisma.platform.match.findMany({
-      where: {
-        status: MatchStatus.scheduled,
-        isBye: false,
-        startAt: { gte: windowStart, lte: windowEnd },
-        event: { status: EventStatus.active },
-      },
-      select: {
-        id: true,
-        eventId: true,
-        matchEntries: {
-          select: { entry: { select: { teamId: true } } },
+    let upcomingMatches: Array<{
+      id: string;
+      eventId: string;
+      matchEntries: Array<{ entry: { teamId: string } }>;
+    }> = [];
+
+    if (typeof this.prisma.platform.event?.findMany === 'function') {
+      const activeEvents = await this.prisma.platform.event.findMany({
+        where: { status: EventStatus.active },
+        select: { id: true },
+      });
+      for (const ev of activeEvents) {
+        const rows = await this.prisma.withTenant(ev.id, (tx) =>
+          tx.match.findMany({
+            where: {
+              eventId: ev.id,
+              status: MatchStatus.scheduled,
+              isBye: false,
+              startAt: { gte: windowStart, lte: windowEnd },
+            },
+            select: {
+              id: true,
+              eventId: true,
+              matchEntries: {
+                select: { entry: { select: { teamId: true } } },
+              },
+            },
+          }),
+        );
+        upcomingMatches.push(...rows);
+      }
+    } else {
+      upcomingMatches = await this.prisma.platform.match.findMany({
+        where: {
+          status: MatchStatus.scheduled,
+          isBye: false,
+          startAt: { gte: windowStart, lte: windowEnd },
+          event: { status: EventStatus.active },
         },
-      },
-    });
+        select: {
+          id: true,
+          eventId: true,
+          matchEntries: {
+            select: { entry: { select: { teamId: true } } },
+          },
+        },
+      });
+    }
 
     if (upcomingMatches.length === 0) {
       return 0;
