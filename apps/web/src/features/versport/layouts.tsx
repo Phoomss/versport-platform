@@ -83,10 +83,12 @@ export function AuthLayout({
 export function ScorekeeperLayout({
   event,
   title,
+  scorekeeperActions,
   children,
 }: {
   event: SportEvent;
   title: string;
+  scorekeeperActions?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -94,11 +96,20 @@ export function ScorekeeperLayout({
       <main id="main-content" className="vs-public vs-role vs-stack">
         <header className="vs-public-header">
           <Brand />
-          <Action href="/workspace">เลือกพื้นที่ทำงาน</Action>
+          {!scorekeeperActions && <Action href="/workspace">เลือกพื้นที่ทำงาน</Action>}
         </header>
-        <p className="vs-muted">{event.title}</p>
+        <p className="vs-muted">{event.title}{scorekeeperActions && ' · ผู้บันทึกคะแนน'}</p>
         <h1>{title}</h1>
         {children}
+        {scorekeeperActions && (
+          <nav className="vs-stack" aria-label="พื้นที่ผู้บันทึกคะแนน">
+            {event.visibility === 'public' && ['active', 'archived'].includes(event.status) && (
+              <Action href={eventPath(event.slug)}>หน้าสาธารณะ</Action>
+            )}
+            <Action href="/workspace">เลือกพื้นที่ทำงาน</Action>
+            {scorekeeperActions}
+          </nav>
+        )}
       </main>
     </ThemeScope>
   );

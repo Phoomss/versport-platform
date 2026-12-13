@@ -394,6 +394,9 @@ small {
   font-size: 0.875rem;
   font-weight: 650;
 }
+.vs-scorekeeper-card {
+  gap: var(--spacing-8);
+}
 .vs-public-nav {
   position: fixed;
   z-index: 10;

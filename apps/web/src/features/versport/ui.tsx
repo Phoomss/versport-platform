@@ -158,18 +158,42 @@ export function MatchCard({
   href,
   featured = false,
   scoreOnly = false,
+  scorekeeper = false,
 }: {
   match: Match;
   data: EventData;
   href?: string;
   featured?: boolean;
   scoreOnly?: boolean;
+  scorekeeper?: boolean;
 }) {
   const division = data.divisions.find((row) => row.id === match.divisionId);
   const sport = data.sports.find((row) => row.id === division?.sportId);
   const team = (id: string) =>
     data.teams.find((row) => row.id === id)?.name ?? data.opponentNames?.[id] ?? 'รอคู่แข่งขัน';
   const venue = data.venues.find((row) => row.id === match.venueId)?.name ?? 'รอยืนยันสนาม';
+  if (scorekeeper) {
+    return (
+      <article className="vs-card vs-stack vs-scorekeeper-card">
+        <h2>{match.id} · {sport?.name}</h2>
+        <p>{team(match.homeId)} — {team(match.awayId)}</p>
+        <p className="vs-muted">
+          {dateLabel(match.startsAt, 'long')} · {timeLabel(match.startsAt)} · {venue}
+          {match.matchNumber !== undefined && ` · แมตช์ที่ ${match.matchNumber}`}
+        </p>
+        <div className="vs-match-head">
+          <span className={`vs-badge vs-match-${match.matchStatus}`}>{matchStatusLabels[match.matchStatus]}</span>
+          <StatusChip>{resultStatusLabels[match.resultStatus]}</StatusChip>
+          {match.locked && <StatusChip>ล็อกผล</StatusChip>}
+        </div>
+        {href && (
+          <Link className="vs-match-link" href={href} aria-label={`เปิดแมตช์ ${match.id}`}>
+            เปิดแมตช์
+          </Link>
+        )}
+      </article>
+    );
+  }
   return (
     <article className={`vs-match vs-card${featured ? ' vs-match-featured' : ''}`}>
       <div className="vs-match-head">

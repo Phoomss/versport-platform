@@ -820,6 +820,81 @@ ran a mutating Master Data case.
 **Final acceptance** — UX-EA-08 through UX-EA-11 pass Mock Edition acceptance.
 Frontend MVP v0.0.1 has **29/32 accepted Mock MVP Screen Groups**.
 
+### FE-08A Scorekeeper Match List — UX-SK-01
+
+The clean starting branch was `feat/web-fe08-staff` at `8e6f3a5`. HEAD
+contained `dev/frontend`, FE-07E acceptance `b801d98`, and freshly fetched
+`origin/develop` at `eae6d42`. The list at `/e/:slug/scorekeeper` is mock-only
+and reuses Event Admin Schedule records and FE-06B memberships.
+
+Developer Handoff `101:632` maps UX-SK-01 to
+[assigned list 79:8735](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-8735).
+The linked [additional match examples 79:8760](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-8760)
+cover Time and Esports. The mock list uses actual assigned divisions
+for both sports. The prototype's score links target `79:8940` and `79:9266`
+under UX-SK-02. Direct match navigation in FE-08A shows scoped match facts and
+an explicit readonly availability notice. The unfinished Scorekeeper write
+path was removed. FE-07 Event Admin score entry remains available.
+
+The adapter requires a current active Scorekeeper membership in the selected
+event and derives the visible divisions from its assigned sports. A direct
+match request resolves inside the same scope and excludes other match records.
+An unassigned or missing match gets the same response. Zero assignments produce
+an empty list. Member updates to the current principal invalidate the existing
+session and private query cache. Membership and assignment changes are held in
+mock runtime memory. Separate mock tabs have independent fixture state, while
+logout uses the existing cross-tab session invalidation channel.
+
+**FE-OPEN-04** — `GET /api/v1/e/:slug/matches` and
+`GET /api/v1/e/:slug/matches/:matchId` use tenant-scoped reads and the event role
+guard. Both allow the existing Super Admin bypass. The service receives the
+event and requested filters or match ID, with no actor assignment in the read
+predicate. The optional `sportId` filter limits the view requested by the caller.
+Assigned-sport enforcement remains a Backend integration gate. The mock
+requires explicit active Scorekeeper membership even for a platform account.
+The Backend lifecycle guard permits authorized reads and blocks suspended and
+archived writes. FE-08A displays pending, suspended and archived matches as
+readonly. Its lock label combines existing mock locks and bye records with
+the result, cancellation and downstream match conditions. No protected
+transport or offline feature was activated.
+
+The rendered 390 px list preserves the prototype's single-column cards and
+workspace navigation. It adds a collapsible filter above the match cards,
+Bangkok dates and venues, separate match and result status, and a lock label.
+The 1280 px review uses the existing centered Scorekeeper layout. The
+snapshots include the assigned list and the readonly detail under
+`%TEMP%/versport-fe08a/review/`.
+
+| Verification | Result |
+|---|---|
+| Initial FE-08A focused run | **8/10 passed**. The revocation setup attempted to grant Event Admin through the Event Admin membership adapter, which correctly rejected escalation. The rerun seeds the dual-role fixture and exercises the original revocation commands. |
+| Final FE-08A focused run | **10/10 PASS** across mobile and desktop Chromium. Covers live assignment changes, lifecycle reads, stale grants, missing and unassigned details, tenant and role rejection, Schedule projection, filters, keyboard, logout, representative 44 px touch targets and axe. |
+| Private response follow-up | **6/6 PASS** after making the Scorekeeper response an explicit field allowlist. Assertions cover exclusion of unassigned match, entry and bracket data, plus the absence of division medal data. |
+| Web lint, typecheck, `git diff --check` | PASS |
+| Affected authorization and competition regression | **80/80 PASS** across both Chromium projects. Includes FE-04 auth, FE-06B Members, the 44-case FE-07 suite and the Scorekeeper/Admin and account-workspace smoke cases. |
+| Closeout checks | **4/4 PASS** across both Chromium projects. Rendered the existing Scorekeeper component with scoped mock responses to verify the distinct no-matches and no-assignments states and the readonly notices for pending, suspended, and archived events. Restricted lists retained assigned matches, excluded unassigned links, and exposed no entry form. |
+
+Closeout confirmed Match List navigation, date/sport/match-status filters,
+assigned-sport scope, empty states, lifecycle restrictions, keyboard and
+44 px targets, 390/1280 px layout, axe, and comparison against the linked
+Figma frames. The cumulative result is **14/14 FE-08A cases** and
+**80/80 affected cases**, or **94/94 distinct cases verified across runs**.
+The six private-response checks reran a subset of the focused cases and
+are excluded from the distinct count.
+
+The changes are in the Scorekeeper view, shared card and layout, auth
+logout control, route and adapter contracts, mock adapter, FE-08 browser and
+adapter tests, and the existing same-match smoke test. The smoke test now
+opens the assigned match as a Scorekeeper and verifies score submission and
+review through the Event Admin workflow. Changes remain unstaged. Full
+regression, production build and isolation are reserved for FE-08D.
+
+UX-SK-01 brings Frontend MVP v0.0.1 to **30/32 Mock MVP Screen Groups ready for
+review**. The mock list has no remaining review blockers. FE-OPEN-04 remains
+the Backend assigned-sport authorization gate. Score Entry remains deferred
+and full regression, production build, and isolation remain reserved for
+FE-08D.
+
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
 
 | ID | Execute | Expected (FE §18.4) | Trace / gate |

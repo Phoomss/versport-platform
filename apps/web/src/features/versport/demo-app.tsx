@@ -5,7 +5,7 @@ import { Suspense, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { AdapterError, type VersportAdapter } from './contracts';
 import { AuthLoading, AuthScreen } from './auth';
-import { Account, SessionGate } from './auth/account';
+import { Account, LogoutActions, SessionGate } from './auth/account';
 import { AuthProvider, useAuth } from './auth/provider';
 import { Scorekeeper } from './competition-screens';
 import { ManageResults } from './event-admin/results';
@@ -38,7 +38,7 @@ async function loadScreen(route: CompetitionRoute, transport: VersportAdapter) {
     case 'manage':
       return { kind: 'manage', data: await transport.management(slug) } as const;
     case 'scorekeeper':
-      return { kind: 'scorekeeper', data: await transport.assigned(slug) } as const;
+      return { kind: 'scorekeeper', data: await transport.assigned(slug, route.resourceId) } as const;
     case 'team-manager':
       return { kind: 'team-manager', data: await transport.ownTeam(slug) } as const;
     case 'public':
@@ -144,6 +144,7 @@ function ScreenData({
     route.audience,
     route.slug ?? '',
     route.audience === 'public' ? null : epoch,
+    ...(route.audience === 'scorekeeper' ? [route.resourceId ?? null] : []),
   ];
   const result = useQuery({
     queryKey: key,
@@ -163,7 +164,7 @@ function ScreenData({
         </header>
         <h1>{route.title}</h1>
         <ErrorNotice error={result.error} />
-        {route.audience === 'manage' && (
+        {(route.audience === 'manage' || route.audience === 'scorekeeper') && (
           <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
         )}
         {result.error instanceof AdapterError && result.error.code === 'UNAUTHENTICATED' && (
@@ -184,8 +185,12 @@ function ScreenData({
   const props = { route, data, adapter, refresh };
   if (screen.kind === 'scorekeeper' || screen.kind === 'team-manager')
     return (
-      <ScorekeeperLayout event={data.event} title={route.title}>
-        {screen.kind === 'scorekeeper' ? <Scorekeeper {...props} /> : <TeamWorkspace data={data} />}
+      <ScorekeeperLayout
+        event={data.event}
+        title={screen.kind === 'scorekeeper' && route.section === 'score' ? 'รายละเอียดแมตช์' : route.title}
+        scorekeeperActions={screen.kind === 'scorekeeper' ? <LogoutActions /> : undefined}
+      >
+        {screen.kind === 'scorekeeper' ? <Scorekeeper route={route} data={data} /> : <TeamWorkspace data={data} />}
       </ScorekeeperLayout>
     );
   if (route.section === 'theme') return <ThemeStudio {...props} data={screen.data} />;

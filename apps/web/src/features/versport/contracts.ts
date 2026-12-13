@@ -340,7 +340,7 @@ export interface VersportAdapter extends MembersAdapter {
   directory(): Promise<SportEvent[]>;
   publicEvent(slug: string): Promise<EventData>;
   management(slug: string): Promise<ManagementData>;
-  assigned(slug: string): Promise<EventData>;
+  assigned(slug: string, matchId?: string): Promise<EventData>;
   ownTeam(slug: string): Promise<EventData>;
   saveTheme(slug: string, theme: ThemeDraft): Promise<void>;
   saveNews(
@@ -367,10 +367,6 @@ export interface VersportAdapter extends MembersAdapter {
   updateScheduleMatch(slug: string, matchId: string, command: UpdateScheduleMatch): Promise<void>;
   createBracketMatch(slug: string, command: CreateBracketMatch): Promise<void>;
   updateBracketMatch(slug: string, matchId: string, command: UpdateBracketMatch): Promise<void>;
-  saveScore(
-    slug: string,
-    command: { matchId: string; score: ScoreValue; version: number; commandId: string },
-  ): Promise<void>;
   saveProvisional(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
   submitResult(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
   verifyResult(slug: string, matchId: string, command: ResultCommand): Promise<void>;

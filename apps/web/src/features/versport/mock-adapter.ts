@@ -616,7 +616,7 @@ export const mockAuth = createMockAuth(allowed, (username, baseline) => {
   const managed = username === 'limited' || username === 'team-manager';
   const workspaces = managed
     ? baseline.filter(({ audience }) => audience === 'manage' || audience === 'super-admin')
-    : [...baseline];
+    : baseline.filter(({ audience }) => audience !== 'scorekeeper');
   for (const [slug, source] of fixtures) {
     for (const member of source.records.members) {
       if (member.username !== username || !member.active) continue;
@@ -649,7 +649,6 @@ mockAuth.session.subscribe(() => {
     receiptEpoch = nextEpoch;
   }
 });
-const scoreCommands = new Map<string, string>();
 
 function fail(
   code: ConstructorParameters<typeof AdapterError>[0],
@@ -975,24 +974,6 @@ function writeBracketMatch(
   source.matches = next;
 }
 
-function requireVersion(match: Match, version: number) {
-  if (match.version !== version) fail('CONFLICT', 'ข้อมูลมีการเปลี่ยนแปลง กรุณาตรวจสอบข้อมูลล่าสุด');
-}
-
-function scoreDisplay(value: ScoreValue): string {
-  if (value.type === 'time') return `${value.homeSeconds} : ${value.awaySeconds}`;
-  if (value.type === 'sets') return value.sets.map((set) => `${set.home}:${set.away}`).join(' · ');
-  return `${value.home} : ${value.away}`;
-}
-
-function assignedSports(source: FixtureEvent) {
-  const members = activeMemberships(source, 'scorekeeper');
-  const assigned = members.length
-    ? members.flatMap(({ sportIds }) => sportIds)
-    : (seeds.members[0]?.sportIds ?? []);
-  return assigned.filter((id) => !source.deletedSports?.has(id));
-}
-
 function activeMemberships(source: FixtureEvent, role: SetupRecords['members']['role']) {
   const username = requireSession().username;
   return source.records.members.filter(
@@ -1125,23 +1106,43 @@ const adapter: VersportAdapter = {
       ...replacement,
     ];
   },
-  async assigned(slug) {
+  async assigned(slug, matchId) {
     const source = mockScope(slug, 'scorekeeper');
+    const memberships = activeMemberships(source, 'scorekeeper');
+    if (!memberships.length) fail('FORBIDDEN', 'ไม่มีสิทธิ์เปิดพื้นที่ผู้บันทึกคะแนน');
+    const sportIds = new Set(memberships.flatMap(({ sportIds }) => sportIds));
     const data = projection(source);
-    const sportIds = new Set(assignedSports(source));
-    const divisions = data.divisions.filter((division) => sportIds.has(division.sportId));
+    const sports = data.sports.filter(({ id }) => sportIds.has(id));
+    const divisions = data.divisions.filter((division) => sports.some(({ id }) => id === division.sportId));
     const ids = new Set(divisions.map(({ id }) => id));
-    const matches = data.matches.filter((match) => ids.has(match.divisionId));
+    const scopedMatches = data.matches.filter((match) => ids.has(match.divisionId));
+    const advanced = new Set(scopedMatches
+      .filter(({ matchStatus }) => matchStatus === 'live' || matchStatus === 'finished')
+      .map(({ id }) => id));
+    const matches = scopedMatches
+      .filter(({ id }) => matchId === undefined || matchId === id)
+      .map((match) => ({
+        ...match,
+        locked: resultProtected(match) || match.matchStatus === 'cancelled' ||
+          [match.nextMatchId, match.loserNextMatchId].some((id) => id && advanced.has(id)),
+      }));
+    if (matchId !== undefined && !matches.length)
+      fail('NOT_FOUND', 'ไม่พบแมตช์ในรายการที่ได้รับมอบหมาย');
     const matchIds = new Set(matches.map(({ id }) => id));
+    const teamIds = new Set(matches.flatMap(({ homeId, awayId }) => [homeId, awayId]));
+    const venueIds = new Set(matches.map(({ venueId }) => venueId));
     return {
-      ...data,
+      event: data.event,
       divisions,
-      sports: data.sports.filter(({ id }) => sportIds.has(id)),
+      sports,
       matches,
-      entries: data.entries.filter(({ divisionId }) => ids.has(divisionId)),
+      teams: data.teams.filter(({ id }) => teamIds.has(id)),
+      venues: data.venues.filter(({ id }) => venueIds.has(id)),
+      entries: data.entries.filter(({ divisionId, teamId }) => ids.has(divisionId) &&
+        (matchId === undefined || teamIds.has(teamId))),
+      news: [],
       bracket: data.bracket.filter(({ matchId }) => matchIds.has(matchId)),
       medals: [],
-      medalsByDivision: undefined,
     };
   },
   async ownTeam(slug) {
@@ -1469,37 +1470,7 @@ const adapter: VersportAdapter = {
     const source = mockScope(slug, 'manage', true);
     writeBracketMatch(source, command, matchFor(source, matchId));
   },
-  async saveScore(slug, command) {
-    const source = mockScope(slug, 'scorekeeper', true);
-    const match = matchFor(source, command.matchId);
-    const division = source.records.divisions.find((d) => d.id === match.divisionId);
-    if (!division || !assignedSports(source).includes(division.sportId))
-      fail('FORBIDDEN', 'กีฬาอยู่นอกขอบเขตที่ได้รับมอบหมาย');
-    const key = JSON.stringify([
-      slug,
-      requireSession().username ?? requireSession().email,
-      command.commandId,
-    ]);
-    const fingerprint = JSON.stringify(command);
-    if (scoreCommands.has(key)) {
-      if (scoreCommands.get(key) === fingerprint) return;
-      fail('CONFLICT', 'คำขอเดิมมีข้อมูลแตกต่างกัน');
-    }
-    requireVersion(match, command.version);
-    if (resultProtected(match) || !['live', 'finished'].includes(match.matchStatus))
-      fail('CONFLICT', 'แมตช์นี้ยังเปิดให้ดูอย่างเดียว');
-    if (division.scoreType !== command.score.type)
-      fail('VALIDATION', 'ประเภทคะแนนไม่ตรงกับรุ่นการแข่งขัน');
-    match.score = structuredClone(command.score);
-    match.scoreDisplay = scoreDisplay(command.score);
-    match.resultStatus = match.matchStatus === 'live' ? 'live_provisional' : 'submitted';
-    match.reportedBy = requireSession().name;
-    match.reportedById = requireSession().username ?? requireSession().email;
-    match.winnerEntryId = undefined;
-    match.loserEntryId = undefined;
-    match.version++;
-    scoreCommands.set(key, fingerprint);
-  },
+
 };
 
 // Historical placements for adapter regressions that exercise referential integrity.
@@ -1512,7 +1483,6 @@ export function resetCompetitionFixturesForTest() {
   for (const event of demoEvents) {
     fixtures.set(event.slug, makeFixture(structuredClone(event)));
   }
-  scoreCommands.clear();
   mockAuth.session.invalidate();
 }
 
@@ -1520,11 +1490,13 @@ export function setCompetitionStateForTest(slug: string, state: {
   status?: SportEvent['status'];
   matches?: Match[];
   placements?: SetupRecords['placements'][];
+  members?: SetupRecords['members'][];
 }) {
   const source = mockScope(slug, 'manage');
   if (state.status) source.event.status = state.status;
   if (state.matches) source.matches = structuredClone(state.matches);
   if (state.placements) source.records.placements = structuredClone(state.placements);
+  if (state.members) source.records.members = structuredClone(state.members);
 }
 
 export default adapter;
