@@ -6,11 +6,10 @@ import fontkit from '@pdf-lib/fontkit';
 import { CertificateStatus, MedalType } from '@versport/database';
 import { formatThaiDate, QUEUE_NAMES } from '@versport/shared';
 import type { Job } from 'bullmq';
-import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { PDFDocument, type PDFFont, rgb, StandardFonts } from 'pdf-lib';
+import QRCode from 'qrcode';
 import { WorkerPrismaService } from '../infrastructure/worker-prisma.service';
+import { loadThaiFonts } from '../utils/thai-font.util';
 
 export interface CertificateJobData {
   eventId: string;
@@ -36,7 +35,8 @@ export interface CertificateRenderData {
 /**
  * Zero-Chromium E-Certificate PDF Processor (SRS-IF-SW-04, FR-08.4, Guardrail #1, SRS-ERR-10).
  *
- * Uses `pdf-lib` + `@pdf-lib/fontkit` with embedded Thai TTF fonts (Sarabun/Prompt) — NO Puppeteer!
+ * Uses `pdf-lib` + `@pdf-lib/fontkit` with embedded Thai Sarabun TTF fonts + ISO/IEC 18004 QR Code
+ * (`qrcode`) pointing directly to `/verify/:verifyCode` — strictly NO Puppeteer/Chromium!
  * Uploads rendered PDF into the private S3/R2/MinIO bucket and updates `certificates.pdfUrl` idempotently.
  */
 @Processor(QUEUE_NAMES.CERTIFICATES)
@@ -74,26 +74,23 @@ export class CertificateProcessor extends WorkerHost implements OnModuleDestroy 
       credentials: accessKeyId && secretAccessKey ? { accessKeyId, secretAccessKey } : undefined,
     });
 
-    const fontsDir = join(process.cwd(), 'assets', 'fonts');
-    const regularPath =
-      this.configService.get<string>('CERTIFICATE_FONT_REGULAR_PATH') ??
-      join(fontsDir, 'Sarabun-Regular.ttf');
-    const boldPath =
-      this.configService.get<string>('CERTIFICATE_FONT_BOLD_PATH') ??
-      join(fontsDir, 'Sarabun-Bold.ttf');
-
-    this.regularFontBytes = existsSync(regularPath) ? readFileSync(regularPath) : null;
-    this.boldFontBytes = existsSync(boldPath) ? readFileSync(boldPath) : this.regularFontBytes;
+    const fonts = loadThaiFonts(this.configService);
+    this.regularFontBytes = fonts.regular;
+    this.boldFontBytes = fonts.bold;
 
     if (!this.regularFontBytes) {
       this.logger.warn(
-        `Thai TTF font not found at ${regularPath}; falling back to Helvetica (install Sarabun-Regular.ttf for full Thai glyph rendering)`,
+        'Thai TTF font (Sarabun-Regular.ttf) not found; falling back to Helvetica for E-Certificate PDFs',
       );
     }
   }
 
   onModuleDestroy(): void {
     this.s3Client.destroy();
+  }
+
+  get hasThaiFontLoaded(): boolean {
+    return this.regularFontBytes !== null;
   }
 
   async process(job: Job<CertificateJobData>): Promise<void> {
@@ -175,7 +172,7 @@ export class CertificateProcessor extends WorkerHost implements OnModuleDestroy 
   }
 
   /**
-   * Renders a landscape A4 certificate using `pdf-lib` + `@pdf-lib/fontkit`.
+   * Renders a landscape A4 certificate using `pdf-lib` + `@pdf-lib/fontkit` + ISO/IEC 18004 QR Code.
    */
   async renderCertificatePdf(data: CertificateRenderData): Promise<Uint8Array> {
     const pdfDoc = await PDFDocument.create();
@@ -241,18 +238,32 @@ export class CertificateProcessor extends WorkerHost implements OnModuleDestroy 
       });
     };
 
-    drawCentered(data.institutionName.toUpperCase(), height - 95, 16, boldFont, slate);
-    drawCentered('CERTIFICATE OF ACHIEVEMENT', height - 140, 32, boldFont, navy);
+    drawCentered(data.institutionName, height - 95, 16, boldFont, slate);
+    drawCentered(
+      supportsUnicode ? 'เกียรติบัตรรับรองผลการแข่งขัน' : 'CERTIFICATE OF ACHIEVEMENT',
+      height - 140,
+      30,
+      boldFont,
+      navy,
+    );
     drawCentered(data.eventName, height - 178, 18, regularFont, gold);
 
-    drawCentered('This certificate is proudly presented to', height - 230, 14, regularFont, slate);
-    drawCentered(data.recipientName, height - 278, 30, boldFont, navy);
+    drawCentered(
+      supportsUnicode ? 'ขอมอบเกียรติบัตรฉบับนี้เพื่อแสดงว่า' : 'This certificate is proudly presented to',
+      height - 228,
+      14,
+      regularFont,
+      slate,
+    );
+    drawCentered(data.recipientName, height - 276, 28, boldFont, navy);
     drawCentered(data.teamName, height - 310, 16, regularFont, slate);
 
     const medalLabel =
       data.medalType !== MedalType.none ? ` (${data.medalType.toUpperCase()} MEDAL)` : '';
-    const awardLine = `Rank #${data.rank}${medalLabel} — ${data.sportName} (${data.divisionName})`;
-    drawCentered(awardLine, height - 365, 18, boldFont, gold);
+    const awardLine = supportsUnicode
+      ? `ได้รับรางวัลอันดับที่ ${data.rank}${medalLabel} — ${data.sportName} (${data.divisionName})`
+      : `Rank #${data.rank}${medalLabel} — ${data.sportName} (${data.divisionName})`;
+    drawCentered(awardLine, height - 365, 17, boldFont, gold);
 
     const thaiDate = formatThaiDate(data.issuedAt);
     const issuedLabel = supportsUnicode
@@ -260,65 +271,64 @@ export class CertificateProcessor extends WorkerHost implements OnModuleDestroy 
       : `Issued on ${data.issuedAt.toISOString().slice(0, 10)}`;
     drawCentered(issuedLabel, height - 415, 14, regularFont, slate);
 
-    // Verification footer + deterministic QR visual marker on bottom-right
+    // Verification footer + real scannable ISO/IEC 18004 QR code on bottom-right
     page.drawText(safe(`Verify Code: ${data.verifyCode}`), {
       x: 64,
-      y: 82,
+      y: 86,
       size: 11,
       font: boldFont,
       color: navy,
     });
     page.drawText(safe(`Verify Online: ${data.verifyUrl}`), {
       x: 64,
-      y: 64,
+      y: 66,
       size: 10,
       font: regularFont,
       color: slate,
     });
 
-    this.drawVerificationMatrix(page, data.verifyCode, width - 134, 56, 72);
+    this.drawScannableQrCode(page, data.verifyUrl, width - 146, 52, 86);
 
     return pdfDoc.save();
   }
 
   /**
-   * Draws a compact deterministic verification matrix stamp on the certificate corner.
+   * Draws a real ISO/IEC 18004 scannable QR code directly in vector PDF rectangles
+   * with a standard 2-module white quiet zone so mobile cameras scan `/verify/:code` reliably.
    */
-  private drawVerificationMatrix(
+  private drawScannableQrCode(
     page: ReturnType<PDFDocument['addPage']>,
-    code: string,
+    content: string,
     x: number,
     y: number,
-    size: number,
+    boxSize: number,
   ): void {
-    const grid = 11;
-    const cell = size / grid;
-    const digest = createHash('sha256').update(code).digest();
-    const dark = rgb(0.08, 0.16, 0.34);
+    const qr = QRCode.create(content, { errorCorrectionLevel: 'M' });
+    const moduleCount = qr.modules.size;
+    const quietModules = 2;
+    const totalModules = moduleCount + quietModules * 2;
+    const cellSize = boxSize / totalModules;
 
+    // White quiet zone background + crisp border
     page.drawRectangle({
-      x: x - 4,
-      y: y - 4,
-      width: size + 8,
-      height: size + 8,
-      borderColor: dark,
-      borderWidth: 1,
+      x,
+      y,
+      width: boxSize,
+      height: boxSize,
+      color: rgb(1, 1, 1),
+      borderColor: rgb(0.08, 0.16, 0.34),
+      borderWidth: 0.75,
     });
 
-    for (let row = 0; row < grid; row += 1) {
-      for (let col = 0; col < grid; col += 1) {
-        const isFinderCorner =
-          (row < 3 && col < 3) || (row < 3 && col >= grid - 3) || (row >= grid - 3 && col < 3);
-        const bitIndex = row * grid + col;
-        const byte = digest[bitIndex % digest.length]!;
-        const bit = (byte >> (bitIndex % 8)) & 1;
-
-        if (isFinderCorner || bit === 1) {
+    const dark = rgb(0, 0, 0);
+    for (let row = 0; row < moduleCount; row += 1) {
+      for (let col = 0; col < moduleCount; col += 1) {
+        if (qr.modules.get(row, col)) {
           page.drawRectangle({
-            x: x + col * cell,
-            y: y + (grid - 1 - row) * cell,
-            width: cell,
-            height: cell,
+            x: x + (col + quietModules) * cellSize,
+            y: y + (moduleCount - 1 - row + quietModules) * cellSize,
+            width: cellSize,
+            height: cellSize,
             color: dark,
           });
         }

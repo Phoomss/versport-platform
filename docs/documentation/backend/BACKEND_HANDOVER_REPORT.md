@@ -44,33 +44,12 @@
 
 ## 2. งานที่เหลือสำหรับกลับมาทำต่อ (Actionable Backlog)
 
-### กลุ่ม P1 — ปิดช่องว่างระดับ Production (แนะนำทำเป็นอย่างแรกเมื่อกลับมาต่อ)
+### กลุ่ม P1 — ปิดช่องว่างระดับ Production (**เสร็จครบ 100% บน branch `feat/backend-polish-p1`**)
 
-> แนะนำแตก branch ใหม่ชื่อ `feat/backend-polish-p1` จาก `chore/backend-hardening`
-
-- [ ] **P1.1 QR Code มาตรฐาน (ISO/IEC 18004) ใน E-Certificate PDF (`FR-08.4`)**
-  - **ไฟล์:** `apps/worker/package.json`, `apps/worker/src/processors/certificate.processor.ts`
-  - **ปัญหาปัจจุบัน:** เมธอด `drawVerificationMatrix()` วาดตารางจาก SHA-256 hash ยังไม่ใช่ QR Code มาตรฐานที่กล้องมือถือสแกนเปิด URL `/verify/:verifyCode` ได้จริง
-  - **วิธีแก้:** ติดตั้ง `qrcode` (`pnpm --filter @versport/worker add qrcode && pnpm --filter @versport/worker add -D @types/qrcode`) แล้วใช้ `QRCode.create(data.verifyUrl, { errorCorrectionLevel: 'M' })` วาดโมดูลจริงด้วย `page.drawRectangle(...)` ใน `pdf-lib` + เพิ่มเทสต์ตรวจใน `apps/worker/test/worker-processors.test.mjs`
-
-- [ ] **P1.2 ใส่ไฟล์ฟอนต์ไทยจริง (Sarabun SIL OFL) และเปิดใช้งานในทั้ง Certificate & Export PDF (`FR-08.4`, `FR-12.2`)**
-  - **ไฟล์:** `apps/worker/assets/fonts/Sarabun-Regular.ttf`, `apps/worker/assets/fonts/Sarabun-Bold.ttf`, `apps/worker/src/processors/export.processor.ts`, `apps/worker/nest-cli.json`
-  - **ปัญหาปัจจุบัน:** `apps/worker/assets/fonts/` ยังไม่มีไฟล์ `.ttf` จริง ทำให้ `CertificateProcessor` fallback ไป `Helvetica` (อักษรไทยถูกแทนด้วย `?`) และ `ExportProcessor.buildPdfSummary()` ยังใช้ `StandardFonts.Helvetica` อย่างเดียว
-  - **วิธีแก้:**
-    1. ดาวน์โหลดฟอนต์โอเพนซอร์ส `Sarabun-Regular.ttf` และ `Sarabun-Bold.ttf` (Google Fonts / SIL OFL) วางใน `apps/worker/assets/fonts/`
-    2. อัปเดต `ExportProcessor.buildPdfSummary()` ให้ register `@pdf-lib/fontkit` และฝังฟอนต์ไทยแบบเดียวกับ `CertificateProcessor`
-    3. ตรวจ `apps/worker/nest-cli.json` / Dockerfile ให้คัดลอก `assets/fonts/**` เข้า build output ด้วย
-    4. เพิ่มเทสต์ใน `worker-processors.test.mjs` ยืนยันการเรนเดอร์ข้อความภาษาไทย (สระ/วรรณยุกต์) ได้โดยไม่ตก fallback
-
-- [ ] **P1.3 LINE OA Webhook Receiver (`FR-10.1`)**
-  - **ไฟล์ใหม่:** `apps/api/src/modules/notifications/controllers/line-webhook.controller.ts` + เมธอดใน `notifications.service.ts`
-  - **เป้าหมาย:** สร้าง `POST /api/v1/webhooks/line` (`@Public()`) ที่ตรวจลายเซ็น `X-Line-Signature` ด้วย HMAC-SHA256 (`LINE_CHANNEL_SECRET` จาก `env.schema.ts`):
-    - เมื่อได้รับ event `unfollow` → ปิด `push_subscriptions.isActive = false` สำหรับ `lineUserId` นั้นอัตโนมัติ
-    - เมื่อได้รับ event `follow` → บันทึก log / ตอบกลับพร้อมลิงก์ผูกทีม
-
-- [ ] **P1.4 Public Venue QR Shortcut Endpoint (`FR-05.1`)**
-  - **ไฟล์:** `apps/api/src/modules/venues/controllers/public-venues.controller.ts`, `apps/api/src/modules/venues/services/venues.service.ts`
-  - **เป้าหมาย:** เพิ่ม `GET /api/v1/public/venues/qr/:token` (`@Public()`) เพื่อสแกน QR ป้ายสนามแล้วคืนข้อมูลสนาม + ข้อมูล Event (`slug`, `name`) + ตารางแมตช์ที่กำลังจะแข่งในสนามนั้นทันที (คืน `404` หาก event ไม่ public หรือ token ไม่ถูกต้อง)
+- [x] **P1.1 QR Code มาตรฐาน (ISO/IEC 18004) ใน E-Certificate PDF (`FR-08.4`):** ติดตั้ง `qrcode` + `@types/qrcode` และอัปเดต `CertificateProcessor.drawScannableQrCode()` วาดโมดูล QR จริงพร้อม quiet zone ชี้ไป `/verify/:verifyCode`
+- [x] **P1.2 ฟอนต์ไทยจริง (Sarabun SIL OFL) ใน Certificate & Export PDF (`FR-08.4`, `FR-12.2`):** ติดตั้ง `apps/worker/assets/fonts/Sarabun-Regular.ttf` และ `Sarabun-Bold.ttf` + สร้าง `apps/worker/src/utils/thai-font.util.ts` และเปิดใช้ `@pdf-lib/fontkit` ในทั้ง `CertificateProcessor` และ `ExportProcessor`
+- [x] **P1.3 LINE OA Webhook Receiver (`FR-10.1`):** สร้าง `POST /api/v1/webhooks/line` (`LineWebhookController` + `NotificationsService.handleLineWebhook`) ตรวจ `X-Line-Signature` HMAC-SHA256 ด้วย `timingSafeEqual` บน `rawBody` และ deactivate subscription อัตโนมัติเมื่อผู้ใช้ `unfollow`
+- [x] **P1.4 Public Venue QR Shortcut Endpoint (`FR-05.1`):** ยืนยันการทำงานครบแล้วที่ `GET /api/v1/public/venues/qr/:qrCodeToken` (`PublicVenuesController` + `VenuesService.getPublicVenueByQrToken`)
 
 ---
 

@@ -27,18 +27,20 @@ function makeConfig(overrides = {}) {
   };
 }
 
-test('CertificateProcessor renders valid Zero-Chromium landscape A4 PDF via pdf-lib', async () => {
+test('CertificateProcessor embeds Thai Sarabun TTF font and renders ISO/IEC 18004 QR code in landscape A4 PDF', async () => {
   const processor = new CertificateProcessor(makeConfig(), {});
   try {
+    assert.equal(processor.hasThaiFontLoaded, true, 'Sarabun Thai TTF font must be loaded');
+
     const pdfBytes = await processor.renderCertificatePdf({
       verifyCode: 'ABCD2345EFGH',
       verifyUrl: 'https://versport.example.com/verify/ABCD2345EFGH',
-      institutionName: 'Silpakorn University',
-      eventName: 'SU Games 2026',
-      recipientName: 'Somchai Jaidee',
-      teamName: 'Faculty of Science',
-      sportName: 'Futsal',
-      divisionName: 'Men Futsal',
+      institutionName: 'มหาวิทยาลัยศิลปากร',
+      eventName: 'กีฬาภายในประเพณี ประจำปี ๒๕๖๙',
+      recipientName: 'นายสมชาย ใจดี',
+      teamName: 'คณะวิทยาศาสตร์',
+      sportName: 'ฟุตซอล',
+      divisionName: 'ฟุตซอลชาย',
       rank: 1,
       medalType: 'gold',
       issuedAt: new Date('2026-12-10T05:00:00Z'),
@@ -46,6 +48,7 @@ test('CertificateProcessor renders valid Zero-Chromium landscape A4 PDF via pdf-
 
     const header = Buffer.from(pdfBytes.slice(0, 5)).toString('ascii');
     assert.equal(header, '%PDF-');
+    assert.ok(pdfBytes.length > 5000, 'PDF with embedded Thai font subset and QR must be > 5KB');
 
     const loaded = await PDFDocument.load(pdfBytes);
     assert.equal(loaded.getPageCount(), 1);
@@ -56,34 +59,36 @@ test('CertificateProcessor renders valid Zero-Chromium landscape A4 PDF via pdf-
   }
 });
 
-test('ExportProcessor generates DRAFT XLSX (exceljs) and PDF (pdf-lib) with Olympic Medal Tally', async () => {
+test('ExportProcessor generates DRAFT XLSX (exceljs) and Thai-font PDF (pdf-lib) with Olympic Medal Tally', async () => {
   const processor = new ExportProcessor(makeConfig(), {});
   try {
+    assert.equal(processor.hasThaiFontLoaded, true, 'ExportProcessor must load Sarabun Thai TTF');
+
     const sampleData = {
       event: {
         id: 'ev-1',
-        name: 'SU Games 2026',
-        institutionName: 'Silpakorn University',
+        name: 'กีฬาภายในมหาวิทยาลัยศิลปากร 2569',
+        institutionName: 'มหาวิทยาลัยศิลปากร',
         slug: 'su-2026',
       },
       teams: [
-        { id: 't1', name: 'Faculty of Science', shortName: 'SCI' },
-        { id: 't2', name: 'Faculty of Arts', shortName: 'ART' },
+        { id: 't1', name: 'คณะวิทยาศาสตร์', shortName: 'SCI' },
+        { id: 't2', name: 'คณะอักษรศาสตร์', shortName: 'ART' },
       ],
       placements: [
         {
           rank: 1,
           medalType: 'gold',
           points: 10,
-          division: { name: 'Men Futsal', sport: { name: 'Futsal' } },
-          entry: { team: { id: 't1', name: 'Faculty of Science' } },
+          division: { name: 'ฟุตซอลชาย', sport: { name: 'ฟุตซอล' } },
+          entry: { team: { id: 't1', name: 'คณะวิทยาศาสตร์' } },
         },
         {
           rank: 2,
           medalType: 'silver',
           points: 7,
-          division: { name: 'Men Futsal', sport: { name: 'Futsal' } },
-          entry: { team: { id: 't2', name: 'Faculty of Arts' } },
+          division: { name: 'ฟุตซอลชาย', sport: { name: 'ฟุตซอล' } },
+          entry: { team: { id: 't2', name: 'คณะอักษรศาสตร์' } },
         },
       ],
       matches: [
@@ -94,11 +99,11 @@ test('ExportProcessor generates DRAFT XLSX (exceljs) and PDF (pdf-lib) with Olym
           startAt: new Date('2026-12-10T08:00:00Z'),
           status: 'finished',
           resultStatus: 'verified',
-          division: { name: 'Men Futsal', sport: { name: 'Futsal' } },
-          venue: { name: 'Stadium 1' },
+          division: { name: 'ฟุตซอลชาย', sport: { name: 'ฟุตซอล' } },
+          venue: { name: 'สนามกีฬา 1' },
           matchEntries: [
-            { entry: { team: { name: 'Faculty of Science' } }, scoreDisplay: '3' },
-            { entry: { team: { name: 'Faculty of Arts' } }, scoreDisplay: '1' },
+            { entry: { team: { name: 'คณะวิทยาศาสตร์' } }, scoreDisplay: '3' },
+            { entry: { team: { name: 'คณะอักษรศาสตร์' } }, scoreDisplay: '1' },
           ],
         },
       ],
@@ -112,7 +117,7 @@ test('ExportProcessor generates DRAFT XLSX (exceljs) and PDF (pdf-lib) with Olym
     const medalSheet = wb.getWorksheet('Medal Tally');
     assert.ok(medalSheet, 'Medal Tally sheet must exist');
     assert.ok(String(medalSheet.getRow(1).getCell(1).value).includes('DRAFT'));
-    assert.equal(medalSheet.getRow(6).getCell(2).value, 'Faculty of Science');
+    assert.equal(medalSheet.getRow(6).getCell(2).value, 'คณะวิทยาศาสตร์');
     assert.equal(medalSheet.getRow(6).getCell(3).value, 1);
 
     const matchSheet = wb.getWorksheet('Matches');
@@ -121,8 +126,9 @@ test('ExportProcessor generates DRAFT XLSX (exceljs) and PDF (pdf-lib) with Olym
 
     const pdfBuf = await processor.buildPdfSummary(sampleData, true);
     assert.equal(pdfBuf.subarray(0, 5).toString('ascii'), '%PDF-');
+    assert.ok(pdfBuf.length > 5000, 'PDF summary with embedded Thai font must be > 5KB');
   } finally {
-    await processor.onModuleDestroy();
+    processor.onModuleDestroy();
   }
 });
 

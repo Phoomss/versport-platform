@@ -375,6 +375,8 @@ describe('Phase 4 Backend Hardening — Security, RLS Contract, Fuzzing & Concur
       expect(paths).toContain('/api/v1/public/e/{slug}/divisions/{divisionId}/standings');
       expect(paths).toContain('/api/v1/public/e/{slug}/medals');
       expect(paths).toContain('/api/v1/public/e/{slug}/subscriptions');
+      expect(paths).toContain('/api/v1/public/venues/qr/{qrCodeToken}');
+      expect(paths).toContain('/api/v1/webhooks/line');
     });
   });
 

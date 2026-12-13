@@ -4420,6 +4420,34 @@
         ]
       }
     },
+    "/api/v1/webhooks/line": {
+      "post": {
+        "operationId": "LineWebhookController_receiveLineWebhook",
+        "parameters": [
+          {
+            "name": "x-line-signature",
+            "in": "header",
+            "description": "Base64 HMAC-SHA256 digest of raw request body signed with LINE_CHANNEL_SECRET",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Webhook processed"
+          },
+          "401": {
+            "description": "Invalid or missing X-Line-Signature"
+          }
+        },
+        "summary": "Receive LINE Messaging API webhook events (follow/unfollow) with HMAC-SHA256 verification",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
     "/api/v1/e/{slug}/matches/{matchId}/disputes": {
       "post": {
         "operationId": "MatchDisputesController_submitDispute",
