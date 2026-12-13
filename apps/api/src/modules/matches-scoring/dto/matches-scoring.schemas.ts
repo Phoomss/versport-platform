@@ -104,6 +104,24 @@ export const submitMatchResultSchema = z
 
 export type SubmitMatchResultInput = z.infer<typeof submitMatchResultSchema>;
 
+export const scoreSyncOperationSchema = z
+  .object({
+    clientRequestId: z.string().trim().min(1).max(128),
+    action: z.enum(['update_score', 'submit']),
+    version: z.number().int().min(1),
+    entries: z.array(scoreEntryInputSchema).min(2).max(32),
+  })
+  .strict();
+
+export const syncScoreBatchSchema = z
+  .object({
+    operations: z.array(scoreSyncOperationSchema).min(1).max(50),
+  })
+  .strict();
+
+export type ScoreSyncOperationInput = z.infer<typeof scoreSyncOperationSchema>;
+export type SyncScoreBatchInput = z.infer<typeof syncScoreBatchSchema>;
+
 export const verifyMatchResultSchema = z
   .object({
     version: z.number().int().min(1),
@@ -209,6 +227,30 @@ export class ScoreUpdateSwaggerDto {
     ],
   })
   entries!: Array<{ entryId: string; scoreNumeric: number; scoreDisplay?: string | null }>;
+}
+
+export class ScoreSyncOperationSwaggerDto {
+  @ApiProperty({ example: 'offline-op-001' })
+  clientRequestId!: string;
+
+  @ApiProperty({ enum: ['update_score', 'submit'] })
+  action!: 'update_score' | 'submit';
+
+  @ApiProperty({ example: 1 })
+  version!: number;
+
+  @ApiProperty({
+    example: [
+      { entryId: '00000000-0000-0000-0000-000000000001', scoreNumeric: 2, scoreDisplay: '2' },
+      { entryId: '00000000-0000-0000-0000-000000000002', scoreNumeric: 1, scoreDisplay: '1' },
+    ],
+  })
+  entries!: Array<{ entryId: string; scoreNumeric: number; scoreDisplay?: string | null }>;
+}
+
+export class SyncScoreBatchSwaggerDto {
+  @ApiProperty({ type: [ScoreSyncOperationSwaggerDto] })
+  operations!: ScoreSyncOperationSwaggerDto[];
 }
 
 export class VerifyMatchSwaggerDto {

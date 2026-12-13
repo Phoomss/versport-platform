@@ -2965,6 +2965,54 @@
         ]
       }
     },
+    "/api/v1/e/{slug}/teams/{teamId}/athletes/bulk-import": {
+      "post": {
+        "operationId": "TeamAthletesController_bulkImportAthletes",
+        "parameters": [
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkImportAthletesSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Athletes bulk-imported with summary report"
+          },
+          "403": {
+            "description": "Registration window closed or cross-team forbidden"
+          },
+          "409": {
+            "description": "Duplicate student code detected in atomic mode (BR-005)"
+          },
+          "422": {
+            "description": "Missing PDPA consent or validation error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bulk import athletes under a team (FR-04.2: supports atomic & partial modes with BR-005 duplicate protection)",
+        "tags": [
+          "Athletes"
+        ]
+      }
+    },
     "/api/v1/e/{slug}/teams/{teamId}/athletes/{athleteId}/photo": {
       "post": {
         "operationId": "TeamAthletesController_uploadAthletePhoto",
@@ -3748,6 +3796,45 @@
         ]
       }
     },
+    "/api/v1/e/{slug}/matches/{matchId}/score/sync-batch": {
+      "post": {
+        "operationId": "TenantMatchesController_syncScoreBatch",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncScoreBatchSwaggerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Batch reconciliation summary with per-operation outcomes (applied/conflict/failed/skipped) and latestMatch"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sync queued offline score mutations sequentially with idempotency & reconciliation response (FR-06.3)",
+        "tags": [
+          "Matches & Scoring"
+        ]
+      }
+    },
     "/api/v1/e/{slug}/matches/{matchId}/submit": {
       "post": {
         "operationId": "TenantMatchesController_submitResult",
@@ -4349,6 +4436,41 @@
           }
         },
         "summary": "Get full live match state snapshot for REST polling fallback & WebSocket reconnect resync (Zero-Login)",
+        "tags": [
+          "Public Live Scoreboard"
+        ]
+      }
+    },
+    "/api/v1/public/e/{slug}/matches/{matchId}/social-card.png": {
+      "get": {
+        "operationId": "PublicLiveMatchController_getMatchSocialCardPng",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PNG image stream (1200x630)"
+          },
+          "404": {
+            "description": "Public event or match not found"
+          }
+        },
+        "summary": "Render server-side 1200x630 match result Social Share Card PNG (FR-09.2, Zero-Chromium SVG->PNG via sharp)",
         "tags": [
           "Public Live Scoreboard"
         ]
@@ -5803,7 +5925,9 @@
             "type": "string",
             "enum": [
               "draft",
+              "pending",
               "active",
+              "suspended",
               "archived"
             ]
           },
@@ -5827,7 +5951,9 @@
             "type": "string",
             "enum": [
               "draft",
+              "pending",
               "active",
+              "suspended",
               "archived"
             ]
           },
@@ -6089,6 +6215,29 @@
           "consentAccepted"
         ]
       },
+      "BulkImportAthletesSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "atomic",
+              "partial"
+            ],
+            "default": "atomic",
+            "description": "atomic rejects the entire batch on any conflict; partial imports valid rows and reports skipped duplicates"
+          },
+          "athletes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateAthleteSwaggerDto"
+            }
+          }
+        },
+        "required": [
+          "athletes"
+        ]
+      },
       "UpdateAthleteSwaggerDto": {
         "type": "object",
         "properties": {
@@ -6269,6 +6418,64 @@
         "required": [
           "version",
           "entries"
+        ]
+      },
+      "ScoreSyncOperationSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "clientRequestId": {
+            "type": "string",
+            "example": "offline-op-001"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "update_score",
+              "submit"
+            ]
+          },
+          "version": {
+            "type": "number",
+            "example": 1
+          },
+          "entries": {
+            "example": [
+              {
+                "entryId": "00000000-0000-0000-0000-000000000001",
+                "scoreNumeric": 2,
+                "scoreDisplay": "2"
+              },
+              {
+                "entryId": "00000000-0000-0000-0000-000000000002",
+                "scoreNumeric": 1,
+                "scoreDisplay": "1"
+              }
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "clientRequestId",
+          "action",
+          "version",
+          "entries"
+        ]
+      },
+      "SyncScoreBatchSwaggerDto": {
+        "type": "object",
+        "properties": {
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoreSyncOperationSwaggerDto"
+            }
+          }
+        },
+        "required": [
+          "operations"
         ]
       },
       "VerifyMatchSwaggerDto": {

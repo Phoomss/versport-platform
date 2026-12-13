@@ -113,6 +113,26 @@ describe('TenantContext Guards & SuperAdminGuard (Layers 2-4)', () => {
 
       expect(guard.canActivate(createHttpContext({ method: 'POST', event: eventA }))).toBe(true);
     });
+
+    it('allows GET on suspended events and blocks mutating requests with 403 ForbiddenException (FR-13.4)', () => {
+      const reflector = {
+        getAllAndOverride: jest.fn().mockReturnValue(false),
+      } as unknown as Reflector;
+      const guard = new EventLifecycleGuard(reflector);
+
+      const suspendedEvent: ResolvedEventContext = {
+        ...eventA,
+        status: EventStatus.suspended,
+      };
+
+      expect(guard.canActivate(createHttpContext({ method: 'GET', event: suspendedEvent }))).toBe(
+        true,
+      );
+
+      expect(() =>
+        guard.canActivate(createHttpContext({ method: 'PATCH', event: suspendedEvent })),
+      ).toThrow(ForbiddenException);
+    });
   });
 
   describe('EventRoleGuard (Layer 3)', () => {

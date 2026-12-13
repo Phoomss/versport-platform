@@ -48,6 +48,15 @@ export const bulkVerifyAthletesSchema = z
 
 export type BulkVerifyAthletesInput = z.infer<typeof bulkVerifyAthletesSchema>;
 
+export const bulkImportAthletesSchema = z
+  .object({
+    mode: z.enum(['atomic', 'partial']).default('atomic'),
+    athletes: z.array(createAthleteSchema).min(1).max(200),
+  })
+  .strict();
+
+export type BulkImportAthletesInput = z.infer<typeof bulkImportAthletesSchema>;
+
 export const listAthletesQuerySchema = paginationQuerySchema.extend({
   teamId: uuidSchema.optional(),
   isVerified: z
@@ -92,4 +101,17 @@ export class RejectAthleteSwaggerDto {
 export class BulkVerifyAthletesSwaggerDto {
   @ApiProperty({ type: [String], format: 'uuid' })
   athleteIds!: string[];
+}
+
+export class BulkImportAthletesSwaggerDto {
+  @ApiPropertyOptional({
+    enum: ['atomic', 'partial'],
+    default: 'atomic',
+    description:
+      'atomic rejects the entire batch on any conflict; partial imports valid rows and reports skipped duplicates',
+  })
+  mode?: 'atomic' | 'partial';
+
+  @ApiProperty({ type: [CreateAthleteSwaggerDto] })
+  athletes!: CreateAthleteSwaggerDto[];
 }

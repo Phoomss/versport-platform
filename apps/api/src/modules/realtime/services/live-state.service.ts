@@ -213,7 +213,11 @@ export class LiveStateService {
       },
     });
 
-    if (!match || !match.event || match.event.status === EventStatus.draft) {
+    if (
+      !match ||
+      !match.event ||
+      (match.event.status !== EventStatus.active && match.event.status !== EventStatus.archived)
+    ) {
       throw new NotFoundException({
         code: 'OBS_TOKEN_INVALID',
         message: 'OBS overlay token is invalid or has been rotated',

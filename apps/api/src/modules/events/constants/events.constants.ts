@@ -23,11 +23,17 @@ export const RESERVED_EVENT_SLUGS: ReadonlySet<string> = new Set([
 
 /**
  * Approved Event Lifecycle State Machine (FR-13.4, BR-001, DEC-BIZ-010, DEC-DB-003).
- * Uses `archived` instead of hard delete; archived events are permanently read-only.
+ * - `draft` -> `pending` (awaiting approval), `active` (direct activation), or `archived`
+ * - `pending` -> `active` (approved), `draft` (returned for edits), or `archived`
+ * - `active` -> `suspended` (temporarily frozen) or `archived` (completed)
+ * - `suspended` -> `active` (resumed) or `archived` (permanently closed)
+ * - `archived` -> terminal read-only state (never hard-deleted)
  */
 export const ALLOWED_EVENT_STATUS_TRANSITIONS: Record<EventStatus, readonly EventStatus[]> = {
-  draft: ['active', 'archived'],
-  active: ['archived'],
+  draft: ['pending', 'active', 'archived'],
+  pending: ['active', 'draft', 'archived'],
+  active: ['suspended', 'archived'],
+  suspended: ['active', 'archived'],
   archived: [],
 };
 

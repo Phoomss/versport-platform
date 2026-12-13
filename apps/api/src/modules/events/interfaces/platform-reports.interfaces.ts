@@ -30,7 +30,9 @@ export interface PlatformOverviewReport {
     totalInstitutions: number;
     byStatus: {
       draft: number;
+      pending: number;
       active: number;
+      suspended: number;
       archived: number;
     };
     totalTeams: number;
