@@ -208,4 +208,11 @@ test('FE-02–08 production isolates development data and mock mutations', async
     expect([404, 405], path).toContain(response.status());
     expect(await response.text(), path).not.toMatch(privateClientData);
   }
+  for (const path of [event + '/manager', '/verify/sample-code', '/obs/overlay/sample-token']) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(404);
+    const body = await response.text();
+    expect(body, path).not.toContain('Team Manager Portal');
+    expect(body, path).not.toMatch(privateClientData);
+  }
 });
