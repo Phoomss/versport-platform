@@ -1034,6 +1034,77 @@ UX-TM-01 brings Frontend MVP v0.0.1 to **32/32 Mock MVP Screen Groups ready
 for review**. Protected integration remains gated by FE-OPEN-04/10. Full
 regression, production build, and production isolation are reserved for FE-08D.
 
+### FE-08D Staff Workspace Final Acceptance
+
+Preflight started clean on `feat/web-fe08-staff` at `23b0b6c`. HEAD contains
+`dev/frontend`, FE-07 acceptance and Login/MFA fix `b801d98`, FE-08A
+`300951a`, FE-08B `88a082f`, and FE-08C `23b0b6c`. The fetch of
+`origin/develop` returned `eae6d42`, which is also an ancestor of HEAD.
+
+The Scorekeeper response passed through actor names and IDs on authorized
+matches. FE-08D projects the match fields explicitly and omits private actor
+metadata, administrative exception notes, outcome entry IDs, and sport contact
+and rulebook metadata. A detail request now limits its entry rows to the
+requested match's division and participants. Scope, write authorization and
+the Team Manager's readonly projection continue to be enforced by the mock
+adapter.
+
+The acceptance suite adds one cross-role run on the same mock records,
+extends the three Staff screen checks to 360/390/430/768/1280/1440 px, and
+extends production coverage to Staff routes, navigation payloads and
+privileged requests. The Figma comparisons for those routes are recorded in
+FE-08A, FE-08B and FE-08C above.
+
+| Screen group | Acceptance evidence |
+|---|---|
+| UX-SK-01 Scorekeeper Match List | **14/14**. Current event and assigned-sport filtering, pending/suspended/archived readonly notices, distinct empty states, locked detail, keyboard navigation and sign-out. Revocation invalidates the session and the previous grant cannot restore scope. |
+| UX-SK-02 Score Entry | **16/16**. Points, sets, time and esports, null versus zero, knockout and best-of validation, version conflicts, deduplicated submission, lost outcome, explicit reconciliation and preservation of the open draft. Both downstream bracket destinations enforce RULE-03. Scorekeepers cannot verify, officialize, record exceptions or unlock. |
+| UX-TM-01 Team Manager Workspace | **10/10**. Explicit authorized team selection, minimal opponent identity, readonly theme preview, lifecycle and membership denials, reassignment, logout and shared own-team results and placements. Administrative reads and mutations are rejected. |
+
+A cross-role test passed on both Chromium projects. Event Admin created the
+division and entries, scheduled and linked the matches, and assigned the
+sport. Scorekeeper saved 0–0 provisionally and submitted both results. Event
+Admin verified, officialized, and placed the team. The result reached Public
+Medal Tally and the assigned Team Manager's scoped view. Controlled Unlock
+restored the source score to provisional, reset the linked match and removed
+its team visibility and placements. It restored the prior public medal tally
+and preserved unrelated Admin matches and placements.
+
+Responsive checks passed at **360, 390, 430, 768, 1280 and 1440 px** on all
+three views. They covered horizontal overflow, representative 44 px targets,
+64 px point controls, keyboard activation, touch, focus after submit and axe.
+The Scorekeeper smoke followed the three-step open, enter, submit flow. New
+captures supplement the existing Figma comparisons. The FE-07E Login/MFA
+regressions ran as part of the full suite.
+
+| Final verification | Result |
+|---|---|
+| Initial full FE-01–08 regression and smoke | **226 passed, 0 failed, 0 skipped** in 6.9 minutes across mobile and desktop Chromium. This includes 42 Staff cases. Evidence is in `tests/e2e/test-results/fe08d/`. |
+| Focused verification and failure reruns | The independent desktop cross-role run passed **1/1**. The initial full run had no failures to rerun. |
+| Web lint, typecheck and `git diff --check` | PASS. |
+| Fresh production build | PASS with Next.js 14.2.35 after moving the development output out of `apps/web/.next`. The build generated the standalone server artifact. |
+| Initial production mock isolation | **1/1 PASS** against the fresh build. Covered 59 rendered and HTML routes, 17 navigation payloads, two neutral-route controls, linked scripts, all 24 static JS files, 19 mutation probes and three protected-read probes. Responses exposed no private fixture data or synthetic credentials and all privileged mutation probes returned 404 or 405. No rerun was required. |
+
+The existing local production harness started the fresh build on port 3100
+with `next start`. Next.js emitted the `output: standalone` warning and
+served the build for the complete suite. This verifies local production
+responses and assets with workspace dependencies. The generated standalone
+server and deployment packaging were outside this harness.
+
+**Changed files** — `apps/web/src/features/versport/mock-adapter.ts`,
+`tests/e2e/specs/fe-08.spec.ts`, `tests/e2e/production/fe-02.spec.ts`, and
+this QA record. The four files are uncommitted on `feat/web-fe08-staff` at
+`23b0b6c`, with no integration branch changes.
+
+**Final acceptance** — **32/32 Mock MVP Screen Groups accepted**. FE-OPEN-02
+(real auth), FE-OPEN-04 (Backend staff read scope), FE-OPEN-06 (scoring and
+idempotency), FE-OPEN-07 (officialization and Controlled Unlock), FE-OPEN-08
+(format policies), FE-OPEN-10 (wire contracts), and FE-OPEN-11 (offline and
+realtime) remain open. The two-slot score model and per-runtime mock
+persistence remain in effect. This acceptance establishes frontend Mock
+Edition behavior. Backend security, database enforcement and deployment
+verification require separate evidence.
+
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
 
 | ID | Execute | Expected (FE §18.4) | Trace / gate |

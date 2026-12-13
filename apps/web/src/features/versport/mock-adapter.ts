@@ -1024,6 +1024,22 @@ function scorekeeperLocked(match: Match, matches: Match[]) {
   );
 }
 
+function assignedMatchView(match: Match, locked: boolean): Match {
+  const {
+    id, divisionId, homeId, awayId, venueId, round, roundNumber, matchNumber, entries,
+    bracketConfigured, stage, groupName, isBye, nextMatchId, nextSlot, loserNextMatchId,
+    loserNextSlot, startsAt, updatedAt, duration, matchStatus, resultStatus,
+    score, scoreDisplay, version, exception,
+  } = match;
+  return {
+    id, divisionId, homeId, awayId, venueId, round, roundNumber, matchNumber,
+    entries: entries?.map(({ entryId, slot }) => ({ entryId, slot })),
+    bracketConfigured, stage, groupName, isBye, nextMatchId, nextSlot, loserNextMatchId,
+    loserNextSlot, startsAt, updatedAt, duration, matchStatus, resultStatus,
+    score, scoreDisplay, version, exception, locked,
+  };
+}
+
 function resultActor() {
   const session = requireSession();
   return { id: session.username ?? session.email, name: session.name };
@@ -1168,23 +1184,22 @@ const adapter: VersportAdapter = {
         ? source.matches.filter(({ divisionId }) => divisionIds.has(divisionId))
         : [assignedMatch(source.matches, divisionIds, matchId)];
     const data = projection(source);
-    const matches = scopedMatches.map((match) => ({
-      ...match,
-      locked: scorekeeperLocked(match, source.matches),
-    }));
+    const matches = scopedMatches.map((match) => assignedMatchView(match, scorekeeperLocked(match, source.matches)));
     const matchIds = new Set(matches.map(({ id }) => id));
     const teamIds = new Set(matches.flatMap(({ homeId, awayId }) => [homeId, awayId]));
     const venueIds = new Set(matches.map(({ venueId }) => venueId));
     return {
       event: data.event,
       divisions: data.divisions.filter(({ id }) => divisionIds.has(id)),
-      sports: structuredClone(sports),
+      sports: sports.map(({ id, name, slug, active, description, venueId, ruleUrl }) =>
+        ({ id, name, slug, active, description, venueId, ruleUrl })),
       matches: structuredClone(matches),
       teams: data.teams.filter(({ id }) => teamIds.has(id)),
       venues: data.venues.filter(({ id }) => venueIds.has(id)),
       entries: data.entries.filter(
         ({ divisionId, teamId }) =>
-          divisionIds.has(divisionId) && (matchId === undefined || teamIds.has(teamId)),
+          divisionIds.has(divisionId) &&
+          (matchId === undefined || (matches[0]?.divisionId === divisionId && teamIds.has(teamId))),
       ),
       news: [],
       bracket: data.bracket.filter(({ matchId }) => matchIds.has(matchId)),

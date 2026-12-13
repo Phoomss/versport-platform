@@ -205,7 +205,7 @@ test('FE-08A filters Bangkok dates, sports and match status, then opens a locked
   const status = page.getByLabel('สถานะแมตช์');
   await expect(page.getByRole('heading', { name: 'แมตช์ที่ได้รับมอบหมาย', exact: true })).toBeVisible();
   await expect(list.getByRole('link', { name: 'เปิดแมตช์ M04' })).toBeVisible();
-  for (const width of [390, 1280]) {
+  for (const width of [360, 390, 430, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
@@ -287,6 +287,126 @@ const command = (match: Match, score: ScoreValue, requestId = crypto.randomUUID(
   client_request_id: requestId,
 });
 const assignedMatch = async (id: string) => (await adapter.assigned(slug, id)).matches[0]!;
+
+test('FE-08D completes the staff competition workflow and projects Controlled Unlock', async () => {
+  await session('demo');
+  const baseline = await adapter.management(slug);
+  const publicBefore = await adapter.publicEvent(slug);
+  const divisionId = 'fe08d-acceptance';
+  const division = baseline.divisions.find(({ id }) => id === 'basketball-open')!;
+  await adapter.saveRecord(slug, 'divisions', {
+    ...division,
+    id: divisionId,
+    name: 'Staff acceptance',
+  });
+  const home = `${divisionId}-sci`;
+  const away = `${divisionId}-edu`;
+  await adapter.saveRecord(slug, 'entries', { id: home, divisionId, teamId: 'sci', name: 'SCI' });
+  await adapter.saveRecord(slug, 'entries', { id: away, divisionId, teamId: 'edu', name: 'EDU' });
+  await adapter.createScheduleMatch(slug, {
+    divisionId,
+    matchNumber: 990,
+    roundNumber: 1,
+    venueId: 'venue-03',
+    startAt: '2028-01-25T10:00:00+07:00',
+    entries: [
+      { entryId: home, slot: 1 },
+      { entryId: away, slot: 2 },
+    ],
+  });
+  await adapter.createBracketMatch(slug, {
+    divisionId,
+    matchNumber: 991,
+    roundNumber: 2,
+    entries: [{ entryId: away, slot: 2 }],
+  });
+  const created = (await adapter.management(slug)).matches;
+  const first = created.find(({ matchNumber }) => matchNumber === 990)!;
+  const final = created.find(({ matchNumber }) => matchNumber === 991)!;
+  await adapter.updateBracketMatch(slug, first.id, { nextMatchId: final.id, nextSlot: 1 });
+  await session('limited');
+  await expect(adapter.assigned(slug, first.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await session('demo');
+  const member = baseline.members.find(
+    ({ role, username }) => role === 'scorekeeper' && username === 'limited',
+  )!;
+  await adapter.changeMemberSports(slug, member.id, { kind: 'assign', sportIds: ['basketball'] });
+
+  await session('limited');
+  const match = await assignedMatch(first.id);
+  await adapter.saveAssignedScore(slug, first.id, command(match, points(0, 0)));
+  const provisional = await assignedMatch(first.id);
+  expect(provisional).toMatchObject({ resultStatus: 'live_provisional', scoreDisplay: '0 : 0' });
+  expect(Object.keys(provisional)).not.toEqual(
+    expect.arrayContaining(['reportedBy', 'reportedById']),
+  );
+  expect(provisional.reportedBy).toBeUndefined();
+  expect(provisional.reportedById).toBeUndefined();
+  expect((await adapter.assigned(slug, first.id)).entries.map(({ id }) => id)).toEqual([
+    home,
+    away,
+  ]);
+  const submitted = command(provisional, points(2, 0));
+  await adapter.submitAssignedResult(slug, first.id, submitted);
+  await adapter.submitAssignedResult(slug, first.id, submitted);
+  expect(await assignedMatch(first.id)).toMatchObject({
+    version: provisional.version + 1,
+    resultStatus: 'submitted',
+  });
+
+  async function review(id: string) {
+    await session('demo');
+    const read = async () => (await adapter.management(slug)).matches.find((row) => row.id === id)!;
+    expect((await read()).reportedById).toBe('limited');
+    await adapter.verifyResult(slug, id, { version: (await read()).version });
+    await adapter.officializeResult(slug, id, { version: (await read()).version });
+  }
+  await review(first.id);
+  await session('limited');
+  expect((await assignedMatch(first.id)).verifiedBy).toBeUndefined();
+  const destination = await assignedMatch(final.id);
+  expect(destination).toMatchObject({ homeId: 'sci', awayId: 'edu' });
+  await adapter.submitAssignedResult(slug, final.id, command(destination, points(3, 1)));
+  await review(final.id);
+  const award = { entryId: home, rank: 1, medalType: 'gold', points: 10 } as const;
+  await adapter.replacePlacements(slug, divisionId, [award], []);
+  const medals = await adapter.publicEvent(slug);
+  expect(medals.medalsByDivision?.[divisionId]).toMatchObject([
+    { teamId: 'sci', gold: 1, totalPoints: 10 },
+  ]);
+  await session('team-manager');
+  const own = await adapter.ownTeam(slug);
+  expect(own.placements).toContainEqual(
+    expect.objectContaining({ divisionId, rank: 1, medalType: 'gold' }),
+  );
+  expect(own.matches.filter((row) => row.divisionId === divisionId)).toHaveLength(2);
+  expect(own.matches.every(({ homeId, awayId }) => homeId === 'sci' || awayId === 'sci')).toBe(
+    true,
+  );
+
+  await session('demo');
+  const impact = await adapter.previewUnlock(slug, first.id);
+  await adapter.unlock(slug, first.id, {
+    version: impact.version,
+    expectedImpactHash: impact.impactHash,
+    confirmCascade: true,
+    reason: 'Verify Staff acceptance projection',
+  });
+  const admin = await adapter.management(slug);
+  expect(admin.matches.filter((row) => row.divisionId !== divisionId)).toEqual(baseline.matches);
+  expect(admin.placements).toEqual(baseline.placements);
+  expect((await adapter.publicEvent(slug)).medals).toEqual(publicBefore.medals);
+  await session('limited');
+  expect(await assignedMatch(first.id)).toMatchObject({
+    resultStatus: 'live_provisional',
+    locked: false,
+  });
+  expect(await assignedMatch(final.id)).toMatchObject({ score: null, resultStatus: 'pending' });
+  await session('team-manager');
+  const restored = await adapter.ownTeam(slug);
+  expect(restored.matches.map(({ id }) => id)).not.toContain(final.id);
+  expect(restored.placements.some((row) => row.divisionId === divisionId)).toBe(false);
+});
 
 test('FE-08B saves zero and submits points, sets, time and esports into the shared projections', async () => {
   await session('demo');
@@ -589,7 +709,7 @@ test('FE-08B mobile points entry keeps the draft on network failure and supports
   });
   await save.click();
   await expect(latest).toHaveText('คะแนนล่าสุด 0 : 0');
-  for (const width of [320, 390, 1280]) {
+  for (const width of [320, 360, 390, 430, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
@@ -911,7 +1031,7 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   const theme = page.getByRole('button', { name: 'ดูตัวอย่างธีม (อ่านอย่างเดียว)' });
   await expect(page.getByRole('heading', { name: 'วิทยาศาสตร์' })).toBeVisible();
   await expect(page.getByRole('table', { name: 'สรุปเหรียญตามทีม' })).toBeVisible();
-  for (const width of [390, 1280]) {
+  for (const width of [360, 390, 430, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
