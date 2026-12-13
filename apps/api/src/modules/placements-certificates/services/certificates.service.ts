@@ -487,36 +487,58 @@ export class CertificatesService {
       });
     }
 
-    const cert = await this.prisma.platform.certificate.findUnique({
-      where: { verifyCode: normalized },
-      select: {
-        verifyCode: true,
-        status: true,
-        issuedAt: true,
-        revokedAt: true,
-        revokedReason: true,
-        event: { select: { name: true, institutionName: true } },
-        // PDPA Whitelist: ONLY fullName is selected from athletes
-        athlete: { select: { fullName: true } },
-        placement: {
-          select: {
-            rank: true,
-            medalType: true,
-            division: {
-              select: {
-                name: true,
-                sport: { select: { name: true } },
-              },
+    const select = {
+      verifyCode: true,
+      status: true,
+      issuedAt: true,
+      revokedAt: true,
+      revokedReason: true,
+      event: { select: { name: true, institutionName: true } },
+      // PDPA Whitelist: ONLY fullName is selected from athletes
+      athlete: { select: { fullName: true } },
+      placement: {
+        select: {
+          rank: true,
+          medalType: true,
+          division: {
+            select: {
+              name: true,
+              sport: { select: { name: true } },
             },
-            entry: {
-              select: {
-                team: { select: { name: true } },
-              },
+          },
+          entry: {
+            select: {
+              team: { select: { name: true } },
             },
           },
         },
       },
-    });
+    } as const;
+
+    let cert: Awaited<
+      ReturnType<
+        typeof this.prisma.platform.certificate.findUnique<{
+          where: { verifyCode: string };
+          select: typeof select;
+        }>
+      >
+    > = null;
+    if (typeof this.prisma.platform.$queryRaw === 'function') {
+      const rows = await this.prisma.platform.$queryRaw<Array<{ event_id: string | null }>>`
+        SELECT public.resolve_certificate_verify_event_id(${normalized}) AS event_id
+      `;
+      const resolvedEventId = rows[0]?.event_id;
+      if (resolvedEventId) {
+        cert = await this.prisma.withTenant(resolvedEventId, (tx) =>
+          tx.certificate.findUnique({ where: { verifyCode: normalized }, select }),
+        );
+      }
+    } else {
+      cert = await this.prisma.platform.certificate.findUnique({
+        where: { verifyCode: normalized },
+        select,
+      });
+    }
 
     if (!cert) {
       throw new NotFoundException({

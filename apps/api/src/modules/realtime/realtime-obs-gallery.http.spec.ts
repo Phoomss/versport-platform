@@ -1016,4 +1016,37 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
       ).toBe(true);
     });
   });
+
+  describe('P2.4 Server-Side Match Result Social Card PNG (FR-09.2, Zero-Chromium)', () => {
+    it('renders a valid 1200x630 PNG social card for public matches and returns 404 for private/draft events', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/public/e/su-live/matches/${matchId}/social-card.png`)
+        .buffer(true)
+        .parse((resStream, callback) => {
+          const chunks: Buffer[] = [];
+          resStream.on('data', (chunk: Buffer) => chunks.push(chunk));
+          resStream.on('end', () => callback(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+
+      expect(res.headers['content-type']).toContain('image/png');
+      expect(res.headers['cache-control']).toContain('public');
+      const pngBuffer = res.body as Buffer;
+      expect(Buffer.isBuffer(pngBuffer)).toBe(true);
+      // Verify PNG magic signature: 89 50 4E 47 0D 0A 1A 0A
+      expect(
+        pngBuffer
+          .subarray(0, 8)
+          .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+      ).toBe(true);
+      // Verify PNG IHDR width = 1200 and height = 630 (bytes 16..23)
+      expect(pngBuffer.readUInt32BE(16)).toBe(1200);
+      expect(pngBuffer.readUInt32BE(20)).toBe(630);
+
+      // Private / draft event returns 404
+      await request(app.getHttpServer())
+        .get(`/api/v1/public/e/su-draft/matches/${matchId}/social-card.png`)
+        .expect(404);
+    });
+  });
 });

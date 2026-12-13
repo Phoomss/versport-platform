@@ -40,4 +40,20 @@ export interface EidJwtPayload {
   exp?: number;
 }
 
+export interface BulkImportSkippedRow {
+  rowIndex: number;
+  studentCode: string;
+  code: string;
+  reason: string;
+}
+
+export interface BulkImportAthletesResult {
+  mode: 'atomic' | 'partial';
+  totalSubmitted: number;
+  importedCount: number;
+  skippedCount: number;
+  imported: AthleteItem[];
+  skipped: BulkImportSkippedRow[];
+}
+
 export type PaginatedAthletes = PaginatedResult<AthleteItem>;

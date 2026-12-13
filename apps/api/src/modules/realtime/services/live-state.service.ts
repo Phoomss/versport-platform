@@ -177,50 +177,73 @@ export class LiveStateService {
       });
     }
 
-    // Platform lookup by unique obsOverlayToken (zero-login OBS Browser Source has no slug)
-    const match = await this.prisma.platform.match.findUnique({
-      where: { obsOverlayToken: normalized },
-      include: {
-        event: { select: { id: true, slug: true, name: true, status: true, isPublic: true } },
-        division: {
-          select: {
-            id: true,
-            name: true,
-            sportId: true,
-            sport: { select: { id: true, name: true } },
-          },
+    // Resolve eventId via SECURITY DEFINER token lookup (safe under PostgreSQL FORCE RLS),
+    // then query match within tenant RLS transaction.
+    const include = {
+      event: { select: { id: true, slug: true, name: true, status: true, isPublic: true } },
+      division: {
+        select: {
+          id: true,
+          name: true,
+          sportId: true,
+          sport: { select: { id: true, name: true } },
         },
-        venue: { select: { id: true, name: true } },
-        matchEntries: {
-          include: {
-            entry: {
-              select: {
-                teamId: true,
-                team: {
-                  select: {
-                    id: true,
-                    name: true,
-                    shortName: true,
-                    colorHex: true,
-                    logoUrl: true,
-                  },
+      },
+      venue: { select: { id: true, name: true } },
+      matchEntries: {
+        include: {
+          entry: {
+            select: {
+              teamId: true,
+              team: {
+                select: {
+                  id: true,
+                  name: true,
+                  shortName: true,
+                  colorHex: true,
+                  logoUrl: true,
                 },
               },
             },
           },
-          orderBy: { slot: 'asc' },
         },
+        orderBy: { slot: 'asc' as const },
       },
-    });
+    };
 
-    if (!match || !match.event || match.event.status === EventStatus.draft) {
+    let match: unknown = null;
+    if (typeof this.prisma.platform.$queryRaw === 'function') {
+      const rows = await this.prisma.platform.$queryRaw<Array<{ event_id: string | null }>>`
+        SELECT public.resolve_obs_token_event_id(${normalized}) AS event_id
+      `;
+      const resolvedEventId = rows[0]?.event_id;
+      if (resolvedEventId) {
+        match = await this.prisma.withTenant(resolvedEventId, (tx) =>
+          tx.match.findUnique({ where: { obsOverlayToken: normalized }, include }),
+        );
+      }
+    } else {
+      match = await this.prisma.platform.match.findUnique({
+        where: { obsOverlayToken: normalized },
+        include,
+      });
+    }
+
+    const resolvedMatch = match as MatchWithOverlayRelations | null;
+
+    if (
+      !resolvedMatch ||
+      !resolvedMatch.event ||
+      (resolvedMatch.event.status !== EventStatus.active &&
+        resolvedMatch.event.status !== EventStatus.archived)
+    ) {
       throw new NotFoundException({
         code: 'OBS_TOKEN_INVALID',
         message: 'OBS overlay token is invalid or has been rotated',
       });
     }
 
-    const typed = match as unknown as MatchWithOverlayRelations;
+    const typed = resolvedMatch;
     return {
       matchId: typed.id,
       eventId: typed.eventId,

@@ -2,6 +2,7 @@ import {
   CanActivate,
   ConflictException,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -40,6 +41,13 @@ export class EventLifecycleGuard implements CanActivate {
     const method = request.method?.toUpperCase() ?? 'GET';
     if (!MUTATING_METHODS.has(method)) {
       return true;
+    }
+
+    if (event.status === 'suspended') {
+      throw new ForbiddenException({
+        code: 'EVENT_SUSPENDED',
+        message: 'Suspended events are temporarily frozen and cannot be modified',
+      });
     }
 
     if (event.status === 'archived') {

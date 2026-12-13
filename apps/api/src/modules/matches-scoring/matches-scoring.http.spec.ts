@@ -346,6 +346,46 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
         }),
     });
 
+    const idempotencyKeyMock = {
+      findUnique: jest.fn(
+        async ({
+          where,
+        }: {
+          where: { userId_clientRequestId: { userId: string; clientRequestId: string } };
+        }) => {
+          const k = `${where.userId_clientRequestId.userId}::${where.userId_clientRequestId.clientRequestId}`;
+          return idempotencyStore.get(k) ?? null;
+        },
+      ),
+      create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        const k = `${data.userId as string}::${data.clientRequestId as string}`;
+        const row = { id: generateUuidV7(), ...data };
+        idempotencyStore.set(k, row);
+        return row;
+      }),
+      update: jest.fn(
+        async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+          for (const [k, row] of idempotencyStore.entries()) {
+            if (row.id === where.id) {
+              const updated = { ...row, ...data };
+              idempotencyStore.set(k, updated);
+              return updated;
+            }
+          }
+          throw new Error('Not found');
+        },
+      ),
+      delete: jest.fn(async ({ where }: { where: { id: string } }) => {
+        for (const [k, row] of idempotencyStore.entries()) {
+          if (row.id === where.id) {
+            idempotencyStore.delete(k);
+            return row;
+          }
+        }
+        return null;
+      }),
+    };
+
     const mockPrisma = {
       platform: {
         user: {
@@ -358,45 +398,7 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
             where.slug === 'event-a' ? eventRow : null,
           ),
         },
-        idempotencyKey: {
-          findUnique: jest.fn(
-            async ({
-              where,
-            }: {
-              where: { userId_clientRequestId: { userId: string; clientRequestId: string } };
-            }) => {
-              const k = `${where.userId_clientRequestId.userId}::${where.userId_clientRequestId.clientRequestId}`;
-              return idempotencyStore.get(k) ?? null;
-            },
-          ),
-          create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
-            const k = `${data.userId as string}::${data.clientRequestId as string}`;
-            const row = { id: generateUuidV7(), ...data };
-            idempotencyStore.set(k, row);
-            return row;
-          }),
-          update: jest.fn(
-            async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-              for (const [k, row] of idempotencyStore.entries()) {
-                if (row.id === where.id) {
-                  const updated = { ...row, ...data };
-                  idempotencyStore.set(k, updated);
-                  return updated;
-                }
-              }
-              throw new Error('Not found');
-            },
-          ),
-          delete: jest.fn(async ({ where }: { where: { id: string } }) => {
-            for (const [k, row] of idempotencyStore.entries()) {
-              if (row.id === where.id) {
-                idempotencyStore.delete(k);
-                return row;
-              }
-            }
-            return null;
-          }),
-        },
+        idempotencyKey: idempotencyKeyMock,
       },
       withTenant: jest.fn(async (scopedEventId: string, fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
@@ -632,6 +634,7 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
               return { id: generateUuidV7(), ...data };
             }),
           },
+          idempotencyKey: idempotencyKeyMock,
         };
         return fn(tx);
       }),
@@ -1157,5 +1160,180 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
       })
       .expect(200);
     expect(cancelRes.body.status).toBe('cancelled');
+  });
+
+  it('syncs offline score batches sequentially with idempotency, conflict halting & reconciliation (FR-06.3)', async () => {
+    const eaToken = await signTokenFor(eventAdminId);
+    const skToken = await signTokenFor(assignedSkId);
+
+    const mRes = await request(app.getHttpServer())
+      .post('/api/v1/e/event-a/matches')
+      .set('Authorization', `Bearer ${eaToken}`)
+      .send({
+        divisionId,
+        venueId,
+        roundNumber: 1,
+        matchNumber: 20,
+        startAt: '2026-12-12T10:00:00Z',
+        durationMinutes: 60,
+        entries: [
+          { entryId: entry1Id, slot: 1 },
+          { entryId: entry2Id, slot: 2 },
+        ],
+      })
+      .expect(201);
+    const matchId = mRes.body.id as string;
+
+    // 1. Sequential batch: live update (v1->v2) + submit (v2->v3)
+    const batchOkRes = await request(app.getHttpServer())
+      .post(`/api/v1/e/event-a/matches/${matchId}/score/sync-batch`)
+      .set('Authorization', `Bearer ${skToken}`)
+      .send({
+        operations: [
+          {
+            clientRequestId: 'offline-sync-op-1',
+            action: 'update_score',
+            version: 1,
+            entries: [
+              { entryId: entry1Id, scoreNumeric: 1, scoreDisplay: '1' },
+              { entryId: entry2Id, scoreNumeric: 0, scoreDisplay: '0' },
+            ],
+          },
+          {
+            clientRequestId: 'offline-sync-op-2',
+            action: 'submit',
+            version: 2,
+            entries: [
+              { entryId: entry1Id, scoreNumeric: 2, scoreDisplay: '2' },
+              { entryId: entry2Id, scoreNumeric: 1, scoreDisplay: '1' },
+            ],
+          },
+        ],
+      })
+      .expect(200);
+
+    expect(batchOkRes.body.appliedCount).toBe(2);
+    expect(batchOkRes.body.conflictCount).toBe(0);
+    expect(batchOkRes.body.skippedCount).toBe(0);
+    expect(batchOkRes.body.latestMatch.version).toBe(3);
+    expect(batchOkRes.body.latestMatch.resultStatus).toBe('submitted');
+
+    // 2. Replaying the exact same batch succeeds idempotently (no double increment)
+    const replayRes = await request(app.getHttpServer())
+      .post(`/api/v1/e/event-a/matches/${matchId}/score/sync-batch`)
+      .set('Authorization', `Bearer ${skToken}`)
+      .send({
+        operations: [
+          {
+            clientRequestId: 'offline-sync-op-1',
+            action: 'update_score',
+            version: 1,
+            entries: [
+              { entryId: entry1Id, scoreNumeric: 1, scoreDisplay: '1' },
+              { entryId: entry2Id, scoreNumeric: 0, scoreDisplay: '0' },
+            ],
+          },
+          {
+            clientRequestId: 'offline-sync-op-2',
+            action: 'submit',
+            version: 2,
+            entries: [
+              { entryId: entry1Id, scoreNumeric: 2, scoreDisplay: '2' },
+              { entryId: entry2Id, scoreNumeric: 1, scoreDisplay: '1' },
+            ],
+          },
+        ],
+      })
+      .expect(200);
+    expect(replayRes.body.appliedCount).toBe(2);
+    expect(replayRes.body.latestMatch.version).toBe(3);
+
+    // 3. Create a fresh match to test conflict halting (stale version -> conflict + skipped remaining)
+    const m2Res = await request(app.getHttpServer())
+      .post('/api/v1/e/event-a/matches')
+      .set('Authorization', `Bearer ${eaToken}`)
+      .send({
+        divisionId,
+        venueId,
+        roundNumber: 1,
+        matchNumber: 21,
+        startAt: '2026-12-12T12:00:00Z',
+        durationMinutes: 60,
+        entries: [
+          { entryId: entry1Id, slot: 1 },
+          { entryId: entry2Id, slot: 2 },
+        ],
+      })
+      .expect(201);
+    const match2Id = m2Res.body.id as string;
+
+    const conflictBatchRes = await request(app.getHttpServer())
+      .post(`/api/v1/e/event-a/matches/${match2Id}/score/sync-batch`)
+      .set('Authorization', `Bearer ${skToken}`)
+      .send({
+        operations: [
+          {
+            clientRequestId: 'offline-conflict-op-1',
+            action: 'update_score',
+            version: 99, // stale/mismatched version -> 409 conflict
+            entries: [
+              { entryId: entry1Id, scoreNumeric: 1, scoreDisplay: '1' },
+              { entryId: entry2Id, scoreNumeric: 0, scoreDisplay: '0' },
+            ],
+          },
+          {
+            clientRequestId: 'offline-conflict-op-2',
+            action: 'submit',
+            version: 100,
+            entries: [
+              { entryId: entry1Id, scoreNumeric: 2, scoreDisplay: '2' },
+              { entryId: entry2Id, scoreNumeric: 0, scoreDisplay: '0' },
+            ],
+          },
+        ],
+      })
+      .expect(200);
+
+    expect(conflictBatchRes.body.appliedCount).toBe(0);
+    expect(conflictBatchRes.body.conflictCount).toBe(1);
+    expect(conflictBatchRes.body.skippedCount).toBe(1);
+    expect(conflictBatchRes.body.results[0].status).toBe('conflict');
+    expect(conflictBatchRes.body.results[0].httpStatus).toBe(409);
+    expect(conflictBatchRes.body.results[1].status).toBe('skipped');
+    expect(conflictBatchRes.body.latestMatch.version).toBe(1);
+
+    // 4. Non-409 failure (422 knockout draw on submit) marks 'failed' and skips remaining
+    const failBatchRes = await request(app.getHttpServer())
+      .post(`/api/v1/e/event-a/matches/${match2Id}/score/sync-batch`)
+      .set('Authorization', `Bearer ${skToken}`)
+      .send({
+        operations: [
+          {
+            clientRequestId: 'offline-draw-fail-1',
+            action: 'submit',
+            version: 1,
+            entries: [
+              { entryId: entry1Id, scoreNumeric: 1, scoreDisplay: '1' },
+              { entryId: entry2Id, scoreNumeric: 1, scoreDisplay: '1' },
+            ],
+          },
+          {
+            clientRequestId: 'offline-draw-fail-2',
+            action: 'submit',
+            version: 2,
+            entries: [
+              { entryId: entry1Id, scoreNumeric: 2, scoreDisplay: '2' },
+              { entryId: entry2Id, scoreNumeric: 1, scoreDisplay: '1' },
+            ],
+          },
+        ],
+      })
+      .expect(200);
+
+    expect(failBatchRes.body.failedCount).toBe(1);
+    expect(failBatchRes.body.skippedCount).toBe(1);
+    expect(failBatchRes.body.results[0].status).toBe('failed');
+    expect(failBatchRes.body.results[0].httpStatus).toBe(422);
+    expect(failBatchRes.body.results[1].status).toBe('skipped');
   });
 });

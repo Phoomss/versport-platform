@@ -21,6 +21,7 @@ import {
   type User,
 } from '@versport/database';
 import cookieParser from 'cookie-parser';
+import { createHmac } from 'node:crypto';
 import request from 'supertest';
 import { GlobalExceptionFilter } from '../../common/filters/global-exception.filter';
 import { RequestIdInterceptor } from '../../common/interceptors';
@@ -408,6 +409,30 @@ describe('Sprint 3.3 HTTP Integration — Notifications Outbox, Official Exports
             ]),
           ),
         },
+        pushSubscription: {
+          updateMany: jest.fn(
+            ({
+              where,
+              data,
+            }: {
+              where: { channel?: NotificationChannel; lineUserId?: string; isActive?: boolean };
+              data: Partial<PushSubscription>;
+            }) => {
+              let count = 0;
+              subscriptions.forEach((s, idx) => {
+                const match =
+                  (!where.channel || s.channel === where.channel) &&
+                  (!where.lineUserId || s.lineUserId === where.lineUserId) &&
+                  (where.isActive === undefined || s.isActive === where.isActive);
+                if (match) {
+                  subscriptions[idx] = { ...s, ...data, updatedAt: new Date() };
+                  count += 1;
+                }
+              });
+              return Promise.resolve({ count });
+            },
+          ),
+        },
         auditLog: { create: jest.fn() },
       },
       withTenant: jest.fn(async (_eventId: string, fn: (tx: unknown) => Promise<unknown>) =>
@@ -455,6 +480,7 @@ describe('Sprint 3.3 HTTP Integration — Notifications Outbox, Official Exports
               MFA_ENCRYPTION_KEY:
                 '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
               E_ID_JWT_SECRET: 'test-eid-signing-secret-1234567890-xyz',
+              LINE_CHANNEL_SECRET: 'test-line-channel-secret-1234',
             }),
           ],
         }),
@@ -484,7 +510,7 @@ describe('Sprint 3.3 HTTP Integration — Notifications Outbox, Official Exports
       .useValue({ enqueueExport: enqueueExportSpy })
       .compile();
 
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication({ rawBody: true });
     app.setGlobalPrefix('api/v1');
     app.use(cookieParser());
     app.useGlobalInterceptors(new RequestIdInterceptor());
@@ -709,6 +735,76 @@ describe('Sprint 3.3 HTTP Integration — Notifications Outbox, Official Exports
         .send({ format: 'json', status: 'active' })
         .expect(200);
       expect(jsonRes.body.totals.totalEvents).toBe(1);
+    });
+  });
+
+  describe('4. LINE OA Webhook Receiver with HMAC-SHA256 Verification (FR-10.1)', () => {
+    const signLineBody = (body: string) =>
+      createHmac('sha256', 'test-line-channel-secret-1234').update(body).digest('base64');
+
+    it('rejects missing/invalid X-Line-Signature (401) and deactivates LINE subscription on unfollow', async () => {
+      // Create an active LINE subscription to be deactivated via webhook
+      await request(app.getHttpServer())
+        .post('/api/v1/public/e/su-s33/subscriptions')
+        .send({
+          channel: 'line',
+          lineUserId: 'U_WEBHOOK_UNFOLLOW_USER',
+          notificationTypes: ['result_official'],
+        })
+        .expect(201);
+
+      const unfollowPayload = JSON.stringify({
+        destination: 'U_BOT_DEST',
+        events: [
+          { type: 'follow', source: { type: 'user', userId: 'U_NEW_FOLLOWER' } },
+          { type: 'unfollow', source: { type: 'user', userId: 'U_WEBHOOK_UNFOLLOW_USER' } },
+        ],
+      });
+
+      // Missing signature -> 401
+      await request(app.getHttpServer())
+        .post('/api/v1/webhooks/line')
+        .set('Content-Type', 'application/json')
+        .send(unfollowPayload)
+        .expect(401);
+
+      // Invalid signature -> 401
+      await request(app.getHttpServer())
+        .post('/api/v1/webhooks/line')
+        .set('Content-Type', 'application/json')
+        .set('X-Line-Signature', 'invalid-signature==')
+        .send(unfollowPayload)
+        .expect(401);
+
+      // Valid LINE verification ping ({ events: [] }) -> 200
+      const pingPayload = JSON.stringify({ destination: 'U_BOT_DEST', events: [] });
+      const pingRes = await request(app.getHttpServer())
+        .post('/api/v1/webhooks/line')
+        .set('Content-Type', 'application/json')
+        .set('X-Line-Signature', signLineBody(pingPayload))
+        .send(pingPayload)
+        .expect(200);
+      expect(pingRes.body).toEqual({
+        ok: true,
+        processedEvents: 0,
+        deactivatedSubscriptions: 0,
+      });
+
+      // Valid HMAC signature -> deactivates LINE subscription automatically
+      const okRes = await request(app.getHttpServer())
+        .post('/api/v1/webhooks/line')
+        .set('Content-Type', 'application/json')
+        .set('X-Line-Signature', signLineBody(unfollowPayload))
+        .send(unfollowPayload)
+        .expect(200);
+      expect(okRes.body).toEqual({
+        ok: true,
+        processedEvents: 2,
+        deactivatedSubscriptions: 1,
+      });
+
+      const subAfter = subscriptions.find((s) => s.lineUserId === 'U_WEBHOOK_UNFOLLOW_USER');
+      expect(subAfter?.isActive).toBe(false);
     });
   });
 });

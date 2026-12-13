@@ -73,3 +73,24 @@ export interface UnlockCascadeResult {
     revokedCertificates: number;
   };
 }
+
+export interface ScoreBatchOperationOutcome {
+  clientRequestId: string;
+  action: 'update_score' | 'submit';
+  status: 'applied' | 'conflict' | 'failed' | 'skipped';
+  httpStatus?: number;
+  errorCode?: string;
+  message?: string;
+  matchVersion?: number;
+}
+
+export interface ScoreBatchSyncResult {
+  matchId: string;
+  totalOperations: number;
+  appliedCount: number;
+  conflictCount: number;
+  failedCount: number;
+  skippedCount: number;
+  results: ScoreBatchOperationOutcome[];
+  latestMatch: MatchItem | null;
+}
