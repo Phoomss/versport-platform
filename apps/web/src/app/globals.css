@@ -1138,6 +1138,9 @@ small {
 }
 
 .vs-breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--accent-foreground);
   font-weight: 600;
 }
@@ -1640,4 +1643,29 @@ small {
   .vs-sa-filters > .vs-actions {
     grid-column: 1 / -1;
   }
+}
+
+.vs-account-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.vs-workspace-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 0.85rem;
+}
+
+.vs-account-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.vs-account-form {
+  max-width: 34rem;
 }

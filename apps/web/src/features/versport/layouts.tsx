@@ -33,7 +33,7 @@ import {
 import { useEffect, useState } from 'react';
 import type { MouseEvent, ReactNode, Ref } from 'react';
 import { Dialog, IconButton } from './primitives';
-import type { EventTheme, SportEvent } from './contracts';
+import type { EventTheme, Session, SportEvent } from './contracts';
 import { adminSections, eventPath, type ScreenRoute } from './routes';
 import { ThemeScope } from './theme-scope';
 import { Action, Brand, PublicNav } from './ui';
@@ -496,8 +496,15 @@ export function ManagementLayout({
             key: 'workspace',
             href: '/workspace',
             label: 'พื้นที่',
-            ariaLabel: 'เมนูลัด เลือกพื้นที่ทำงาน',
+            ariaLabel: 'เลือกพื้นที่ทำงาน',
             icon: ArrowLeftRight,
+          },
+          {
+            key: 'account',
+            href: '/account',
+            label: 'บัญชีฉัน',
+            ariaLabel: 'บัญชีของฉัน',
+            icon: UserCog,
           },
         ]
       : [
@@ -628,5 +635,276 @@ export function ManagementLayout({
         </nav>
       )}
     </div>
+  );
+}
+
+export function AccountControlLayout({
+  profile,
+  section,
+  heading,
+  subtitle,
+  breadcrumbs = [],
+  navigationAction,
+  children,
+}: {
+  profile: Session;
+  section: 'workspace' | 'account';
+  heading: string;
+  subtitle?: string;
+  breadcrumbs?: { label: string; href?: string }[];
+  navigationAction?: ReactNode;
+  children: ReactNode;
+}) {
+  const mode = useAuthMode();
+  const [drawer, setDrawer] = useState(false);
+
+  const isPlatformAdmin =
+    Boolean(profile.isSuperAdmin) ||
+    profile.workspaces.some((item) => item.audience === 'super-admin');
+  const primaryManage = !isPlatformAdmin
+    ? profile.workspaces.find((item) => item.audience === 'manage' && item.slug)
+    : undefined;
+  const slug = primaryManage?.slug ?? '';
+  const manage = slug ? eventPath(slug, '/manage') : '';
+
+  const groups: NavGroup[] = isPlatformAdmin
+    ? buildNavGroups(true, '', mode === 'real')
+    : primaryManage
+      ? buildNavGroups(false, slug, mode === 'real')
+      : [
+          {
+            title: 'บัญชีและพื้นที่ทำงาน',
+            items: [
+              { key: 'workspace', href: '/workspace', label: 'เลือกพื้นที่ทำงาน', icon: ArrowLeftRight },
+              { key: 'account', href: '/account', label: 'บัญชีของฉัน', icon: UserCog },
+            ],
+          },
+        ];
+
+  const quickNavItems: {
+    key: string;
+    href: string;
+    label: string;
+    ariaLabel: string;
+    icon: LucideIcon;
+  }[] = isPlatformAdmin
+    ? [
+        {
+          key: 'events',
+          href: '/super-admin/events',
+          label: 'งานกีฬา',
+          ariaLabel: 'เมนูลัด งานกีฬา',
+          icon: Trophy,
+        },
+        {
+          key: 'accounts',
+          href: '/super-admin/accounts',
+          label: 'บัญชีผู้ใช้',
+          ariaLabel: 'เมนูลัด บัญชีผู้ใช้',
+          icon: Users,
+        },
+        {
+          key: 'workspace',
+          href: '/workspace',
+          label: 'พื้นที่',
+          ariaLabel: 'เลือกพื้นที่ทำงาน',
+          icon: ArrowLeftRight,
+        },
+        {
+          key: 'account',
+          href: '/account',
+          label: 'บัญชีฉัน',
+          ariaLabel: 'บัญชีของฉัน',
+          icon: UserCog,
+        },
+      ]
+    : primaryManage
+      ? [
+          {
+            key: 'overview',
+            href: manage,
+            label: 'ภาพรวม',
+            ariaLabel: 'เมนูลัด ภาพรวม',
+            icon: LayoutDashboard,
+          },
+          {
+            key: 'schedule',
+            href: `${manage}/schedule`,
+            label: 'ตาราง',
+            ariaLabel: 'เมนูลัด ตารางแข่งขัน',
+            icon: CalendarDays,
+          },
+          {
+            key: 'workspace',
+            href: '/workspace',
+            label: 'พื้นที่',
+            ariaLabel: 'เลือกพื้นที่ทำงาน',
+            icon: ArrowLeftRight,
+          },
+          {
+            key: 'account',
+            href: '/account',
+            label: 'บัญชีฉัน',
+            ariaLabel: 'บัญชีของฉัน',
+            icon: UserCog,
+          },
+        ]
+      : [
+          {
+            key: 'workspace',
+            href: '/workspace',
+            label: 'พื้นที่ทำงาน',
+            ariaLabel: 'เลือกพื้นที่ทำงาน',
+            icon: ArrowLeftRight,
+          },
+          {
+            key: 'account',
+            href: '/account',
+            label: 'บัญชีของฉัน',
+            ariaLabel: 'บัญชีของฉัน',
+            icon: UserCog,
+          },
+        ];
+
+  function navigation(onSelect?: () => void) {
+    return (
+      <nav className="vs-management-nav" aria-label="เมนูจัดการงาน">
+        {groups.map((group) => (
+          <div className="vs-nav-group" key={group.title}>
+            <span className="vs-nav-group-label">{group.title}</span>
+            {group.items.map(({ key, href, label, icon: Icon }) => (
+              <Link
+                key={key}
+                href={href}
+                onClick={onSelect}
+                aria-current={key === section ? 'page' : undefined}
+              >
+                <Icon size={18} aria-hidden="true" className="vs-nav-icon" />
+                <span>{label}</span>
+              </Link>
+            ))}
+          </div>
+        ))}
+        {navigationAction && <div className="vs-nav-footer">{navigationAction}</div>}
+      </nav>
+    );
+  }
+
+  return (
+    <ThemeScope theme={{ preset: 'Athletic', mode: 'light' }} className="vs-surface vs-sa-shell">
+      <div
+        className={
+          primaryManage
+            ? 'vs-management vs-management-event'
+            : 'vs-management vs-management-platform'
+        }
+      >
+        <aside className="vs-sidebar">
+          <div className="vs-sidebar-brand">
+            <Brand />
+            <div className="vs-sidebar-context">
+              {isPlatformAdmin ? (
+                <p>PLATFORM CONTROL</p>
+              ) : primaryManage ? (
+                <>
+                  <p>{primaryManage.label}</p>
+                  <small>Event Admin · {slug}</small>
+                </>
+              ) : (
+                <>
+                  <p>VERSPORT CONTROL</p>
+                  <small>{profile.name}</small>
+                </>
+              )}
+            </div>
+          </div>
+          {navigation()}
+        </aside>
+        <header className="vs-management-mobile">
+          <div className="vs-management-mobile-left">
+            <Brand />
+            <span className="vs-management-mobile-pill">
+              {isPlatformAdmin
+                ? 'Super Admin'
+                : primaryManage
+                  ? primaryManage.label
+                  : 'บัญชีผู้ใช้'}
+            </span>
+          </div>
+          <IconButton label="เปิดเมนูจัดการงาน" aria-haspopup="dialog" onClick={() => setDrawer(true)}>
+            <Menu size={20} aria-hidden="true" />
+          </IconButton>
+        </header>
+        {drawer && (
+          <Dialog title="เมนูจัดการงาน" onClose={() => setDrawer(false)}>
+            <div className="vs-management-drawer">{navigation(() => setDrawer(false))}</div>
+          </Dialog>
+        )}
+        <main id="main-content" className="vs-management-main vs-stack">
+          <div className="vs-management-context">
+            <p>
+              {isPlatformAdmin
+                ? 'Super Admin / แพลตฟอร์ม'
+                : primaryManage
+                  ? `Event Admin / ${primaryManage.label}`
+                  : 'บัญชีและพื้นที่ทำงาน'}
+            </p>
+            <p className="vs-muted">
+              {isPlatformAdmin
+                ? mode === 'real'
+                  ? 'สิทธิ์ระดับส่วนกลาง'
+                  : 'บัญชีจำลอง · สิทธิ์ระดับส่วนกลาง'
+                : primaryManage
+                  ? `ขอบเขตงาน ${slug}`
+                  : profile.email}
+            </p>
+          </div>
+          {breadcrumbs.length > 0 && (
+            <nav className="vs-breadcrumb" aria-label="เส้นทางหน้าปัจจุบัน">
+              <ol>
+                {breadcrumbs.map((crumb, index) => (
+                  <li key={`${crumb.label}-${index}`}>
+                    {index > 0 && <ChevronRight size={14} aria-hidden="true" />}
+                    {crumb.href ? (
+                      <Link href={crumb.href}>{crumb.label}</Link>
+                    ) : (
+                      <span aria-current="page">{crumb.label}</span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
+          <div className={primaryManage ? 'vs-ea-heading' : 'vs-sa-heading'}>
+            <h1>{heading}</h1>
+            {subtitle && <p className="vs-muted">{subtitle}</p>}
+          </div>
+          {children}
+        </main>
+        {!drawer && (
+          <nav className="vs-management-bottom-nav" aria-label="เมนูลัดจัดการงาน">
+            {quickNavItems.map(({ key, href, label, ariaLabel, icon: Icon }) => (
+              <Link
+                key={key}
+                href={href}
+                aria-label={ariaLabel}
+                aria-current={key === section ? 'page' : undefined}
+              >
+                <Icon size={19} aria-hidden="true" />
+                <span>{label}</span>
+              </Link>
+            ))}
+            <button
+              type="button"
+              aria-label="เปิดเมนูทั้งหมด"
+              onClick={() => setDrawer(true)}
+            >
+              <Menu size={19} aria-hidden="true" />
+              <span>เมนู</span>
+            </button>
+          </nav>
+        )}
+      </div>
+    </ThemeScope>
   );
 }

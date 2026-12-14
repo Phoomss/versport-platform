@@ -147,7 +147,8 @@
   padding-inline-end: 3.25rem;
 }
 
-.vs-auth-shell .vs-auth-password .vs-icon-button:not(.vs-primary) {
+.vs-auth-shell .vs-auth-password .vs-icon-button:not(.vs-primary),
+.vs-management .vs-auth-password .vs-icon-button:not(.vs-primary) {
   position: absolute;
   inset-inline-end: 2px;
   bottom: 1px;
