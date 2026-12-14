@@ -1,17 +1,42 @@
-﻿import { useAuthMode } from '../auth/provider';
-import { StatusChip } from '../primitives';
+﻿import Link from 'next/link';
+import {
+  Award,
+  CalendarDays,
+  ChevronRight,
+  ClipboardCheck,
+  ExternalLink,
+  GitBranch,
+  Layers,
+  MapPin,
+  Medal,
+  Newspaper,
+  Palette,
+  ShieldCheck,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+import { useAuthMode } from '../auth/provider';
 import type { ManagementData } from '../contracts';
-import { Button } from '../primitives';
+import { Button, StatusChip } from '../primitives';
 import { adminSections, eventPath } from '../routes';
 import { Action, dateLabel, Empty, Notice } from '../ui';
 
-const status = {
+const statusLabels = {
   draft: 'ฉบับร่าง',
   active: 'Active',
   pending: 'รออนุมัติ',
   suspended: 'ระงับ',
   archived: 'Archived',
-};
+} as const;
+
+const statusTones = {
+  draft: 'neutral',
+  active: 'live',
+  pending: 'warning',
+  suspended: 'danger',
+  archived: 'finished',
+} as const;
+
 const availableSetup = new Set([
   'sports',
   'divisions',
@@ -23,6 +48,18 @@ const availableSetup = new Set([
   'results',
   'placements',
 ]);
+
+const sectionMeta: Record<string, { icon: LucideIcon; hint: string }> = {
+  sports: { icon: Medal, hint: 'เพิ่มและตั้งค่าชนิดกีฬา' },
+  divisions: { icon: Layers, hint: 'กำหนดรุ่น กติกา และคะแนน' },
+  teams: { icon: Users, hint: 'จัดการทีมและรายการสมัคร' },
+  venues: { icon: MapPin, hint: 'สนามแข่งขัน แผนที่ และ QR' },
+  schedule: { icon: CalendarDays, hint: 'จัดวัน เวลา และสนามแมตช์' },
+  bracket: { icon: GitBranch, hint: 'วางสายแพ้คัดออกและ Bye' },
+  results: { icon: ClipboardCheck, hint: 'ตรวจรับรองและประกาศผล' },
+  placements: { icon: Award, hint: 'บันทึกอันดับและตารางเหรียญ' },
+  members: { icon: ShieldCheck, hint: 'เพิ่มผู้บันทึกคะแนนและสิทธิ์' },
+};
 
 const sameDay = (value: string | null, now: Date) => {
   if (!value) return false;
@@ -42,60 +79,168 @@ export function Dashboard({ data }: { data: ManagementData }) {
     (match) => match.matchStatus !== 'cancelled' && sameDay(match.startsAt, now),
   );
   const pending = data.matches.filter((match) => match.resultStatus === 'submitted');
-  const counts = [
-    ['ชนิดกีฬา', data.sports.filter((sport) => sport.active).length],
-    ['ทีม', data.teams.length],
-    ['แมตช์วันนี้', today.length],
-    ['รอตรวจผล', pending.length],
+  const teamName = (id: string) =>
+    data.teams.find((team) => team.id === id)?.name ?? 'รอคู่แข่งขัน';
+
+  const metrics: {
+    label: string;
+    count: number;
+    href: string;
+    icon: LucideIcon;
+    tone: string;
+  }[] = [
+    {
+      label: 'ชนิดกีฬา',
+      count: data.sports.filter((sport) => sport.active).length,
+      href: `${manage}/sports`,
+      icon: Medal,
+      tone: 'all',
+    },
+    {
+      label: 'ทีม',
+      count: data.teams.length,
+      href: `${manage}/teams`,
+      icon: Users,
+      tone: 'all',
+    },
+    {
+      label: 'แมตช์วันนี้',
+      count: today.length,
+      href: `${manage}/schedule`,
+      icon: CalendarDays,
+      tone: today.length > 0 ? 'live' : 'neutral',
+    },
+    {
+      label: 'รอตรวจผล',
+      count: pending.length,
+      href: `${manage}/results`,
+      icon: ClipboardCheck,
+      tone: pending.length > 0 ? 'warning' : 'neutral',
+    },
+  ];
+
+  const setupSteps = [
+    {
+      label: 'อัตลักษณ์งาน',
+      complete: Boolean(event.title && event.institution && event.teamLabel),
+      href: `${manage}/theme`,
+    },
+    {
+      label: 'สนามแข่งขัน',
+      complete: data.venues.length > 0,
+      href: `${manage}/venues`,
+    },
+    {
+      label: 'ชนิดกีฬาและรุ่น',
+      complete: Boolean(data.sports.length && data.divisions.length),
+      href: `${manage}/sports`,
+    },
+    {
+      label: 'ทีมและรายการสมัคร',
+      complete: data.teams.length > 0,
+      href: `${manage}/teams`,
+    },
+    {
+      label: 'ประกาศข่าว',
+      complete: data.news.some((item) => item.status === 'published'),
+      href: `${manage}/news`,
+    },
   ] as const;
-  const setup = [
-    ['อัตลักษณ์งาน', Boolean(event.title && event.institution && event.teamLabel)],
-    ['ชนิดกีฬาและรุ่น', Boolean(data.sports.length && data.divisions.length)],
-    ['สนามแข่งขัน', data.venues.length > 0],
-    ['ประกาศข่าว', data.news.some((item) => item.status === 'published')],
-  ] as const;
+
+  const readyCount = setupSteps.filter((step) => step.complete).length;
+  const readyPct = Math.round((readyCount / setupSteps.length) * 100);
+
   return (
     <>
       <div className="vs-ea-identity">
         <span>{event.institution}</span>
         {event.startsAt && <span>{dateLabel(event.startsAt, 'long')}</span>}
-        <StatusChip>{status[event.status]}</StatusChip>
+        <StatusChip status={statusTones[event.status]}>{statusLabels[event.status]}</StatusChip>
       </div>
+
       <dl className="vs-ea-metrics">
-        {counts.map(([label, count]) => (
-          <div className="vs-card" key={label}>
-            <dt>{label}</dt>
+        {metrics.map(({ label, count, href, icon: Icon, tone }) => (
+          <Link key={label} href={href} className="vs-card vs-ea-metric-link" data-tone={tone}>
+            <div className="vs-kpi-head">
+              <dt>{label}</dt>
+              <Icon size={18} aria-hidden="true" />
+            </div>
             <dd>{count}</dd>
-          </div>
+          </Link>
         ))}
       </dl>
+
       <section className="vs-card vs-stack">
-        <h2>เตรียมความพร้อมของงาน</h2>
-        <ul className="vs-ea-checklist">
-          {setup.map(([label, complete]) => (
+        <div className="vs-section-head">
+          <div>
+            <h2>เตรียมความพร้อมของงาน</h2>
+            <p className="vs-muted">
+              พร้อมแล้ว {readyCount} จาก {setupSteps.length} ขั้นตอน ({readyPct}%)
+            </p>
+          </div>
+          <div className="vs-progress-track" aria-hidden="true">
+            <div className="vs-progress-fill" style={{ width: `${readyPct}%` }} />
+          </div>
+        </div>
+        <ul className="vs-ea-checklist vs-ea-checklist-grid">
+          {setupSteps.map(({ label, complete, href }) => (
             <li key={label}>
-              {label} <StatusChip>{complete ? 'พร้อมแล้ว' : 'รอข้อมูล'}</StatusChip>
+              <Link href={href} className="vs-checklist-link">
+                <span>{label}</span>
+                <span className="vs-checklist-right">
+                  <StatusChip status={complete ? 'live' : 'warning'}>
+                    {complete ? 'พร้อมแล้ว' : 'รอข้อมูล'}
+                  </StatusChip>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </span>
+              </Link>
             </li>
           ))}
         </ul>
         <div className="vs-actions vs-ea-actions">
           <Action href={manage + '/theme'} primary>
+            <Palette size={17} aria-hidden="true" />
             เปิด Theme Studio
           </Action>
           {event.visibility === 'public' && ['active', 'archived'].includes(event.status) ? (
-            <Action href={eventPath(event.slug)}>ดูหน้าสาธารณะ</Action>
+            <Action href={eventPath(event.slug)}>
+              <ExternalLink size={17} aria-hidden="true" />
+              ดูหน้าสาธารณะ
+            </Action>
           ) : (
             <span className="vs-muted">งานนี้ยังไม่เปิดหน้าสาธารณะ</span>
           )}
         </div>
       </section>
+
       <section className="vs-card vs-stack">
-        <h2>งานที่ต้องตรวจ</h2>
+        <div className="vs-section-head">
+          <h2>งานที่ต้องตรวจ</h2>
+          {pending.length > 0 && (
+            <Action href={manage + '/results'}>ดูทั้งหมด ({pending.length})</Action>
+          )}
+        </div>
         {pending.length ? (
-          <ul className="vs-ea-checklist">
+          <ul className="vs-ea-pending-list">
             {pending.map((match) => (
               <li key={match.id}>
-                {match.id} · {match.round} <StatusChip status="submitted">รอตรวจผล</StatusChip>
+                <Link
+                  href={`${manage}/results/${encodeURIComponent(match.id)}`}
+                  className="vs-pending-row"
+                >
+                  <div>
+                    <strong>
+                      {teamName(match.homeId)} — {teamName(match.awayId)}
+                    </strong>
+                    <small>
+                      {match.round} · {match.scoreDisplay ?? 'รอคะแนน'}
+                    </small>
+                  </div>
+                  <span className="vs-checklist-right">
+                    <StatusChip status="submitted">รอตรวจผล</StatusChip>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -103,27 +248,45 @@ export function Dashboard({ data }: { data: ManagementData }) {
           <Empty>ไม่มีผลที่รอตรวจสอบ</Empty>
         )}
       </section>
+
       <section className="vs-card vs-stack">
-        <h2>จัดการข้อมูลพื้นฐาน</h2>
-        <div className="vs-actions vs-ea-actions">
-          <Action href={manage + '/news'}>ข่าวสาร</Action>
-          <span>บันทึกอันดับแล้ว {new Set(data.placements.map(({ divisionId }) => divisionId)).size} รุ่น</span>
+        <div className="vs-section-head">
+          <div>
+            <h2>จัดการข้อมูลและการแข่งขัน</h2>
+            <p className="vs-muted">
+              บันทึกอันดับแล้ว {new Set(data.placements.map(({ divisionId }) => divisionId)).size} รุ่น
+            </p>
+          </div>
+          <Action href={manage + '/news'}>
+            <Newspaper size={17} aria-hidden="true" />
+            ข่าวสาร
+          </Action>
         </div>
         {mode !== 'real' && <Notice>การจัดการการแข่งขันฉบับเต็มอยู่ในชุดถัดไป</Notice>}
         <div className="vs-ea-feature-actions">
           {Object.entries(adminSections)
             .filter(([key]) => key !== 'news' && key !== 'theme')
-            .map(([key, [, label]]) =>
-              availableSetup.has(key) ? (
-                <Action key={key} href={`${manage}/${key}`}>
-                  {label}
-                </Action>
+            .map(([key, [, label]]) => {
+              const meta = sectionMeta[key];
+              const Icon = meta?.icon;
+              return availableSetup.has(key) ? (
+                <Link key={key} href={`${manage}/${key}`} className="vs-feature-tile">
+                  {Icon && (
+                    <span className="vs-feature-tile-icon" aria-hidden="true">
+                      <Icon size={18} />
+                    </span>
+                  )}
+                  <span className="vs-feature-tile-body">
+                    <strong>{label}</strong>
+                    {meta?.hint && <small>{meta.hint}</small>}
+                  </span>
+                </Link>
               ) : (
                 <Button key={key} disabled>
                   {label}
                 </Button>
-              ),
-            )}
+              );
+            })}
         </div>
       </section>
     </>

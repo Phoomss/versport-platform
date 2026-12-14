@@ -1,6 +1,15 @@
 ﻿'use client';
 
 import Link from 'next/link';
+import {
+  Archive,
+  CheckCircle2,
+  Copy,
+  FileEdit,
+  Plus,
+  Settings2,
+  Trophy,
+} from 'lucide-react';
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthMode } from '../auth/provider';
@@ -33,6 +42,13 @@ const statusLabels: Record<EventStatus, string> = {
   active: 'Active',
   suspended: 'Suspended',
   archived: 'Archived',
+};
+const statusTones: Record<EventStatus, 'neutral' | 'warning' | 'live' | 'danger' | 'finished'> = {
+  draft: 'neutral',
+  pending: 'warning',
+  active: 'live',
+  suspended: 'danger',
+  archived: 'finished',
 };
 const visibilityLabel = (event: PlatformEvent) => (event.isPublic ? 'สาธารณะ' : 'ภายใน');
 const quantity = (event: PlatformEvent) =>
@@ -67,13 +83,69 @@ export function EventList({ data, onClone }: { data: PlatformSnapshot; onClone: 
         value.toLowerCase().includes(search),
       ),
   );
+  const activeStatusFilter = list.filters[0] ?? '';
+  const hasFilters = Boolean(list.search || list.filters[0] || list.filters[1]);
+  const summaryCards = [
+    {
+      key: '',
+      label: 'งานกีฬาทั้งหมด',
+      count: data.events.length,
+      icon: Trophy,
+      tone: 'all',
+    },
+    {
+      key: 'active',
+      label: 'เปิดใช้งานอยู่',
+      count: data.events.filter((e) => e.status === 'active').length,
+      icon: CheckCircle2,
+      tone: 'live',
+    },
+    {
+      key: 'draft',
+      label: 'ฉบับร่าง',
+      count: data.events.filter((e) => e.status === 'draft').length,
+      icon: FileEdit,
+      tone: 'neutral',
+    },
+    {
+      key: 'archived',
+      label: 'เก็บถาวร',
+      count: data.events.filter((e) => e.status === 'archived').length,
+      icon: Archive,
+      tone: 'finished',
+    },
+  ] as const;
+
   return (
     <>
+      <div className="vs-kpi-strip" role="group" aria-label="สรุปจำนวนงานกีฬาตามสถานะ">
+        {summaryCards.map(({ key, label, count, icon: Icon, tone }) => {
+          const selected = activeStatusFilter === key;
+          return (
+            <button
+              key={label}
+              type="button"
+              className="vs-kpi-card"
+              data-tone={tone}
+              aria-pressed={selected}
+              onClick={() => list.changeFilter(0, selected && key ? '' : key)}
+            >
+              <span className="vs-kpi-head">
+                <span>{label}</span>
+                <Icon size={18} aria-hidden="true" />
+              </span>
+              <strong>{count}</strong>
+            </button>
+          );
+        })}
+      </div>
       <div className="vs-actions vs-sa-actions">
         <Action primary href={eventsPath + '/new'}>
+          <Plus size={18} aria-hidden="true" />
           สร้างงานใหม่
         </Action>
         <Button onClick={onClone} disabled={!data.events.length}>
+          <Copy size={17} aria-hidden="true" />
           โคลนงานเดิม
         </Button>
       </div>
@@ -82,6 +154,7 @@ export function EventList({ data, onClone }: { data: PlatformSnapshot; onClone: 
           <FormField label="ค้นหางานกีฬา">
             <Input
               type="search"
+              placeholder="ชื่องาน, slug หรือสถาบัน…"
               maxLength={100}
               value={list.search}
               onChange={(event) => list.changeSearch(event.target.value)}
@@ -103,6 +176,22 @@ export function EventList({ data, onClone }: { data: PlatformSnapshot; onClone: 
             onChange={(value) => list.changeFilter(1, value)}
           />
         </div>
+        {hasFilters && (
+          <div className="vs-filter-bar">
+            <span className="vs-muted">แสดง {list.total} จาก {data.events.length} งาน</span>
+            <button
+              type="button"
+              className="vs-text-button"
+              onClick={() => {
+                list.changeSearch('');
+                list.changeFilter(0, '');
+                list.changeFilter(1, '');
+              }}
+            >
+              ล้างตัวกรอง
+            </button>
+          </div>
+        )}
         {list.rows.length ? (
           <div className="vs-sa-records">
             <div className="vs-sa-record vs-sa-columns" aria-hidden="true">
@@ -129,16 +218,30 @@ export function EventList({ data, onClone }: { data: PlatformSnapshot; onClone: 
                     </small>
                   </div>
                   <div>
-                    <StatusChip>{statusLabels[event.status]}</StatusChip>
+                    <StatusChip status={statusTones[event.status]}>
+                      {statusLabels[event.status]}
+                    </StatusChip>
                     <small>{visibilityLabel(event)}</small>
                   </div>
-                  <Link
-                    className="vs-sa-link"
-                    href={eventPath(event.id)}
-                    aria-label={`ดูรายละเอียด ${event.name}`}
-                  >
-                    ดูรายละเอียด
-                  </Link>
+                  <div className="vs-sa-row-actions">
+                    <Link
+                      className="vs-sa-link"
+                      href={eventPath(event.id)}
+                      aria-label={`ดูรายละเอียด ${event.name}`}
+                    >
+                      ดูรายละเอียด
+                    </Link>
+                    {mode === 'real' && (
+                      <Link
+                        className="vs-sa-link vs-sa-link-secondary"
+                        href={tenantEventPath(event.slug, '/manage')}
+                        aria-label={`จัดการงาน ${event.name}`}
+                      >
+                        <Settings2 size={15} aria-hidden="true" />
+                        จัดการ
+                      </Link>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -253,7 +356,14 @@ export function EventForm({
           {fields(
             'slug',
             'Slug',
-            <Input name="slug" required maxLength={64} autoCapitalize="none" spellCheck={false} />,
+            <Input
+              name="slug"
+              required
+              maxLength={64}
+              placeholder="เช่น npru-games-2569"
+              autoCapitalize="none"
+              spellCheck={false}
+            />,
           )}
           {fields(
             'institutionName',

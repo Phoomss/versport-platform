@@ -87,8 +87,20 @@ export function LogoutActions({ allDevices }: { allDevices?: boolean }) {
 }
 
 export function WorkspaceScreen({ profile }: { profile: Session }) {
+  const roleTag = (audience: Session['workspaces'][number]['audience']) => {
+    switch (audience) {
+      case 'super-admin':
+        return 'แพลตฟอร์มกลาง · Super Admin';
+      case 'manage':
+        return 'จัดการงานกีฬา · Event Admin';
+      case 'scorekeeper':
+        return 'บันทึกคะแนน · Scorekeeper';
+      case 'team-manager':
+        return 'พื้นที่ทีม · Team Manager';
+    }
+  };
   return (
-    <AuthLayout title="เลือกพื้นที่ทำงาน" subtitle="เลือกจากพื้นที่ที่คุณได้รับมอบหมาย">
+    <AuthLayout title="เลือกพื้นที่ทำงาน" subtitle="เลือกพื้นที่ที่คุณต้องการเข้าใช้งาน">
       <section className="vs-card vs-auth-identity" aria-label="ผู้ใช้งานปัจจุบัน">
         <span className="vs-auth-avatar" aria-hidden="true">
           {initials(profile.name, profile.email)}
@@ -105,7 +117,7 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
               key={workspacePath(item)}
               href={workspacePath(item)}
               title={item.label}
-              description={item.slug || 'Versport Platform'}
+              description={item.slug ? `${roleTag(item.audience)} · /e/${item.slug}` : roleTag(item.audience)}
             />
           ))
         ) : (

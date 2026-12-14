@@ -1,5 +1,26 @@
 import Link from 'next/link';
-import { Menu, ShieldCheck, Smartphone, Trophy } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Award,
+  CalendarDays,
+  ChevronRight,
+  ClipboardCheck,
+  ExternalLink,
+  GitBranch,
+  Layers,
+  LayoutDashboard,
+  MapPin,
+  Medal,
+  Menu,
+  Newspaper,
+  Palette,
+  ShieldCheck,
+  Smartphone,
+  Trophy,
+  UserCog,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { MouseEvent, ReactNode, Ref } from 'react';
 import { Dialog, IconButton } from './primitives';
@@ -170,6 +191,129 @@ export function ScorekeeperLayout({
   );
 }
 
+interface NavItem {
+  key: string;
+  href: string;
+  label: string;
+  icon: LucideIcon;
+}
+
+interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
+
+const adminSectionIcons: Record<keyof typeof adminSections, LucideIcon> = {
+  theme: Palette,
+  news: Newspaper,
+  sports: Medal,
+  divisions: Layers,
+  teams: Users,
+  venues: MapPin,
+  schedule: CalendarDays,
+  bracket: GitBranch,
+  results: ClipboardCheck,
+  placements: Award,
+  members: ShieldCheck,
+};
+
+function buildNavGroups(platform: boolean, slug: string): NavGroup[] {
+  if (platform) {
+    return [
+      {
+        title: 'จัดการแพลตฟอร์ม',
+        items: [
+          { key: 'events', href: '/super-admin/events', label: 'งานกีฬา', icon: Trophy },
+          { key: 'accounts', href: '/super-admin/accounts', label: 'บัญชีผู้ใช้', icon: Users },
+        ],
+      },
+      {
+        title: 'บัญชีและพื้นที่ทำงาน',
+        items: [
+          { key: 'account', href: '/account', label: 'บัญชีของฉัน', icon: UserCog },
+          { key: 'workspace', href: '/workspace', label: 'เลือกพื้นที่ทำงาน', icon: ArrowLeftRight },
+        ],
+      },
+    ];
+  }
+  const manage = eventPath(slug, '/manage');
+  const sectionItem = (key: keyof typeof adminSections): NavItem => ({
+    key,
+    href: `${manage}/${key}`,
+    label: adminSections[key][1],
+    icon: adminSectionIcons[key],
+  });
+  return [
+    {
+      title: 'ภาพรวมและตั้งค่า',
+      items: [
+        { key: 'overview', href: manage, label: 'ภาพรวม', icon: LayoutDashboard },
+        sectionItem('theme'),
+        sectionItem('news'),
+      ],
+    },
+    {
+      title: 'ข้อมูลการแข่งขัน',
+      items: [
+        sectionItem('sports'),
+        sectionItem('divisions'),
+        sectionItem('teams'),
+        sectionItem('venues'),
+      ],
+    },
+    {
+      title: 'ตารางและผลการแข่งขัน',
+      items: [
+        sectionItem('schedule'),
+        sectionItem('bracket'),
+        sectionItem('results'),
+        sectionItem('placements'),
+      ],
+    },
+    {
+      title: 'ทีมงานและบัญชี',
+      items: [
+        sectionItem('members'),
+        ...(slug
+          ? [{ key: 'public', href: eventPath(slug), label: 'หน้าสาธารณะ', icon: ExternalLink }]
+          : []),
+        { key: 'account', href: '/account', label: 'บัญชีของฉัน', icon: UserCog },
+        { key: 'workspace', href: '/workspace', label: 'เลือกพื้นที่ทำงาน', icon: ArrowLeftRight },
+      ],
+    },
+  ];
+}
+
+function buildBreadcrumbs(route: ScreenRoute, heading: string): { label: string; href?: string }[] {
+  if (route.audience === 'super-admin') {
+    const items: { label: string; href?: string }[] = [];
+    if (route.section === 'events' && (route.mode === 'new' || route.resourceId)) {
+      items.push({ label: 'งานกีฬา', href: '/super-admin/events' });
+      items.push({ label: heading });
+    }
+    return items;
+  }
+  const manage = eventPath(route.slug ?? '', '/manage');
+  if (route.section === 'overview') return [];
+  const items: { label: string; href?: string }[] = [{ label: 'ภาพรวม', href: manage }];
+  if (route.section === 'divisions' && route.parentId) {
+    items.push({ label: 'ชนิดกีฬา', href: `${manage}/sports` });
+    items.push({ label: heading });
+  } else if (route.section === 'news' && (route.mode === 'new' || route.resourceId)) {
+    items.push({ label: 'ข่าวสาร', href: `${manage}/news` });
+    items.push({ label: heading });
+  } else if (route.section === 'results' && route.resourceId) {
+    items.push({ label: 'ตรวจรับรองผล', href: `${manage}/results` });
+    items.push({ label: heading });
+  } else if (route.section === 'bracket' && route.resourceId) {
+    items.push({ label: 'สายแข่งขัน', href: `${manage}/bracket` });
+    items.push({ label: heading });
+  } else {
+    items.push({ label: heading });
+  }
+  return items;
+}
+
 export function ManagementLayout({
   route,
   title,
@@ -194,6 +338,9 @@ export function ManagementLayout({
   const platform = route.audience === 'super-admin';
   const slug = route.slug ?? '';
   const manage = eventPath(slug, '/manage');
+  const groups = buildNavGroups(platform, slug);
+  const breadcrumbs = buildBreadcrumbs(route, heading);
+
   function intercept(event: MouseEvent<HTMLDivElement>) {
     if (
       !onNavigate ||
@@ -212,43 +359,87 @@ export function ManagementLayout({
       setDrawer(false);
     }
   }
-  const links: [string, string, string][] = platform
-    ? [
-        ['events', '/super-admin/events', 'งานกีฬา'],
-        ['accounts', '/super-admin/accounts', 'บัญชีผู้ใช้'],
-      ]
-    : [
-        ['overview', manage, 'ภาพรวม'],
-        ...Object.entries(adminSections).map(([key, [, label]]): [string, string, string] => [
-          key,
-          `${manage}/${key}`,
-          label,
-        ]),
-      ];
-  function navigation(onNavigate?: () => void) {
+
+  function navigation(onSelect?: () => void) {
     return (
       <nav className="vs-management-nav" aria-label="เมนูจัดการงาน">
-        {links.map(([key, href, text]) => (
-          <Link
-            key={key}
-            href={href}
-            onClick={onNavigate}
-            aria-current={key === route.section ? 'page' : undefined}
-          >
-            {text}
-          </Link>
+        {groups.map((group) => (
+          <div className="vs-nav-group" key={group.title}>
+            <span className="vs-nav-group-label">{group.title}</span>
+            {group.items.map(({ key, href, label, icon: Icon }) => (
+              <Link
+                key={key}
+                href={href}
+                onClick={onSelect}
+                aria-current={key === route.section ? 'page' : undefined}
+              >
+                <Icon size={18} aria-hidden="true" className="vs-nav-icon" />
+                <span>{label}</span>
+              </Link>
+            ))}
+          </div>
         ))}
-        {slug && <Link href={eventPath(slug)}>หน้าสาธารณะ</Link>}
-        <Link href="/account" onClick={onNavigate}>
-          บัญชีของฉัน
-        </Link>
-        <Link href="/workspace" onClick={onNavigate}>
-          เลือกพื้นที่ทำงาน
-        </Link>
-        {navigationAction}
+        {navigationAction && <div className="vs-nav-footer">{navigationAction}</div>}
       </nav>
     );
   }
+
+  const quickNavItems: { key: string; href: string; label: string; ariaLabel: string; icon: LucideIcon }[] =
+    platform
+      ? [
+          {
+            key: 'events',
+            href: '/super-admin/events',
+            label: 'งานกีฬา',
+            ariaLabel: 'เมนูลัด งานกีฬา',
+            icon: Trophy,
+          },
+          {
+            key: 'accounts',
+            href: '/super-admin/accounts',
+            label: 'บัญชี',
+            ariaLabel: 'เมนูลัด บัญชีผู้ใช้',
+            icon: Users,
+          },
+          {
+            key: 'workspace',
+            href: '/workspace',
+            label: 'พื้นที่',
+            ariaLabel: 'เมนูลัด เลือกพื้นที่ทำงาน',
+            icon: ArrowLeftRight,
+          },
+        ]
+      : [
+          {
+            key: 'overview',
+            href: manage,
+            label: 'ภาพรวม',
+            ariaLabel: 'เมนูลัด ภาพรวม',
+            icon: LayoutDashboard,
+          },
+          {
+            key: 'schedule',
+            href: `${manage}/schedule`,
+            label: 'ตาราง',
+            ariaLabel: 'เมนูลัด ตารางแข่งขัน',
+            icon: CalendarDays,
+          },
+          {
+            key: 'results',
+            href: `${manage}/results`,
+            label: 'ตรวจผล',
+            ariaLabel: 'เมนูลัด ตรวจรับรองผล',
+            icon: ClipboardCheck,
+          },
+          {
+            key: 'sports',
+            href: `${manage}/sports`,
+            label: 'กีฬา',
+            ariaLabel: 'เมนูลัด ชนิดกีฬา',
+            icon: Medal,
+          },
+        ];
+
   return (
     <div
       className={
@@ -257,19 +448,26 @@ export function ManagementLayout({
       onClickCapture={intercept}
     >
       <aside className="vs-sidebar">
-        <Brand />
-        <p>{platform ? 'PLATFORM CONTROL' : title}</p>
-        {!platform && <small>Event Admin · งานปัจจุบัน</small>}
+        <div className="vs-sidebar-brand">
+          <Brand />
+          <div className="vs-sidebar-context">
+            <p>{platform ? 'PLATFORM CONTROL' : title}</p>
+            {!platform && <small>Event Admin · {slug}</small>}
+          </div>
+        </div>
         {navigation()}
       </aside>
-      {
-        <header className="vs-management-mobile">
+      <header className="vs-management-mobile">
+        <div className="vs-management-mobile-left">
           <Brand />
-          <IconButton label="เปิดเมนูจัดการงาน" aria-haspopup="dialog" onClick={() => setDrawer(true)}>
-            <Menu size={20} aria-hidden="true" />
-          </IconButton>
-        </header>
-      }
+          <span className="vs-management-mobile-pill">
+            {platform ? 'Super Admin' : title}
+          </span>
+        </div>
+        <IconButton label="เปิดเมนูจัดการงาน" aria-haspopup="dialog" onClick={() => setDrawer(true)}>
+          <Menu size={20} aria-hidden="true" />
+        </IconButton>
+      </header>
       {drawer && (
         <Dialog title="เมนูจัดการงาน" onClose={() => setDrawer(false)}>
           <div className="vs-management-drawer">{navigation(() => setDrawer(false))}</div>
@@ -291,6 +489,22 @@ export function ManagementLayout({
             </p>
           </div>
         )}
+        {breadcrumbs.length > 0 && (
+          <nav className="vs-breadcrumb" aria-label="เส้นทางหน้าปัจจุบัน">
+            <ol>
+              {breadcrumbs.map((crumb, index) => (
+                <li key={`${crumb.label}-${index}`}>
+                  {index > 0 && <ChevronRight size={14} aria-hidden="true" />}
+                  {crumb.href ? (
+                    <Link href={crumb.href}>{crumb.label}</Link>
+                  ) : (
+                    <span aria-current="page">{crumb.label}</span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )}
         <div className={platform ? 'vs-sa-heading' : 'vs-ea-heading'}>
           <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
             {heading}
@@ -299,6 +513,29 @@ export function ManagementLayout({
         </div>
         {children}
       </main>
+      {!drawer && (
+        <nav className="vs-management-bottom-nav" aria-label="เมนูลัดจัดการงาน">
+          {quickNavItems.map(({ key, href, label, ariaLabel, icon: Icon }) => (
+            <Link
+              key={key}
+              href={href}
+              aria-label={ariaLabel}
+              aria-current={key === route.section ? 'page' : undefined}
+            >
+              <Icon size={19} aria-hidden="true" />
+              <span>{label}</span>
+            </Link>
+          ))}
+          <button
+            type="button"
+            aria-label="เปิดเมนูทั้งหมด"
+            onClick={() => setDrawer(true)}
+          >
+            <Menu size={19} aria-hidden="true" />
+            <span>เมนู</span>
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

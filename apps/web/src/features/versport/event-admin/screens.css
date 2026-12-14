@@ -106,7 +106,7 @@
 
 .vs-ea-feature-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
   gap: 0.65rem;
 }
 
@@ -176,8 +176,18 @@
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(95px, 0.34fr) 5rem;
   align-items: center;
   gap: 0.7rem;
-  padding: 0.75rem 0.9rem;
+  padding: 0.8rem 0.9rem;
   min-height: 74px;
+  border-bottom: 1px solid var(--border);
+  transition: background-color 140ms ease;
+}
+
+.vs-ea-record:not(.vs-ea-columns):hover {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.vs-ea-records ul li:last-child {
+  border-bottom: 0;
 }
 
 .vs-ea-columns {
@@ -243,10 +253,6 @@
 
   .vs-management-event .vs-management-mobile {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 1rem clamp(1rem, 7vw, 2rem) 0;
   }
 
   .vs-management-event .vs-management-drawer .vs-management-nav {
@@ -302,6 +308,15 @@
   .vs-ea-shell .vs-management-main > .vs-ea-news-list {
     padding: 0;
     background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .vs-ea-news-filters {
+    padding: 1rem;
+    border-radius: 0.85rem;
+    border: 1px solid var(--border);
+    background: var(--card);
   }
 
   .vs-ea-record {

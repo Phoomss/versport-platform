@@ -1,5 +1,6 @@
 'use client';
 
+import { Ban, CheckCircle2, Clock, ShieldPlus, UserPlus, Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useAuthMode } from '../auth/provider';
 import { Button, FormField, Input, Select, StatusChip } from '../primitives';
@@ -33,6 +34,11 @@ const roles: Record<Membership['role'], string> = {
   team_manager: 'Team Manager',
 };
 const statuses = ['Active', 'Pending', 'Suspended'] as const;
+const statusTones = {
+  Active: 'live',
+  Pending: 'warning',
+  Suspended: 'danger',
+} as const;
 
 export function AccountWorkspace({
   route,
@@ -114,16 +120,66 @@ export function AccountWorkspace({
         />
       </PlatformLayout>
     );
+  const activeStatusFilter = list.filters[0] ?? '';
+  const hasFilters = Boolean(list.search || list.filters[0] || list.filters[1]);
+  const summaryCards = [
+    { key: '', label: 'บัญชีทั้งหมด', count: data.users.length, icon: Users, tone: 'all' },
+    {
+      key: 'Active',
+      label: 'ใช้งานอยู่',
+      count: data.users.filter((u) => accountStatus(u) === 'Active').length,
+      icon: CheckCircle2,
+      tone: 'live',
+    },
+    {
+      key: 'Pending',
+      label: 'รอเปิดใช้งาน',
+      count: data.users.filter((u) => accountStatus(u) === 'Pending').length,
+      icon: Clock,
+      tone: 'warning',
+    },
+    {
+      key: 'Suspended',
+      label: 'ถูกระงับ',
+      count: data.users.filter((u) => accountStatus(u) === 'Suspended').length,
+      icon: Ban,
+      tone: 'danger',
+    },
+  ] as const;
+
   return (
     <PlatformLayout route={route} subtitle="บัญชีผู้ใช้ระดับแพลตฟอร์ม">
+      <div className="vs-kpi-strip" role="group" aria-label="สรุปจำนวนบัญชีตามสถานะ">
+        {summaryCards.map(({ key, label, count, icon: Icon, tone }) => {
+          const selected = activeStatusFilter === key;
+          return (
+            <button
+              key={label}
+              type="button"
+              className="vs-kpi-card"
+              data-tone={tone}
+              aria-pressed={selected}
+              onClick={() => list.changeFilter(0, selected && key ? '' : key)}
+            >
+              <span className="vs-kpi-head">
+                <span>{label}</span>
+                <Icon size={18} aria-hidden="true" />
+              </span>
+              <strong>{count}</strong>
+            </button>
+          );
+        })}
+      </div>
       <div className="vs-actions vs-sa-actions">
         <Button primary onClick={() => navigate('create')}>
+          <UserPlus size={18} aria-hidden="true" />
           สร้างบัญชี
         </Button>
         <Button
           onClick={() => navigate('assign')}
           disabled={!data.users.length || !data.events.some(({ status }) => status !== 'archived')}
         >
+          <ShieldPlus size={18} aria-hidden="true" />
           แต่งตั้ง Event Admin
         </Button>
       </div>
@@ -132,6 +188,7 @@ export function AccountWorkspace({
           <FormField label="ค้นหาบัญชี">
             <Input
               type="search"
+              placeholder="อีเมล, ชื่อผู้ใช้ หรือชื่อที่แสดง…"
               maxLength={120}
               value={list.search}
               onChange={(event) => list.changeSearch(event.target.value)}
@@ -153,11 +210,34 @@ export function AccountWorkspace({
             onChange={(value) => list.changeFilter(1, value)}
           />
         </div>
+        {hasFilters && (
+          <div className="vs-filter-bar">
+            <span className="vs-muted">แสดง {list.total} จาก {data.users.length} บัญชี</span>
+            <button
+              type="button"
+              className="vs-text-button"
+              onClick={() => {
+                list.changeSearch('');
+                list.changeFilter(0, '');
+                list.changeFilter(1, '');
+              }}
+            >
+              ล้างตัวกรอง
+            </button>
+          </div>
+        )}
         {list.rows.length ? (
           <div className="vs-sa-records">
+            <div className="vs-sa-record vs-sa-columns" aria-hidden="true">
+              <span>บัญชีผู้ใช้</span>
+              <span>งานกีฬา / บทบาท</span>
+              <span>สถานะ</span>
+              <span>การดำเนินการ</span>
+            </div>
             <ul>
               {list.rows.map((item) => {
                 const membership = item.memberships.find((member) => member.isActive);
+                const userState = accountStatus(item);
                 return (
                   <li className="vs-sa-record" key={item.id}>
                     <div>
@@ -174,7 +254,7 @@ export function AccountWorkspace({
                       {membership && <small>{roles[membership.role]}</small>}
                     </div>
                     <div>
-                      <StatusChip>{accountStatus(item)}</StatusChip>
+                      <StatusChip status={statusTones[userState]}>{userState}</StatusChip>
                     </div>
                     <button
                       type="button"
@@ -429,7 +509,7 @@ function AccountDetail({
         <div>
           <dt>สถานะระดับแพลตฟอร์ม</dt>
           <dd>
-            <StatusChip>{status}</StatusChip>
+            <StatusChip status={statusTones[status]}>{status}</StatusChip>
           </dd>
         </div>
         {mode === 'real' && (
@@ -448,7 +528,9 @@ function AccountDetail({
                 {data.events.find(({ id }) => id === member.eventId)?.name} · {roles[member.role]}
               </span>
               <div className="vs-actions">
-                <StatusChip>{member.isActive ? 'สมาชิกเปิดใช้งาน' : 'สมาชิกปิดใช้งาน'}</StatusChip>
+                <StatusChip status={member.isActive ? 'live' : 'neutral'}>
+                  {member.isActive ? 'สมาชิกเปิดใช้งาน' : 'สมาชิกปิดใช้งาน'}
+                </StatusChip>
                 {mode === 'real' && member.isActive && adapter.deactivateMembership && (
                   <Button onClick={() => setRemoveMember(member)}>ปิดสิทธิ์</Button>
                 )}
