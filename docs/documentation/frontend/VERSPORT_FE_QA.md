@@ -1486,6 +1486,105 @@ transport remains disabled. Full Backend integration, standalone
 deployment and Integrated MVP v1.0.0 acceptance remain outside this
 verification.
 
+### INT-02A Event Profile & Theme Integration
+
+**Baseline.** `feat/web-int02-public-api` started clean at `07f14c4`, the
+local `dev/frontend` tip. HEAD includes the INT-01 acceptance commit
+`85413b8` and freshly fetched `origin/develop` at `eae6d42`. The local
+Backend on port 4000 used the existing six-migration development
+database on Docker PostgreSQL port 5433.
+
+**Routes and scope.** The existing public event shell, Homepage
+`/e/:slug` (UX-PUB-02) and About `/e/:slug/about` (UX-PUB-12) now
+use the INT-01 decoder for `GET /api/v1/public/e/:slug`. The Backend
+`PublicEventProfile` provides event ID, slug, name, institution,
+description, team label, three branding URLs, theme config,
+active/archived status, calendar dates, registration instants and
+timezone. About retains the approved static developer attribution.
+The implementation reused the hero, header, navigation and About
+components reviewed against Figma Homepage `30:279` and About `33:1105`.
+
+The Real page shell loads the public profile through the relative
+same-origin API path. A missing or inaccessible event displays a
+generic unavailable state. The Backend request carries the HTTP
+404, while the client-rendered web shell is served with HTTP 200.
+Loading, malformed or failed responses and explicit retry have
+separate UI states. The client query and theme are scoped to the
+slug, cancel obsolete reads, and remove the previous favicon when
+the event changes. Calendar dates retain their calendar day in Thai
+Buddhist Era. Registration instants use the event timezone.
+
+**Theme compatibility.** The shared `themeConfigV1Schema` validates
+the published version, five opaque colors and font identifier.
+Invalid or unsupported configs use the local theme defaults while
+retaining the validated event profile. Primary uses derived on-brand
+ink. Secondary, accent, background and surface overrides are applied
+when they preserve contrast with the existing components. The
+Backend contract exposes no mode or preset. Real Mode uses Athletic
+Light as a frontend fallback and Mock Mode retains its existing
+light/dark and preview behavior. Noto Sans Thai is bundled. Prompt
+and Sarabun resolve to the bundled fallback pending joint font
+approval. Branding accepts event-scoped public storage paths from
+the existing development MinIO origin or a build-time HTTPS
+`NEXT_PUBLIC_VERSPORT_PUBLIC_ASSET_BASE`. Null, foreign-event,
+untrusted and bare storage keys are omitted from presentation.
+Publish-time storage origins and the complete theme policy remain
+under FE-OPEN-09/10.
+
+**Contract gaps.** UX-PUB-01 has no anonymous directory endpoint in
+the Backend controller or OpenAPI export. The protected admin
+events list is a separate contract. Real Mode instructs visitors to
+open a direct event link. News, sports, teams, venues, schedule,
+matches, results, brackets and medals remain pending integration.
+Their pending states represent unrequested data. The shared shell
+may read the same public profile for branding and visibility even
+when a section has no integrated data. Real requests stay anonymous
+and protected transport remains disabled. All FE-OPEN gates remain
+open.
+
+**Verification evidence.** The focused suite passed 6/6 controlled
+checks. It exercised branding and nullable assets, theme version
+fallback, Thai dates in two date conventions, loading and retry,
+malformed profiles, stale slug navigation, and pending routes.
+At 390 px it verified a 44 px minimum primary action, absence of
+horizontal overflow, and zero findings from the tested axe WCAG
+2.0/2.1 A/AA rules. The two live Chromium checks used the existing
+Next.js app through temporary loopback Caddy at `127.0.0.1:3111`.
+`versport-demo` returned HTTP 200 and rendered the mapped profile
+on Homepage and About, including the seed primary color. The live
+desktop viewport was 1280 px. `int02a-missing` returned HTTP 404
+`EVENT_NOT_FOUND` and never rendered a fixture. The browser had
+a synthetic same-origin cookie, and sent no cookie, bearer token,
+API key or CSRF header on the captured anonymous event-profile GET.
+The INT-01 controlled transport suite passed 14/14, including its
+blocked protected-dispatch and credential-header assertions.
+
+The affected Mock regression passed 34/34 across mobile and desktop
+Chromium using `fe-01.spec.ts`, `fe-02.spec.ts` and
+`versport.spec.ts`. Web lint and typecheck passed. The fresh
+default-disabled production build passed, and the production Mock
+isolation suite passed 1/1 through the existing `next start`
+harness. Next.js still reported 143 kB first-load JavaScript for
+public event pages, compared with roughly 97 kB in the previous
+local artifact, after the Real component was made a conditional
+dynamic import. The full 228-case Mock regression remains baseline
+evidence from INT-01.
+
+Run the focused config against a Real-mode web app served through
+the local same-origin proxy on port 3111, or set `APP_BASE_URL` to
+the approved proxy origin. The separate `profile.live.spec.ts`
+requires `INT02A_LIVE=1` and the approved seed. The controlled
+`profile.spec.ts` uses intercepted responses.
+
+**Files and Git state.** The event mapping and Real shell are in
+`public-event-profile.ts` and `real-public-event.tsx`. The change
+extends the existing `public-event-api.ts`, `screen-entry.tsx`,
+`contracts.ts`, `theme.ts`, `layouts.tsx`, `ui.tsx`, global
+styles, and public-supporting styles and About component in
+`apps/web/src`. Focused checks are under `tests/e2e/int02a` with
+`tests/e2e/playwright.int02a.config.ts`. The QA update and frontend
+changes are uncommitted on `feat/web-int02-public-api`.
+
 ## 7. UX / Design System / Accessibility QA
 
 ### 7.1 Theme and visual verification

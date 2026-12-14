@@ -127,18 +127,32 @@ export function PublicNav({ slug, selected }: { slug: string; selected: string }
   );
 }
 
-export function Hero({ event, children }: { event: Pick<SportEvent, 'title' | 'theme'>; children?: ReactNode }) {
+export function Hero({
+  event,
+  children,
+  published = false,
+}: {
+  event: Pick<SportEvent, 'title' | 'theme'>;
+  children?: ReactNode;
+  published?: boolean;
+}) {
+  const banner = event.theme.assets?.banner?.src;
   return (
     <section className="vs-hero">
       <span className="vs-art vs-art-speed-lines" aria-hidden="true" />
-      {event.theme.assets?.banner && (
-        <div
-          className="vs-hero-image"
-          style={{ backgroundImage: `url("${event.theme.assets.banner.src}")` }}
-        />
-      )}
+      {banner &&
+        (published ? (
+          <img
+            className="vs-hero-image vs-published-banner"
+            src={banner}
+            alt=""
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <div className="vs-hero-image" style={{ backgroundImage: `url("${banner}")` }} />
+        ))}
       <div className="vs-hero-content">
-        <p className="vs-hero-event" lang="en">
+        <p className="vs-hero-event" lang={published ? undefined : 'en'}>
           {event.title}
         </p>
         <div className="vs-hero-title" lang="en">

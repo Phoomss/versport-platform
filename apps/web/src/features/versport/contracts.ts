@@ -1,7 +1,7 @@
 import type { QualificationConfigV1, ScoringConfigV1, TieBreakerRulesV1 } from '@versport/shared';
 import type { Audience } from './routes';
 import type { MembersAdapter } from './event-admin/member-contracts';
-import type { ScoreDetailV1 } from '@versport/shared';
+import type { ScoreDetailV1, ThemeConfigV1 } from '@versport/shared';
 import type { NewsCommand, NewsStatus, ThemeDraft } from './event-admin/contracts';
 
 export const presets = ['Athletic', 'Sport Tech', 'Future', 'Energy', 'Universal'] as const;
@@ -16,6 +16,10 @@ export interface EventTheme {
   brand?: string;
   font?: EventFont;
   assets?: Partial<Record<'logo' | 'banner' | 'favicon', { name: string; src: string }>>;
+  publishedColors?: Pick<
+    ThemeConfigV1,
+    'secondary_color' | 'accent_color' | 'background_color' | 'surface_color'
+  >;
 }
 
 export interface SportEvent {

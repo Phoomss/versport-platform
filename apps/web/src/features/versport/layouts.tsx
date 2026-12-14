@@ -26,6 +26,7 @@ export function PublicLayout({
     const link = document.createElement('link');
     link.rel = 'icon';
     link.href = favicon;
+    link.referrerPolicy = 'no-referrer';
     link.dataset.versportEventIcon = slug;
     document.head.append(link);
     return () => link.remove();
@@ -35,7 +36,15 @@ export function PublicLayout({
       <main id="main-content" className="vs-public">
         <header className="vs-public-header">
           <Brand />
-          {theme.assets?.logo && <img src={theme.assets.logo.src} width={30} height={30} alt="" />}
+          {theme.assets?.logo && (
+            <img
+              src={theme.assets.logo.src}
+              width={30}
+              height={30}
+              alt=""
+              referrerPolicy="no-referrer"
+            />
+          )}
           <Link className="vs-event-label" href={eventPath(slug)}>
             {shortTitle ?? title}
           </Link>
