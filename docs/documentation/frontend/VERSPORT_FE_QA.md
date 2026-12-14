@@ -1367,6 +1367,125 @@ the public wire contract, and `screen-entry.tsx` applies the mode selection.
 `tests/e2e/production/fe-02.spec.ts` adds a public API isolation probe.
 This QA entry records the INT-01 review.
 
+#### INT-01B Live Runtime Verification
+
+**Initial result — BLOCKED before provisioning.** The live Backend and browser transport were
+reachable. The approved development database had zero application tables,
+including no `public.events` or migration history. The documented public
+demo event `versport-demo` was unavailable. A successful profile decode
+and the expected `404 EVENT_NOT_FOUND` remain prerequisites for INT-01
+acceptance.
+
+**Checkpoint and readiness.** The working tree started clean at `2bd0f72`
+on `feat/web-int01-api-foundation`, matching its tracking branch. The local
+`fe-v0.0.1` tag at `034e8a1`, FE-09A at `0f82fd4`, and freshly fetched
+`origin/develop` at `eae6d42` are ancestors. Backend and infrastructure
+files match `eae6d42`. Docker Engine 29.6.2 was running the existing
+`versport-dev` stack. PostgreSQL 16.16 accepted application-role
+connections and Redis 7.4.12 returned an authenticated `PONG`.
+
+The existing root `.env` was used without edits or disclosure of
+secrets. The configured PostgreSQL port conflicted with a Windows
+PostgreSQL listener. A temporary loopback relay on port 15432 targeted
+only the Compose PostgreSQL service. The Backend database URL was
+overridden for the verification process only. The documented Nest
+startup initially reported seven type errors from a stale generated
+Prisma client. Regenerating the client from the existing schema with
+autoinstall disabled resolved those errors. The resulting local API
+started on port 4000. No database migrations, seeds, volume removals
+or infrastructure resets were run.
+
+**Live HTTP evidence.** All listed responses used
+`application/json; charset=utf-8` and carried no `Set-Cookie` header.
+The temporary loopback Caddy proxy returned the same statuses and
+response shapes as the direct Backend.
+
+| Probe | Direct Backend at `127.0.0.1:4000` | Through local Caddy at `127.0.0.1:3111` |
+|---|---|---|
+| `GET /health` | **200** with `status: ok` and `info/error/details`. The database and Redis indicators in `details` were both `up`. | **200**, matching health shape and indicators. |
+| `GET /api/v1/public/e/versport-demo` | **500** `INTERNAL_SERVER_ERROR`. The approved demo profile was unavailable because the schema was absent. | **500**. The real reader rejected the response as an HTTP error and decoded the Backend error envelope. No profile or fixture data was returned. |
+| `GET /api/v1/public/e/int01b-missing` | **500** `INTERNAL_SERVER_ERROR`. Missing schema prevented an event lookup and verification of the expected 404. | **500**. The real reader rejected the response and decoded the error envelope without a fixture fallback. |
+
+**Browser transport.** Chromium ran the checked-in `getPublicEventProfile`
+from a temporary browser bundle with Real mode enabled. The harness
+served the bundle and proxied API requests on the same Caddy origin.
+Both calls used real HTTP with no response interception. The error
+decoder accepted `error.{code,message,details,request_id,timestamp}`,
+including the details array, request ID and UTC timestamp. A synthetic
+same-origin cookie was available in the browser. Neither request
+carried a cookie, Authorization header or CSRF header. A protected
+request was rejected before dispatch. The profile success decoder had
+no live 200 response to validate.
+
+**Remaining gates and Git state.** Health has direct live 200 evidence.
+Degraded readiness and the 503 envelope still require joint verification.
+FE-OPEN-01/04/09/10 remain open for the public contract, visibility,
+theme and wire evidence. The deployment switch, HTTPS proxy, trusted
+upstream and cache policy remain joint configuration decisions. All
+FE-OPEN-01 through FE-OPEN-12 decisions remain open. The local Caddy
+harness provides browser transport evidence for this development run.
+The production proxy and standalone deployment remain unverified.
+
+The existing 14/14 controlled transport tests, 228/228 Mock Edition
+regressions, web lint and typecheck, Real-mode build and 1/1 production
+isolation are reused from INT-01. Frontend runtime code and assertions
+are unchanged. This QA record is the sole tracked change and remains
+uncommitted on `feat/web-int01-api-foundation` at `2bd0f72`.
+
+##### INT-01B Final Runtime Verification
+
+**INT-01 status — ACCEPTED.** All required local runtime checks passed on
+`feat/web-int01-api-foundation` at `2bd0f72`, with Backend baseline
+`eae6d42` and `fe-v0.0.1` in the branch ancestry. This acceptance covers
+the anonymous event-profile transport foundation.
+
+**Windows setup, migrations and seed.** Windows PostgreSQL 18 uses host
+port 5432. Docker PostgreSQL 16 uses host port 5433 mapped to container
+port 5432. Both `DATABASE_URL` and `DATABASE_MIGRATION_URL` target
+`127.0.0.1:5433`. The Windows Prisma CLI wrapper was bypassed by invoking
+the installed JavaScript CLI with Node. For this verification, the
+following read-only command from `packages/database` reported six
+migrations and an up-to-date schema.
+
+```powershell
+node --env-file=../../.env node_modules/prisma/build/index.js migrate status --schema prisma/schema.prisma
+```
+
+A read-only query confirmed all six migration records were finished
+with no rollbacks. `versport-demo` was public and active, with one
+active event-admin membership, one venue, one football sport and
+division, and the two demo teams. The query confirmed the absence of
+`int01b-missing`. The existing Backend on port 4000 used the provisioned
+development runtime. This pass ran no migrations or seeds and kept
+the existing API and development services running.
+
+| Check | Direct Backend | Same-origin browser and local Caddy |
+|---|---|---|
+| `GET /health` | **200**. `status: ok`, with database and Redis both `up`. | **200** via Caddy, matching the direct status and body. |
+| `GET /api/v1/public/e/versport-demo` | **200**. Bare 16-field public profile for the active demo event. | **200**. The Real-mode reader decoded the entire profile. It matched both the proxied wire body and the direct Backend profile. |
+| `GET /api/v1/public/e/int01b-missing` | **404**. Standard error envelope with `EVENT_NOT_FOUND`, details array, request ID and UTC timestamp. | **404**. The reader normalized the live error envelope and rejected the request without returning fixture data. |
+
+The checks received `application/json; charset=utf-8` without
+`Set-Cookie`. Chromium ran a temporary Real-mode bundle of the
+checked-in profile reader through the loopback Caddy proxy, with live
+Backend responses. A synthetic same-origin cookie was present in the
+browser. Both anonymous GETs carried zero cookie, Authorization,
+API-key or CSRF headers. Attempts to use the protected audience or
+supply an Authorization header were rejected before dispatch.
+
+The prior 14/14 controlled transport tests, 228/228 Mock Edition
+regression tests, web lint and typecheck, Real-mode production build,
+and 1/1 production isolation result apply to the same frontend source.
+This pass changed only this QA record. The working tree also contains
+the pre-existing `.env.example` edit. Both files remain uncommitted.
+
+All FE-OPEN-01 through FE-OPEN-12 gates remain open. The local smoke
+does not resolve joint public contract, theme, visibility, degraded
+readiness, HTTPS proxy, trusted upstream or cache decisions. Protected
+transport remains disabled. Full Backend integration, standalone
+deployment and Integrated MVP v1.0.0 acceptance remain outside this
+verification.
+
 ## 7. UX / Design System / Accessibility QA
 
 ### 7.1 Theme and visual verification
