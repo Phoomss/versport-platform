@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import {
+  Activity,
   ArrowLeftRight,
   Award,
   BarChart3,
@@ -22,6 +23,7 @@ import {
   Newspaper,
   Palette,
   Scale,
+  Shield,
   ShieldCheck,
   Smartphone,
   Trophy,
@@ -101,15 +103,22 @@ export function AuthLayout({
       <div className="vs-auth-stage">
         <aside className="vs-auth-showcase" aria-hidden="true">
           <div className="vs-auth-showcase-inner">
-            <span className="vs-auth-showcase-badge">VERSPORT PLATFORM</span>
-            <p className="vs-auth-showcase-title">ระบบบริหารจัดการการแข่งขันกีฬาส่วนกลาง</p>
+            <span className="vs-auth-showcase-badge">
+              <Activity size={14} aria-hidden="true" />
+              VERSPORT PLATFORM
+            </span>
+            <p className="vs-auth-showcase-title">
+              ระบบบริหารจัดการการ
+              <br />
+              แข่งขันกีฬาส่วนกลาง
+            </p>
             <p className="vs-auth-showcase-desc">
               เข้าถึงตารางแข่ง บันทึกผลคะแนน และจัดการสิทธิ์ทุกบทบาทได้อย่างปลอดภัยในที่เดียว
             </p>
             <ul className="vs-auth-showcase-list">
               <li>
                 <span className="vs-auth-showcase-icon">
-                  <ShieldCheck size={20} />
+                  <Shield size={19} />
                 </span>
                 <div>
                   <strong>ปลอดภัยมาตรฐานองค์กร</strong>
@@ -118,7 +127,7 @@ export function AuthLayout({
               </li>
               <li>
                 <span className="vs-auth-showcase-icon">
-                  <Trophy size={20} />
+                  <Trophy size={19} />
                 </span>
                 <div>
                   <strong>ครบทุกบทบาทในที่เดียว</strong>
@@ -127,11 +136,11 @@ export function AuthLayout({
               </li>
               <li>
                 <span className="vs-auth-showcase-icon">
-                  <Smartphone size={20} />
+                  <Smartphone size={19} />
                 </span>
                 <div>
                   <strong>ใช้งานลื่นไหลทุกหน้าจอ</strong>
-                  <span>ออกแบบมาเพื่อทั้งมือถือข้างสนาม แท็บเล็ต และคอมพิวเตอร์</span>
+                  <span>ออกแบบมาเพื่อสมาร์ตโฟนข้างสนาม แท็บเล็ต และคอมพิวเตอร์</span>
                 </div>
               </li>
             </ul>
@@ -150,7 +159,9 @@ export function AuthLayout({
             </div>
             <div className="vs-stack vs-auth-body">{children}</div>
             <footer className="vs-auth-footer">
-              {mode === 'real' ? 'VERSPORT' : 'VERSPORT · โหมดตัวอย่าง'}
+              {mode === 'real'
+                ? '© VERSPORT · ระบบบริหารจัดการแข่งขันกีฬามาตรฐานองค์กร'
+                : 'VERSPORT · โหมดตัวอย่าง'}
             </footer>
           </div>
         </main>

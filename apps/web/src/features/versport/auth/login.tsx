@@ -1,5 +1,7 @@
 'use client';
 
+import { ArrowLeft, ArrowRight, Lock, ShieldCheck, Sparkles, User } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -47,7 +49,7 @@ export function Login() {
         <Notice kind="warning">ล้างเซสชันบนอุปกรณ์นี้แล้ว แต่ยังยืนยันผลการออกจากระบบกับเซิร์ฟเวอร์ไม่ได้</Notice>
       )}
       <noscript>เปิดใช้งาน JavaScript เพื่อเข้าสู่ระบบ</noscript>
-      <Card className="vs-auth-card border-border/90 shadow-md">
+      <Card className="vs-auth-card border-border/80 shadow-[0_14px_38px_rgba(17,23,16,0.08)]">
         <CardContent className="p-5 sm:p-6">
           <form
             method="post"
@@ -83,7 +85,10 @@ export function Login() {
           >
             {mfa ? (
               <>
-                <Field label="รหัส TOTP">
+                <Field
+                  label="รหัส TOTP"
+                  labelIcon={<ShieldCheck size={15} className="text-muted-foreground" aria-hidden="true" />}
+                >
                   <Input
                     ref={secret}
                     className="vs-auth-totp-input text-center font-mono text-xl tracking-[0.35em]"
@@ -101,11 +106,14 @@ export function Login() {
             ) : (
               <>
                 <div className="grid gap-1.5">
-                  <Field label="บัญชีผู้ใช้">
+                  <Field
+                    label="บัญชีผู้ใช้"
+                    labelIcon={<User size={15} className="text-muted-foreground" aria-hidden="true" />}
+                  >
                     <Input
                       ref={identifier}
                       autoComplete="username"
-                      placeholder="ชื่อผู้ใช้หรืออีเมล เช่น superadmin"
+                      placeholder="ชื่อผู้ใช้ หรือ อีเมล เช่น superadmin"
                       disabled={submission.pending}
                       required
                       maxLength={255}
@@ -115,11 +123,24 @@ export function Login() {
                 </div>
                 <PasswordField
                   label="รหัสผ่าน"
+                  labelIcon={<Lock size={15} className="text-muted-foreground" aria-hidden="true" />}
                   inputRef={secret}
                   autoComplete="current-password"
                   placeholder="กรอกรหัสผ่านของคุณ"
                   disabled={submission.pending}
                 />
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <ShieldCheck size={14} className="text-accent-foreground" aria-hidden="true" />
+                    เซสชันปลอดภัย (HttpOnly)
+                  </span>
+                  <Link
+                    href="/forgot-password"
+                    className="inline-flex min-h-[44px] items-center rounded-lg px-1 text-sm font-semibold text-foreground underline underline-offset-4 transition-colors hover:text-accent-foreground"
+                  >
+                    ลืมรหัสผ่าน?
+                  </Link>
+                </div>
               </>
             )}
             <AuthFeedback error={submission.error} />
@@ -129,7 +150,10 @@ export function Login() {
               ) : mfa ? (
                 'ยืนยันรหัส'
               ) : (
-                'เข้าสู่ระบบ'
+                <>
+                  เข้าสู่ระบบ
+                  <ArrowRight size={17} aria-hidden="true" />
+                </>
               )}
             </Button>
             {mfa ? (
@@ -145,17 +169,23 @@ export function Login() {
                 กลับเข้าสู่ระบบ
               </Button>
             ) : (
-              <div className="grid gap-3 pt-1" aria-label="ตัวเลือกเพิ่มเติม">
+              <div className="grid gap-2.5 pt-1" aria-label="ตัวเลือกเพิ่มเติม">
                 <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
                   <Separator className="flex-1" />
                   <span>หรือ</span>
                   <Separator className="flex-1" />
                 </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <Action href="/forgot-password">ลืมรหัสผ่าน</Action>
-                  <Action href="/activate">เปิดใช้งานบัญชี</Action>
-                </div>
-                <Action href="/">กลับหน้าสาธารณะ</Action>
+                <Action href="/activate" className="w-full">
+                  <Sparkles size={16} className="text-accent-foreground" aria-hidden="true" />
+                  เปิดใช้งานบัญชี
+                </Action>
+                <Link
+                  href="/"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-foreground/85 transition-colors hover:bg-muted/70 hover:text-foreground"
+                >
+                  <ArrowLeft size={16} aria-hidden="true" />
+                  กลับหน้าสาธารณะ
+                </Link>
               </div>
             )}
           </form>

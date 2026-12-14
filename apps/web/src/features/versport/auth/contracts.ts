@@ -13,6 +13,7 @@ export type AuthCode =
   | 'MFA_ALREADY_ENABLED'
   | 'MFA_NOT_ENABLED'
   | 'MFA_SETUP_NOT_FOUND'
+  | 'INVALID_EMAIL'
   | 'INVALID_PROFILE'
   | 'UNAVAILABLE';
 

@@ -30,7 +30,14 @@ import {
 import { createSessionStore } from './session';
 
 type ErrorContext =
-  'login' | 'mfa' | 'refresh' | 'redeem' | 'change-password' | 'profile' | 'mfa-manage';
+  | 'login'
+  | 'forgot-password'
+  | 'mfa'
+  | 'refresh'
+  | 'redeem'
+  | 'change-password'
+  | 'profile'
+  | 'mfa-manage';
 
 const roleLabels: Record<UserEventMembershipDto['role'], string> = {
   event_admin: 'แอดมินงานกีฬา',
@@ -140,6 +147,9 @@ function mapApiError(error: unknown, context: ErrorContext): AuthError {
   if (status === 422 || code === 'VALIDATION_FAILED') {
     if (context === 'redeem' || context === 'change-password') {
       return new AuthError('PASSWORD_POLICY');
+    }
+    if (context === 'forgot-password') {
+      return new AuthError('INVALID_EMAIL');
     }
     if (context === 'profile') {
       return new AuthError('INVALID_PROFILE');
@@ -359,7 +369,7 @@ export function createRealAuth() {
       try {
         await authForgotPasswordApi({ email });
       } catch (error) {
-        throw mapApiError(error, 'login');
+        throw mapApiError(error, 'forgot-password');
       }
     },
 

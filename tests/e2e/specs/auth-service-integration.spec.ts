@@ -238,6 +238,35 @@ test.describe('Auth service-to-client integration (controlled transport)', () =>
     await expect(
       auth.adapter.redeem('reset', 'expired-token-12345678', 'NewPassword@2026!'),
     ).rejects.toMatchObject({ code: 'LINK_INVALID' });
+
+    // Forgot-password 422 maps to INVALID_EMAIL (not INVALID_CREDENTIALS)
+    mock.restoreAll();
+    mock.method(globalThis, 'fetch', (async () =>
+      backendError('VALIDATION_FAILED', 422)) as typeof globalThis.fetch);
+    await expect(auth.adapter.forgotPassword('not-an-email')).rejects.toMatchObject({
+      code: 'INVALID_EMAIL',
+    });
+
+    // 423 ACCOUNT_LOCKED falls back to retryAfterSeconds in JSON body when Retry-After header is absent
+    mock.restoreAll();
+    mock.method(globalThis, 'fetch', (async () =>
+      Response.json(
+        {
+          error: {
+            code: 'ACCOUNT_LOCKED',
+            message: 'Locked',
+            details: [],
+            request_id: 'req-lock-body',
+            timestamp: '2026-12-14T10:00:00.000Z',
+            retryAfterSeconds: 600,
+          },
+        },
+        { status: 423 },
+      )) as typeof globalThis.fetch);
+    await expect(auth.adapter.login('superadmin', 'wrong-password')).rejects.toMatchObject({
+      code: 'LOCKED',
+      retryAfterSeconds: 600,
+    });
   });
 
   test('refresh sends CSRF double-submit header and clears session on token reuse detection', async () => {

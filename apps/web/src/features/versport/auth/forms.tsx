@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type ComponentPropsWithoutRef, type Ref } from 'react';
+import { useRef, useState, type ComponentPropsWithoutRef, type ReactNode, type Ref } from 'react';
 import { Check, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { IconButton, Input } from '../primitives';
 import { Field, Notice } from '../ui';
@@ -19,6 +19,7 @@ const messages: Record<AuthError['code'], string> = {
   MFA_ALREADY_ENABLED: 'บัญชีนี้เปิดใช้งาน MFA อยู่แล้ว',
   MFA_NOT_ENABLED: 'บัญชีนี้ยังไม่ได้เปิดใช้งาน MFA',
   MFA_SETUP_NOT_FOUND: 'เซสชันการตั้งค่า MFA หมดอายุ กรุณาเริ่มตั้งค่าใหม่',
+  INVALID_EMAIL: 'กรุณากรอกรูปแบบอีเมลให้ถูกต้อง',
   INVALID_PROFILE: 'กรุณากรอกชื่อ-นามสกุลให้ถูกต้อง (1–255 ตัวอักษร)',
   UNAVAILABLE: 'ไม่สามารถยืนยันผลการดำเนินการได้ กรุณาลองใหม่ภายหลัง',
 };
@@ -65,6 +66,7 @@ export function useSubmission() {
 
 export function PasswordField({
   label,
+  labelIcon,
   name,
   inputRef,
   autoComplete,
@@ -74,6 +76,7 @@ export function PasswordField({
   onChange,
 }: {
   label: string;
+  labelIcon?: ReactNode;
   name?: string;
   inputRef?: Ref<HTMLInputElement>;
   autoComplete: ComponentPropsWithoutRef<'input'>['autoComplete'];
@@ -85,7 +88,7 @@ export function PasswordField({
   const [visible, setVisible] = useState(false);
   return (
     <div className="vs-auth-password">
-      <Field label={label}>
+      <Field label={label} labelIcon={labelIcon}>
         <Input
           ref={inputRef}
           name={name}

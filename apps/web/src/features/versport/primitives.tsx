@@ -92,10 +92,12 @@ export const Select = forwardRef<HTMLSelectElement, ComponentPropsWithoutRef<'se
 
 export function FormField({
   label,
+  labelIcon,
   children,
   error,
 }: {
   label: string;
+  labelIcon?: ReactNode;
   children: ReactElement<{ id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }>;
   error?: string;
 }) {
@@ -104,7 +106,10 @@ export function FormField({
   const errorId = `${id}-error`;
   return (
     <div className="vs-field grid min-w-0 content-start gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className={labelIcon ? 'inline-flex items-center gap-1.5' : undefined}>
+        {labelIcon}
+        {label}
+      </Label>
       {cloneElement(
         children,
         error

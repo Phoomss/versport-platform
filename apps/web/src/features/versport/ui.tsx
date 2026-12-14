@@ -64,13 +64,15 @@ export function Action({
   href,
   children,
   primary = false,
+  className,
 }: {
   href: string;
   children: ReactNode;
   primary?: boolean;
+  className?: string;
 }) {
   return (
-    <Link className={buttonClass(primary)} href={href}>
+    <Link className={buttonClass(primary, className)} href={href}>
       {children}
     </Link>
   );
