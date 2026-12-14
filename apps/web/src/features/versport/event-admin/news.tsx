@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useAuth } from '../auth/provider';
+import { useAuth, useAuthMode } from '../auth/provider';
 import {
   AdapterError,
   type ManagementData,
@@ -67,6 +67,7 @@ export function NewsManagement(props: Props) {
 }
 
 function NewsList({ data, route, adapter, base }: Props & { base: string }) {
+  const mode = useAuthMode();
   const [receipt, setReceipt] = useState<ReturnType<VersportAdapter['takeNewsReceipt']>>();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
@@ -105,8 +106,12 @@ function NewsList({ data, route, adapter, base }: Props & { base: string }) {
       {receipt && (
         <Notice kind="success">
           {receipt === 'deleted'
-            ? 'นำข่าวออกจากรายการแล้ว (จำลอง)'
-            : `บันทึกข่าวแล้ว · ${labels[receipt]} (จำลอง)`}
+            ? mode === 'real'
+              ? 'นำข่าวออกจากรายการแล้ว'
+              : 'นำข่าวออกจากรายการแล้ว (จำลอง)'
+            : mode === 'real'
+              ? `บันทึกข่าวแล้ว · ${labels[receipt]}`
+              : `บันทึกข่าวแล้ว · ${labels[receipt]} (จำลอง)`}
         </Notice>
       )}
       {!readOnly && (
@@ -239,6 +244,7 @@ function Editor({
   base,
 }: Props & { article?: Article; base: string }) {
   const router = useRouter();
+  const mode = useAuthMode();
   const { session, state } = useAuth();
   const readOnly = isReadonly(data.event);
   const [body, setBody] = useState(article?.body ?? '');
@@ -428,7 +434,7 @@ function Editor({
             </div>
             <div className="vs-actions vs-ea-actions">
               <Button primary type="submit" disabled={fileReads > 0}>
-                {mutation.isPending ? 'กำลังบันทึก…' : 'บันทึก (จำลอง)'}
+                {mutation.isPending ? 'กำลังบันทึก…' : mode === 'real' ? 'บันทึก' : 'บันทึก (จำลอง)'}
               </Button>
               <Button
                 disabled={fileReads > 0}
@@ -480,7 +486,7 @@ function Editor({
                 mutation.mutate(undefined);
               }}
             >
-              ยืนยันลบ (จำลอง)
+              {mode === 'real' ? 'ยืนยันลบ' : 'ยืนยันลบ (จำลอง)'}
             </Button>
             <Button disabled={mutation.isPending} onClick={() => setModal(undefined)}>
               ยกเลิก

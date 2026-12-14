@@ -1,0 +1,771 @@
+import { mock } from 'node:test';
+import { expect, test } from '@playwright/test';
+import { createRealAuth } from '../../../apps/web/src/features/versport/auth/real-adapter';
+import { AdapterError } from '../../../apps/web/src/features/versport/contracts';
+import { createRealEventAdminAdapter } from '../../../apps/web/src/features/versport/event-admin/real-adapter';
+import { ScheduleConflict } from '../../../apps/web/src/features/versport/event-admin/schedule-model';
+import { PlatformError } from '../../../apps/web/src/features/versport/super-admin/contracts';
+import { createRealSuperAdminAdapter } from '../../../apps/web/src/features/versport/super-admin/real-adapter';
+
+const ts = '2026-12-14T10:00:00.000Z';
+const userId = '10000000-0000-4000-8000-000000000010';
+const user2Id = '10000000-0000-4000-8000-000000000011';
+const eventId = '10000000-0000-4000-8000-000000000020';
+const clonedEventId = '10000000-0000-4000-8000-000000000021';
+const membershipId = '10000000-0000-4000-8000-000000000030';
+const sportId = '10000000-0000-4000-8000-000000000040';
+const divisionId = '10000000-0000-4000-8000-000000000050';
+const team1Id = '10000000-0000-4000-8000-000000000060';
+const team2Id = '10000000-0000-4000-8000-000000000061';
+const entry1Id = '10000000-0000-4000-8000-000000000070';
+const entry2Id = '10000000-0000-4000-8000-000000000071';
+const venueId = '10000000-0000-4000-8000-000000000080';
+const newsId = '10000000-0000-4000-8000-000000000090';
+const matchId = '10000000-0000-4000-8000-000000000100';
+const placementId = '10000000-0000-4000-8000-000000000110';
+const csrfToken = 'csrf-admin-test-token-1234567890';
+
+const baseEvent = {
+  id: eventId,
+  slug: 'versport-demo',
+  institutionName: 'มหาวิทยาลัยตัวอย่าง',
+  name: 'กีฬาสาธิต Versport',
+  description: 'คำอธิบายงาน',
+  teamLabel: 'ทีม',
+  logoUrl: null,
+  heroBannerUrl: null,
+  faviconUrl: null,
+  themeConfig: { schema_version: 1, primary_color: '#1D4ED8', font_family: 'Noto Sans Thai' },
+  status: 'active' as const,
+  isPublic: true,
+  startDate: '2026-12-15',
+  endDate: '2026-12-20',
+  timezone: 'Asia/Bangkok',
+  registrationOpenAt: null,
+  registrationCloseAt: null,
+  approvedBy: userId,
+  approvedAt: ts,
+  clonedFromEventId: null,
+  createdAt: ts,
+  updatedAt: ts,
+};
+
+const baseAdminUser = {
+  id: userId,
+  username: 'superadmin',
+  email: 'admin@versport.local',
+  fullName: 'Versport Super Admin',
+  isSuperAdmin: true,
+  isActive: true,
+  mustChangePassword: false,
+  mfaEnabled: false,
+  isLocked: false,
+  lockedUntil: null,
+  lastLoginAt: ts,
+  passwordChangedAt: ts,
+  createdAt: ts,
+  updatedAt: ts,
+};
+
+const baseMembershipItem = {
+  id: membershipId,
+  eventId,
+  userId,
+  role: 'event_admin' as const,
+  teamId: null,
+  isActive: true,
+  createdAt: ts,
+  updatedAt: ts,
+  user: {
+    id: userId,
+    username: 'superadmin',
+    email: 'admin@versport.local',
+    fullName: 'Versport Super Admin',
+    isActive: true,
+    mustChangePassword: false,
+  },
+  team: null,
+  assignedSports: [],
+};
+
+const baseDivision = {
+  id: divisionId,
+  eventId,
+  sportId,
+  name: 'ฟุตบอลชาย รุ่นทั่วไป',
+  format: 'knockout' as const,
+  thirdPlaceRule: 'single' as const,
+  scoreType: 'points' as const,
+  tieBreakerRules: { schema_version: 1, criteria: ['points'] },
+  scoringConfig: null,
+  qualificationConfig: null,
+  createdAt: ts,
+  updatedAt: ts,
+};
+
+const baseSport = {
+  id: sportId,
+  eventId,
+  name: 'ฟุตบอล',
+  slug: 'football',
+  sportCategory: 'team' as const,
+  iconUrl: null,
+  coverImage: null,
+  description: 'ฟุตบอล 11 คน',
+  rulesContent: null,
+  rulebookUrl: null,
+  defaultVenueId: venueId,
+  contactInfo: null,
+  minAthletesPerTeam: 11,
+  maxAthletesPerTeam: 22,
+  defaultMatchDurationMin: 90,
+  isActive: true,
+  createdAt: ts,
+  updatedAt: ts,
+  divisions: [baseDivision],
+};
+
+const baseMatch = {
+  id: matchId,
+  eventId,
+  divisionId,
+  sportId,
+  venueId,
+  roundNumber: 1,
+  matchNumber: 1,
+  stage: 'รอบรองชนะเลิศ',
+  groupName: null,
+  startAt: '2026-12-16T03:00:00.000Z',
+  durationMinutes: 60,
+  scheduledEndAt: '2026-12-16T04:00:00.000Z',
+  status: 'scheduled' as const,
+  isBye: false,
+  nextMatchId: null,
+  nextSlot: null,
+  loserNextMatchId: null,
+  loserNextSlot: null,
+  resultStatus: 'pending' as const,
+  isProvisional: true,
+  reportedBy: null,
+  verifiedBy: null,
+  verifiedAt: null,
+  officializedAt: null,
+  isUnlocked: false,
+  unlockedBy: null,
+  unlockedAt: null,
+  version: 2,
+  entries: [
+    {
+      id: '10000000-0000-4000-8000-000000000201',
+      entryId: entry1Id,
+      slot: 1,
+      teamId: team1Id,
+      teamName: 'ทีมสีแดง',
+      teamShortName: 'RED',
+      teamColorHex: '#DC2626',
+      scoreNumeric: 2,
+      scoreDisplay: '2',
+      scoreDetail: { schema_version: 1, score_type: 'points' },
+      outcome: null,
+      rankPosition: null,
+      version: 2,
+    },
+    {
+      id: '10000000-0000-4000-8000-000000000202',
+      entryId: entry2Id,
+      slot: 2,
+      teamId: team2Id,
+      teamName: 'ทีมสีน้ำเงิน',
+      teamShortName: 'BLUE',
+      teamColorHex: '#2563EB',
+      scoreNumeric: 1,
+      scoreDisplay: '1',
+      scoreDetail: { schema_version: 1, score_type: 'points' },
+      outcome: null,
+      rankPosition: null,
+      version: 2,
+    },
+  ],
+  createdAt: ts,
+  updatedAt: ts,
+};
+
+function apiErrorResponse(
+  code: string,
+  status: number,
+  message = `Error ${code}`,
+  details: Array<{ field?: string; code?: string; message: string }> = [],
+) {
+  return Response.json(
+    {
+      error: {
+        code,
+        message,
+        details,
+        request_id: 'req-admin-test',
+        timestamp: ts,
+      },
+    },
+    { status },
+  );
+}
+
+async function loginAsSuperAdmin(auth: ReturnType<typeof createRealAuth>) {
+  const outcome = await auth.adapter.login('superadmin', 'Admin@Versport2026!');
+  if (outcome.kind !== 'authenticated') throw new Error('Expected authenticated session');
+  auth.session.accept(outcome.grant, auth.session.getSnapshot().epoch);
+}
+
+test.describe('Super Admin & Event Admin service-to-client integration', () => {
+  let previousMode: string | undefined;
+  let previousOrigin: string | undefined;
+
+  test.beforeEach(() => {
+    previousMode = process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT;
+    previousOrigin = process.env.VERSPORT_API_INTERNAL_ORIGIN;
+    process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT = 'real';
+    process.env.VERSPORT_API_INTERNAL_ORIGIN = 'http://api:4000';
+    Object.defineProperty(globalThis, 'window', { value: {}, configurable: true });
+    Object.defineProperty(globalThis, 'document', {
+      value: { cookie: `versport_csrf_token=${csrfToken}` },
+      configurable: true,
+    });
+  });
+
+  test.afterEach(() => {
+    if (previousMode === undefined) delete process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT;
+    else process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT = previousMode;
+    if (previousOrigin === undefined) delete process.env.VERSPORT_API_INTERNAL_ORIGIN;
+    else process.env.VERSPORT_API_INTERNAL_ORIGIN = previousOrigin;
+    Reflect.deleteProperty(globalThis, 'window');
+    Reflect.deleteProperty(globalThis, 'document');
+    mock.restoreAll();
+  });
+
+  test('Super Admin adapter reads snapshot, mutates events & accounts, and refreshes expired tokens', async () => {
+    let tokenExpiredOnce = true;
+    const calls: string[] = [];
+
+    mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = init?.method ?? 'GET';
+      const headers = new Headers(init?.headers);
+      calls.push(`${method} ${url}`);
+
+      if (url === '/api/v1/auth/login') {
+        return Response.json({
+          mfaRequired: false,
+          accessToken: 'token-initial',
+          tokenType: 'Bearer',
+          expiresIn: 900,
+          csrfToken,
+          user: baseAdminUser,
+        });
+      }
+      if (url === '/api/v1/users/me/memberships') {
+        return Response.json({ items: [] });
+      }
+      if (url === '/api/v1/auth/refresh') {
+        return Response.json({
+          mfaRequired: false,
+          accessToken: 'token-refreshed',
+          tokenType: 'Bearer',
+          expiresIn: 900,
+          csrfToken,
+          user: baseAdminUser,
+        });
+      }
+      if (url.startsWith('/api/v1/admin/events?')) {
+        if (tokenExpiredOnce && headers.get('authorization') === 'Bearer token-initial') {
+          tokenExpiredOnce = false;
+          return apiErrorResponse('TOKEN_EXPIRED', 401);
+        }
+        return Response.json({
+          items: [baseEvent],
+          pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+        });
+      }
+      if (url === `/api/v1/admin/events/${eventId}`) {
+        return Response.json({
+          ...baseEvent,
+          counts: { venues: 2, sports: 3, divisions: 4, teams: 8, matches: 12 },
+        });
+      }
+      if (url.startsWith(`/api/v1/admin/events/${eventId}/memberships?`)) {
+        return Response.json({
+          items: [baseMembershipItem],
+          meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
+        });
+      }
+      if (url.startsWith('/api/v1/admin/users?')) {
+        return Response.json({
+          items: [baseAdminUser],
+          meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
+        });
+      }
+      if (url === '/api/v1/admin/events' && method === 'POST') {
+        const body = JSON.parse(String(init?.body));
+        if (body.slug === 'versport-demo') {
+          return apiErrorResponse('CONFLICT_DUPLICATE', 409, 'Event slug already exists');
+        }
+        return Response.json({ ...baseEvent, id: clonedEventId, slug: body.slug, name: body.name, status: 'draft' }, { status: 201 });
+      }
+      if (url === `/api/v1/admin/events/${eventId}/clone` && method === 'POST') {
+        return Response.json(
+          {
+            event: { ...baseEvent, id: clonedEventId, slug: 'versport-2570', status: 'draft' },
+            clonedSummary: {
+              sourceEventId: eventId,
+              venuesCopied: 2,
+              sportsCopied: 3,
+              divisionsCopied: 4,
+              themeCopied: true,
+            },
+          },
+          { status: 201 },
+        );
+      }
+      if (url === `/api/v1/admin/events/${eventId}/status` && method === 'PATCH') {
+        const body = JSON.parse(String(init?.body));
+        return Response.json({ ...baseEvent, status: body.status });
+      }
+      if (url === '/api/v1/admin/users' && method === 'POST') {
+        const body = JSON.parse(String(init?.body));
+        return Response.json(
+          {
+            user: { ...baseAdminUser, id: user2Id, username: body.username, email: body.email, isActive: false, mustChangePassword: true, passwordChangedAt: null },
+            activationEmailQueued: true,
+          },
+          { status: 201 },
+        );
+      }
+      if (url === `/api/v1/admin/users/${user2Id}/resend-activation`) {
+        return Response.json({ success: true, expiresIn: 86400 });
+      }
+      if (url === `/api/v1/admin/users/${user2Id}/unlock`) {
+        return Response.json({ ...baseAdminUser, id: user2Id, isLocked: false });
+      }
+      if (url === `/api/v1/admin/users/${user2Id}/send-password-reset`) {
+        return Response.json({ success: true, expiresIn: 86400 });
+      }
+      if (url === `/api/v1/admin/users/${user2Id}/revoke-sessions`) {
+        return Response.json({ success: true, revokedSessions: 2 });
+      }
+      if (url === `/api/v1/admin/events/${eventId}/memberships` && method === 'POST') {
+        return Response.json(
+          { membership: baseMembershipItem, userCreated: false, activationEmailQueued: false },
+          { status: 201 },
+        );
+      }
+      if (url === `/api/v1/admin/events/${eventId}/memberships/${membershipId}` && method === 'DELETE') {
+        return Response.json({ ...baseMembershipItem, isActive: false });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    const auth = createRealAuth();
+    await loginAsSuperAdmin(auth);
+    const superAdmin = createRealSuperAdminAdapter(auth.request);
+
+    // read() auto-recovers from 401 TOKEN_EXPIRED and aggregates counts + memberships
+    const snapshot = await superAdmin.read();
+    expect(calls).toContain('POST /api/v1/auth/refresh');
+    expect(snapshot.events).toHaveLength(1);
+    expect(snapshot.events[0]!.counts).toEqual({
+      venues: 2,
+      sports: 3,
+      divisions: 4,
+      teams: 8,
+      matches: 12,
+    });
+    expect(snapshot.users[0]!.memberships).toEqual([
+      { membershipId, eventId, role: 'event_admin', isActive: true },
+    ]);
+
+    // Duplicate slug maps to PlatformError with field='slug'
+    await expect(
+      superAdmin.createEvent({
+        slug: 'versport-demo',
+        name: 'Duplicate',
+        institutionName: 'Inst',
+        teamLabel: 'ทีม',
+        isPublic: true,
+        startDate: null,
+        endDate: null,
+      }),
+    ).rejects.toMatchObject({ name: 'Error', field: 'slug' });
+    await expect(
+      superAdmin.createEvent({
+        slug: 'versport-demo',
+        name: 'Duplicate',
+        institutionName: 'Inst',
+        teamLabel: 'ทีม',
+        isPublic: true,
+        startDate: null,
+        endDate: null,
+      }),
+    ).rejects.toBeInstanceOf(PlatformError);
+
+    // Clone caches summary
+    const cloned = await superAdmin.cloneEvent(eventId, {
+      slug: 'versport-2570',
+      name: 'Versport 2570',
+      institutionName: 'มหาวิทยาลัยตัวอย่าง',
+      teamLabel: 'ทีม',
+      isPublic: true,
+      startDate: null,
+      endDate: null,
+      includeVenues: true,
+      includeSportsAndDivisions: true,
+      includeTheme: true,
+    });
+    expect(cloned.clonedSummary.venuesCopied).toBe(2);
+
+    // Status transition supports all 5 states (including suspended)
+    const suspended = await superAdmin.updateEventStatus(eventId, {
+      status: 'suspended',
+      reason: 'Maintenance window',
+    });
+    expect(suspended.status).toBe('suspended');
+
+    // User creation and real management actions
+    const createdUser = await superAdmin.createUser({
+      username: 'new.admin',
+      email: 'new.admin@versport.local',
+      fullName: 'New Event Admin',
+      sendActivationEmail: true,
+    });
+    expect(createdUser.activationEmailQueued).toBe(true);
+    expect((await superAdmin.resendActivation!(user2Id)).expiresIn).toBe(86400);
+    expect((await superAdmin.unlockUser!(user2Id)).isLocked).toBe(false);
+    expect((await superAdmin.sendPasswordReset!(user2Id)).expiresIn).toBe(86400);
+    expect((await superAdmin.revokeSessions!(user2Id)).revokedSessions).toBe(2);
+    await superAdmin.appointMember(eventId, { userId: user2Id, role: 'event_admin' });
+    await superAdmin.deactivateMembership!(eventId, membershipId);
+  });
+
+  test('Event Admin adapter loads full ManagementData and executes all CRUD, scoring, placement, and membership mutations', async () => {
+    const idempotencyKeys: string[] = [];
+    const uploadedTargets: string[] = [];
+
+    mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = init?.method ?? 'GET';
+      const headers = new Headers(init?.headers);
+      const idem = headers.get('idempotency-key');
+      if (idem) idempotencyKeys.push(`${method} ${url} -> ${idem}`);
+
+      if (url === '/api/v1/auth/login') {
+        return Response.json({
+          mfaRequired: false,
+          accessToken: 'token-ea',
+          tokenType: 'Bearer',
+          expiresIn: 900,
+          csrfToken,
+          user: baseAdminUser,
+        });
+      }
+      if (url === '/api/v1/users/me/memberships') return Response.json({ items: [] });
+
+      // Read endpoints for management(slug)
+      if (url === '/api/v1/e/versport-demo/settings' && method === 'GET') {
+        return Response.json(baseEvent);
+      }
+      if (url.startsWith('/api/v1/e/versport-demo/news?')) {
+        return Response.json({
+          items: [
+            {
+              id: newsId,
+              eventId,
+              authorId: userId,
+              title: 'ประกาศเปิดสนาม',
+              slug: 'opening-day',
+              category: 'ประกาศ',
+              content: 'ยินดีต้อนรับสู่การแข่งขัน',
+              coverImage: null,
+              isPinned: true,
+              isTicker: false,
+              tickerExpiresAt: null,
+              status: 'published',
+              publishedAt: ts,
+              createdAt: ts,
+              updatedAt: ts,
+            },
+          ],
+          pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+        });
+      }
+      if (url.startsWith('/api/v1/e/versport-demo/sports?')) {
+        return Response.json({
+          items: [baseSport],
+          pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+        });
+      }
+      if (url.startsWith('/api/v1/e/versport-demo/teams?')) {
+        return Response.json({
+          items: [
+            { id: team1Id, eventId, name: 'ทีมสีแดง', shortName: 'RED', colorHex: '#DC2626', logoUrl: null, createdAt: ts, updatedAt: ts },
+            { id: team2Id, eventId, name: 'ทีมสีน้ำเงิน', shortName: 'BLUE', colorHex: '#2563EB', logoUrl: null, createdAt: ts, updatedAt: ts },
+          ],
+          pagination: { page: 1, limit: 100, total: 2, totalPages: 1 },
+        });
+      }
+      if (url.startsWith('/api/v1/e/versport-demo/venues?')) {
+        return Response.json({
+          items: [
+            {
+              id: venueId,
+              eventId,
+              name: 'สนามฟุตบอลกลาง',
+              locationNote: 'อาคารกีฬา',
+              mapLat: 13.8199,
+              mapLng: 100.0442,
+              mapImageUrl: null,
+              googleMapsUrl: null,
+              qrCodeToken: 'qr-token-1',
+              createdAt: ts,
+              updatedAt: ts,
+            },
+          ],
+          pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+        });
+      }
+      if (url === '/api/v1/e/versport-demo/matches' && method === 'GET') {
+        return Response.json([baseMatch]);
+      }
+      if (url === '/api/v1/e/versport-demo/medals') {
+        return Response.json({
+          eventId,
+          cached: false,
+          calculatedAt: ts,
+          standings: [
+            {
+              rank: 1,
+              teamId: team1Id,
+              teamName: 'ทีมสีแดง',
+              shortName: 'RED',
+              colorHex: '#DC2626',
+              logoUrl: null,
+              gold: 1,
+              silver: 0,
+              bronze: 0,
+              totalMedals: 1,
+              totalPoints: 10,
+            },
+          ],
+        });
+      }
+      if (url.startsWith('/api/v1/e/versport-demo/memberships?')) {
+        return Response.json({
+          items: [baseMembershipItem],
+          meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/divisions/${divisionId}/entries` && method === 'GET') {
+        return Response.json([
+          { id: entry1Id, eventId, divisionId, teamId: team1Id, athleteId: null, groupName: null, seedNumber: 1, status: 'active', createdAt: ts, updatedAt: ts },
+          { id: entry2Id, eventId, divisionId, teamId: team2Id, athleteId: null, groupName: null, seedNumber: 2, status: 'active', createdAt: ts, updatedAt: ts },
+        ]);
+      }
+      if (url === `/api/v1/e/versport-demo/divisions/${divisionId}/placements` && method === 'GET') {
+        return Response.json([
+          {
+            id: placementId,
+            eventId,
+            divisionId,
+            entryId: entry1Id,
+            teamId: team1Id,
+            teamName: 'ทีมสีแดง',
+            rank: 1,
+            medalType: 'gold',
+            points: 10,
+            createdAt: ts,
+            updatedAt: ts,
+          },
+        ]);
+      }
+
+      // Mutations
+      if (url === '/api/v1/e/versport-demo/assets/logo' && method === 'POST') {
+        uploadedTargets.push('logo');
+        return Response.json({
+          assetType: 'logo',
+          url: 'http://localhost:9000/versport-public/logo.png',
+          key: 'logo.png',
+          mimeType: 'image/png',
+        });
+      }
+      if (url === '/api/v1/e/versport-demo/settings' && method === 'PATCH') {
+        return Response.json({ ...baseEvent, logoUrl: 'http://localhost:9000/versport-public/logo.png' });
+      }
+      if (url === '/api/v1/e/versport-demo/matches' && method === 'POST') {
+        return apiErrorResponse('CONFLICT_SCHEDULE', 409, 'Venue overlap detected', [
+          { field: matchId, message: 'Overlap with existing match' },
+        ]);
+      }
+      if (url === `/api/v1/e/versport-demo/matches/${matchId}/score` && method === 'PATCH') {
+        return Response.json({ ...baseMatch, resultStatus: 'live_provisional', version: 3 });
+      }
+      if (url === `/api/v1/e/versport-demo/matches/${matchId}/verify` && method === 'POST') {
+        return Response.json({ ...baseMatch, resultStatus: 'verified', version: 4 });
+      }
+      if (url === `/api/v1/e/versport-demo/matches/${matchId}/unlock-impact` && method === 'GET') {
+        return Response.json({
+          matchId,
+          downstreamMatches: [],
+          affectedPlacementIds: [placementId],
+          affectedActiveCertificateIds: [],
+          impactHash: '0123456789abcdef',
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/matches/${matchId}/unlock` && method === 'POST') {
+        return Response.json({
+          match: { ...baseMatch, isUnlocked: true, version: 5 },
+          cascadeSummary: { resetDownstreamMatches: 0, removedPlacements: 1, revokedCertificates: 0 },
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/divisions/${divisionId}/placements` && method === 'PUT') {
+        return Response.json([
+          {
+            id: placementId,
+            eventId,
+            divisionId,
+            entryId: entry1Id,
+            teamId: team1Id,
+            teamName: 'ทีมสีแดง',
+            rank: 1,
+            medalType: 'gold',
+            points: 10,
+            createdAt: ts,
+            updatedAt: ts,
+          },
+        ]);
+      }
+      if (url === '/api/v1/e/versport-demo/memberships/lookup' && method === 'POST') {
+        return Response.json({
+          found: true,
+          user: {
+            id: user2Id,
+            username: 'scorekeeper',
+            email: 'scorekeeper@versport.local',
+            fullName: 'Scorekeeper Demo',
+            isActive: true,
+            existingMembershipsInEvent: [],
+          },
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/memberships/${membershipId}/sports` && method === 'PUT') {
+        return Response.json({ membershipId, items: [] });
+      }
+      if (url === `/api/v1/e/versport-demo/memberships/${membershipId}/sports/${sportId}` && method === 'DELETE') {
+        return Response.json({ success: true, membershipId, revokedSportId: sportId });
+      }
+
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    const auth = createRealAuth();
+    await loginAsSuperAdmin(auth);
+    const ea = createRealEventAdminAdapter(auth.request);
+
+    // 1. Load complete management snapshot
+    const data = await ea.management('versport-demo');
+    expect(data.event.slug).toBe('versport-demo');
+    expect(data.sports).toHaveLength(1);
+    expect(data.divisions).toHaveLength(1);
+    expect(data.teams).toHaveLength(2);
+    expect(data.entries).toHaveLength(2);
+    expect(data.matches).toHaveLength(1);
+    expect(data.matches[0]!.scoreDisplay).toBe('2 : 1');
+    expect(data.placements).toHaveLength(1);
+    expect(data.medals[0]!.gold).toBe(1);
+    expect(data.members).toHaveLength(1);
+
+    // 2. Save theme uploads data-URL logo via multipart endpoint
+    await ea.saveTheme('versport-demo', {
+      title: 'กีฬาสาธิต Versport',
+      institution: 'มหาวิทยาลัยตัวอย่าง',
+      description: 'คำอธิบายใหม่',
+      teamLabel: 'ทีม',
+      visibility: 'public',
+      theme: {
+        preset: 'Athletic',
+        mode: 'light',
+        brand: '#1D4ED8',
+        font: 'Noto Sans Thai',
+        assets: {
+          logo: {
+            name: 'logo.png',
+            src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+8jQAAAAASUVORK5CYII=',
+          },
+        },
+      },
+    });
+    expect(uploadedTargets).toEqual(['logo']);
+
+    // 3. Schedule overlap maps 409 CONFLICT_SCHEDULE -> ScheduleConflict
+    await expect(
+      ea.createScheduleMatch('versport-demo', {
+        divisionId,
+        roundNumber: 1,
+        matchNumber: 2,
+        venueId,
+        startAt: '2026-12-16T03:00:00.000Z',
+        durationMinutes: 60,
+      }),
+    ).rejects.toBeInstanceOf(ScheduleConflict);
+
+    // 4. Score & verify forward Idempotency-Key header
+    await ea.saveProvisional('versport-demo', matchId, {
+      version: 2,
+      client_request_id: 'req-score-001',
+      entries: [
+        { entryId: entry1Id, scoreNumeric: 3 },
+        { entryId: entry2Id, scoreNumeric: 1 },
+      ],
+    });
+    await ea.verifyResult('versport-demo', matchId, {
+      version: 3,
+      client_request_id: 'req-verify-001',
+      note: 'Verified',
+    });
+    expect(idempotencyKeys).toContain(
+      `PATCH /api/v1/e/versport-demo/matches/${matchId}/score -> req-score-001`,
+    );
+    expect(idempotencyKeys).toContain(
+      `POST /api/v1/e/versport-demo/matches/${matchId}/verify -> req-verify-001`,
+    );
+
+    // 5. Preview unlock resolves cached placement + unlocks
+    const impact = await ea.previewUnlock('versport-demo', matchId);
+    expect(impact.impactHash).toBe('0123456789abcdef');
+    expect(impact.affectedPlacements).toHaveLength(1);
+    await ea.unlock('versport-demo', matchId, {
+      version: 4,
+      expectedImpactHash: impact.impactHash,
+      confirmCascade: true,
+      reason: 'Correction after referee review',
+    });
+
+    // 6. Placements & Member lookup + sport assignment
+    await ea.replacePlacements(
+      'versport-demo',
+      divisionId,
+      [{ entryId: entry1Id, rank: 1, medalType: 'gold', points: 10 }],
+      data.placements,
+    );
+    const found = await ea.lookupMember('versport-demo', { email: 'scorekeeper@versport.local' });
+    expect(found?.canLink).toBe(true);
+    await ea.changeMemberSports('versport-demo', membershipId, {
+      kind: 'replace',
+      sportIds: [sportId],
+    });
+    await ea.changeMemberSports('versport-demo', membershipId, {
+      kind: 'revoke',
+      sportId,
+    });
+
+    // 7. Unsupported public/staff methods throw AdapterError('UNAVAILABLE')
+    await expect(ea.directory()).rejects.toBeInstanceOf(AdapterError);
+  });
+});

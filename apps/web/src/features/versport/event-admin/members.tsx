@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { useAuthMode } from '../auth/provider';
 import type { ManagementData, SetupRecords } from '../contracts';
 import { Empty, ErrorNotice, Field, Modal, Notice } from '../ui';
 import { Button } from '../primitives';
@@ -20,6 +21,7 @@ const pageSize = 5;
 const memberState = (member: Member) => (member.active ? 'สมาชิกเปิดใช้งาน' : 'สมาชิกปิดใช้งาน');
 
 export function MembersManagement({ data, adapter, refresh, readOnly }: Props) {
+  const mode = useAuthMode();
   const [query, setQuery] = useState('');
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
@@ -106,7 +108,13 @@ export function MembersManagement({ data, adapter, refresh, readOnly }: Props) {
                   {memberRoles[member.role]} · {memberState(member)}
                 </small>
                 {member.accountActive === false && (
-                  <small>{member.invited ? 'บัญชีจำลองรอเปิดใช้งาน' : 'บัญชียังไม่เปิดใช้งาน'}</small>
+                  <small>
+                    {member.invited
+                      ? mode === 'real'
+                        ? 'รอผู้ใช้เปิดใช้งานบัญชี'
+                        : 'บัญชีจำลองรอเปิดใช้งาน'
+                      : 'บัญชียังไม่เปิดใช้งาน'}
+                  </small>
                 )}
                 {member.teamId && (
                   <small>{data.teams.find(({ id }) => id === member.teamId)?.name}</small>
@@ -171,6 +179,7 @@ function MemberDialog({
   close: () => void;
   done: (text: string, warning: boolean) => Promise<void>;
 }) {
+  const mode = useAuthMode();
   const slug = data.event.slug;
   const member = 'member' in panel ? panel.member : undefined;
   const [role, setRole] = useState<EditableRole>(
@@ -218,11 +227,17 @@ function MemberDialog({
     onSuccess(result) {
       const invitation = result?.invitation;
       return done(
-        invitation === 'failed'
-          ? 'บันทึกสมาชิกแล้ว แต่จำลองการส่งคำเชิญไม่สำเร็จ'
-          : invitation === 'simulated'
-            ? 'บันทึกคำเชิญจำลองแล้ว'
-            : 'บันทึกสมาชิกในโหมดจำลองแล้ว',
+        mode === 'real'
+          ? invitation === 'failed'
+            ? 'บันทึกสมาชิกแล้ว แต่ไม่สามารถส่งอีเมลคำเชิญได้'
+            : invitation === 'simulated'
+              ? 'เชิญสมาชิกและส่งอีเมลเปิดใช้งานแล้ว'
+              : 'บันทึกสมาชิกเรียบร้อยแล้ว'
+          : invitation === 'failed'
+            ? 'บันทึกสมาชิกแล้ว แต่จำลองการส่งคำเชิญไม่สำเร็จ'
+            : invitation === 'simulated'
+              ? 'บันทึกคำเชิญจำลองแล้ว'
+              : 'บันทึกสมาชิกในโหมดจำลองแล้ว',
         invitation === 'failed',
       );
     },
@@ -315,7 +330,11 @@ function MemberDialog({
               <Field label="ชื่อสมาชิก">
                 <input name="fullName" required maxLength={255} />
               </Field>
-              <p className="vs-muted">บัญชีจำลองรอเปิดใช้งานหลังเชิญ</p>
+              <p className="vs-muted">
+                {mode === 'real'
+                  ? 'ระบบจะส่งลิงก์เปิดใช้งานแบบใช้ครั้งเดียวภายใน 24 ชั่วโมงไปยังอีเมลที่ระบุ'
+                  : 'บัญชีจำลองรอเปิดใช้งานหลังเชิญ'}
+              </p>
             </>
           )}
           {panel.kind !== 'status' && panel.kind !== 'sports' && (
@@ -405,8 +424,12 @@ function MemberDialog({
             {panel.kind === 'status'
               ? title
               : panel.kind === 'invite'
-                ? 'เชิญ (จำลอง)'
-                : 'บันทึก (จำลอง)'}
+                ? mode === 'real'
+                  ? 'เชิญสมาชิก'
+                  : 'เชิญ (จำลอง)'
+                : mode === 'real'
+                  ? 'บันทึก'
+                  : 'บันทึก (จำลอง)'}
           </Button>
         </form>
       )}

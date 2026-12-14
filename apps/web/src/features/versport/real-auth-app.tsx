@@ -1,11 +1,38 @@
 'use client';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePathname } from 'next/navigation';
 import { Suspense, useMemo, useState } from 'react';
 import { AuthLoading, AuthScreen } from './auth';
-import { AuthProvider } from './auth/provider';
+import { Account, SessionGate } from './auth/account';
+import { AuthProvider, useAuth } from './auth/provider';
 import { getRealAuth } from './auth/real-adapter';
+import { AdapterError, type VersportAdapter } from './contracts';
+import { ManageBracket } from './event-admin/bracket';
+import { Dashboard } from './event-admin/dashboard';
+import { NewsManagement } from './event-admin/news';
+import { ManagePlacements } from './event-admin/placements';
+import { createRealEventAdminAdapter } from './event-admin/real-adapter';
+import { ManageResults } from './event-admin/results';
+import { ScheduleManagement } from './event-admin/schedule';
+import { EventAdminShell } from './event-admin/shell';
+import { ThemeStudio } from './event-admin/theme-studio';
+import { Button, Skeleton } from './primitives';
 import type { ScreenRoute } from './routes';
+import { SetupScreen } from './setup-screens';
+import { SuperAdminWorkspace } from './super-admin';
+import type { SuperAdminAdapter } from './super-admin/contracts';
+import { createRealSuperAdminAdapter } from './super-admin/real-adapter';
+import { Action, Brand, ErrorNotice } from './ui';
+import './event-admin/screens.css';
+
+function Loading() {
+  return (
+    <main id="main-content" className="vs-public">
+      <Skeleton />
+    </main>
+  );
+}
 
 export default function RealAuthApp({ route }: { route: ScreenRoute }) {
   const [client] = useState(
@@ -18,6 +45,8 @@ export default function RealAuthApp({ route }: { route: ScreenRoute }) {
       }),
   );
   const auth = useMemo(() => getRealAuth(), []);
+  const superAdminAdapter = useMemo(() => createRealSuperAdminAdapter(auth.request), [auth]);
+  const eventAdminAdapter = useMemo(() => createRealEventAdminAdapter(auth.request), [auth]);
 
   return (
     <QueryClientProvider client={client}>
@@ -26,9 +55,159 @@ export default function RealAuthApp({ route }: { route: ScreenRoute }) {
       </a>
       <AuthProvider adapter={auth.adapter} session={auth.session} mode="real">
         <Suspense fallback={<AuthLoading />}>
-          <AuthScreen key={JSON.stringify(route)} route={route} />
+          <RealScreen
+            key={JSON.stringify(route)}
+            route={route}
+            superAdminAdapter={superAdminAdapter}
+            eventAdminAdapter={eventAdminAdapter}
+          />
         </Suspense>
       </AuthProvider>
     </QueryClientProvider>
+  );
+}
+
+function RealScreen({
+  route,
+  superAdminAdapter,
+  eventAdminAdapter,
+}: {
+  route: ScreenRoute;
+  superAdminAdapter: SuperAdminAdapter;
+  eventAdminAdapter: VersportAdapter;
+}) {
+  const { profile, state } = useAuth();
+  const pathname = usePathname();
+
+  if (route.audience === 'auth') {
+    return <AuthScreen route={route} />;
+  }
+
+  if (state.status === 'recovering') {
+    return <AuthLoading />;
+  }
+  if (!profile) {
+    return <SessionGate pathname={pathname} />;
+  }
+  if (profile.mustChangePassword) {
+    return <Account profile={profile} />;
+  }
+
+  if (route.audience === 'super-admin') {
+    if (!profile.isSuperAdmin) {
+      return <SessionGate pathname={pathname} forbidden />;
+    }
+    return (
+      <SuperAdminWorkspace
+        key={state.epoch}
+        route={route}
+        epoch={state.epoch}
+        adapter={superAdminAdapter}
+      />
+    );
+  }
+
+  if (route.audience === 'manage') {
+    const slug = route.slug ?? '';
+    const assigned =
+      Boolean(profile.isSuperAdmin) ||
+      profile.workspaces.some((item) => item.slug === slug && item.audience === 'manage');
+    if (!assigned) {
+      return <SessionGate pathname={pathname} forbidden />;
+    }
+    return (
+      <RealEventAdminScreen
+        key={`${slug}:${state.epoch}`}
+        route={route}
+        slug={slug}
+        epoch={state.epoch}
+        adapter={eventAdminAdapter}
+      />
+    );
+  }
+
+  return <SessionGate pathname={pathname} forbidden />;
+}
+
+function RealEventAdminScreen({
+  route,
+  slug,
+  epoch,
+  adapter,
+}: {
+  route: ScreenRoute;
+  slug: string;
+  epoch: number;
+  adapter: VersportAdapter;
+}) {
+  const client = useQueryClient();
+  const key = ['versport', 'private', 'manage', slug, epoch];
+  const result = useQuery({
+    queryKey: key,
+    queryFn: () => adapter.management(slug),
+  });
+
+  async function refresh() {
+    await client.cancelQueries({ queryKey: ['versport', 'private', 'manage', slug] });
+    client.removeQueries({
+      queryKey: ['versport', 'private', 'manage', slug],
+      type: 'inactive',
+    });
+    await client.invalidateQueries({ queryKey: ['versport', 'private', 'manage', slug] });
+  }
+
+  if (result.isPending) return <Loading />;
+  if (result.isError) {
+    return (
+      <main id="main-content" className="vs-public vs-stack">
+        <header className="vs-public-header">
+          <Brand />
+        </header>
+        <h1>{route.title}</h1>
+        <ErrorNotice error={result.error} />
+        <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
+        {result.error instanceof AdapterError && result.error.code === 'UNAUTHENTICATED' && (
+          <Action href="/login" primary>
+            เข้าสู่ระบบ
+          </Action>
+        )}
+        <Action href="/workspace">เลือกพื้นที่ทำงาน</Action>
+      </main>
+    );
+  }
+
+  const data = result.data;
+  const props = { route, data, adapter, refresh };
+
+  if (route.section === 'theme') return <ThemeStudio {...props} />;
+  if (route.section === 'news') return <NewsManagement {...props} />;
+  if (route.section === 'schedule') return <ScheduleManagement {...props} />;
+
+  return (
+    <EventAdminShell
+      route={route}
+      event={data.event}
+      heading={
+        route.section === 'overview'
+          ? 'ภาพรวมงานกีฬา'
+          : route.section === 'placements'
+            ? 'จัดการอันดับและรางวัล'
+            : route.section === 'results' && route.resourceId
+              ? `ตรวจผลการแข่งขัน ${route.resourceId}`
+              : undefined
+      }
+    >
+      {route.section === 'overview' ? (
+        <Dashboard data={data} />
+      ) : route.section === 'bracket' ? (
+        <ManageBracket {...props} />
+      ) : route.section === 'results' ? (
+        <ManageResults {...props} />
+      ) : route.section === 'placements' ? (
+        <ManagePlacements {...props} />
+      ) : (
+        <SetupScreen {...props} />
+      )}
+    </EventAdminShell>
   );
 }

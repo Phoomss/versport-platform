@@ -2,6 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useAuthMode } from '../auth/provider';
 import {
   AdapterError,
   type EventData,
@@ -86,6 +87,7 @@ function BracketEditor({
   adapter: VersportAdapter;
   refresh: () => Promise<void>;
 }) {
+  const mode = useAuthMode();
   const [list, setList] = useState(false);
   const [round, setRound] = useState('');
   const [selected, setSelected] = useState('');
@@ -134,7 +136,11 @@ function BracketEditor({
           กรุณาตรวจสอบรายการสมัครก่อนแก้ไข
         </Notice>
       )}
-      {saved && <Notice kind="success">บันทึกสายแข่งขันแล้ว (จำลอง)</Notice>}
+      {saved && (
+        <Notice kind="success">
+          {mode === 'real' ? 'บันทึกสายแข่งขันแล้ว' : 'บันทึกสายแข่งขันแล้ว (จำลอง)'}
+        </Notice>
+      )}
       <div hidden={Boolean(editing)}>
         <div className="vs-stack">
           <h2 ref={fallback} tabIndex={-1}>
@@ -302,6 +308,7 @@ function BracketMatchForm({
   readOnly: boolean;
   close: (saved: boolean) => void;
 }) {
+  const mode = useAuthMode();
   const heading = useRef<HTMLHeadingElement>(null);
   const busy = useRef(false);
   const [bye, setBye] = useState(Boolean(match?.isBye));
@@ -503,7 +510,11 @@ function BracketMatchForm({
       <div className="vs-actions vs-bracket-actions">
         {!readOnly && (
           <Button primary type="submit" disabled={save.isPending}>
-            {save.isPending ? 'กำลังบันทึก' : 'ตรวจและบันทึกสาย (จำลอง)'}
+            {save.isPending
+              ? 'กำลังบันทึก'
+              : mode === 'real'
+                ? 'ตรวจและบันทึกสาย'
+                : 'ตรวจและบันทึกสาย (จำลอง)'}
           </Button>
         )}
         <Button disabled={save.isPending} onClick={() => close(false)}>

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '../auth/provider';
+import { useAuth, useAuthMode } from '../auth/provider';
 import type { SportEvent } from '../contracts';
 import { ManagementLayout } from '../layouts';
 import type { ScreenRoute } from '../routes';
@@ -29,6 +29,7 @@ export function EventAdminShell({
   children: ReactNode;
 }) {
   const { logout } = useAuth();
+  const mode = useAuthMode();
   const router = useRouter();
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -53,7 +54,7 @@ export function EventAdminShell({
               );
             }}
           >
-            ออกจากระบบ (จำลอง)
+            {mode === 'real' ? 'ออกจากระบบ' : 'ออกจากระบบ (จำลอง)'}
           </button>
         }
       >

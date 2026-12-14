@@ -19,6 +19,7 @@ import { ScoreEntry } from './score-entry';
 import { TeamWorkspace } from './team-workspace';
 import { SetupScreen } from './setup-screens';
 import { SuperAdminWorkspace } from './super-admin';
+import { createSuperAdminMock } from './super-admin/mock';
 import { ThemeStudio } from './event-admin/theme-studio';
 import { NewsManagement } from './event-admin/news';
 import { Dashboard } from './event-admin/dashboard';
@@ -56,6 +57,8 @@ function Loading() {
     </main>
   );
 }
+
+const superAdminMockAdapter = createSuperAdminMock(mockAuth.session);
 
 export default function DemoApp({ route }: { route: ScreenRoute }) {
   return <VersportApp route={route} adapter={mockAdapter} demo />;
@@ -117,7 +120,14 @@ function VersportScreen({ route, adapter }: { route: ScreenRoute; adapter: Versp
     if (!assigned) return <SessionGate pathname={pathname} forbidden />;
   }
   if (route.audience === 'super-admin') {
-    return <SuperAdminWorkspace key={state.epoch} route={route} epoch={state.epoch} />;
+    return (
+      <SuperAdminWorkspace
+        key={state.epoch}
+        route={route}
+        epoch={state.epoch}
+        adapter={superAdminMockAdapter}
+      />
+    );
   }
   return (
     <ScreenData

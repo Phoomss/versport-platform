@@ -3,19 +3,24 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { mockAuth } from '../mock-adapter';
 import { Button, Skeleton } from '../primitives';
 import type { ScreenRoute } from '../routes';
 import { Action, ErrorNotice } from '../ui';
 import { AccountWorkspace } from './accounts';
+import type { SuperAdminAdapter } from './contracts';
 import { EventDetail, EventForm, EventList, eventSubtitle } from './events';
-import { createSuperAdminMock } from './mock';
 import { PlatformLayout } from './shell';
 import './screens.css';
 
-const adapter = createSuperAdminMock(mockAuth.session);
-
-export function SuperAdminWorkspace({ route, epoch }: { route: ScreenRoute; epoch: number }) {
+export function SuperAdminWorkspace({
+  route,
+  epoch,
+  adapter,
+}: {
+  route: ScreenRoute;
+  epoch: number;
+  adapter: SuperAdminAdapter;
+}) {
   const search = useSearchParams();
   const [clone, setClone] = useState(false);
   const result = useQuery({

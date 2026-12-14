@@ -1,4 +1,4 @@
-export type EventStatus = 'draft' | 'active' | 'archived';
+export type EventStatus = 'draft' | 'pending' | 'active' | 'suspended' | 'archived';
 
 // Request bodies mirror the supported subset of the platform DTOs.
 export interface CreateEventInput {
@@ -39,14 +39,24 @@ export interface CreateUserInput {
   email: string;
   fullName: string;
   sendActivationEmail: boolean;
+  isSuperAdmin?: boolean;
+  password?: string;
+  isActive?: boolean;
 }
 
-export interface PlatformUser extends Omit<CreateUserInput, 'sendActivationEmail'> {
+export interface PlatformUser extends Omit<
+  CreateUserInput,
+  'sendActivationEmail' | 'password' | 'isActive' | 'isSuperAdmin'
+> {
   id: string;
   isSuperAdmin: boolean;
   isActive: boolean;
   mustChangePassword: boolean;
   passwordChangedAt: string | null;
+  isLocked?: boolean;
+  lockedUntil?: string | null;
+  mfaEnabled?: boolean;
+  lastLoginAt?: string | null;
 }
 
 export interface Membership {
@@ -56,12 +66,37 @@ export interface Membership {
   isActive: boolean;
 }
 
-// The mock joins event, account and membership projections for the two workspaces.
+// Joins event, account and membership projections for the two platform workspaces.
 export interface PlatformSnapshot {
   events: PlatformEvent[];
   users: (PlatformUser & { memberships: Membership[] })[];
   cloneSummaries: Record<string, CloneSummary>;
 }
+
+export function pendingActivation(user: PlatformUser): boolean {
+  return !user.isActive && user.mustChangePassword && user.passwordChangedAt === null;
+}
+
+export function accountStatus(user: PlatformUser): 'Active' | 'Pending' | 'Suspended' {
+  if (user.isActive) return 'Active';
+  return pendingActivation(user) ? 'Pending' : 'Suspended';
+}
+
+export const mockEventTransitions: Record<EventStatus, readonly EventStatus[]> = {
+  draft: ['active', 'archived'],
+  pending: ['active', 'draft', 'archived'],
+  active: ['archived'],
+  suspended: ['active', 'archived'],
+  archived: [],
+};
+
+export const realEventTransitions: Record<EventStatus, readonly EventStatus[]> = {
+  draft: ['pending', 'active', 'archived'],
+  pending: ['active', 'draft', 'archived'],
+  active: ['suspended', 'archived'],
+  suspended: ['active', 'archived'],
+  archived: [],
+};
 
 export interface SuperAdminAdapter {
   read(): Promise<PlatformSnapshot>;
@@ -81,8 +116,16 @@ export interface SuperAdminAdapter {
     userId: string,
     input: { isActive: boolean; reason?: string },
   ): Promise<PlatformUser>;
-  appointMember(eventId: string, input: { userId: string; role: 'event_admin' }): Promise<void>;
+  appointMember(
+    eventId: string,
+    input: { userId: string; role: 'event_admin' | 'scorekeeper' | 'team_manager' },
+  ): Promise<void>;
   simulateActivation(userId: string): Promise<void>;
+  resendActivation?(userId: string): Promise<{ expiresIn: number }>;
+  unlockUser?(userId: string): Promise<PlatformUser>;
+  sendPasswordReset?(userId: string): Promise<{ expiresIn: number }>;
+  revokeSessions?(userId: string): Promise<{ revokedSessions: number }>;
+  deactivateMembership?(eventId: string, membershipId: string): Promise<void>;
 }
 
 export class PlatformError extends Error {

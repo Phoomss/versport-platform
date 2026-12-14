@@ -11,7 +11,7 @@ import {
   type ResultScoreCommand,
   type VersportAdapter,
 } from '../contracts';
-import { useAuth } from '../auth/provider';
+import { useAuth, useAuthMode } from '../auth/provider';
 import { Button, StatusChip } from '../primitives';
 import { eventPath, type ScreenRoute } from '../routes';
 import { bangkokInput, SelectField } from '../setup-screens';
@@ -55,6 +55,13 @@ const resultMessage = {
   verify: 'ตรวจรับรองผลแล้ว (จำลอง)',
   officialize: 'ประกาศผลอย่างเป็นทางการแล้ว (จำลอง)',
   exception: 'บันทึกข้อยกเว้นแล้ว (จำลอง)',
+};
+const realResultMessage = {
+  score: 'บันทึกคะแนนชั่วคราวแล้ว',
+  submit: 'ส่งผลจบแมตช์แล้ว',
+  verify: 'ตรวจรับรองผลแล้ว',
+  officialize: 'ประกาศผลอย่างเป็นทางการแล้ว',
+  exception: 'บันทึกข้อยกเว้นแล้ว',
 };
 const pageSize = 8;
 
@@ -189,6 +196,7 @@ type Submission =
 
 function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & { match: Match }) {
   const slug = data.event.slug;
+  const mode = useAuthMode();
   const { profile } = useAuth();
   const [confirmation, setConfirmation] = useState<{
     operation: 'verify' | 'officialize';
@@ -221,7 +229,7 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
       return input.operation;
     },
     onSuccess(operation) {
-      setSuccess(resultMessage[operation]);
+      setSuccess((mode === 'real' ? realResultMessage : resultMessage)[operation]);
       setConfirmation(undefined);
       setException(false);
     },
@@ -285,7 +293,13 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
         </p>
         {match.reportedBy && <p>ผู้ส่งผล: {match.reportedBy}</p>}
         {match.verifiedBy && <p>ผู้ตรวจรับรอง: {match.verifiedBy}</p>}
-        {match.selfVerified && <Notice>ผู้ดูแลงานส่งผลและตรวจรับรองด้วยบัญชีเดียวกัน (จำลอง)</Notice>}
+        {match.selfVerified && (
+          <Notice>
+            {mode === 'real'
+              ? 'ผู้ดูแลงานส่งผลและตรวจรับรองด้วยบัญชีเดียวกัน'
+              : 'ผู้ดูแลงานส่งผลและตรวจรับรองด้วยบัญชีเดียวกัน (จำลอง)'}
+          </Notice>
+        )}
         {match.resultStatus === 'official' && <Notice kind="success">ผลอย่างเป็นทางการ</Notice>}
         {resultProtected(match) && (
           <Notice kind="warning">ผลนี้เปิดให้อ่านอย่างเดียวสำหรับการแก้ไขปกติ</Notice>
@@ -366,7 +380,13 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
             slug={slug}
             refresh={refresh}
             disabled={save.isPending || needsReload}
-            onSuccess={() => setSuccess('ปลดล็อกผลและปรับข้อมูลที่เกี่ยวข้องแล้ว (จำลอง)')}
+            onSuccess={() =>
+              setSuccess(
+                mode === 'real'
+                  ? 'ปลดล็อกผลและปรับข้อมูลที่เกี่ยวข้องแล้ว'
+                  : 'ปลดล็อกผลและปรับข้อมูลที่เกี่ยวข้องแล้ว (จำลอง)',
+              )
+            }
           />
         )}
       {confirmation && (
@@ -401,7 +421,7 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
             disabled={save.isPending || needsReload}
             onClick={() => send({ ...confirmation, note: note.trim() || undefined })}
           >
-            ยืนยัน (จำลอง)
+            {mode === 'real' ? 'ยืนยัน' : 'ยืนยัน (จำลอง)'}
           </Button>
         </Modal>
       )}
@@ -439,6 +459,7 @@ function ResultScoreForm({
   disabled: boolean;
   submit: (input: Submission) => void;
 }) {
+  const mode = useAuthMode();
   const [draft, setDraft] = useState(() => initialScore(type, match.score));
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -467,7 +488,7 @@ function ResultScoreForm({
             บันทึกคะแนนชั่วคราว
           </Button>
           <Button primary type="submit" value="submit">
-            ส่งผลจบแมตช์ (จำลอง)
+            {mode === 'real' ? 'ส่งผลจบแมตช์' : 'ส่งผลจบแมตช์ (จำลอง)'}
           </Button>
         </div>
       </fieldset>
@@ -486,6 +507,7 @@ function ExceptionFields({
   disabled: boolean;
   submit: (input: Submission) => void;
 }) {
+  const mode = useAuthMode();
   const participants = resultParticipants(match);
   const [kind, setKind] = useState<ResultExceptionCommand['exceptionType']>(
     participants.length === 2 ? 'walkover' : 'cancelled',
@@ -570,7 +592,7 @@ function ExceptionFields({
           <textarea name="reason" required minLength={3} maxLength={1000} />
         </Field>
         <Button primary type="submit">
-          ยืนยันข้อยกเว้น (จำลอง)
+          {mode === 'real' ? 'ยืนยันข้อยกเว้น' : 'ยืนยันข้อยกเว้น (จำลอง)'}
         </Button>
       </fieldset>
     </form>
@@ -592,6 +614,7 @@ function UnlockResult({
   disabled: boolean;
   onSuccess: () => void;
 }) {
+  const mode = useAuthMode();
   const [impact, setImpact] = useState<ImpactPreview>();
   const [reason, setReason] = useState('');
   const [step, setStep] = useState<1 | 2>(1);
@@ -701,7 +724,7 @@ function UnlockResult({
                 }
               }}
             >
-              ยืนยันการปลดล็อก (จำลอง)
+              {mode === 'real' ? 'ยืนยันการปลดล็อก' : 'ยืนยันการปลดล็อก (จำลอง)'}
             </Button>
           )}
         </Modal>

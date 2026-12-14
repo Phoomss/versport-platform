@@ -418,12 +418,68 @@ export function createRealAuth() {
     },
   };
 
+  const session = createSessionStore(adapter);
+
+  async function authorizedRequest<T>(operation: (token: string) => Promise<T>): Promise<T> {
+    const current = accessToken;
+    if (!current) {
+      session.invalidate();
+      throw new AuthError('SESSION_EXPIRED');
+    }
+    try {
+      return await operation(current);
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.kind === 'http' &&
+        error.status === 401 &&
+        error.failure.backend?.code === 'TOKEN_EXPIRED'
+      ) {
+        let nextToken: string;
+        try {
+          nextToken = await refreshTokensOnly();
+        } catch (refreshError) {
+          session.invalidate();
+          throw refreshError;
+        }
+        try {
+          return await operation(nextToken);
+        } catch (retryError) {
+          if (
+            retryError instanceof ApiError &&
+            retryError.kind === 'http' &&
+            (retryError.status === 401 || retryError.failure.backend?.code === 'ACCOUNT_SUSPENDED')
+          ) {
+            session.invalidate();
+          }
+          throw retryError;
+        }
+      }
+      if (
+        error instanceof ApiError &&
+        error.kind === 'http' &&
+        (error.failure.backend?.code === 'TOKEN_REVOKED' ||
+          error.failure.backend?.code === 'TOKEN_REUSE_DETECTED' ||
+          error.failure.backend?.code === 'ACCOUNT_SUSPENDED' ||
+          (error.status === 401 && error.failure.backend?.code === 'UNAUTHORIZED'))
+      ) {
+        discard();
+        session.invalidate();
+      }
+      throw error;
+    }
+  }
+
   return {
     adapter,
-    session: createSessionStore(adapter),
+    session,
     getAccessToken: () => accessToken,
+    request: authorizedRequest,
   };
 }
+
+export type RealAuthRuntime = ReturnType<typeof createRealAuth>;
+export type AuthorizedRequestFn = RealAuthRuntime['request'];
 
 let browserAuthSingleton: ReturnType<typeof createRealAuth> | undefined;
 

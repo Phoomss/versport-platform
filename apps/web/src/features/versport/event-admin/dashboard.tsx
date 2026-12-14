@@ -1,4 +1,5 @@
-﻿import { StatusChip } from '../primitives';
+﻿import { useAuthMode } from '../auth/provider';
+import { StatusChip } from '../primitives';
 import type { ManagementData } from '../contracts';
 import { Button } from '../primitives';
 import { adminSections, eventPath } from '../routes';
@@ -33,6 +34,7 @@ const sameDay = (value: string | null, now: Date) => {
 };
 
 export function Dashboard({ data }: { data: ManagementData }) {
+  const mode = useAuthMode();
   const { event } = data;
   const manage = eventPath(event.slug, '/manage');
   const now = new Date();
@@ -107,7 +109,7 @@ export function Dashboard({ data }: { data: ManagementData }) {
           <Action href={manage + '/news'}>ข่าวสาร</Action>
           <span>บันทึกอันดับแล้ว {new Set(data.placements.map(({ divisionId }) => divisionId)).size} รุ่น</span>
         </div>
-        <Notice>การจัดการการแข่งขันฉบับเต็มอยู่ในชุดถัดไป</Notice>
+        {mode !== 'real' && <Notice>การจัดการการแข่งขันฉบับเต็มอยู่ในชุดถัดไป</Notice>}
         <div className="vs-ea-feature-actions">
           {Object.entries(adminSections)
             .filter(([key]) => key !== 'news' && key !== 'theme')

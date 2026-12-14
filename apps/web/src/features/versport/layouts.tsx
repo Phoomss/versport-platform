@@ -189,6 +189,7 @@ export function ManagementLayout({
   onNavigate?: (href: string) => boolean;
   children: ReactNode;
 }) {
+  const mode = useAuthMode();
   const [drawer, setDrawer] = useState(false);
   const platform = route.audience === 'super-admin';
   const slug = route.slug ?? '';
@@ -278,12 +279,16 @@ export function ManagementLayout({
         {platform ? (
           <div className="vs-management-context">
             <p>{title}</p>
-            <p className="vs-muted">บัญชีจำลอง · สิทธิ์ระดับส่วนกลาง</p>
+            <p className="vs-muted">
+              {mode === 'real' ? 'สิทธิ์ระดับส่วนกลาง' : 'บัญชีจำลอง · สิทธิ์ระดับส่วนกลาง'}
+            </p>
           </div>
         ) : (
           <div className="vs-management-context">
             <p>Event Admin / {title}</p>
-            <p className="vs-muted">ขอบเขตงาน {slug} · ข้อมูลจำลอง</p>
+            <p className="vs-muted">
+              {mode === 'real' ? `ขอบเขตงาน ${slug}` : `ขอบเขตงาน ${slug} · ข้อมูลจำลอง`}
+            </p>
           </div>
         )}
         <div className={platform ? 'vs-sa-heading' : 'vs-ea-heading'}>

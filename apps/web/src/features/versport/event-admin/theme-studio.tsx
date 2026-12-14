@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { useAuthMode } from '../auth/provider';
 import {
   AdapterError,
   eventFonts,
@@ -62,6 +63,7 @@ export function ThemeStudio({
   refresh: () => Promise<void>;
 }) {
   const event = data.event;
+  const mode = useAuthMode();
   const router = useRouter();
   const [draft, setDraft] = useState(() => fromEvent(event));
   const [saved, setSaved] = useState(() => fromEvent(event));
@@ -182,7 +184,11 @@ export function ThemeStudio({
           <h2>อัตลักษณ์งาน</h2>
           {error && <ErrorNotice error={error} />}
           {save.isError && <ErrorNotice error={save.error} />}
-          {success && <Notice kind="success">บันทึกธีมในโหมดตัวอย่างแล้ว</Notice>}
+          {success && (
+            <Notice kind="success">
+              {mode === 'real' ? 'บันทึกอัตลักษณ์และธีมเรียบร้อยแล้ว' : 'บันทึกธีมในโหมดตัวอย่างแล้ว'}
+            </Notice>
+          )}
           <fieldset className="vs-ea-fieldset vs-stack" disabled={readOnly || save.isPending}>
             <div className="vs-form-grid vs-ea-form-grid">
               <FormField label="ชื่องาน">
@@ -324,7 +330,11 @@ export function ThemeStudio({
                 />
               ))}
             </div>
-            <p className="vs-muted">PNG, JPEG หรือ WebP สูงสุด 2 MB · ดูภาพตัวอย่างในเครื่อง</p>
+            <p className="vs-muted">
+              {mode === 'real'
+                ? 'PNG, JPEG หรือ WebP สูงสุด 2 MB · อัปโหลดไปยังพื้นที่เก็บไฟล์ของระบบเมื่อบันทึก'
+                : 'PNG, JPEG หรือ WebP สูงสุด 2 MB · ดูภาพตัวอย่างในเครื่อง'}
+            </p>
             <Notice kind="warning">
               {brand && !invalidBrand
                 ? `Auto-Contrast · ${contrastText(brand)} บน ${brand.toUpperCase()} · ${onBrandContrast(brand).toFixed(2)}:1`
@@ -332,7 +342,11 @@ export function ThemeStudio({
             </Notice>
             <div className="vs-actions vs-ea-actions">
               <Button primary type="submit" disabled={!dirty || fileReads > 0 || save.isPending}>
-                {save.isPending ? 'กำลังบันทึก…' : 'บันทึกธีม (จำลอง)'}
+                {save.isPending
+                  ? 'กำลังบันทึก…'
+                  : mode === 'real'
+                    ? 'บันทึกธีม'
+                    : 'บันทึกธีม (จำลอง)'}
               </Button>
               <Button disabled={!dirty || fileReads > 0} onClick={() => setConfirmation({})}>
                 ยกเลิกการแก้ไข

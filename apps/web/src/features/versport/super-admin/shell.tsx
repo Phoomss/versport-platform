@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { useAuth } from '../auth/provider';
+import { useAuth, useAuthMode } from '../auth/provider';
 import { ManagementLayout } from '../layouts';
 import type { ScreenRoute } from '../routes';
 import { ThemeScope } from '../theme-scope';
@@ -20,6 +20,7 @@ export function PlatformLayout({
   children: ReactNode;
 }) {
   const { logout } = useAuth();
+  const mode = useAuthMode();
   const router = useRouter();
   const headingRef = usePageHeading(heading ?? route.title);
   return (
@@ -40,7 +41,7 @@ export function PlatformLayout({
               );
             }}
           >
-            ออกจากระบบ (จำลอง)
+            {mode === 'real' ? 'ออกจากระบบ' : 'ออกจากระบบ (จำลอง)'}
           </button>
         }
       >

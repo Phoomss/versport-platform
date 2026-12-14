@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { useAuthMode } from './auth/provider';
 import {
   AdapterError,
   type Entity,
@@ -233,6 +234,7 @@ function RecordEditor<K extends SetupKind>({
   extra,
 }: EditorProps<K>) {
   const router = useRouter();
+  const mode = useAuthMode();
   const [editing, setEditing] = useState(initial);
   const [confirm, setConfirm] = useState<SetupRecords[K]>();
   const [feedback, setFeedback] = useState('');
@@ -308,7 +310,7 @@ function RecordEditor<K extends SetupKind>({
     onSuccess: () => {
       setEditing(undefined);
       setFieldSelections({});
-      setFeedback('บันทึกในโหมดตัวอย่างแล้ว');
+      setFeedback(mode === 'real' ? 'บันทึกข้อมูลเรียบร้อยแล้ว' : 'บันทึกในโหมดตัวอย่างแล้ว');
       if (afterSave) router.push(afterSave);
     },
     retry: false,
@@ -320,7 +322,7 @@ function RecordEditor<K extends SetupKind>({
     },
     onSuccess: () => {
       setConfirm(undefined);
-      setFeedback('นำรายการออกในโหมดตัวอย่างแล้ว');
+      setFeedback(mode === 'real' ? 'นำรายการออกเรียบร้อยแล้ว' : 'นำรายการออกในโหมดตัวอย่างแล้ว');
     },
   });
   return (
@@ -446,7 +448,7 @@ function RecordEditor<K extends SetupKind>({
           <div className="vs-actions">
             {!readOnly && (
               <button className="vs-button vs-primary" disabled={save.isPending || readingAsset}>
-                {save.isPending ? 'กำลังบันทึก…' : 'บันทึก (จำลอง)'}
+                {save.isPending ? 'กำลังบันทึก…' : mode === 'real' ? 'บันทึก' : 'บันทึก (จำลอง)'}
               </button>
             )}
             {afterSave ? (
@@ -539,7 +541,7 @@ function RecordEditor<K extends SetupKind>({
             disabled={remove.isPending}
             onClick={() => remove.mutate(confirm)}
           >
-            ยืนยันนำออก (จำลอง)
+            {mode === 'real' ? 'ยืนยันนำออก' : 'ยืนยันนำออก (จำลอง)'}
           </button>
         </Modal>
       )}
@@ -558,6 +560,7 @@ export function SetupScreen({
   adapter: VersportAdapter;
   refresh: () => Promise<void>;
 }) {
+  const mode = useAuthMode();
   const common = {
     adapter,
     refresh,
@@ -932,7 +935,9 @@ export function SetupScreen({
               summarize: (v) => v.notes,
               formContent: () => (
                 <p className="vs-muted">
-                  ภาพแผนที่เป็นตัวอย่างในโหมดจำลอง ส่วน QR ใช้แชร์ลิงก์หน้าสนามสาธารณะ
+                  {mode === 'real'
+                    ? 'อัปโหลดภาพแผนที่สนาม (PNG/JPEG/WebP) หรือระบุ URL ส่วน QR ใช้แชร์ลิงก์หน้าสนามสาธารณะ'
+                    : 'ภาพแผนที่เป็นตัวอย่างในโหมดจำลอง ส่วน QR ใช้แชร์ลิงก์หน้าสนามสาธารณะ'}
                 </p>
               ),
               parse: validateVenue,

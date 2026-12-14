@@ -1,0 +1,1206 @@
+import {
+  qualificationConfigV1Schema,
+  scoreDetailV1Schema,
+  scoringConfigV1Schema,
+  themeConfigV1Schema,
+  tieBreakerRulesV1Schema,
+  type ThemeConfigV1,
+} from '@versport/shared';
+import {
+  tenantAssignMemberSportsApi,
+  tenantCreateDivisionApi,
+  tenantCreateEntryApi,
+  tenantCreateMatchApi,
+  tenantCreateMembershipApi,
+  tenantCreateNewsApi,
+  tenantCreateSportApi,
+  tenantCreateTeamApi,
+  tenantCreateVenueApi,
+  tenantDeleteDivisionApi,
+  tenantDeleteEntryApi,
+  tenantDeleteNewsApi,
+  tenantDeleteSportApi,
+  tenantDeleteTeamApi,
+  tenantDeleteVenueApi,
+  tenantGetMedalsApi,
+  tenantGetSettingsApi,
+  tenantListEntriesApi,
+  tenantListMatchesApi,
+  tenantListMembershipsApi,
+  tenantListNewsApi,
+  tenantListPlacementsApi,
+  tenantListSportsApi,
+  tenantListTeamsApi,
+  tenantListVenuesApi,
+  tenantLookupMemberApi,
+  tenantOfficializeResultApi,
+  tenantRecordExceptionApi,
+  tenantReplaceMemberSportsApi,
+  tenantReplacePlacementsApi,
+  tenantRevokeMemberSportApi,
+  tenantSaveScoreApi,
+  tenantSubmitResultApi,
+  tenantUnlockImpactApi,
+  tenantUnlockMatchApi,
+  tenantUpdateDivisionApi,
+  tenantUpdateEntryApi,
+  tenantUpdateMatchApi,
+  tenantUpdateMembershipApi,
+  tenantUpdateNewsApi,
+  tenantUpdateSettingsApi,
+  tenantUpdateSportApi,
+  tenantUpdateTeamApi,
+  tenantUpdateVenueApi,
+  tenantUploadAssetApi,
+  tenantUploadNewsCoverApi,
+  tenantUploadSportCoverApi,
+  tenantUploadSportRulebookApi,
+  tenantUploadTeamLogoApi,
+  tenantUploadVenueMapImageApi,
+  tenantVerifyResultApi,
+  type TenantDivisionItemDto,
+  type TenantEntryItemDto,
+  type TenantEventSettingsDto,
+  type TenantMatchItemDto,
+  type TenantMedalRowDto,
+  type TenantMembershipItemDto,
+  type TenantNewsItemDto,
+  type TenantPlacementItemDto,
+  type TenantSportItemDto,
+  type TenantTeamItemDto,
+  type TenantVenueItemDto,
+} from '../../../lib/api-event-admin';
+import { ApiError } from '../../../lib/api-http';
+import { AuthError } from '../auth/contracts';
+import type { AuthorizedRequestFn } from '../auth/real-adapter';
+import {
+  AdapterError,
+  type BracketSlot,
+  type EventTheme,
+  type ImpactPreview,
+  type ManagementData,
+  type Match,
+  type MedalRow,
+  type Preset,
+  type ScoreType,
+  type ScoreValue,
+  type SetupKind,
+  type SetupRecordInput,
+  type SetupRecords,
+  type SportEvent,
+  type VersportAdapter,
+} from '../contracts';
+import { opaqueHex } from '../theme';
+import type { NewsStatus, ThemeDraft } from './contracts';
+import { ScheduleConflict, type ScheduleCollision } from './schedule-model';
+
+const PRESET_PRIMARY: Record<Preset, string> = {
+  Athletic: '#1D4ED8',
+  'Sport Tech': '#0EA5E9',
+  Future: '#7C3AED',
+  Energy: '#EA580C',
+  Universal: '#0F766E',
+};
+
+const DATA_URL_PATTERN = /^data:([^;,]+);base64,(.+)$/;
+
+function isDataUrl(value: string | undefined | null): value is string {
+  return typeof value === 'string' && DATA_URL_PATTERN.test(value);
+}
+
+function dataUrlToBlob(dataUrl: string, baseName: string): { blob: Blob; filename: string } {
+  const match = DATA_URL_PATTERN.exec(dataUrl);
+  if (!match) {
+    throw new AdapterError('VALIDATION', 'รูปแบบไฟล์ที่อัปโหลดไม่ถูกต้อง');
+  }
+  const mime = match[1]!;
+  const b64 = match[2]!;
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const extMap: Record<string, string> = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/webp': 'webp',
+    'application/pdf': 'pdf',
+  };
+  const ext = extMap[mime] ?? 'bin';
+  return {
+    blob: new Blob([bytes], { type: mime }),
+    filename: `${baseName}.${ext}`,
+  };
+}
+
+function isDarkHex(hex?: string): boolean {
+  if (!hex || !opaqueHex.test(hex)) return false;
+  const raw = parseInt(hex.slice(1), 16);
+  const r = (raw >> 16) & 255;
+  const g = (raw >> 8) & 255;
+  const b = raw & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b < 128;
+}
+
+function resolvePresetFromColor(color?: string): Preset {
+  if (!color) return 'Athletic';
+  const upper = color.toUpperCase();
+  for (const [preset, hex] of Object.entries(PRESET_PRIMARY)) {
+    if (hex.toUpperCase() === upper) return preset as Preset;
+  }
+  return 'Athletic';
+}
+
+function toEventTheme(dto: TenantEventSettingsDto): EventTheme {
+  const parsed = themeConfigV1Schema.safeParse(dto.themeConfig);
+  const cfg = parsed.success ? parsed.data : undefined;
+  const assets: EventTheme['assets'] = {};
+  if (dto.logoUrl) assets.logo = { name: 'โลโก้ปัจจุบัน', src: dto.logoUrl };
+  if (dto.heroBannerUrl) assets.banner = { name: 'แบนเนอร์ปัจจุบัน', src: dto.heroBannerUrl };
+  if (dto.faviconUrl) assets.favicon = { name: 'Favicon ปัจจุบัน', src: dto.faviconUrl };
+
+  const primary = cfg?.primary_color?.toUpperCase();
+  const preset = resolvePresetFromColor(primary);
+  const isPresetDefault = primary && PRESET_PRIMARY[preset].toUpperCase() === primary;
+
+  return {
+    preset,
+    mode: isDarkHex(cfg?.background_color) ? 'dark' : 'light',
+    brand: primary && !isPresetDefault ? primary : primary,
+    font: cfg?.font_family === 'Noto Sans Thai' ? 'Noto Sans Thai' : 'Noto Sans Thai',
+    assets: Object.keys(assets).length ? assets : undefined,
+  };
+}
+
+function toThemeConfig(theme: EventTheme): ThemeConfigV1 {
+  const primary =
+    theme.brand && opaqueHex.test(theme.brand)
+      ? theme.brand.toUpperCase()
+      : PRESET_PRIMARY[theme.preset] ?? '#1D4ED8';
+  const dark = theme.mode === 'dark';
+  return {
+    schema_version: 1,
+    primary_color: primary,
+    secondary_color: dark ? '#E2E8F0' : '#0F172A',
+    accent_color: '#F59E0B',
+    background_color: dark ? '#0F172A' : '#FFFFFF',
+    surface_color: dark ? '#1E293B' : '#F8FAFC',
+    font_family: theme.font === 'Noto Sans Thai' ? 'Noto Sans Thai' : 'Prompt',
+  };
+}
+
+function toSportEvent(dto: TenantEventSettingsDto): SportEvent {
+  return {
+    slug: dto.slug,
+    title: dto.name,
+    institution: dto.institutionName,
+    description: dto.description ?? undefined,
+    startsAt: dto.startDate ?? undefined,
+    endsAt: dto.endDate ?? undefined,
+    registrationOpenAt: dto.registrationOpenAt ?? undefined,
+    registrationCloseAt: dto.registrationCloseAt ?? undefined,
+    teamLabel: dto.teamLabel,
+    theme: toEventTheme(dto),
+    status: dto.status,
+    visibility: dto.isPublic ? 'public' : 'private',
+  };
+}
+
+function toNewsRecord(dto: TenantNewsItemDto): SetupRecords['news'] {
+  const firstLine = dto.content.split(/\r?\n/).find((line) => line.trim()) ?? '';
+  return {
+    id: dto.id,
+    name: dto.title,
+    slug: dto.slug,
+    category: dto.category,
+    summary: firstLine.slice(0, 160),
+    body: dto.content,
+    coverUrl: dto.coverImage ?? undefined,
+    status: dto.status,
+    publishedAt: dto.publishedAt ?? '',
+    pinned: dto.isPinned,
+  };
+}
+
+function toSportRecord(dto: TenantSportItemDto): SetupRecords['sports'] {
+  return {
+    id: dto.id,
+    name: dto.name,
+    slug: dto.slug,
+    sportCategory: dto.sportCategory,
+    description: dto.description ?? '',
+    venueId: dto.defaultVenueId ?? '',
+    active: dto.isActive,
+    minAthletesPerTeam: dto.minAthletesPerTeam ?? undefined,
+    maxAthletesPerTeam: dto.maxAthletesPerTeam ?? undefined,
+    contactInfo: dto.contactInfo ?? undefined,
+    ruleUrl: dto.rulebookUrl ?? '',
+    rulebookMetadata: dto.rulebookUrl
+      ? { name: dto.rulebookUrl.split('/').pop() ?? 'rulebook.pdf', size: 0 }
+      : undefined,
+    imageUrl: dto.coverImage ?? undefined,
+  };
+}
+
+function toDivisionRecord(dto: TenantDivisionItemDto): SetupRecords['divisions'] {
+  const format: SetupRecords['divisions']['format'] =
+    dto.format === 'knockout' || dto.format === 'round_robin' || dto.format === 'group_knockout'
+      ? dto.format
+      : 'knockout';
+  const tieParsed = tieBreakerRulesV1Schema.safeParse(dto.tieBreakerRules);
+  const scoringParsed = scoringConfigV1Schema.safeParse(dto.scoringConfig);
+  const qualParsed = qualificationConfigV1Schema.safeParse(dto.qualificationConfig);
+  return {
+    id: dto.id,
+    name: dto.name,
+    sportId: dto.sportId,
+    format,
+    scoreType: dto.scoreType,
+    thirdPlace: dto.thirdPlaceRule,
+    tieBreakerRules: tieParsed.success ? tieParsed.data : undefined,
+    scoringConfig: scoringParsed.success ? scoringParsed.data : null,
+    qualificationConfig: qualParsed.success ? qualParsed.data : null,
+  };
+}
+
+function toVenueRecord(dto: TenantVenueItemDto): SetupRecords['venues'] {
+  return {
+    id: dto.id,
+    name: dto.name,
+    notes: dto.locationNote ?? '',
+    latitude: dto.mapLat,
+    longitude: dto.mapLng,
+    mapUrl: dto.mapImageUrl ?? '',
+  };
+}
+
+function toTeamRecord(dto: TenantTeamItemDto): SetupRecords['teams'] {
+  return {
+    id: dto.id,
+    name: dto.name,
+    abbreviation: dto.shortName ?? '',
+    color: dto.colorHex ?? '#2563EB',
+    description: '',
+    logoUrl: dto.logoUrl ?? undefined,
+  };
+}
+
+function toEntryRecord(
+  dto: TenantEntryItemDto,
+  teamsById: Map<string, SetupRecords['teams']>,
+): SetupRecords['entries'] {
+  return {
+    id: dto.id,
+    name: dto.team?.name ?? teamsById.get(dto.teamId)?.name ?? dto.teamId,
+    teamId: dto.teamId,
+    divisionId: dto.divisionId,
+    seedNumber: dto.seedNumber,
+    groupName: dto.groupName,
+    status: dto.status,
+  };
+}
+
+function reconstructScore(
+  entries: TenantMatchItemDto['entries'],
+  scoreType: ScoreType,
+): { score: ScoreValue | null; scoreDisplay: string | null } {
+  const home = entries.find((e) => e.slot === 1);
+  const away = entries.find((e) => e.slot === 2);
+  if (!home || !away || home.scoreNumeric === null || away.scoreNumeric === null) {
+    return { score: null, scoreDisplay: null };
+  }
+  const homeNum = home.scoreNumeric;
+  const awayNum = away.scoreNumeric;
+  const display = `${homeNum} : ${awayNum}`;
+
+  const homeDetail = scoreDetailV1Schema.safeParse(home.scoreDetail);
+  const awayDetail = scoreDetailV1Schema.safeParse(away.scoreDetail);
+
+  if (scoreType === 'sets') {
+    const hPeriods = homeDetail.success ? homeDetail.data.periods ?? [] : [];
+    const aPeriods = awayDetail.success ? awayDetail.data.periods ?? [] : [];
+    if (hPeriods.length > 0 && hPeriods.length === aPeriods.length) {
+      return {
+        score: {
+          type: 'sets',
+          sets: hPeriods.map((period, idx) => ({
+            home: Number(period.value) || 0,
+            away: Number(aPeriods[idx]?.value) || 0,
+          })),
+        },
+        scoreDisplay: display,
+      };
+    }
+    return {
+      score: { type: 'sets', sets: [{ home: homeNum, away: awayNum }] },
+      scoreDisplay: display,
+    };
+  }
+
+  if (scoreType === 'time') {
+    return {
+      score: { type: 'time', homeSeconds: homeNum, awaySeconds: awayNum },
+      scoreDisplay: display,
+    };
+  }
+
+  if (scoreType === 'esports') {
+    const mapRaw = homeDetail.success ? homeDetail.data.metadata?.map : undefined;
+    return {
+      score: {
+        type: 'esports',
+        home: homeNum,
+        away: awayNum,
+        map: typeof mapRaw === 'string' ? mapRaw : '',
+      },
+      scoreDisplay: display,
+    };
+  }
+
+  return {
+    score: { type: 'points', home: homeNum, away: awayNum },
+    scoreDisplay: display,
+  };
+}
+
+function toMatchRecord(
+  dto: TenantMatchItemDto,
+  divisionsById: Map<string, SetupRecords['divisions']>,
+  membersByUserId: Map<string, SetupRecords['members']>,
+): Match {
+  const sortedEntries = [...dto.entries].sort((a, b) => a.slot - b.slot);
+  const home = sortedEntries.find((e) => e.slot === 1);
+  const away = sortedEntries.find((e) => e.slot === 2);
+  const division = divisionsById.get(dto.divisionId);
+  const { score, scoreDisplay } = reconstructScore(sortedEntries, division?.scoreType ?? 'points');
+
+  const winner = sortedEntries.find(
+    (e) => e.outcome === 'win' || e.outcome === 'walkover' || e.outcome === 'bye',
+  );
+  const loser = sortedEntries.find((e) => e.outcome === 'loss' || e.outcome === 'dq');
+
+  let exception: Match['exception'];
+  if (sortedEntries.some((e) => e.outcome === 'walkover')) exception = 'walkover';
+  else if (sortedEntries.some((e) => e.outcome === 'dq')) exception = 'disqualified';
+  else if (dto.status === 'cancelled') exception = 'cancelled';
+  else if (dto.status === 'postponed') exception = 'postponed';
+
+  const reporter = dto.reportedBy ? membersByUserId.get(dto.reportedBy) : undefined;
+  const verifier = dto.verifiedBy ? membersByUserId.get(dto.verifiedBy) : undefined;
+  const roundLabel =
+    dto.stage || (dto.groupName ? `กลุ่ม ${dto.groupName} · รอบ ${dto.roundNumber}` : `รอบที่ ${dto.roundNumber}`);
+
+  return {
+    id: dto.id,
+    divisionId: dto.divisionId,
+    homeId: home?.teamId ?? '',
+    awayId: away?.teamId ?? '',
+    venueId: dto.venueId ?? '',
+    round: roundLabel,
+    roundNumber: dto.roundNumber,
+    matchNumber: dto.matchNumber,
+    entries: sortedEntries.map((entry) => ({ entryId: entry.entryId, slot: entry.slot })),
+    bracketConfigured: Boolean(
+      dto.nextMatchId || dto.loserNextMatchId || dto.isBye || division?.format === 'knockout',
+    ),
+    stage: dto.stage,
+    groupName: dto.groupName,
+    isBye: dto.isBye,
+    nextMatchId: dto.nextMatchId,
+    nextSlot: dto.nextSlot,
+    loserNextMatchId: dto.loserNextMatchId,
+    loserNextSlot: dto.loserNextSlot,
+    startsAt: dto.startAt,
+    updatedAt: dto.updatedAt,
+    duration: dto.durationMinutes,
+    matchStatus: dto.status,
+    resultStatus: dto.resultStatus,
+    score,
+    scoreDisplay,
+    locked: ['verified', 'official'].includes(dto.resultStatus) && !dto.isUnlocked,
+    version: dto.version,
+    exception,
+    reportedBy: reporter?.name ?? dto.reportedBy ?? undefined,
+    reportedById: reporter?.username ?? dto.reportedBy ?? undefined,
+    verifiedBy: verifier?.name ?? dto.verifiedBy ?? undefined,
+    selfVerified: Boolean(dto.reportedBy && dto.verifiedBy && dto.reportedBy === dto.verifiedBy),
+    winnerEntryId: winner?.entryId,
+    loserEntryId: loser?.entryId,
+  };
+}
+
+function deriveBracketSlots(
+  matches: Match[],
+  teamsById: Map<string, SetupRecords['teams']>,
+): BracketSlot[] {
+  return matches
+    .filter((match) => match.bracketConfigured)
+    .map((match) => ({
+      matchId: match.id,
+      label: match.round,
+      home: teamsById.get(match.homeId)?.name ?? 'TBD',
+      away: match.isBye ? 'BYE' : (teamsById.get(match.awayId)?.name ?? 'TBD'),
+      nextMatchId: match.nextMatchId ?? '',
+      nextSlot: match.nextSlot === 1 ? 'home' : match.nextSlot === 2 ? 'away' : undefined,
+      loserNextMatchId: match.loserNextMatchId ?? undefined,
+      loserNextSlot:
+        match.loserNextSlot === 1 ? 'home' : match.loserNextSlot === 2 ? 'away' : undefined,
+      bye: match.isBye,
+    }));
+}
+
+function toPlacementRecord(
+  dto: TenantPlacementItemDto,
+  entriesById: Map<string, SetupRecords['entries']>,
+  teamsById: Map<string, SetupRecords['teams']>,
+): SetupRecords['placements'] {
+  const entry = entriesById.get(dto.entryId);
+  const teamId = dto.teamId ?? entry?.teamId ?? '';
+  const name = dto.teamName ?? teamsById.get(teamId)?.name ?? entry?.name ?? teamId;
+  return {
+    id: dto.id,
+    name,
+    divisionId: dto.divisionId,
+    teamId,
+    rank: dto.rank,
+    entryId: dto.entryId,
+    medalType: dto.medalType,
+    points: dto.points,
+  };
+}
+
+function toMedalRow(dto: TenantMedalRowDto): MedalRow {
+  return {
+    teamId: dto.teamId,
+    team: dto.teamName,
+    rank: dto.rank,
+    gold: dto.gold,
+    silver: dto.silver,
+    bronze: dto.bronze,
+    totalPoints: dto.totalPoints,
+  };
+}
+
+function toMemberRecord(dto: TenantMembershipItemDto): SetupRecords['members'] {
+  return {
+    id: dto.id,
+    userId: dto.userId,
+    name: dto.user.fullName,
+    username: dto.user.username,
+    email: dto.user.email,
+    role: dto.role,
+    active: dto.isActive,
+    sportIds: dto.assignedSports.map((sport) => sport.sportId),
+    teamId: dto.teamId ?? undefined,
+    accountActive: dto.user.isActive,
+    invited: !dto.user.isActive && dto.user.mustChangePassword,
+  };
+}
+
+function mapAdapterError(error: unknown, fallback = 'ไม่สามารถดำเนินการได้ในขณะนี้'): AdapterError {
+  if (error instanceof AdapterError) return error;
+  if (error instanceof AuthError) {
+    if (error.code === 'SESSION_EXPIRED') {
+      return new AdapterError('UNAUTHENTICATED', 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+    }
+    return new AdapterError('FORBIDDEN', 'คุณไม่มีสิทธิ์ดำเนินการนี้');
+  }
+  if (!(error instanceof ApiError)) {
+    return new AdapterError('UNAVAILABLE', fallback);
+  }
+  if (error.failure.uncertainMutation) {
+    return new AdapterError(
+      'UNKNOWN_OUTCOME',
+      'ไม่ทราบผลการบันทึกเนื่องจากขาดการเชื่อมต่อ กรุณาตรวจสอบข้อมูลล่าสุดก่อนลองใหม่',
+    );
+  }
+  if (error.kind !== 'http') {
+    return new AdapterError('UNAVAILABLE', 'ไม่สามารถเชื่อมต่อบริการได้ กรุณาลองใหม่อีกครั้ง');
+  }
+
+  const backend = error.failure.backend;
+  const status = error.status;
+  const code = backend?.code;
+  const fields = (backend?.details ?? [])
+    .map((detail) => detail.field)
+    .filter((field): field is string => Boolean(field));
+  const detailMessage = backend?.details?.[0]?.message || backend?.message;
+
+  if (status === 401 || code === 'UNAUTHORIZED') {
+    return new AdapterError('UNAUTHENTICATED', 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+  }
+  if (status === 403 || code === 'FORBIDDEN') {
+    return new AdapterError('FORBIDDEN', detailMessage || 'คุณไม่มีสิทธิ์ดำเนินการนี้');
+  }
+  if (status === 404 || code === 'TENANT_ACCESS_DENIED') {
+    return new AdapterError('NOT_FOUND', detailMessage || 'ไม่พบข้อมูลที่ร้องขอ');
+  }
+  if (status === 429) {
+    return new AdapterError('RATE_LIMITED', 'ส่งคำขอถี่เกินไป กรุณารอสักครู่แล้วลองใหม่');
+  }
+  if (status === 409) {
+    if (code === 'CONFLICT_SCHEDULE') {
+      const collisions: ScheduleCollision[] = [];
+      for (const detail of backend?.details ?? []) {
+        if (detail.field) {
+          collisions.push({
+            matchId: detail.field,
+            venueId: '',
+            teamIds: [],
+            startsAt: new Date().toISOString(),
+            endsAt: new Date().toISOString(),
+          });
+        }
+      }
+      if (collisions.length > 0) {
+        return new ScheduleConflict(collisions);
+      }
+    }
+    return new AdapterError(
+      'CONFLICT',
+      detailMessage || 'ข้อมูลขัดแย้งกับสถานะล่าสุดบนระบบ กรุณาโหลดข้อมูลใหม่',
+      fields,
+    );
+  }
+  if (status === 422 || code === 'VALIDATION_FAILED') {
+    return new AdapterError('VALIDATION', detailMessage || 'ตรวจสอบข้อมูลที่กรอก', fields);
+  }
+  return new AdapterError('UNAVAILABLE', detailMessage || fallback, fields);
+}
+
+async function fetchAllPages<T>(
+  fetchPage: (page: number) => Promise<{ items: T[]; totalPages: number }>,
+): Promise<T[]> {
+  const first = await fetchPage(1);
+  const items = [...first.items];
+  const totalPages = Math.min(first.totalPages, 20);
+  for (let page = 2; page <= totalPages; page += 1) {
+    const next = await fetchPage(page);
+    items.push(...next.items);
+  }
+  return items;
+}
+
+interface SlugCache {
+  settings: TenantEventSettingsDto;
+  sportIds: Set<string>;
+  divisionSportMap: Map<string, string>;
+  teamIds: Set<string>;
+  entryDivisionMap: Map<string, string>;
+  venueIds: Set<string>;
+  matchesById: Map<string, Match>;
+  placementsById: Map<string, SetupRecords['placements']>;
+}
+
+export function createRealEventAdminAdapter(request: AuthorizedRequestFn): VersportAdapter {
+  const caches = new Map<string, SlugCache>();
+  const newsReceipts = new Map<string, NewsStatus | 'deleted'>();
+
+  function cacheFor(slug: string): SlugCache | undefined {
+    return caches.get(slug);
+  }
+
+  return {
+    async directory() {
+      throw new AdapterError('UNAVAILABLE', 'หน้ารายการงานสาธารณะยังไม่เปิดใช้งานในโหมดนี้');
+    },
+
+    async publicEvent() {
+      throw new AdapterError('UNAVAILABLE', 'หน้างานสาธารณะยังไม่เปิดใช้งานในโหมดนี้');
+    },
+
+    async assigned() {
+      throw new AdapterError('UNAVAILABLE', 'พื้นที่ผู้บันทึกคะแนนยังไม่เปิดใช้งานในโหมดนี้');
+    },
+
+    async saveAssignedScore() {
+      throw new AdapterError('UNAVAILABLE', 'พื้นที่ผู้บันทึกคะแนนยังไม่เปิดใช้งานในโหมดนี้');
+    },
+
+    async submitAssignedResult() {
+      throw new AdapterError('UNAVAILABLE', 'พื้นที่ผู้บันทึกคะแนนยังไม่เปิดใช้งานในโหมดนี้');
+    },
+
+    async ownTeam() {
+      throw new AdapterError('UNAVAILABLE', 'พื้นที่ผู้จัดการทีมยังไม่เปิดใช้งานในโหมดนี้');
+    },
+
+    async management(slug: string): Promise<ManagementData> {
+      try {
+        const [
+          settingsDto,
+          newsDtos,
+          sportDtos,
+          teamDtos,
+          venueDtos,
+          matchDtos,
+          medalsDto,
+          membershipDtos,
+        ] = await Promise.all([
+          request((token) => tenantGetSettingsApi(token, slug)),
+          fetchAllPages(async (page) => {
+            const res = await request((token) => tenantListNewsApi(token, slug, { page, limit: 100 }));
+            return { items: res.items, totalPages: res.pagination.totalPages };
+          }),
+          fetchAllPages(async (page) => {
+            const res = await request((token) =>
+              tenantListSportsApi(token, slug, { page, limit: 100, includeInactive: true }),
+            );
+            return { items: res.items, totalPages: res.pagination.totalPages };
+          }),
+          fetchAllPages(async (page) => {
+            const res = await request((token) =>
+              tenantListTeamsApi(token, slug, { page, limit: 100 }),
+            );
+            return { items: res.items, totalPages: res.pagination.totalPages };
+          }),
+          fetchAllPages(async (page) => {
+            const res = await request((token) =>
+              tenantListVenuesApi(token, slug, { page, limit: 100 }),
+            );
+            return { items: res.items, totalPages: res.pagination.totalPages };
+          }),
+          request((token) => tenantListMatchesApi(token, slug)),
+          request((token) => tenantGetMedalsApi(token, slug)),
+          fetchAllPages(async (page) => {
+            const res = await request((token) =>
+              tenantListMembershipsApi(token, slug, { page, limit: 100 }),
+            );
+            return { items: res.items, totalPages: res.meta.totalPages };
+          }),
+        ]);
+
+        const sports = sportDtos.map(toSportRecord);
+        const divisionDtos = sportDtos.flatMap((sport) => sport.divisions ?? []);
+        const divisions = divisionDtos.map(toDivisionRecord);
+        const teams = teamDtos.map(toTeamRecord);
+        const venues = venueDtos.map(toVenueRecord);
+        const news = newsDtos.map(toNewsRecord);
+        const members = membershipDtos.map(toMemberRecord);
+
+        const teamsById = new Map(teams.map((item) => [item.id, item]));
+        const divisionsById = new Map(divisions.map((item) => [item.id, item]));
+        const membersByUserId = new Map(members.map((item) => [item.userId, item]));
+
+        const [entriesPerDivision, placementsPerDivision] = await Promise.all([
+          Promise.all(
+            divisions.map((div) =>
+              request((token) => tenantListEntriesApi(token, slug, div.id)).catch(() => []),
+            ),
+          ),
+          Promise.all(
+            divisions.map((div) =>
+              request((token) => tenantListPlacementsApi(token, slug, div.id)).catch(() => []),
+            ),
+          ),
+        ]);
+
+        const entries = entriesPerDivision.flat().map((dto) => toEntryRecord(dto, teamsById));
+        const entriesById = new Map(entries.map((item) => [item.id, item]));
+        const placements = placementsPerDivision
+          .flat()
+          .map((dto) => toPlacementRecord(dto, entriesById, teamsById));
+        const matches = matchDtos.map((dto) => toMatchRecord(dto, divisionsById, membersByUserId));
+        const bracket = deriveBracketSlots(matches, teamsById);
+        const medals = medalsDto.standings.map(toMedalRow);
+
+        caches.set(slug, {
+          settings: settingsDto,
+          sportIds: new Set(sports.map((s) => s.id)),
+          divisionSportMap: new Map(divisions.map((d) => [d.id, d.sportId])),
+          teamIds: new Set(teams.map((t) => t.id)),
+          entryDivisionMap: new Map(entries.map((e) => [e.id, e.divisionId])),
+          venueIds: new Set(venues.map((v) => v.id)),
+          matchesById: new Map(matches.map((m) => [m.id, m])),
+          placementsById: new Map(placements.map((p) => [p.id, p])),
+        });
+
+        return {
+          event: toSportEvent(settingsDto),
+          news,
+          sports,
+          divisions,
+          teams,
+          entries,
+          venues,
+          matches,
+          bracket,
+          medals,
+          members,
+          placements,
+        };
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถโหลดข้อมูลงานกีฬาได้');
+      }
+    },
+
+    async saveTheme(slug: string, draft: ThemeDraft): Promise<void> {
+      try {
+        const previous = cacheFor(slug)?.settings;
+        const assetKeys: Array<['logo' | 'banner' | 'favicon', 'logo' | 'hero_banner' | 'favicon']> =
+          [
+            ['logo', 'logo'],
+            ['banner', 'hero_banner'],
+            ['favicon', 'favicon'],
+          ];
+
+        const uploadedUrls: Partial<Record<'logoUrl' | 'heroBannerUrl' | 'faviconUrl', string | null>> =
+          {};
+
+        for (const [frontKey, apiAssetType] of assetKeys) {
+          const asset = draft.theme.assets?.[frontKey];
+          const urlField =
+            frontKey === 'logo'
+              ? 'logoUrl'
+              : frontKey === 'banner'
+                ? 'heroBannerUrl'
+                : 'faviconUrl';
+          if (asset && isDataUrl(asset.src)) {
+            const { blob, filename } = dataUrlToBlob(asset.src, frontKey);
+            const uploaded = await request((token) =>
+              tenantUploadAssetApi(token, slug, apiAssetType, blob, filename),
+            );
+            uploadedUrls[urlField] = uploaded.url;
+          } else if (!asset && previous?.[urlField]) {
+            uploadedUrls[urlField] = null;
+          }
+        }
+
+        await request((token) =>
+          tenantUpdateSettingsApi(token, slug, {
+            name: draft.title.trim(),
+            institutionName: draft.institution.trim(),
+            description: draft.description?.trim() ? draft.description.trim() : null,
+            teamLabel: draft.teamLabel.trim(),
+            isPublic: draft.visibility === 'public',
+            startDate: draft.startsAt ? draft.startsAt.slice(0, 10) : null,
+            endDate: draft.endsAt ? draft.endsAt.slice(0, 10) : null,
+            registrationOpenAt: draft.registrationOpenAt ?? null,
+            registrationCloseAt: draft.registrationCloseAt ?? null,
+            themeConfig: toThemeConfig(draft.theme),
+            ...uploadedUrls,
+          }),
+        );
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถบันทึกอัตลักษณ์และธีมงานได้');
+      }
+    },
+
+    async saveNews(slug, newsId, command, coverPreview): Promise<void> {
+      try {
+        const isNewImage = isDataUrl(coverPreview);
+        const existingCover = !isNewImage ? (coverPreview || null) : undefined;
+        const saved = newsId
+          ? await request((token) =>
+              tenantUpdateNewsApi(token, slug, newsId, {
+                title: command.title,
+                slug: command.slug,
+                category: command.category,
+                content: command.content,
+                isPinned: command.isPinned,
+                status: command.status,
+                publishedAt: command.publishedAt,
+                ...(existingCover !== undefined ? { coverImage: existingCover } : {}),
+              }),
+            )
+          : await request((token) =>
+              tenantCreateNewsApi(token, slug, {
+                title: command.title,
+                slug: command.slug,
+                category: command.category,
+                content: command.content,
+                isPinned: command.isPinned,
+                status: command.status,
+                publishedAt: command.publishedAt,
+                ...(existingCover ? { coverImage: existingCover } : {}),
+              }),
+            );
+
+        if (isNewImage && coverPreview) {
+          const { blob, filename } = dataUrlToBlob(coverPreview, 'news-cover');
+          await request((token) =>
+            tenantUploadNewsCoverApi(token, slug, saved.id, blob, filename),
+          );
+        }
+        newsReceipts.set(slug, command.status);
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถบันทึกข่าวสารได้');
+      }
+    },
+
+    async deleteNews(slug, newsId): Promise<void> {
+      try {
+        await request((token) => tenantDeleteNewsApi(token, slug, newsId));
+        newsReceipts.set(slug, 'deleted');
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถลบข่าวสารได้');
+      }
+    },
+
+    takeNewsReceipt(slug) {
+      const value = newsReceipts.get(slug);
+      newsReceipts.delete(slug);
+      return value;
+    },
+
+    async saveRecord<K extends SetupKind>(
+      slug: string,
+      kind: K,
+      record: SetupRecordInput<K>,
+    ): Promise<void> {
+      try {
+        const cached = cacheFor(slug);
+        if (kind === 'sports') {
+          const sport = record as SetupRecords['sports'];
+          const exists = cached?.sportIds.has(sport.id) ?? false;
+          const payload = {
+            name: sport.name,
+            slug: sport.slug,
+            sportCategory: sport.sportCategory ?? 'team',
+            description: sport.description || null,
+            defaultVenueId: sport.venueId || null,
+            contactInfo: sport.contactInfo || null,
+            minAthletesPerTeam: sport.minAthletesPerTeam ?? null,
+            maxAthletesPerTeam: sport.maxAthletesPerTeam ?? null,
+            isActive: sport.active,
+          };
+          const saved = exists
+            ? await request((token) => tenantUpdateSportApi(token, slug, sport.id, payload))
+            : await request((token) => tenantCreateSportApi(token, slug, payload));
+
+          if (isDataUrl(sport.ruleUrl)) {
+            const { blob, filename } = dataUrlToBlob(
+              sport.ruleUrl,
+              sport.rulebookMetadata?.name?.replace(/\.pdf$/i, '') || 'rulebook',
+            );
+            await request((token) =>
+              tenantUploadSportRulebookApi(token, slug, saved.id, blob, filename),
+            );
+          }
+          if (isDataUrl(sport.imageUrl)) {
+            const { blob, filename } = dataUrlToBlob(sport.imageUrl, 'sport-cover');
+            await request((token) =>
+              tenantUploadSportCoverApi(token, slug, saved.id, blob, filename),
+            );
+          }
+          return;
+        }
+
+        if (kind === 'divisions') {
+          const division = record as SetupRecords['divisions'];
+          const exists = cached?.divisionSportMap.has(division.id) ?? false;
+          const payload = {
+            name: division.name,
+            format: division.format,
+            thirdPlaceRule: division.thirdPlace,
+            scoreType: division.scoreType,
+            ...(division.tieBreakerRules ? { tieBreakerRules: division.tieBreakerRules } : {}),
+            scoringConfig: division.scoringConfig ?? null,
+            qualificationConfig: division.qualificationConfig ?? null,
+          };
+          if (exists) {
+            await request((token) =>
+              tenantUpdateDivisionApi(token, slug, division.sportId, division.id, payload),
+            );
+          } else {
+            await request((token) =>
+              tenantCreateDivisionApi(token, slug, division.sportId, payload),
+            );
+          }
+          return;
+        }
+
+        if (kind === 'teams') {
+          const team = record as SetupRecords['teams'];
+          const exists = cached?.teamIds.has(team.id) ?? false;
+          const isUpload = isDataUrl(team.logoUrl);
+          const payload = {
+            name: team.name,
+            shortName: team.abbreviation || null,
+            colorHex: team.color || null,
+            ...(!isUpload && team.logoUrl ? { logoUrl: team.logoUrl } : {}),
+          };
+          const saved = exists
+            ? await request((token) => tenantUpdateTeamApi(token, slug, team.id, payload))
+            : await request((token) => tenantCreateTeamApi(token, slug, payload));
+          if (isUpload && team.logoUrl) {
+            const { blob, filename } = dataUrlToBlob(team.logoUrl, 'team-logo');
+            await request((token) =>
+              tenantUploadTeamLogoApi(token, slug, saved.id, blob, filename),
+            );
+          }
+          return;
+        }
+
+        if (kind === 'entries') {
+          const entry = record as SetupRecords['entries'];
+          const exists = cached?.entryDivisionMap.has(entry.id) ?? false;
+          if (exists) {
+            await request((token) =>
+              tenantUpdateEntryApi(token, slug, entry.divisionId, entry.id, {
+                groupName: entry.groupName ?? null,
+                seedNumber: entry.seedNumber ?? null,
+                status: entry.status ?? 'active',
+              }),
+            );
+          } else {
+            await request((token) =>
+              tenantCreateEntryApi(token, slug, entry.divisionId, {
+                teamId: entry.teamId,
+                groupName: entry.groupName ?? null,
+                seedNumber: entry.seedNumber ?? null,
+                status: entry.status ?? 'active',
+              }),
+            );
+          }
+          return;
+        }
+
+        if (kind === 'venues') {
+          const venue = record as SetupRecordInput<'venues'>;
+          const exists = cached?.venueIds.has(venue.id) ?? false;
+          const isUpload = isDataUrl(venue.mapUrl);
+          const payload = {
+            name: venue.name ?? '',
+            locationNote: venue.notes || null,
+            mapLat: venue.latitude ?? null,
+            mapLng: venue.longitude ?? null,
+            ...(!isUpload ? { mapImageUrl: venue.mapUrl || null } : {}),
+          };
+          const saved = exists
+            ? await request((token) => tenantUpdateVenueApi(token, slug, venue.id, payload))
+            : await request((token) => tenantCreateVenueApi(token, slug, payload));
+          if (isUpload && venue.mapUrl) {
+            const { blob, filename } = dataUrlToBlob(venue.mapUrl, 'venue-map');
+            await request((token) =>
+              tenantUploadVenueMapImageApi(token, slug, saved.id, blob, filename),
+            );
+          }
+          return;
+        }
+
+        throw new AdapterError('VALIDATION', `ไม่รองรับการบันทึกข้อมูลประเภท ${kind}`);
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถบันทึกข้อมูลได้');
+      }
+    },
+
+    async removeRecord(slug: string, kind: SetupKind, id: string): Promise<void> {
+      try {
+        const cached = cacheFor(slug);
+        if (kind === 'news') {
+          await request((token) => tenantDeleteNewsApi(token, slug, id));
+          return;
+        }
+        if (kind === 'sports') {
+          await request((token) => tenantDeleteSportApi(token, slug, id));
+          return;
+        }
+        if (kind === 'divisions') {
+          const sportId = cached?.divisionSportMap.get(id);
+          if (!sportId) throw new AdapterError('NOT_FOUND', 'ไม่พบรุ่นการแข่งขัน');
+          await request((token) => tenantDeleteDivisionApi(token, slug, sportId, id));
+          return;
+        }
+        if (kind === 'teams') {
+          await request((token) => tenantDeleteTeamApi(token, slug, id));
+          return;
+        }
+        if (kind === 'entries') {
+          const divisionId = cached?.entryDivisionMap.get(id);
+          if (!divisionId) throw new AdapterError('NOT_FOUND', 'ไม่พบรายการสมัคร');
+          await request((token) => tenantDeleteEntryApi(token, slug, divisionId, id));
+          return;
+        }
+        if (kind === 'venues') {
+          await request((token) => tenantDeleteVenueApi(token, slug, id));
+          return;
+        }
+        throw new AdapterError('VALIDATION', `ไม่รองรับการลบข้อมูลประเภท ${kind}`);
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถนำรายการออกได้');
+      }
+    },
+
+    async replacePlacements(slug, divisionId, placements): Promise<void> {
+      try {
+        await request((token) =>
+          tenantReplacePlacementsApi(token, slug, divisionId, placements),
+        );
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถบันทึกอันดับรางวัลได้');
+      }
+    },
+
+    async createScheduleMatch(slug, command): Promise<void> {
+      try {
+        await request((token) => tenantCreateMatchApi(token, slug, command));
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถสร้างแมตช์การแข่งขันได้');
+      }
+    },
+
+    async updateScheduleMatch(slug, matchId, command): Promise<void> {
+      try {
+        await request((token) => tenantUpdateMatchApi(token, slug, matchId, command));
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถแก้ไขตารางแข่งขันได้');
+      }
+    },
+
+    async createBracketMatch(slug, command): Promise<void> {
+      try {
+        await request((token) => tenantCreateMatchApi(token, slug, command));
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถสร้างแมตช์ในสายแข่งขันได้');
+      }
+    },
+
+    async updateBracketMatch(slug, matchId, command): Promise<void> {
+      try {
+        await request((token) => tenantUpdateMatchApi(token, slug, matchId, command));
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถแก้ไขสายแข่งขันได้');
+      }
+    },
+
+    async saveProvisional(slug, matchId, command): Promise<void> {
+      try {
+        await request((token) => tenantSaveScoreApi(token, slug, matchId, command));
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถบันทึกคะแนนชั่วคราวได้');
+      }
+    },
+
+    async submitResult(slug, matchId, command): Promise<void> {
+      try {
+        await request((token) => tenantSubmitResultApi(token, slug, matchId, command));
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถส่งผลการแข่งขันได้');
+      }
+    },
+
+    async verifyResult(slug, matchId, command): Promise<void> {
+      try {
+        await request((token) => tenantVerifyResultApi(token, slug, matchId, command));
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถตรวจรับรองผลได้');
+      }
+    },
+
+    async officializeResult(slug, matchId, command): Promise<void> {
+      try {
+        await request((token) => tenantOfficializeResultApi(token, slug, matchId, command));
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถประกาศผลอย่างเป็นทางการได้');
+      }
+    },
+
+    async recordResultException(slug, matchId, command): Promise<void> {
+      try {
+        await request((token) => tenantRecordExceptionApi(token, slug, matchId, command));
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถบันทึกข้อยกเว้นการแข่งขันได้');
+      }
+    },
+
+    async previewUnlock(slug, matchId): Promise<ImpactPreview> {
+      try {
+        const impact = await request((token) => tenantUnlockImpactApi(token, slug, matchId));
+        const cached = cacheFor(slug);
+        const match = cached?.matchesById.get(matchId);
+        return {
+          matchId: impact.matchId,
+          version: match?.version ?? 1,
+          impactHash: impact.impactHash,
+          downstreamMatches: impact.downstreamMatches.map((item) => ({
+            id: item.id,
+            round: `รอบที่ ${item.roundNumber} · แมตช์ ${item.matchNumber}`,
+            matchStatus: item.status,
+            resultStatus: item.resultStatus,
+          })),
+          affectedPlacements: impact.affectedPlacementIds
+            .map((id) => cached?.placementsById.get(id))
+            .filter((item): item is SetupRecords['placements'] => Boolean(item)),
+        };
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถตรวจสอบผลกระทบก่อนปลดล็อกได้');
+      }
+    },
+
+    async unlock(slug, matchId, command): Promise<void> {
+      try {
+        await request((token) => tenantUnlockMatchApi(token, slug, matchId, command));
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถปลดล็อกผลการแข่งขันได้');
+      }
+    },
+
+    async lookupMember(slug, identifier) {
+      try {
+        const res = await request((token) => tenantLookupMemberApi(token, slug, identifier));
+        if (!res.found || !res.user) return null;
+        return {
+          id: res.user.id,
+          username: res.user.username,
+          email: res.user.email,
+          fullName: res.user.fullName,
+          isActive: res.user.isActive,
+          canLink:
+            res.user.isActive &&
+            !res.user.existingMembershipsInEvent.some((membership) => membership.isActive),
+          existingMembershipsInEvent: res.user.existingMembershipsInEvent.map((m) => ({
+            membershipId: m.membershipId,
+            role: m.role,
+            isActive: m.isActive,
+          })),
+        };
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถค้นหาบัญชีผู้ใช้ได้');
+      }
+    },
+
+    async createMember(slug, command) {
+      try {
+        const res = await request((token) =>
+          tenantCreateMembershipApi(token, slug, {
+            userId: command.userId,
+            createUser: command.createUser,
+            role: command.role,
+            teamId: command.teamId,
+            sportIds: command.sportIds,
+          }),
+        );
+        if (!res.userCreated) return { invitation: 'none' };
+        return { invitation: res.activationEmailQueued ? 'simulated' : 'failed' };
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถเพิ่มสมาชิกในงานกีฬาได้');
+      }
+    },
+
+    async updateMember(slug, id, command) {
+      try {
+        await request((token) => tenantUpdateMembershipApi(token, slug, id, command));
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถแก้ไขสิทธิ์สมาชิกได้');
+      }
+    },
+
+    async changeMemberSports(slug, id, command) {
+      try {
+        if (command.kind === 'revoke') {
+          const { sportId } = command;
+          await request((token) => tenantRevokeMemberSportApi(token, slug, id, sportId));
+        } else if (command.kind === 'assign') {
+          const { sportIds } = command;
+          await request((token) => tenantAssignMemberSportsApi(token, slug, id, sportIds));
+        } else {
+          const { sportIds } = command;
+          await request((token) => tenantReplaceMemberSportsApi(token, slug, id, sportIds));
+        }
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถปรับรายการกีฬาที่มอบหมายได้');
+      }
+    },
+  };
+}

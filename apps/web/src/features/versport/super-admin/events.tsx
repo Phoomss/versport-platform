@@ -3,10 +3,14 @@
 import Link from 'next/link';
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { useRouter } from 'next/navigation';
+import { useAuthMode } from '../auth/provider';
 import { Button, FormField, Input, Select, StatusChip } from '../primitives';
+import { eventPath as tenantEventPath } from '../routes';
 import { Action, dateLabel, Empty, ErrorNotice, Notice } from '../ui';
 import {
+  mockEventTransitions,
   PlatformError,
+  realEventTransitions,
   type EventStatus,
   type PlatformEvent,
   type PlatformSnapshot,
@@ -20,11 +24,16 @@ import {
   usePlatformSubmission,
   useRecordList,
 } from './controls';
-import { eventTransitions } from './mock';
 
 const eventsPath = '/super-admin/events';
 const eventPath = (id: string) => `${eventsPath}/${encodeURIComponent(id)}`;
-const statusLabels = { draft: 'Draft', active: 'Active', archived: 'Archived' };
+const statusLabels: Record<EventStatus, string> = {
+  draft: 'Draft',
+  pending: 'Pending',
+  active: 'Active',
+  suspended: 'Suspended',
+  archived: 'Archived',
+};
 const visibilityLabel = (event: PlatformEvent) => (event.isPublic ? 'สาธารณะ' : 'ภายใน');
 const quantity = (event: PlatformEvent) =>
   [
@@ -44,6 +53,11 @@ function administrators(data: PlatformSnapshot, eventId: string) {
 }
 
 export function EventList({ data, onClone }: { data: PlatformSnapshot; onClone: () => void }) {
+  const mode = useAuthMode();
+  const visibleStatuses =
+    mode === 'real'
+      ? Object.entries(statusLabels)
+      : (['draft', 'active', 'archived'] as const).map((key) => [key, statusLabels[key]] as const);
   const list = useRecordList(
     data.events,
     (event, search, [status, visibility]) =>
@@ -75,7 +89,7 @@ export function EventList({ data, onClone }: { data: PlatformSnapshot; onClone: 
           </FormField>
           <Filter
             label="สถานะงาน"
-            options={Object.entries(statusLabels)}
+            options={visibleStatuses}
             value={list.filters[0] ?? ''}
             onChange={(value) => list.changeFilter(0, value)}
           />
@@ -155,6 +169,7 @@ export function EventForm({
   onCancel?: () => void;
 }) {
   const router = useRouter();
+  const mode = useAuthMode();
   const submission = usePlatformSubmission();
   const [sourceId, setSourceId] = useState(data.events[0]?.id ?? '');
   const source = clone ? data.events.find((event) => event.id === sourceId) : undefined;
@@ -307,7 +322,15 @@ export function EventForm({
         )}
         <div className="vs-actions vs-sa-actions">
           <Button primary type="submit">
-            {submission.pending ? 'กำลังบันทึก…' : clone ? 'โคลนงาน (จำลอง)' : 'สร้างงาน (จำลอง)'}
+            {submission.pending
+              ? 'กำลังบันทึก…'
+              : mode === 'real'
+                ? clone
+                  ? 'โคลนงาน'
+                  : 'สร้างงาน'
+                : clone
+                  ? 'โคลนงาน (จำลอง)'
+                  : 'สร้างงาน (จำลอง)'}
           </Button>
           {onCancel ? (
             <Button onClick={onCancel}>ยกเลิก</Button>
@@ -320,7 +343,27 @@ export function EventForm({
   );
 }
 
-const changeLabels = { active: 'เปิดใช้งานงานกีฬา', archived: 'เก็บถาวรงานกีฬา' };
+const changeLabels: Record<EventStatus, string> = {
+  draft: 'ส่งกลับเป็นฉบับร่าง',
+  pending: 'ส่งรออนุมัติ',
+  active: 'เปิดใช้งานงานกีฬา',
+  suspended: 'ระงับงานชั่วคราว',
+  archived: 'เก็บถาวรงานกีฬา',
+};
+const changeSuccessLabels: Record<EventStatus, string> = {
+  draft: 'ส่งกลับเป็นฉบับร่างแล้ว',
+  pending: 'เปลี่ยนสถานะเป็นรออนุมัติแล้ว',
+  active: 'เปิดใช้งานงานกีฬาแล้ว',
+  suspended: 'ระงับงานกีฬาชั่วคราวแล้ว',
+  archived: 'เก็บถาวรงานกีฬาแล้ว',
+};
+const changeWarnings: Record<EventStatus, string> = {
+  draft: 'งานจะกลับเป็นฉบับร่างและยังไม่เปิดให้เข้าชมสาธารณะ',
+  pending: 'งานจะอยู่ในสถานะรออนุมัติและเปิดให้อ่านอย่างเดียวจนกว่าจะเปิดใช้งาน',
+  active: 'งานจะเปิดให้เข้าชมตามการมองเห็นที่ตั้งไว้',
+  suspended: 'งานจะถูกระงับชั่วคราว ผู้ดูแลงานไม่สามารถแก้ไขข้อมูลได้จนกว่าจะเปิดใช้งานอีกครั้ง',
+  archived: 'งานจะเป็นแบบอ่านอย่างเดียวถาวร ข้อมูลการแข่งขันจะยังอยู่',
+};
 export function EventDetail({
   data,
   adapter,
@@ -331,21 +374,33 @@ export function EventDetail({
   event: PlatformEvent;
   created: boolean;
 }) {
-  const [next, setNext] = useState<'active' | 'archived'>();
+  const mode = useAuthMode();
+  const [next, setNext] = useState<EventStatus>();
   const [success, setSuccess] = useState('');
   const summary = data.cloneSummaries[event.id];
   const admins = administrators(data, event.id);
+  const transitions = (mode === 'real' ? realEventTransitions : mockEventTransitions)[event.status];
   return (
     <section className="vs-card vs-stack">
       {(success || created) && (
         <Notice kind="success">
-          {success || (summary ? 'โคลนงานสำเร็จ (จำลอง)' : 'สร้างงานสำเร็จ (จำลอง)')}
+          {success ||
+            (mode === 'real'
+              ? summary
+                ? 'โคลนงานสำเร็จ'
+                : 'สร้างงานสำเร็จ'
+              : summary
+                ? 'โคลนงานสำเร็จ (จำลอง)'
+                : 'สร้างงานสำเร็จ (จำลอง)')}
         </Notice>
       )}
       {event.status === 'archived' && (
         <Notice kind="warning">
           อ่านอย่างเดียว · เก็บข้อมูลการแข่งขันไว้ การแสดงผลสาธารณะขึ้นกับการมองเห็นของงาน
         </Notice>
+      )}
+      {event.status === 'suspended' && (
+        <Notice kind="warning">งานนี้ถูกระงับชั่วคราว · พื้นที่จัดการเปิดให้อ่านอย่างเดียว</Notice>
       )}
       <h2>ข้อมูลงานกีฬา</h2>
       <dl className="vs-sa-details">
@@ -378,6 +433,18 @@ export function EventDetail({
           <dd>{admins.map((user) => user.email).join(', ') || 'ยังไม่มีผู้ดูแล'}</dd>
         </div>
       </dl>
+      {mode === 'real' && (
+        <section className="vs-stack" aria-label="สถิติข้อมูลในงาน">
+          <h2>ภาพรวมข้อมูลในงาน</h2>
+          <ul className="vs-sa-counts">
+            {quantity(event).map(([label, count]) => (
+              <li key={label}>
+                {label} {count}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {summary && (
         <section className="vs-stack" aria-label="สรุปการโคลน">
           <h2>สรุปการโคลน</h2>
@@ -395,13 +462,13 @@ export function EventDetail({
       )}
       {event.status === 'draft' && <Notice kind="warning">งานฉบับร่างยังไม่เปิดให้เข้าชมสาธารณะ</Notice>}
       <div className="vs-actions vs-sa-actions">
-        {eventTransitions[event.status].map(
-          (status: EventStatus) =>
-            status !== 'draft' && (
-              <Button key={status} primary={status === 'active'} onClick={() => setNext(status)}>
-                {changeLabels[status]}
-              </Button>
-            ),
+        {transitions.map((status: EventStatus) => (
+          <Button key={status} primary={status === 'active'} onClick={() => setNext(status)}>
+            {changeLabels[status]}
+          </Button>
+        ))}
+        {mode === 'real' && (
+          <Action href={tenantEventPath(event.slug, '/manage')}>เปิดพื้นที่จัดการงาน</Action>
         )}
         <Action href={eventsPath}>กลับรายการงาน</Action>
       </div>
@@ -415,18 +482,14 @@ export function EventDetail({
             await refresh();
           }}
           onSuccess={() => {
-            setSuccess(next === 'active' ? 'เปิดใช้งานงานกีฬาแล้ว' : 'เก็บถาวรงานกีฬาแล้ว');
+            setSuccess(changeSuccessLabels[next]);
             setNext(undefined);
           }}
         >
           <p>
             {event.name} · {statusLabels[event.status]} → {statusLabels[next]}
           </p>
-          <Notice kind="warning">
-            {next === 'active'
-              ? 'งานจะเปิดให้เข้าชมตามการมองเห็นที่ตั้งไว้'
-              : 'งานจะเป็นแบบอ่านอย่างเดียวถาวร ข้อมูลการแข่งขันจะยังอยู่'}
-          </Notice>
+          <Notice kind="warning">{changeWarnings[next]}</Notice>
         </ConfirmChange>
       )}
     </section>

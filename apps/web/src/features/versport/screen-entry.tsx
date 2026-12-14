@@ -18,7 +18,13 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
   if (DevelopmentScreen && mode === 'mock') {
     return <DevelopmentScreen route={route} />;
   }
-  if (RealAuthScreen && mode === 'real' && route.audience === 'auth') {
+  if (
+    RealAuthScreen &&
+    mode === 'real' &&
+    (route.audience === 'auth' ||
+      route.audience === 'super-admin' ||
+      route.audience === 'manage')
+  ) {
     return <RealAuthScreen route={route} />;
   }
   return (

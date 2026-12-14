@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { useAuthMode } from '../auth/provider';
 import { Button, FormField, Input, Select, StatusChip } from '../primitives';
 import { Empty, ErrorNotice, Notice } from '../ui';
 import type { ScreenRoute } from '../routes';
@@ -12,8 +13,12 @@ import {
   usePlatformSubmission,
   useRecordList,
 } from './controls';
-import { type Membership, type PlatformSnapshot, type SuperAdminAdapter } from './contracts';
-import { accountStatus } from './mock';
+import {
+  accountStatus,
+  type Membership,
+  type PlatformSnapshot,
+  type SuperAdminAdapter,
+} from './contracts';
 import { PlatformLayout } from './shell';
 
 type User = PlatformSnapshot['users'][number];
@@ -35,6 +40,7 @@ export function AccountWorkspace({
   adapter,
   refresh,
 }: AccountProps & { route: ScreenRoute }) {
+  const mode = useAuthMode();
   const [view, setView] = useState<'list' | 'create' | 'detail' | 'assign'>('list');
   const [selected, setSelected] = useState<string>();
   const [feedback, setFeedback] = useState('');
@@ -65,7 +71,11 @@ export function AccountWorkspace({
             navigate(
               'detail',
               id,
-              queued ? 'สร้างบัญชีแล้ว · เข้าคิวส่งคำขอเปิดใช้งาน (จำลอง)' : 'สร้างบัญชีแล้ว',
+              queued
+                ? mode === 'real'
+                  ? 'สร้างบัญชีแล้ว · ส่งอีเมลคำขอเปิดใช้งานแล้ว'
+                  : 'สร้างบัญชีแล้ว · เข้าคิวส่งคำขอเปิดใช้งาน (จำลอง)'
+                : 'สร้างบัญชีแล้ว',
             )
           }
         />
@@ -200,17 +210,22 @@ function CreateAccount({
   onCancel: () => void;
   onCreated: (id: string, queued: boolean) => void;
 }) {
+  const mode = useAuthMode();
   const submission = usePlatformSubmission();
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
+    const password = formText(values, 'password');
+    const isSuperAdmin = values.get('isSuperAdmin') === 'true';
     void submission.run(
       async () => {
         const result = await adapter.createUser({
           username: formText(values, 'username'),
           fullName: formText(values, 'fullName'),
           email: formText(values, 'email'),
-          sendActivationEmail: true,
+          sendActivationEmail: !password,
+          ...(mode === 'real' ? { isSuperAdmin } : {}),
+          ...(mode === 'real' && password ? { password, isActive: true } : {}),
         });
         await refresh();
         return result;
@@ -247,13 +262,41 @@ function CreateAccount({
               spellCheck={false}
             />
           </FormField>
+          {mode === 'real' && (
+            <>
+              <FormField label="ประเภทบัญชี">
+                <Select name="isSuperAdmin" defaultValue="false">
+                  <option value="false">บัญชีทั่วไป</option>
+                  <option value="true">Super Admin</option>
+                </Select>
+              </FormField>
+              <FormField
+                label="รหัสผ่านเริ่มต้น (ไม่บังคับ)"
+                error={submission.error?.field === 'password' ? submission.error.message : undefined}
+              >
+                <Input
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="เว้นว่างเพื่อส่งอีเมลเปิดใช้งาน"
+                  maxLength={128}
+                />
+              </FormField>
+            </>
+          )}
         </div>
         <Notice kind="warning">
-          คำขอเปิดใช้งานใช้ได้ครั้งเดียวภายใน 24 ชั่วโมง การส่งอีเมลในรุ่นนี้เป็นการจำลอง
+          {mode === 'real'
+            ? 'หากเว้นว่างรหัสผ่านเริ่มต้น ระบบจะส่งคำขอเปิดใช้งานแบบใช้ครั้งเดียวภายใน 24 ชั่วโมงไปยังอีเมลที่ระบุ'
+            : 'คำขอเปิดใช้งานใช้ได้ครั้งเดียวภายใน 24 ชั่วโมง การส่งอีเมลในรุ่นนี้เป็นการจำลอง'}
         </Notice>
         <div className="vs-actions vs-sa-actions">
           <Button primary type="submit">
-            {submission.pending ? 'กำลังบันทึก…' : 'สร้างบัญชี (จำลอง)'}
+            {submission.pending
+              ? 'กำลังบันทึก…'
+              : mode === 'real'
+                ? 'สร้างบัญชี'
+                : 'สร้างบัญชี (จำลอง)'}
           </Button>
           <Button onClick={onCancel}>ยกเลิก</Button>
         </div>
@@ -351,7 +394,17 @@ function AccountDetail({
   onBack: () => void;
   onAssign: () => void;
 }) {
-  const [confirm, setConfirm] = useState<'suspend' | 'reactivate' | 'activation'>();
+  const mode = useAuthMode();
+  const [confirm, setConfirm] = useState<
+    | 'suspend'
+    | 'reactivate'
+    | 'activation'
+    | 'resend-activation'
+    | 'unlock'
+    | 'reset-password'
+    | 'revoke-sessions'
+  >();
+  const [removeMember, setRemoveMember] = useState<Membership>();
   const status = accountStatus(user);
   const nextAction = user.isActive ? 'ระงับบัญชี' : 'เปิดใช้งานบัญชีอีกครั้ง';
   const canAssign = data.events.some(({ status }) => status !== 'archived');
@@ -360,6 +413,9 @@ function AccountDetail({
       {feedback && <Notice kind="success">{feedback}</Notice>}
       {status === 'Pending' && (
         <Notice kind="warning">รอเปิดใช้งาน · คำขอใช้ได้ครั้งเดียวภายใน 24 ชั่วโมง</Notice>
+      )}
+      {user.isLocked && (
+        <Notice kind="warning">บัญชีนี้ถูกล็อกชั่วคราวจากการกรอกรหัสผ่านผิดหลายครั้ง</Notice>
       )}
       <dl className="vs-sa-details">
         <div>
@@ -376,6 +432,12 @@ function AccountDetail({
             <StatusChip>{status}</StatusChip>
           </dd>
         </div>
+        {mode === 'real' && (
+          <div>
+            <dt>การยืนยันตัวตนสองชั้น (MFA)</dt>
+            <dd>{user.mfaEnabled ? 'เปิดใช้งานแล้ว' : 'ยังไม่เปิดใช้งาน'}</dd>
+          </div>
+        )}
       </dl>
       <h2>สิทธิ์สมาชิกงานกีฬา</h2>
       {user.memberships.length ? (
@@ -385,7 +447,12 @@ function AccountDetail({
               <span>
                 {data.events.find(({ id }) => id === member.eventId)?.name} · {roles[member.role]}
               </span>
-              <StatusChip>{member.isActive ? 'สมาชิกเปิดใช้งาน' : 'สมาชิกปิดใช้งาน'}</StatusChip>
+              <div className="vs-actions">
+                <StatusChip>{member.isActive ? 'สมาชิกเปิดใช้งาน' : 'สมาชิกปิดใช้งาน'}</StatusChip>
+                {mode === 'real' && member.isActive && adapter.deactivateMembership && (
+                  <Button onClick={() => setRemoveMember(member)}>ปิดสิทธิ์</Button>
+                )}
+              </div>
             </li>
           ))}
         </ul>
@@ -397,13 +464,26 @@ function AccountDetail({
       </Notice>
       <div className="vs-actions vs-sa-actions">
         {status === 'Pending' ? (
-          <Button onClick={() => setConfirm('activation')}>จำลองการใช้คำขอเปิดใช้งาน</Button>
+          mode === 'real' && adapter.resendActivation ? (
+            <Button onClick={() => setConfirm('resend-activation')}>ส่งอีเมลเปิดใช้งานอีกครั้ง</Button>
+          ) : (
+            <Button onClick={() => setConfirm('activation')}>จำลองการใช้คำขอเปิดใช้งาน</Button>
+          )
         ) : (
           !user.isSuperAdmin && (
             <Button onClick={() => setConfirm(user.isActive ? 'suspend' : 'reactivate')}>
               {nextAction}
             </Button>
           )
+        )}
+        {mode === 'real' && user.isLocked && adapter.unlockUser && (
+          <Button onClick={() => setConfirm('unlock')}>ปลดล็อกบัญชี</Button>
+        )}
+        {mode === 'real' && user.isActive && adapter.sendPasswordReset && (
+          <Button onClick={() => setConfirm('reset-password')}>ส่งลิงก์รีเซ็ตรหัสผ่าน</Button>
+        )}
+        {mode === 'real' && user.isActive && adapter.revokeSessions && (
+          <Button onClick={() => setConfirm('revoke-sessions')}>เพิกถอนทุกเซสชัน</Button>
         )}
         <Button onClick={onAssign} disabled={!canAssign}>
           แต่งตั้ง Event Admin
@@ -428,7 +508,7 @@ function AccountDetail({
           <p>{user.email}</p>
           <Notice kind="warning">
             {confirm === 'suspend'
-              ? 'ระงับการเข้าถึงทุกงานและเพิกถอนเซสชันของบัญชีในระบบจริง'
+              ? 'ระงับการเข้าถึงทุกงานและเพิกถอนเซสชันของบัญชี'
               : 'อนุญาตให้เข้าสู่ระบบตามสิทธิ์สมาชิกที่เปิดใช้งานอยู่'}
           </Notice>
         </ConfirmChange>
@@ -448,6 +528,94 @@ function AccountDetail({
         >
           <p>{user.email}</p>
           <p>จำลองการเปิดใช้งานจากฝั่งผู้รับอีเมล</p>
+        </ConfirmChange>
+      )}
+      {confirm === 'resend-activation' && adapter.resendActivation && (
+        <ConfirmChange
+          title="ยืนยันการส่งอีเมลเปิดใช้งานอีกครั้ง"
+          onClose={() => setConfirm(undefined)}
+          onConfirm={async () => {
+            await adapter.resendActivation!(user.id);
+            await refresh();
+          }}
+          onSuccess={() => {
+            onFeedback('ส่งอีเมลเปิดใช้งานบัญชีใหม่แล้ว');
+            setConfirm(undefined);
+          }}
+        >
+          <p>{user.email}</p>
+          <p>ระบบจะออกลิงก์เปิดใช้งานแบบใช้ครั้งเดียวใหม่และยกเลิกลิงก์เดิม</p>
+        </ConfirmChange>
+      )}
+      {confirm === 'unlock' && adapter.unlockUser && (
+        <ConfirmChange
+          title="ยืนยันปลดล็อกบัญชี"
+          onClose={() => setConfirm(undefined)}
+          onConfirm={async () => {
+            await adapter.unlockUser!(user.id);
+            await refresh();
+          }}
+          onSuccess={() => {
+            onFeedback('ปลดล็อกบัญชีเรียบร้อยแล้ว');
+            setConfirm(undefined);
+          }}
+        >
+          <p>{user.email}</p>
+          <p>ล้างจำนวนครั้งที่เข้าสู่ระบบผิดพลาดและอนุญาตให้เข้าสู่ระบบได้อีกครั้ง</p>
+        </ConfirmChange>
+      )}
+      {confirm === 'reset-password' && adapter.sendPasswordReset && (
+        <ConfirmChange
+          title="ยืนยันส่งลิงก์รีเซ็ตรหัสผ่าน"
+          onClose={() => setConfirm(undefined)}
+          onConfirm={async () => {
+            await adapter.sendPasswordReset!(user.id);
+            await refresh();
+          }}
+          onSuccess={() => {
+            onFeedback('ส่งลิงก์ตั้งรหัสผ่านใหม่ไปยังอีเมลผู้ใช้แล้ว');
+            setConfirm(undefined);
+          }}
+        >
+          <p>{user.email}</p>
+          <p>ลิงก์ตั้งรหัสผ่านใหม่มีอายุใช้งานแบบใช้ครั้งเดียวภายใน 24 ชั่วโมง</p>
+        </ConfirmChange>
+      )}
+      {confirm === 'revoke-sessions' && adapter.revokeSessions && (
+        <ConfirmChange
+          title="ยืนยันเพิกถอนทุกเซสชัน"
+          onClose={() => setConfirm(undefined)}
+          onConfirm={async () => {
+            await adapter.revokeSessions!(user.id);
+            await refresh();
+          }}
+          onSuccess={() => {
+            onFeedback('เพิกถอนทุกเซสชันที่เปิดอยู่ของบัญชีนี้แล้ว');
+            setConfirm(undefined);
+          }}
+        >
+          <p>{user.email}</p>
+          <Notice kind="warning">ผู้ใช้จะถูกออกจากระบบในทุกอุปกรณ์และต้องเข้าสู่ระบบใหม่</Notice>
+        </ConfirmChange>
+      )}
+      {removeMember && adapter.deactivateMembership && (
+        <ConfirmChange
+          title="ยืนยันปิดใช้งานสิทธิ์สมาชิก"
+          onClose={() => setRemoveMember(undefined)}
+          onConfirm={async () => {
+            await adapter.deactivateMembership!(removeMember.eventId, removeMember.membershipId);
+            await refresh();
+          }}
+          onSuccess={() => {
+            onFeedback('ปิดใช้งานสิทธิ์สมาชิกในงานกีฬาแล้ว');
+            setRemoveMember(undefined);
+          }}
+        >
+          <p>
+            {user.email} · {data.events.find(({ id }) => id === removeMember.eventId)?.name} (
+            {roles[removeMember.role]})
+          </p>
+          <Notice kind="warning">บัญชีจะไม่สามารถเข้าถึงพื้นที่นี้ของงานกีฬาได้จนกว่าจะเปิดสิทธิ์ใหม่</Notice>
         </ConfirmChange>
       )}
     </section>

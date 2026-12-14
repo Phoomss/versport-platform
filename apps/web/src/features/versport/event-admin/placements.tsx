@@ -2,6 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { useAuthMode } from '../auth/provider';
 import {
   AdapterError,
   type ManagementData,
@@ -110,6 +111,7 @@ function DivisionPlacements({
   adapter: VersportAdapter;
   refresh: () => Promise<void>;
 }) {
+  const mode = useAuthMode();
   const [original, setOriginal] = useState<Placement[]>();
   const [draft, setDraft] = useState<DraftRow[]>([]);
   const [validation, setValidation] = useState<AdapterError>();
@@ -338,7 +340,7 @@ function DivisionPlacements({
                 เพิ่มรายการอันดับ
               </Button>
               <Button primary type="submit">
-                ตรวจอันดับ (จำลอง)
+                {mode === 'real' ? 'ตรวจอันดับ' : 'ตรวจอันดับ (จำลอง)'}
               </Button>
             </div>
           </fieldset>
@@ -383,7 +385,11 @@ function DivisionPlacements({
               disabled={!canEdit || save.isPending}
               onClick={() => save.mutate({ input: confirmation, original })}
             >
-              {save.isPending ? 'กำลังบันทึกอันดับ…' : 'ยืนยัน (จำลอง)'}
+              {save.isPending
+                ? 'กำลังบันทึกอันดับ…'
+                : mode === 'real'
+                  ? 'ยืนยันการบันทึก'
+                  : 'ยืนยัน (จำลอง)'}
             </Button>
             <Button disabled={save.isPending} onClick={() => setConfirmation(undefined)}>
               กลับไปแก้ไข

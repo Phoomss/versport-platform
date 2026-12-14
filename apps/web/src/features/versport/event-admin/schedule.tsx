@@ -3,6 +3,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useAuthMode } from '../auth/provider';
 import {
   AdapterError,
   type EventData,
@@ -283,6 +284,7 @@ export function ScheduleManagement({
   refresh: () => Promise<void>;
 }) {
   const router = useRouter();
+  const mode = useAuthMode();
   const [editor, setEditor] = useState<{ match?: Match; initial: Draft; draft: Draft }>();
   const [saved, setSaved] = useState(false);
   const [discard, setDiscard] = useState<{ href?: string }>();
@@ -404,7 +406,11 @@ export function ScheduleManagement({
         return false;
       }}
     >
-      {saved && <Notice kind="success">บันทึกตารางการแข่งขันแล้ว (จำลอง)</Notice>}
+      {saved && (
+        <Notice kind="success">
+          {mode === 'real' ? 'บันทึกตารางการแข่งขันแล้ว' : 'บันทึกตารางการแข่งขันแล้ว (จำลอง)'}
+        </Notice>
+      )}
       <div hidden={editing} ref={listTitle} tabIndex={-1}>
         <ScheduleList
           data={data}
@@ -553,7 +559,11 @@ export function ScheduleManagement({
           <div className="vs-actions vs-schedule-actions">
             {!readOnly && (
               <Button type="submit" primary disabled={save.isPending || !dirty}>
-                {save.isPending ? 'กำลังบันทึก' : 'ตรวจและบันทึก (จำลอง)'}
+                {save.isPending
+                  ? 'กำลังบันทึก'
+                  : mode === 'real'
+                    ? 'ตรวจและบันทึก'
+                    : 'ตรวจและบันทึก (จำลอง)'}
               </Button>
             )}
             <Button
