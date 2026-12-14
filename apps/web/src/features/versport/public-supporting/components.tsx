@@ -75,5 +75,32 @@ export function PublicImage({
 }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) return fallback ?? null;
-  return <img src={src} alt={alt} className={className} onError={() => setFailed(true)} />;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className={className}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+export function publishedAsset(value: string | null, eventId: string, category: string) {
+  if (!value) return;
+  const https = publicHttpsUrl(value);
+  if (https) return https;
+  if (process.env.NODE_ENV !== 'production') {
+    for (const host of ['localhost', '127.0.0.1']) {
+      const prefix = `http://${host}:9000/versport-public/events/${eventId}/${category}/`;
+      if (
+        value.startsWith(prefix) &&
+        /^[a-z0-9-]+\.(?:webp|png|jpe?g|pdf)$/i.test(value.slice(prefix.length)) &&
+        value === value.trim()
+      ) {
+        return value;
+      }
+    }
+  }
+  return undefined;
 }

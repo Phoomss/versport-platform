@@ -339,6 +339,12 @@ test.describe('INT-01 transport selection', () => {
     }
     process.env.VERSPORT_API_INTERNAL_ORIGIN = 'http://api:4000';
     for (const target of [
+      '/public/e/versport-demo/teams/01937a3e-1234-7a2b-8a5c-123456789abc',
+      '/public/e/versport-demo/venues/qr/private-token',
+      '/public/e/versport-demo/matches',
+      '/public/e/versport-demo/news?page=1&page=2',
+      '/public/e/versport-demo/news?status=draft',
+      '/public/e/versport-demo/divisions/invalid/entries',
       '//external.test',
       'https://external.test',
       '/auth/login',

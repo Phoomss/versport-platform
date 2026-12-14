@@ -2,7 +2,7 @@
 
 // This editor format has explicit text and formatting tokens. Raw HTML is
 // ordinary React text, including markup pasted into older news records.
-function inline(text: string) {
+function inline(text: string, httpsOnly: boolean) {
   return text
     .split(/(\*\*[^*\r\n]+\*\*|\*[^*\r\n]+\*|\[[^\]\r\n]{1,200}\]\(https?:\/\/[^\s)]{1,512}\))/g)
     .map((part, index) => {
@@ -13,7 +13,10 @@ function inline(text: string) {
       const href = part.slice(boundary + 2, -1);
       try {
         const url = new URL(href);
-        if (url.protocol === 'http:' || url.protocol === 'https:') {
+        if (
+          (url.protocol === 'https:' || (!httpsOnly && url.protocol === 'http:')) &&
+          (!httpsOnly || (!url.username && !url.password))
+        ) {
           return (
             <a key={index} href={url.href}>
               {part.slice(1, boundary)}
@@ -27,7 +30,7 @@ function inline(text: string) {
     });
 }
 
-export function NewsContent({ body }: { body: string }) {
+export function NewsContent({ body, httpsOnly = false }: { body: string; httpsOnly?: boolean }) {
   const blocks: { list: boolean; lines: string[] }[] = [];
   for (const line of body.split(/\r?\n/)) {
     const list = line.startsWith('- ');
@@ -41,7 +44,7 @@ export function NewsContent({ body }: { body: string }) {
         list ? (
           <ul key={index}>
             {lines.map((line, i) => (
-              <li key={i}>{inline(line)}</li>
+              <li key={i}>{inline(line, httpsOnly)}</li>
             ))}
           </ul>
         ) : (
@@ -49,7 +52,7 @@ export function NewsContent({ body }: { body: string }) {
             {lines.map((line, i) => (
               <Fragment key={i}>
                 {i > 0 && '\n'}
-                {inline(line)}
+                {inline(line, httpsOnly)}
               </Fragment>
             ))}
           </p>

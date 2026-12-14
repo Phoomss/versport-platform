@@ -2,15 +2,11 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { notFound } from 'next/navigation';
 import { apiTransportMode } from '../../../transport-config.mjs';
+import { RealPublicEvent } from './real-public-entry';
 import { resolveScreen } from './routes';
 
 const DevelopmentScreen =
   process.env.NODE_ENV !== 'production' ? dynamic(() => import('./demo-app')) : null;
-
-const RealPublicEvent =
-  process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT === 'real'
-    ? dynamic(() => import('./real-public-event').then((module) => module.RealPublicEvent))
-    : null;
 
 export function ScreenEntry({ parts }: { parts: string[] }) {
   const route = resolveScreen(parts);
@@ -19,7 +15,7 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
   if (DevelopmentScreen && mode === 'mock') {
     return <DevelopmentScreen route={route} />;
   }
-  if (RealPublicEvent && route.audience === 'public' && route.slug) {
+  if (mode === 'real' && route.audience === 'public' && route.slug) {
     return <RealPublicEvent key={route.slug} route={{ ...route, slug: route.slug }} />;
   }
   const realDirectory = mode === 'real' && route.id === 'UX-PUB-01';

@@ -1585,6 +1585,106 @@ styles, and public-supporting styles and About component in
 `tests/e2e/playwright.int02a.config.ts`. The QA update and frontend
 changes are uncommitted on `feat/web-int02-public-api`.
 
+### INT-02B Public Content & Master Data
+
+**Baseline and scope.** `feat/web-int02-public-api` started clean at
+`0ffd62c` with INT-01 acceptance `85413b8` and Backend baseline
+`eae6d42` in its history. The existing development Backend ran on
+port 4000 with Docker PostgreSQL on port 5433. INT-02B adds UX-PUB-03,
+06, 07 and 08 to the previously integrated Homepage and About groups.
+Schedule, results, brackets and medals remain pending. The public
+directory still has no verified anonymous list endpoint. All
+unresolved FE-OPEN gates remain open.
+
+| Screen | Anonymous route under `GET /api/v1/public/e/:slug` | Payload and UI behavior |
+|---|---|---|
+| UX-PUB-03 news and detail | `/news?page=&limit=&category=`, `/news/:newsSlug` | Published-only news, pinned first. The list is `items` with `pagination`. The optional category is an exact server-side filter. The list URL preserves pagination and category across article navigation. Missing articles surface the Backend 404. |
+| Homepage announcements | `/news?page=1&limit=3`, `/tickers` | First-page pinned preview and up to 10 Backend-selected ticker announcements. Expired ticker items are excluded during rendering. Reads use ordinary anonymous queries without push updates. |
+| UX-PUB-06 sport list and detail | `/sports`, `/sports/:sportSlug`, `/divisions/:divisionId/entries` | Active sports and their divisions, optional description, cover and rules, and published rulebook link. Division participation loads on request. The UI displays active team entries only and projects their team ID and name. |
+| UX-PUB-07 team list and detail | `/teams` | The detail is resolved from the validated event-scoped array by team ID. It shows the published name, optional abbreviation, color and logo. |
+| UX-PUB-08 venue list and detail | `/venues` | The detail is resolved from the validated event-scoped array by venue ID. It shows optional notes, coordinates, public map image and map link. Share uses the public page URL. |
+
+The OpenAPI 3.0 export lists these routes and response statuses.
+Controllers, services and response interfaces supply the concrete shapes
+where response descriptions omit schemas. There is no direct anonymous
+Team or Venue detail endpoint in this integration. Missing authorized
+records resolved from lists use an unavailable view inside the web
+shell. Unrequested competition data stays pending and is never
+represented as an empty competition collection.
+
+**Safety and privacy.** Content queries use the existing event context,
+scope validation, abort signals, and explicit retry through the same-origin
+anonymous transport. The route allowlist rejects protected paths,
+unverified detail paths, invalid identifiers and unexpected query keys.
+Runtime projections discard unneeded fields before query data is cached.
+Rich news and rules content is rendered as escaped text or reconstructed
+allowlisted React nodes from an inert template. Event handlers, executable
+markup and unsafe link schemes are not passed through. Nullable or unsafe
+assets use existing fallback or omitted states.
+
+The Backend response interfaces still expose news author IDs and author
+metadata, sport contact information, venue `qrCodeToken`, and entry
+`athleteId` and non-active rows. The live venue list confirmed the QR
+field on the wire. INT-02B omits these values from cached and displayed
+data and excludes athlete-linked and non-active entry rows from the
+public team view. Verify Backend response minimization separately under
+FE-OPEN-04/10. Public requests remain credential-free and protected
+dispatch remains blocked.
+
+**Development evidence.** Direct and local Caddy browser checks used
+the existing `versport-demo` event. Sports, football detail, teams
+and venues succeeded with one sport and division, two teams and one
+venue. News, tickers and football division entries were genuinely empty
+HTTP 200 responses. A nonexistent article returned HTTP 404
+`NEWS_NOT_FOUND`. Populated articles, category and pagination
+transitions, rich formatting, and populated participation were covered
+with controlled responses. Live evidence for those populated cases
+requires Backend coordination on an approved development fixture.
+
+**UI references.** The mobile News, Sports, Teams and Venues contracts
+reuse the section layout and supporting styles reviewed against Figma
+`33:678`, `33:773`, `33:880` and `33:998`. The live views use the
+published event theme and the existing public navigation.
+
+**Verification.** The focused `playwright.int02b.config.ts` run passed
+7/7 controlled and 2/2 live checks. Controlled coverage includes
+pagination and category continuity, inert malicious HTML, nullable
+assets, division and list-based detail mapping, scoped entry projection,
+retry, rejected cross-event data and late response isolation. The mobile
+news list had no horizontal overflow or findings in the tested axe
+WCAG 2.0/2.1 A/AA tags, and its category field met the 44 px minimum.
+The INT-02A regression passed 8/8, including its two live cases.
+The expanded INT-01 transport regression passed 14/14. The affected
+Mock suites passed 40/40 across the mobile and desktop Chromium
+projects using `fe-02.spec.ts`, `fe-06a.spec.ts`, and
+`versport.spec.ts`. Web lint and typecheck passed. Set `INT02B_LIVE=1` with
+`APP_BASE_URL` pointing at the approved development proxy to include
+the two live checks.
+
+**Production and bundle comparison.** The fresh default-disabled
+Next.js 14.2.35 build passed. The existing production Mock isolation
+suite passed 1/1 through `next start`. The comparable event-page
+first-load JavaScript fell from 143 kB in INT-02A to 97.8 kB in
+INT-02B. Inspection of the two initial HTML script sets confirmed
+that the earlier build loaded a 136,326-byte uncompressed Zod chunk
+and that the current initial HTML no longer references a validator
+chunk. Neither initial script set contained the checked Mock fixture
+markers. The conditional browser entry defers the Real implementation
+and its validators until Real Mode is mounted. This comparison covers
+initial shell JavaScript. Broader Real-mode performance work remains
+for INT-02D.
+
+**Files and Git state.** The change extends `api-client.ts`,
+`screen-entry.tsx`, `real-public-event.tsx`, shared public supporting
+components, and the existing safe text renderer. New public projections,
+query state, news, master-data, and rich-text views live under
+`apps/web/src/features/versport/public-supporting/`. The event shell's
+client entry is `real-public-entry.tsx`. Focused specs and config are
+under `tests/e2e/int02b/` and `tests/e2e/playwright.int02b.config.ts`.
+The INT-02A controlled Homepage stubs the newly integrated endpoints
+and the INT-01 transport spec checks the expanded allowlist. The
+changes and this QA record are uncommitted on `feat/web-int02-public-api`.
+
 ## 7. UX / Design System / Accessibility QA
 
 ### 7.1 Theme and visual verification

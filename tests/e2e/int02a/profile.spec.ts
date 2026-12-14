@@ -5,6 +5,15 @@ const slug = 'int02-controlled';
 const id = '01937a3e-1234-7a2b-8a5c-123456789abc';
 const home = `/e/${slug}`;
 const api = '**/api/v1/public/e/';
+// Homepage content is covered separately in INT-02B. Keep the profile fixtures local.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/public/e/*/news?*', (route) =>
+    route.fulfill({
+      json: { items: [], pagination: { page: 1, limit: 3, total: 0, totalPages: 0 } },
+    }),
+  );
+  await page.route('**/api/v1/public/e/*/tickers', (route) => route.fulfill({ json: [] }));
+});
 const assets = `http://localhost:9000/versport-public/events/${id}/branding`;
 const profile = {
   id,

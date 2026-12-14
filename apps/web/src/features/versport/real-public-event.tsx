@@ -8,8 +8,10 @@ import { Button } from './primitives';
 import { getPublicEventProfile } from './public-event-api';
 import { mapPublicEvent, type PublishedEvent } from './public-event-profile';
 import { PublicAbout } from './public-supporting/about';
+import { PublishedMasterData } from './public-supporting/published-master-data';
+import { HomepageAnnouncements, PublishedNews } from './public-supporting/published-news';
 import './public-supporting/screens.css';
-import { eventPath, type ScreenRoute } from './routes';
+import { eventPath, publicMore, type ScreenRoute } from './routes';
 import { Action, Brand, Hero, Notice, Share } from './ui';
 
 const calendarDate = new Intl.DateTimeFormat('th-TH-u-ca-buddhist', {
@@ -81,7 +83,8 @@ function PublishedHome({ event }: { event: PublishedEvent }) {
         <Action href={eventPath(event.slug, '/results')}>ผลการแข่งขัน</Action>
       </div>
       <EventDetails event={event} />
-      <Notice>ข่าวและข้อมูลการแข่งขันยังไม่เปิดให้บริการในโหมดข้อมูลจริง</Notice>
+      <HomepageAnnouncements event={event} />
+      <Notice>ตารางและผลการแข่งขันยังไม่เปิดให้บริการในโหมดข้อมูลจริง</Notice>
       <Share path={eventPath(event.slug)} label="แชร์งานกีฬา / QR" />
     </div>
   );
@@ -91,6 +94,20 @@ type EventRoute = ScreenRoute & { slug: string };
 
 function PublishedContent({ route, event }: { route: EventRoute; event: PublishedEvent }) {
   if (route.section === 'home') return <PublishedHome event={event} />;
+  if (route.section === 'news') {
+    return (
+      <div className="vs-supporting">
+        <PublishedNews event={event} resourceId={route.resourceId} />
+      </div>
+    );
+  }
+  if (['sports', 'teams', 'venues'].includes(route.section)) {
+    return (
+      <div className="vs-supporting">
+        <PublishedMasterData event={event} route={route} />
+      </div>
+    );
+  }
   return (
     <div className="vs-supporting">
       {route.section === 'about' ? (
@@ -101,7 +118,13 @@ function PublishedContent({ route, event }: { route: EventRoute; event: Publishe
         <>
           <h1>{route.title}</h1>
           {route.section === 'more' ? (
-            <Action href={eventPath(event.slug, '/about')}>เกี่ยวกับผู้พัฒนา</Action>
+            publicMore
+              .filter(([key]) => key !== 'bracket')
+              .map(([key, label]) => (
+                <Action key={key} href={eventPath(event.slug, `/${key}`)}>
+                  {label}
+                </Action>
+              ))
           ) : (
             <Notice>ส่วนนี้ยังไม่เปิดให้บริการในโหมดข้อมูลจริง</Notice>
           )}
