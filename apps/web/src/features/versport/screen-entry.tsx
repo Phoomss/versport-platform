@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { notFound } from 'next/navigation';
+import { apiTransportMode } from '../../../transport-config.mjs';
 import { resolveScreen } from './routes';
 
 const DevelopmentScreen =
@@ -9,7 +10,12 @@ const DevelopmentScreen =
 export function ScreenEntry({ parts }: { parts: string[] }) {
   const route = resolveScreen(parts);
   if (!route) notFound();
-  if (DevelopmentScreen) return <DevelopmentScreen route={route} />;
+  if (
+    DevelopmentScreen &&
+    apiTransportMode(process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT, process.env.NODE_ENV) === 'mock'
+  ) {
+    return <DevelopmentScreen route={route} />;
+  }
   return (
     <main id="main-content" className="vs-public vs-stack">
       <header className="vs-public-header">
