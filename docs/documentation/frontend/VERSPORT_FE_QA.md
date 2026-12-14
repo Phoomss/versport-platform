@@ -154,7 +154,7 @@ Test error details from approved shared schema (FE §7.3); raw server message mu
 
 ## 5. Screen smoke & visual coverage (32 groups)
 
-`QA-SM-<UX screen ID without UX->` is a smoke case: open proposed route with authorized fixture, verify title/current tenant/role and principal CTA, complete listed assertions; also check loading, empty/no-result, error, no-permission, content overflow and navigation where applicable. Check list/detail/form variants per UX §5; no new screen requirements. Test direct navigation and browser refresh; protected routes deny inappropriate roles with API verification. `E/A/K/TM/SA` as defined in FE §4. Each smoke is NOT RUN; FR cases in §4 cover deeper business behavior. Do not mark a screen done simply from mock or Figma.
+`QA-SM-<UX screen ID without UX->` is a smoke case: open proposed route with authorized fixture, verify title/current tenant/role and principal CTA, complete listed assertions; also check loading, empty/no-result, error, no-permission, content overflow and navigation where applicable. Check list/detail/form variants per UX §5; no new screen requirements. Test direct navigation and browser refresh; protected routes deny inappropriate roles with API verification. `E/A/K/TM/SA` as defined in FE §4. FE-09A below records Mock Edition acceptance. The joint API checks are tracked separately in §6, and FR cases in §4 cover deeper business behavior.
 
 | Smoke ID | Screen / route (FE §4) | Specific assertion | Source trace (UX §5) |
 |---|---|---|---|
@@ -1105,6 +1105,135 @@ persistence remain in effect. This acceptance establishes frontend Mock
 Edition behavior. Backend security, database enforcement and deployment
 verification require separate evidence.
 
+### FE-09A Mock MVP Release Acceptance
+
+Preflight started clean on `chore/web-fe09a-mvp-acceptance` at `b09ca67`, the
+same commit as `dev/frontend`. The branch contains FE-08D `e432040` and its
+FE-07E Login/MFA and FE-08A/B/C checkpoints. The complete tree matched the
+accepted FE-08D tree before release changes. The fresh `origin/develop` fetch
+returned `eae6d42`, an ancestor of HEAD.
+
+**Screen registry**
+
+The release check compared the UX Spec §5, FE Spec §4, and QA §5 registry
+entries by screen ID and exact route text. All **32 groups** matched. The
+current resolver matched **44 canonical and variant paths** to the expected
+screen ID and audience. `/e/:slug/more` remains shared navigation.
+
+| Surface | Accepted registry from FE-08D | Canonical path families |
+| --- | ---: | --- |
+| Public Portal | 12, UX-PUB-01–12 | `/`, `E`, `E/news`, `E/schedule`, `E/matches/:matchId`, `E/sports`, `E/teams`, `E/venues`, `E/results`, `E/bracket/:divisionId`, `E/medals`, `E/about` |
+| Authentication | 3, UX-AUT-01–03 | `/login`, `/activate`, `/forgot-password`, `/reset-password`, `/account`, `/workspace` |
+| Super Admin | 2, UX-SA-01–02 | `/super-admin/events`, `/super-admin/accounts` |
+| Event Admin | 12, UX-EA-01–12 | `A`, `A/theme`, `A/news`, `A/sports`, `A/sports/:id/divisions`, `A/teams`, `A/venues`, `A/schedule`, `A/bracket/:divisionId`, `A/results`, `A/placements`, `A/members` |
+| Scorekeeper | 2, UX-SK-01–02 | `E/scorekeeper`, `E/scorekeeper/matches/:matchId` |
+| Team Manager | 1, UX-TM-01 | `E/team-manager` |
+
+`E` is `/e/:slug`. `A` is `E/manage`. Detail and form variants use the
+registry in §5. Prior browser evidence covers shared actions, direct links,
+tenant-scoped navigation, loading, empty, error, readonly and forbidden
+states where applicable.
+
+**Release blocker fixed**
+
+The obsolete `/e/:slug/manager` scaffold answered anonymous requests with a
+Team Manager placeholder. The route now returns 404. The canonical
+`/e/:slug/team-manager` retains its existing membership check and readonly
+workflow. A focused browser-project run verified the retired route and the
+existing phase-gated OBS and certificate routes return 404 (**2/2**). The
+production suite also checks all three routes. Individual athlete
+registration, disputes, certificates, offline scoring and realtime are
+intentional phase restrictions. Canonical production routes deliberately show
+the neutral shell while protected transport is gated.
+
+**Design and workflow evidence**
+
+Reused the recorded B6 comparisons and FE-08D's six-width checks at
+360/390/430/768/1280/1440 px. The browser suite covers the five presets and
+ten light/dark combinations, semantic theme overrides, loaded self-hosted
+fonts, Thai labels and Buddhist Era dates in the Bangkok fixtures, modal and
+form feedback, keyboard/focus, axe, 44 px control targets and 64 px points
+steppers. Theme Studio and Staff preview checks verify published theme
+isolation. Physical-device and assistive-technology sign-off is a separate
+gate.
+
+The inherited FE-08D **226/226** run had zero failures or skips. It includes
+credential-free Login/MFA URLs, workspace and session switching, tenant,
+sport and team isolation, Staff response allowlists, lifecycle restrictions,
+score submission and verification, Controlled Unlock and medal
+recalculation. Its fresh production build, lint, typecheck and production
+isolation also passed. Because the FE-09A fix changes a runtime route, the
+full suite and build/isolation gates are being repeated on the candidate.
+
+**Test commands**
+
+```sh
+pnpm --filter @versport/e2e exec playwright install chromium
+pnpm dev:web
+# With the dev server running, use a second terminal for the browser suite.
+pnpm --filter @versport/e2e test --workers=2 --reporter=list
+pnpm --filter @versport/web lint
+pnpm --filter @versport/web typecheck
+# Stop the dev server and start with fresh generated build output.
+pnpm --filter @versport/web build
+pnpm --filter @versport/e2e test --config=playwright.production.config.ts --workers=1 --reporter=list
+```
+
+Start the demo from the [README](../../../README.md#frontend-mock-mvp-v001).
+The browser suite defaults to port 3000. The production test starts its own
+server on port 3100 and requires that port to be free.
+
+**Planned release notes for `fe-v0.0.1`**
+
+- Frontend Mock Edition with 32 screen groups spanning the public portal,
+  account and workspace flows, platform and event operations, scoped
+  online Scorekeeper flows, and readonly Team Manager views.
+- Includes Thai event theming, schedule and bracket management, score
+  submission and verification, Controlled Unlock, placements and the public
+  medal tally on shared synthetic records. The score model supports two
+  slots, and mock changes persist only within the active runtime.
+- The demo runs in development with synthetic accounts and fixtures.
+  Production serves neutral shells while approved real transport and
+  deployment verification remain pending. The planned Git tag names the
+  Mock MVP release. Existing package version fields remain `0.1.0`.
+
+Keep all FE-OPEN items in FE Spec §18.2 open. Prioritize signed public and
+protected read contracts and joint authentication and scope evidence
+(FE-OPEN-01/02/04/10), then verify scoring, officialization, Controlled
+Unlock and format policies (FE-OPEN-06/07/08). Theme contract alignment,
+deployment and standalone startup verification remain separate gates.
+FE-OPEN-11 offline and realtime are deferred. Mock authorization provides
+frontend evidence only. Backend enforcement, database isolation and
+production deployment require separate verification.
+
+**Release verification**
+
+| Check | FE-09A result |
+| --- | --- |
+| Registry | **32/32 groups** matched across UX, FE and QA. **44/44** canonical and variant paths resolved to the expected screen and audience. |
+| Focused route fix verification | **2/2 passed** before the full run across both Chromium projects. |
+| Initial full FE-01–08 regression and smoke | **228 passed, 0 failed, 0 skipped** in 6.9 minutes across mobile and desktop Chromium. The first run passed and required no failure reruns. Evidence is in `tests/e2e/test-results/fe09a/`. |
+| Web lint, typecheck and diff check | PASS. |
+| Fresh production build | PASS on Next.js 14.2.35 from an empty `apps/web/.next` output path. |
+| Initial production mock isolation | **1/1 PASS** against the fresh build. Rechecked 59 rendered/HTML routes, 17 navigation payloads, two neutral-route comparisons, linked and static scripts, 19 mutation probes and three protected-read probes. The three additional obsolete or deferred route probes returned 404. No rerun was required. |
+
+The existing harness used `next start` with workspace dependencies at
+`127.0.0.1:3100`. Next displayed the `output: standalone` warning and
+served the fresh build through the entire isolation test. The generated
+standalone server was outside the harness. B6 comparisons were reused.
+Physical-device and assistive-technology sign-off, joint Backend or database
+tests, and standalone deployment verification were outside FE-09A.
+
+Changed files are `README.md`, this QA record,
+`apps/web/src/app/(manager)/e/[slug]/manager/page.tsx`,
+`tests/e2e/specs/versport.spec.ts`, and `tests/e2e/production/fe-02.spec.ts`.
+Changes remain uncommitted on `chore/web-fe09a-mvp-acceptance` at `b09ca67`.
+The planned tag was absent locally and on origin at verification.
+
+**Release recommendation — READY for `fe-v0.0.1` (Mock Edition).**
+All **32/32** screen groups are accepted. Backend integration and deployment
+readiness remain subject to the gates above.
+
 All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contract tests, BE verifies server permissions/data and infra. For every forbidden test inspect response (status and no confidential fields), verify no mutation and audit event where SRS requires. Test allowed counterpart too to avoid false positives caused by environment. Keep these scenarios as joint suite; link functional cases rather than duplicating execution. No penetration test of live systems.
 
 | ID | Execute | Expected (FE §18.4) | Trace / gate |
@@ -1400,7 +1529,9 @@ Store generated artifacts in CI or agreed secure staging evidence storage; avoid
 | Security / Infra / QA (team roles) | PENDING | — |
 | PO / Sports owner / actual user acceptance | PENDING | — |
 
-Acceptance recommendation: use this document as working QA plan. No runtime release approval. Formal approval of FE Spec still governed by FE §18.5. Do not approve a mandatory NFR absent signed disposition and required evidence. Keep version stable filename and use Git history; update results via CI/issue links rather than growing duplicate reports.
+The joint sign-off above remains pending. FE-09A records the separate Mock
+Edition release review. Formal approval of the FE Spec remains governed by
+FE §18.5, and mandatory NFRs still require signed disposition and evidence.
 
 ## 14. Executed static audit & reproducibility [TEST]
 

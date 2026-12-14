@@ -4,6 +4,14 @@ import AxeBuilder from '@axe-core/playwright';
 const event = '/e/npru-games';
 const manage = event + '/manage';
 
+test('FE-09A obsolete and deferred routes do not open a workspace', async ({ request }) => {
+  for (const path of [event + '/manager', '/verify/sample-code', '/obs/overlay/sample-token']) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(404);
+    expect(await response.text(), path).not.toContain('Team Manager Portal');
+  }
+});
+
 async function login(page: Page, username = 'demo@example.test') {
   await page.goto('/login');
   await page.getByLabel('บัญชีผู้ใช้').fill(username);
