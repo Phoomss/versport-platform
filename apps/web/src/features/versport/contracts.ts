@@ -241,6 +241,8 @@ export interface Session {
   email: string;
   username?: string;
   mustChangePassword?: boolean;
+  mfaEnabled?: boolean;
+  isSuperAdmin?: boolean;
   workspaces: Workspace[];
 }
 

@@ -7,6 +7,7 @@ import type { EventTheme, SportEvent } from './contracts';
 import { adminSections, eventPath, type ScreenRoute } from './routes';
 import { ThemeScope } from './theme-scope';
 import { Action, Brand, PublicNav } from './ui';
+import { useAuthMode } from './auth/provider';
 
 export function PublicLayout({
   event,
@@ -61,6 +62,7 @@ export function AuthLayout({
   headingRef?: Ref<HTMLHeadingElement>;
   children: ReactNode;
 }) {
+  const mode = useAuthMode();
   return (
     <ThemeScope theme={{ preset: 'Athletic', mode: 'light' }} className="vs-auth-shell">
       <main className="vs-public vs-auth" id="main-content">
@@ -74,7 +76,9 @@ export function AuthLayout({
           {subtitle && <p>{subtitle}</p>}
         </div>
         {children}
-        <footer className="vs-auth-footer">VERSPORT · โหมดตัวอย่าง</footer>
+        <footer className="vs-auth-footer">
+          {mode === 'real' ? 'VERSPORT' : 'VERSPORT · โหมดตัวอย่าง'}
+        </footer>
       </main>
     </ThemeScope>
   );

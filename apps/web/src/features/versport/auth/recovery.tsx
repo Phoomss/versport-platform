@@ -28,10 +28,11 @@ export function Recovery({ section, title }: { section: string; title: string })
     >
       {complete ? (
         <Notice kind="success">
-          {forgot ? 'หากอีเมลนี้มีบัญชีอยู่ ระบบจะส่งขั้นตอนถัดไป' : 'บันทึกในโหมดตัวอย่างแล้ว กรุณาเข้าสู่ระบบ'}
+          {forgot ? 'หากอีเมลนี้มีบัญชีอยู่ ระบบจะส่งขั้นตอนถัดไป' : 'ตั้งรหัสผ่านเรียบร้อย กรุณาเข้าสู่ระบบ'}
         </Notice>
       ) : (
         <form
+          method="post"
           className="vs-stack vs-auth-form"
           onSubmit={(event) => {
             event.preventDefault();

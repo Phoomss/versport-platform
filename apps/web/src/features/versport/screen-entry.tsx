@@ -6,15 +6,20 @@ import { resolveScreen } from './routes';
 
 const DevelopmentScreen =
   process.env.NODE_ENV !== 'production' ? dynamic(() => import('./demo-app')) : null;
+const RealAuthScreen =
+  process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT === 'real'
+    ? dynamic(() => import('./real-auth-app'))
+    : null;
 
 export function ScreenEntry({ parts }: { parts: string[] }) {
   const route = resolveScreen(parts);
   if (!route) notFound();
-  if (
-    DevelopmentScreen &&
-    apiTransportMode(process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT, process.env.NODE_ENV) === 'mock'
-  ) {
+  const mode = apiTransportMode(process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT, process.env.NODE_ENV);
+  if (DevelopmentScreen && mode === 'mock') {
     return <DevelopmentScreen route={route} />;
+  }
+  if (RealAuthScreen && mode === 'real' && route.audience === 'auth') {
+    return <RealAuthScreen route={route} />;
   }
   return (
     <main id="main-content" className="vs-public vs-stack">
@@ -27,6 +32,16 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
       <div className="vs-notice" role="status">
         ส่วนนี้ยังไม่เปิดใช้งาน
       </div>
+      {mode === 'real' && (
+        <Link className="vs-button vs-primary" href="/login">
+          เข้าสู่ระบบ
+        </Link>
+      )}
+      {mode === 'real' && route.audience !== 'public' && (
+        <Link className="vs-button" href="/workspace">
+          เลือกพื้นที่ทำงาน
+        </Link>
+      )}
       {route.section !== 'directory' && (
         <Link className="vs-button" href="/">
           กลับหน้าแรก

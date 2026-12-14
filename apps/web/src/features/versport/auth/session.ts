@@ -61,6 +61,52 @@ export function createSessionStore(adapter: AuthAdapter) {
     return flight;
   }
 
+  function bootstrap() {
+    if (pending) return pending;
+    if (state.status !== 'anonymous' || !adapter.canBootstrap?.()) {
+      return Promise.resolve(false);
+    }
+    const { epoch } = state;
+    const flight = Promise.resolve()
+      .then(() => adapter.refresh())
+      .then(
+        (next) => {
+          if (state.epoch !== epoch) return false;
+          if (next.expiresAt <= Date.now()) {
+            adapter.discard();
+            clear('anonymous');
+            return false;
+          }
+          publish({ epoch, status: 'ready', grant: next });
+          return true;
+        },
+        () => {
+          if (state.epoch === epoch) {
+            adapter.discard();
+            clear('anonymous');
+          }
+          return false;
+        },
+      )
+      .finally(() => {
+        if (pending === flight) pending = undefined;
+      });
+    pending = flight;
+    publish({ epoch, status: 'recovering', grant: null });
+    return flight;
+  }
+
+  function updateProfile(patch: Partial<Pick<Session, 'name' | 'mfaEnabled'>>) {
+    if (state.status !== 'ready' || !state.grant) return;
+    publish({
+      ...state,
+      grant: {
+        ...state.grant,
+        profile: { ...state.grant.profile, ...patch },
+      },
+    });
+  }
+
   return {
     getSnapshot: () => state,
     getServerSnapshot: () => initial,
@@ -76,7 +122,9 @@ export function createSessionStore(adapter: AuthAdapter) {
         : null;
     },
     accept,
+    bootstrap,
     recover,
+    updateProfile,
     invalidate() {
       adapter.discard();
       clear('anonymous');
