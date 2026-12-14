@@ -23,11 +23,13 @@ const tenantClient = new TenantPrismaClient(prisma);
 async function main(): Promise<void> {
   console.log('[seed] Starting idempotent Versport database seed...');
 
-  // 1. Platform Super Admin (DEC-TECH-001 Argon2id / DEC-SEC-004 password >= 10 chars)
+  // 1. System Users across all roles (DEC-TECH-001 Argon2id / DEC-SEC-004 password >= 10 chars)
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? 'Admin@Versport2026!';
-  const passwordHash = await argon2.hash(adminPassword, {
-    type: argon2.argon2id,
-  });
+  const staffPassword = process.env.SEED_STAFF_PASSWORD ?? 'Staff@Versport2026!';
+  const [adminPasswordHash, staffPasswordHash] = await Promise.all([
+    argon2.hash(adminPassword, { type: argon2.argon2id }),
+    argon2.hash(staffPassword, { type: argon2.argon2id }),
+  ]);
 
   const superAdmin = await prisma.user.upsert({
     where: { username: 'superadmin' },
@@ -35,9 +37,51 @@ async function main(): Promise<void> {
     create: {
       username: 'superadmin',
       email: 'admin@versport.local',
-      passwordHash,
+      passwordHash: adminPasswordHash,
       fullName: 'Versport Super Administrator',
       isSuperAdmin: true,
+      isActive: true,
+      passwordChangedAt: new Date(),
+    },
+  });
+
+  const eventAdmin = await prisma.user.upsert({
+    where: { username: 'eventadmin' },
+    update: {},
+    create: {
+      username: 'eventadmin',
+      email: 'eventadmin@versport.local',
+      passwordHash: staffPasswordHash,
+      fullName: 'ผู้ดูแลงานกีฬา (Event Admin)',
+      isSuperAdmin: false,
+      isActive: true,
+      passwordChangedAt: new Date(),
+    },
+  });
+
+  const scorekeeper = await prisma.user.upsert({
+    where: { username: 'scorekeeper' },
+    update: {},
+    create: {
+      username: 'scorekeeper',
+      email: 'scorekeeper@versport.local',
+      passwordHash: staffPasswordHash,
+      fullName: 'ผู้บันทึกคะแนน (Scorekeeper)',
+      isSuperAdmin: false,
+      isActive: true,
+      passwordChangedAt: new Date(),
+    },
+  });
+
+  const teamManager = await prisma.user.upsert({
+    where: { username: 'teammanager' },
+    update: {},
+    create: {
+      username: 'teammanager',
+      email: 'teammanager@versport.local',
+      passwordHash: staffPasswordHash,
+      fullName: 'ผู้จัดการทีมสีแดง (Team Manager)',
+      isSuperAdmin: false,
       isActive: true,
       passwordChangedAt: new Date(),
     },
@@ -155,8 +199,9 @@ async function main(): Promise<void> {
       { name: 'ทีมสีน้ำเงิน', shortName: 'BLU', colorHex: '#2563EB' },
     ];
 
+    const createdTeams = [];
     for (const team of sampleTeams) {
-      await tx.team.upsert({
+      const record = await tx.team.upsert({
         where: {
           eventId_name: {
             eventId: sampleEvent.id,
@@ -171,11 +216,93 @@ async function main(): Promise<void> {
           colorHex: team.colorHex,
         },
       });
+      createdTeams.push(record);
+    }
+
+    const redTeam = createdTeams[0];
+
+    const existingEventAdminMembership = await tx.eventMembership.findFirst({
+      where: {
+        eventId: sampleEvent.id,
+        userId: eventAdmin.id,
+        role: EventRole.event_admin,
+      },
+    });
+
+    if (!existingEventAdminMembership) {
+      await tx.eventMembership.create({
+        data: {
+          eventId: sampleEvent.id,
+          userId: eventAdmin.id,
+          role: EventRole.event_admin,
+          isActive: true,
+        },
+      });
+    }
+
+    let scorekeeperMembership = await tx.eventMembership.findFirst({
+      where: {
+        eventId: sampleEvent.id,
+        userId: scorekeeper.id,
+        role: EventRole.scorekeeper,
+      },
+    });
+
+    if (!scorekeeperMembership) {
+      scorekeeperMembership = await tx.eventMembership.create({
+        data: {
+          eventId: sampleEvent.id,
+          userId: scorekeeper.id,
+          role: EventRole.scorekeeper,
+          isActive: true,
+        },
+      });
+    }
+
+    await tx.scorekeeperAssignment.upsert({
+      where: {
+        membershipId_sportId: {
+          membershipId: scorekeeperMembership.id,
+          sportId: football.id,
+        },
+      },
+      update: {},
+      create: {
+        eventId: sampleEvent.id,
+        membershipId: scorekeeperMembership.id,
+        sportId: football.id,
+      },
+    });
+
+    const existingTeamManagerMembership = await tx.eventMembership.findFirst({
+      where: {
+        eventId: sampleEvent.id,
+        userId: teamManager.id,
+        role: EventRole.team_manager,
+        teamId: redTeam.id,
+      },
+    });
+
+    if (!existingTeamManagerMembership) {
+      await tx.eventMembership.create({
+        data: {
+          eventId: sampleEvent.id,
+          userId: teamManager.id,
+          role: EventRole.team_manager,
+          teamId: redTeam.id,
+          isActive: true,
+        },
+      });
     }
   });
 
   console.log(
-    `[seed] Completed successfully (event=${sampleEvent.slug}, admin=${superAdmin.username}).`,
+    `[seed] Completed successfully (event=${sampleEvent.slug}, users=${[
+      superAdmin.username,
+      eventAdmin.username,
+      scorekeeper.username,
+      teamManager.username,
+    ].join(',')}).`,
   );
 }
 
