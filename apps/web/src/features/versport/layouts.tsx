@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Activity,
   ArrowLeftRight,
@@ -35,14 +36,16 @@ import {
 import { useEffect, useState } from 'react';
 import type { MouseEvent, ReactNode, Ref } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { ShadcnSelect } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useAdminSwitcherEvents } from './admin-events-context';
 import { IconButton } from './primitives';
 import type { EventTheme, Session, SportEvent } from './contracts';
 import { adminSections, eventPath, type ScreenRoute } from './routes';
 import { ThemeScope } from './theme-scope';
 import { Action, Brand, PublicNav } from './ui';
-import { useAuthMode } from './auth/provider';
+import { useAuth, useAuthMode } from './auth/provider';
 
 export function PublicLayout({
   event,
@@ -240,31 +243,40 @@ const adminSectionIcons: Record<keyof typeof adminSections, LucideIcon> = {
   members: ShieldCheck,
 };
 
-function buildNavGroups(platform: boolean, slug: string, realMode: boolean): NavGroup[] {
+function buildPlatformAdminItems(realMode: boolean): NavItem[] {
+  return [
+    { key: 'events', href: '/super-admin/events', label: 'งานกีฬา', icon: Trophy },
+    { key: 'accounts', href: '/super-admin/accounts', label: 'บัญชีผู้ใช้', icon: Users },
+    ...(realMode
+      ? [
+          {
+            key: 'reports',
+            href: '/super-admin/reports',
+            label: 'รายงานแพลตฟอร์ม',
+            icon: BarChart3,
+          },
+          {
+            key: 'audit-logs',
+            href: '/super-admin/audit-logs',
+            label: 'บันทึกเหตุการณ์ระบบ',
+            icon: History,
+          },
+        ]
+      : []),
+  ];
+}
+
+function buildNavGroups(
+  platform: boolean,
+  slug: string,
+  realMode: boolean,
+  includePlatformGroup = false,
+): NavGroup[] {
   if (platform) {
     return [
       {
         title: 'จัดการแพลตฟอร์ม',
-        items: [
-          { key: 'events', href: '/super-admin/events', label: 'งานกีฬา', icon: Trophy },
-          { key: 'accounts', href: '/super-admin/accounts', label: 'บัญชีผู้ใช้', icon: Users },
-          ...(realMode
-            ? [
-                {
-                  key: 'reports',
-                  href: '/super-admin/reports',
-                  label: 'รายงานแพลตฟอร์ม',
-                  icon: BarChart3,
-                },
-                {
-                  key: 'audit-logs',
-                  href: '/super-admin/audit-logs',
-                  label: 'บันทึกเหตุการณ์ระบบ',
-                  icon: History,
-                },
-              ]
-            : []),
-        ],
+        items: buildPlatformAdminItems(realMode),
       },
       {
         title: 'บัญชีและพื้นที่ทำงาน',
@@ -283,6 +295,17 @@ function buildNavGroups(platform: boolean, slug: string, realMode: boolean): Nav
     icon: adminSectionIcons[key],
   });
   return [
+    ...(includePlatformGroup
+      ? [
+          {
+            title: 'จัดการแพลตฟอร์ม (Super Admin)',
+            items: buildPlatformAdminItems(realMode).map((item) => ({
+              ...item,
+              key: `platform-${item.key}`,
+            })),
+          },
+        ]
+      : []),
     {
       title: 'ภาพรวมและตั้งค่า',
       items: [
@@ -419,6 +442,57 @@ function buildBreadcrumbs(route: ScreenRoute, heading: string): { label: string;
   return items;
 }
 
+function SidebarEventSwitcher({
+  currentSlug,
+  isSuperAdmin,
+  onNavigate,
+  onSelect,
+}: {
+  currentSlug: string;
+  isSuperAdmin: boolean;
+  onNavigate?: (href: string) => boolean;
+  onSelect?: () => void;
+}) {
+  const router = useRouter();
+  const events = useAdminSwitcherEvents();
+  const mode = useAuthMode();
+
+  if (mode !== 'real') return null;
+  if (!isSuperAdmin && events.length <= 1) return null;
+  if (isSuperAdmin && events.length === 0) return null;
+
+  const value = currentSlug || '__platform__';
+
+  return (
+    <div className="mb-3 grid gap-1.5 rounded-xl border border-border bg-background/80 p-2.5">
+      <span className="flex items-center gap-1.5 px-0.5 text-[0.7rem] font-bold uppercase tracking-wider text-muted-foreground">
+        <ArrowLeftRight size={12} aria-hidden="true" />
+        สลับขอบเขตงานกีฬา
+      </span>
+      <ShadcnSelect
+        aria-label="เลือกงานกีฬาที่จะจัดการ"
+        value={value}
+        className="min-h-[40px] rounded-lg bg-card px-2.5 py-1.5 text-xs font-semibold"
+        onChange={(event) => {
+          const next = event.target.value;
+          const targetHref =
+            next === '__platform__' ? '/super-admin/events' : eventPath(next, '/manage');
+          if (onNavigate && !onNavigate(targetHref)) return;
+          onSelect?.();
+          router.push(targetHref);
+        }}
+      >
+        {isSuperAdmin && <option value="__platform__">แพลตฟอร์มส่วนกลาง (Super Admin)</option>}
+        {events.map((ev) => (
+          <option key={ev.slug} value={ev.slug}>
+            {ev.name} ({ev.slug})
+          </option>
+        ))}
+      </ShadcnSelect>
+    </div>
+  );
+}
+
 export function ManagementLayout({
   route,
   title,
@@ -439,11 +513,13 @@ export function ManagementLayout({
   children: ReactNode;
 }) {
   const mode = useAuthMode();
+  const { profile } = useAuth();
   const [drawer, setDrawer] = useState(false);
   const platform = route.audience === 'super-admin';
   const slug = route.slug ?? '';
   const manage = eventPath(slug, '/manage');
-  const groups = buildNavGroups(platform, slug, mode === 'real');
+  const isSuperAdmin = Boolean(profile?.isSuperAdmin);
+  const groups = buildNavGroups(platform, slug, mode === 'real', mode === 'real' && isSuperAdmin);
   const breadcrumbs = buildBreadcrumbs(route, heading);
 
   function intercept(event: MouseEvent<HTMLDivElement>) {
@@ -468,6 +544,12 @@ export function ManagementLayout({
   function navigation(onSelect?: () => void) {
     return (
       <nav className="vs-management-nav" aria-label="เมนูจัดการงาน">
+        <SidebarEventSwitcher
+          currentSlug={platform ? '' : slug}
+          isSuperAdmin={isSuperAdmin}
+          onNavigate={onNavigate}
+          onSelect={onSelect}
+        />
         {groups.map((group) => (
           <div className="vs-nav-group" key={group.title}>
             <span className="vs-nav-group-label">{group.title}</span>
@@ -798,6 +880,11 @@ export function AccountControlLayout({
   function navigation(onSelect?: () => void) {
     return (
       <nav className="vs-management-nav" aria-label="เมนูจัดการงาน">
+        <SidebarEventSwitcher
+          currentSlug={isPlatformAdmin ? '' : slug}
+          isSuperAdmin={Boolean(profile.isSuperAdmin)}
+          onSelect={onSelect}
+        />
         {groups.map((group) => (
           <div className="vs-nav-group" key={group.title}>
             <span className="vs-nav-group-label">{group.title}</span>

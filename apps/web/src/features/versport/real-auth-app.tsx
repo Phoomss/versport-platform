@@ -2,7 +2,9 @@
 
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useMemo, useState, type ReactNode } from 'react';
+import { adminListEventsApi } from '../../lib/api-super-admin';
+import { AdminEventsProvider, type SwitcherEventOption } from './admin-events-context';
 import { AuthLoading, AuthScreen } from './auth';
 import { Account, SessionGate } from './auth/account';
 import { AuthProvider, useAuth } from './auth/provider';
@@ -62,18 +64,70 @@ export default function RealAuthApp({ route }: { route: ScreenRoute }) {
         ข้ามไปยังเนื้อหา
       </a>
       <AuthProvider adapter={auth.adapter} session={auth.session} mode="real">
-        <Suspense fallback={<AuthLoading />}>
-          <RealScreen
-            key={JSON.stringify(route)}
-            route={route}
-            request={auth.request}
-            superAdminAdapter={superAdminAdapter}
-            eventAdminAdapter={eventAdminAdapter}
-          />
-        </Suspense>
+        <RealSwitcherEventsBoundary request={auth.request}>
+          <Suspense fallback={<AuthLoading />}>
+            <RealScreen
+              key={JSON.stringify(route)}
+              route={route}
+              request={auth.request}
+              superAdminAdapter={superAdminAdapter}
+              eventAdminAdapter={eventAdminAdapter}
+            />
+          </Suspense>
+        </RealSwitcherEventsBoundary>
       </AuthProvider>
     </QueryClientProvider>
   );
+}
+
+function RealSwitcherEventsBoundary({
+  request,
+  children,
+}: {
+  request: AuthorizedRequestFn;
+  children: ReactNode;
+}) {
+  const { profile, state } = useAuth();
+  const isSuperAdmin = Boolean(profile?.isSuperAdmin && !profile.mustChangePassword);
+
+  const superAdminEvents = useQuery({
+    queryKey: ['versport', 'private', 'super-admin', 'switcher-events', state.epoch],
+    queryFn: async (): Promise<SwitcherEventOption[]> => {
+      const res = await request((token) => adminListEventsApi(token, { page: 1, limit: 100 }));
+      return res.items.map((ev) => ({
+        id: ev.id,
+        slug: ev.slug,
+        name: ev.name,
+        status: ev.status,
+      }));
+    },
+    enabled: isSuperAdmin && state.status === 'ready',
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+  });
+
+  const options = useMemo<readonly SwitcherEventOption[]>(() => {
+    if (isSuperAdmin) {
+      if (superAdminEvents.data?.length) return superAdminEvents.data;
+    }
+    if (!profile) return [];
+    const seen = new Set<string>();
+    const fromWorkspaces: SwitcherEventOption[] = [];
+    for (const item of profile.workspaces) {
+      if (item.audience === 'manage' && item.slug && !seen.has(item.slug)) {
+        seen.add(item.slug);
+        fromWorkspaces.push({
+          id: item.slug,
+          slug: item.slug,
+          name: item.label.replace(/\s*·\s*แอดมินงานกีฬา$/, ''),
+          status: 'active',
+        });
+      }
+    }
+    return fromWorkspaces;
+  }, [isSuperAdmin, superAdminEvents.data, profile]);
+
+  return <AdminEventsProvider value={options}>{children}</AdminEventsProvider>;
 }
 
 function RealScreen({
