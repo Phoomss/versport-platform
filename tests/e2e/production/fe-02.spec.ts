@@ -200,6 +200,7 @@ test('FE-02–08 production isolates development data and mock mutations', async
     expect(await response.text(), path).not.toMatch(privateClientData);
   }
   for (const path of [
+    '/api/v1/public/e/int01-synthetic',
     `/api/v1${event}/matches/M01`,
     `/api/v1${event}/teams/sci`,
     `/api/v1${event}/settings`,

@@ -1258,6 +1258,115 @@ All JIT scenarios inherited from FE §18.4 are NOT RUN; FE writes browser/contra
 - XSS: synthetic test strings in news rich text and fields, ensure no execution and server sanitization; no arbitrary theme CSS/URL/font; uploaded forged MIME and prohibited SVG, wrong size and authorization. Public payload allowlist, no PII, no raw student code, token or internal identifiers beyond approved DTO. Verify image retrieval URLs obey access policy.
 - SRS-ERR and SRS-AUTH/AUTHZ coverage in §10. For security test capture sanitized status, request ID, guard/audit/DB evidence; no secret values in issue. A failed security test blocks corresponding slice even if visual tests pass.
 
+### INT-01 API Client & Contract Foundation
+
+**Baseline and Git state.** The clean checkout on `feat/web-int01-api-foundation`
+started at `034e8a1`, matching its local parent `dev/frontend` and the
+`fe-v0.0.1` tag target. All three matched the accepted release tree
+`fe9c5fce3b46e4775726b4f74f20340f3d8747c5`. The tag was verified locally.
+The origin tag query returned no match. HEAD contains FE-09A
+(`0f82fd4`) and the freshly fetched `origin/develop` (`eae6d42`).
+Backend, worker, database, shared, infrastructure, and Backend documentation
+paths match that Backend baseline. The INT-01 changes are uncommitted.
+
+**Transport configuration.** Set `NEXT_PUBLIC_VERSPORT_TRANSPORT=mock` for
+explicit development or test Mock Edition, or leave it unset for the same
+behavior. An unset production mode leaves the transport disabled and serves
+the neutral screens. Production rejects explicit `mock`. Set the public
+variable to `real` before building the web app to enable the anonymous
+client entry point. Existing screens stay neutral in Real mode. The new
+public profile reader is available for contract smoke checks and future
+adapters. The existing frontend domain contracts, mock adapters, session and
+scoped caches retain their existing call sites.
+
+- The browser uses the relative `/api/v1/public/e/:slug` route through the
+  existing Caddy same-origin proxy. Compose routes `/api/*` and `/health`
+  to `api:4000`. The checked-in Caddy site binds `:80`. Direct Next.js on
+  port 3000 has no API proxy. The root
+  `.env.example` still advertises the legacy cross-origin
+  `NEXT_PUBLIC_API_URL`. INT-01 ignores that setting.
+- Server-side calls require the server-only `VERSPORT_API_INTERNAL_ORIGIN`.
+  Accepted exact origins are `http://api:4000` for Compose and, in
+  development or test, `http://localhost:4000` or `http://127.0.0.1:4000`.
+  Explicit invalid values in Real mode fail Next.js configuration. A missing
+  value permits browser-only configuration and fails any server API call.
+- Joint approval remains due for the deployment build-time switch, deployed
+  HTTPS proxy and trusted upstream, proxy cache/privacy behavior, and the
+  development browser proxy setup. The web Dockerfile uses Node 20 and the
+  repository pins pnpm 11.1.1. The web image and deployed proxy were outside
+  the local runtime verification. Protected transport requires the separate
+  cookie, CSRF, bearer, refresh, SSR session and access scope decisions under
+  FE-OPEN-02/04. The browser client omits credentials and rejects
+  credential-bearing headers. Protected requests and mutation methods fail
+  before dispatch.
+
+**HTTP behavior.** The native fetch client uses a fixed path, disallows
+redirects, and validates the profile before returning it. The HTTP layer
+supports typed JSON request encoders, response decoders, explicit methods and
+headers, and empty/204/205 handling through the endpoint's decoder. It
+normalizes HTTP status and valid Backend error envelopes, reads `Retry-After`
+on 429/503, and distinguishes network errors, cancellation and timeouts.
+The timeout spans headers and body, defaults to 10 seconds and accepts
+bounded overrides up to 30 seconds. An interrupted or unconfirmed mutation
+can be marked uncertain. Opt-in idempotency uses the Backend's
+1–128 character key convention. The transport makes one attempt per call,
+with zero refresh attempts and zero fixture fallback.
+
+| Area | Readiness | Evidence and remaining requirement |
+|---|---|---|
+| Public event profile | `CONTRACT_PENDING` | `GET /api/v1/public/e/:slug` agrees across OpenAPI, `PublicEventsController`, `PublicEventProfile` and `EventsService.getPublicEventBySlug`. The read takes a slug, has no request DTO or pagination, and returns one bare object. Public active/archived events are eligible, and missing or inaccessible events get `404 EVENT_NOT_FOUND`. OpenAPI lists 200/404 descriptions without response schemas. FE-OPEN-01/04/09/10 require signed DTO and visibility evidence. |
+| Health and readiness | `BLOCKED` | `GET /health` is outside the global prefix. `HealthController` runs PostgreSQL and Redis indicators through Terminus. OpenAPI describes 200 with `status/info/error/details` and 503 on dependency failure. `GlobalExceptionFilter` indicates the 503 wire body will use the standard error envelope instead of the Swagger Terminus body. No separate liveness/readiness path appears in the export. FE-OPEN-10 needs live healthy and degraded responses and a joint decision. |
+| Error, date and list conventions | `CONTRACT_PENDING` | The export identifies itself as OpenAPI 3.0.0. The global filter sends `error.{code,message,details,request_id,timestamp}` with UTC ISO timestamps. The public event service emits nullable `YYYY-MM-DD` dates, nullable UTC ISO registration timestamps and a separate timezone. Shared paginated results use `items` with `pagination.{page,limit,total,totalPages}` on endpoints that declare that contract. Each list needs its own FE-OPEN-10 evidence. |
+| Mock directory and accepted screen flows | `MOCK_ONLY` | The mock directory, fixtures, session and mutation adapters remain development/test functionality. The selected public controller resolves a slug and provides no directory endpoint. |
+| Public news, sports, teams, venues, and competition reads | `CONTRACT_PENDING` | Backend public controllers exist. FE-OPEN-01/04/10 require endpoint-specific DTO, pagination, ordering and visibility evidence before a screen uses them. |
+| Login, protected reads/writes, score replay | `CONTRACT_PENDING` | The Backend score controller and idempotency service support `Idempotency-Key` and a `client_request_id` body alternative. Joint protected auth, tenant scope, replay, competition and reconciliation evidence remains due under FE-OPEN-02/04/06/07/08/10. Offline and realtime remain deferred under FE-OPEN-11. |
+
+No selected contract has `REAL_API` runtime evidence in this run. All
+FE-OPEN-01 through FE-OPEN-12 decisions remain open under FE Spec §18.2.
+
+**Runtime verification.** The README local Quickstart uses a root `.env`,
+Docker development dependencies, a provisioned database, and
+`pnpm dev:api` on port 4000. The P3 report describes a separate provisioned
+runtime. This checkout had no root `.env`, the Docker Desktop Linux engine
+was unavailable, and no Backend listener responded. Neither probe received
+an HTTP response, so body shape and validation are **BLOCKED**. Probes used
+the documented loopback interface and a synthetic slug. No migrations,
+seeds or infrastructure resets were run.
+
+| Local anonymous probe | Result | Body and validation |
+|---|---|---|
+| `GET http://127.0.0.1:4000/health` | Connection refused (curl exit 7, HTTP status unavailable) | No response received. |
+| `GET http://127.0.0.1:4000/api/v1/public/e/int01-transport-smoke` | Connection refused (curl exit 7, HTTP status unavailable) | No response received. |
+
+**Controlled verification.** The focused Playwright transport spec passed
+14/14 using controlled responses and a simulated browser context. The
+production configuration also accepted the Compose origin and rejected
+production Mock mode and a production loopback origin. Web lint and
+typecheck passed. These checks provide frontend transport evidence only.
+
+**Mock regression.** The full existing browser suite passed 228/228 across
+mobile and desktop Chromium with the default development configuration.
+The first attempt encountered stale Windows `.next` standalone output
+during server startup. Moving that generated output aside restored a clean
+development start before the full passing run.
+
+**Production verification.** A fresh Next.js 14.2.35 production build passed
+with `NEXT_PUBLIC_VERSPORT_TRANSPORT=real` and the Compose internal origin.
+The existing production isolation suite passed 1/1 through `next start` on
+port 3100, including its existing fixture and mutation assertions and the
+added anonymous public API probe. The Next.js harness warned about
+`output: standalone` and still served the built app through the test.
+The packaged Docker runtime and the deployed proxy remain unverified.
+
+**Changed files.** `apps/web/transport-config.mjs` and
+`apps/web/next.config.mjs` validate configuration.
+`apps/web/src/lib/api-client.ts` and `apps/web/src/lib/api-http.ts` implement
+the transport. `apps/web/src/features/versport/public-event-api.ts` validates
+the public wire contract, and `screen-entry.tsx` applies the mode selection.
+`tests/e2e/specs/int-01-transport.spec.ts` adds controlled coverage and
+`tests/e2e/production/fe-02.spec.ts` adds a public API isolation probe.
+This QA entry records the INT-01 review.
+
 ## 7. UX / Design System / Accessibility QA
 
 ### 7.1 Theme and visual verification
