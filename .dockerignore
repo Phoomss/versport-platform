@@ -1,0 +1,37 @@
+# Git & IDE metadata
+.git
+.github
+.zed
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Local dependencies & build artifacts (rebuilt cleanly inside Docker)
+node_modules
+**/node_modules
+.pnpm-store
+.turbo
+.next
+**/.next
+dist
+**/dist
+out
+**/out
+coverage
+**/coverage
+*.tsbuildinfo
+
+# Local secrets & runtime logs (injected via Docker Compose env_file / environment)
+.env
+.env.local
+.env.*.local
+*.log
+logs
+
+# Non-runtime directories
+docs
+tests
+playwright-report
+test-results
+blob-report

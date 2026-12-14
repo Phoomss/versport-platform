@@ -1,0 +1,955 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import {
+  AdapterError,
+  type Entity,
+  type ManagementData,
+  type SetupKind,
+  type SetupRecordInput,
+  type SetupRecords,
+  type VersportAdapter,
+} from './contracts';
+import { eventPath, type ScreenRoute } from './routes';
+import { validateDivision } from './division-config';
+import { activeEntryLimit, entryStatuses, validateEntry, validateTeam } from './team-entry-config';
+import { Action, Empty, ErrorNotice, Field, Modal, Notice, RecordLink, Share } from './ui';
+import { ImageField, readDemoFile, validateDemoFile } from './event-admin/assets';
+import { MembersManagement } from './event-admin/members';
+import { validateVenue, venueMapMaxBytes } from './venue-config';
+
+type Option = readonly [string, string];
+type FieldSpec = {
+  name: string;
+  label: string;
+  type?:
+    | 'text'
+    | 'textarea'
+    | 'number'
+    | 'email'
+    | 'date'
+    | 'checkbox'
+    | 'multi'
+    | 'pdf'
+    | 'image'
+    | 'venue-map';
+  options?: Option[];
+  optional?: boolean;
+  min?: number;
+  max?: number;
+  pattern?: string;
+  visibleWhen?: (values: FormRecord) => boolean;
+  controlsFields?: boolean;
+  placeholder?: string;
+  immutable?: boolean;
+  maxLength?: number;
+};
+type FormRecord = Record<string, unknown>;
+const slugPattern = '[a-z0-9]+(-[a-z0-9]+)*';
+const fileTypes = {
+  pdf: ['application/pdf'],
+  image: ['image/png', 'image/jpeg', 'image/webp'],
+};
+const asOptions = (rows: Entity[]): Option[] => rows.map((item) => [item.id, item.name]);
+const lookup = (rows: Entity[], id: string) => rows.find((item) => item.id === id)?.name ?? '—';
+const textValue = (record: FormRecord, key: string) => String(record[key] ?? '').trim();
+const label = (name: string, text: string, extra: Partial<FieldSpec> = {}): FieldSpec => ({
+  name,
+  label: text,
+  ...extra,
+});
+const name = (text: string) => label('name', text);
+const slug = label('slug', 'Slug', { pattern: slugPattern });
+const boolean = (key: string, title: string) => label(key, title, { type: 'checkbox' });
+const select = (key: string, title: string, options: Option[], optional = false) =>
+  label(key, title, { options, optional });
+const named = (record: FormRecord) => ({
+  id: textValue(record, 'id'),
+  name: textValue(record, 'name'),
+});
+const fromBangkok = (value: string) => (value ? new Date(`${value}+07:00`).toISOString() : '');
+export function bangkokInput(value?: string | null) {
+  if (!value) return '';
+  const fields = new Intl.DateTimeFormat('sv-SE', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'Asia/Bangkok',
+  })
+    .format(new Date(value))
+    .split(' ');
+  return fields.join('T');
+}
+
+export function SelectField({
+  label: title,
+  options,
+  value,
+  onChange,
+  optional = false,
+}: {
+  label: string;
+  options: Option[];
+  value: string;
+  onChange: (value: string) => void;
+  optional?: boolean;
+}) {
+  return (
+    <Field label={title}>
+      <select value={value} onChange={(event) => onChange(event.target.value)} required={!optional}>
+        <option value="">{optional ? 'ไม่ระบุ' : 'เลือก'}</option>
+        {options.map(([id, text]) => (
+          <option key={id} value={id}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+interface Editor<K extends SetupKind> {
+  kind: K;
+  caption: string;
+  fields: FieldSpec[];
+  defaults?: FormRecord;
+  editValues?: (record: SetupRecords[K]) => FormRecord;
+  formContent?: (values: FormRecord) => React.ReactNode;
+  summarize: (record: SetupRecords[K]) => string;
+  parse: (record: FormRecord, previous: FormRecord) => SetupRecordInput<K>;
+}
+
+interface EditorProps<K extends SetupKind> {
+  spec: Editor<K>;
+  rows: SetupRecords[K][];
+  adapter: VersportAdapter;
+  slug: string;
+  refresh: () => Promise<void>;
+  readOnly?: boolean;
+  creationDisabled?: boolean;
+  initial?: SetupRecords[K] | 'new';
+  openHref?: (record: SetupRecords[K]) => string;
+  createHref?: string;
+  afterSave?: string;
+  extra?: (record: SetupRecords[K]) => React.ReactNode;
+}
+
+function RulebookField({
+  field,
+  saved,
+}: {
+  field: FieldSpec;
+  saved?: SetupRecords['sports']['rulebookMetadata'];
+}) {
+  const selection = useRef<File>();
+  const [metadata, setMetadata] = useState(saved);
+  const [error, setError] = useState('');
+  return (
+    <div className="vs-stack">
+      <Field label={field.label} error={error || undefined}>
+        <input
+          name={field.name}
+          type="file"
+          accept="application/pdf"
+          onChange={async (event) => {
+            const file = event.currentTarget.files?.[0];
+            selection.current = file;
+            setMetadata(file ? undefined : saved);
+            setError('');
+            if (!file) return;
+            try {
+              await validateDemoFile(file, fileTypes.pdf);
+              if (selection.current === file) setMetadata({ name: file.name, size: file.size });
+            } catch (cause) {
+              if (selection.current === file)
+                setError(cause instanceof AdapterError ? cause.message : 'อ่านไฟล์ไม่สำเร็จ');
+            }
+          }}
+        />
+      </Field>
+      <div role="status" style={{ overflowWrap: 'anywhere' }}>
+        {metadata && (
+          <small>
+            {metadata.name} · PDF · {new Intl.NumberFormat('th-TH').format(metadata.size)} ไบต์
+          </small>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function VenueMapField({
+  value,
+  disabled,
+  onReading,
+}: {
+  value: string;
+  disabled: boolean;
+  onReading: (change: number) => void;
+}) {
+  const [asset, setAsset] = useState(() =>
+    value.startsWith('data:image/') ? { src: value, name: 'ภาพแผนที่ที่บันทึกไว้' } : undefined,
+  );
+  const [url, setUrl] = useState(asset ? '' : value);
+  return (
+    <div className="vs-stack">
+      <Field label="URL ภาพแผนที่ HTTPS">
+        <input
+          name={asset ? undefined : 'mapUrl'}
+          value={url}
+          disabled={disabled || Boolean(asset)}
+          onChange={(event) => setUrl(event.target.value)}
+        />
+      </Field>
+      <ImageField
+        label="เลือกภาพแผนที่"
+        asset={asset}
+        disabled={disabled}
+        byteLimit={venueMapMaxBytes}
+        onReading={onReading}
+        onChange={(next) => {
+          setAsset(next);
+          setUrl('');
+        }}
+      />
+      {asset && <input type="hidden" name="mapUrl" value={asset.src} />}
+    </div>
+  );
+}
+
+function RecordEditor<K extends SetupKind>({
+  spec,
+  rows,
+  adapter,
+  slug: eventSlug,
+  refresh,
+  readOnly,
+  creationDisabled,
+  initial,
+  openHref,
+  createHref,
+  afterSave,
+  extra,
+}: EditorProps<K>) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(initial);
+  const [confirm, setConfirm] = useState<SetupRecords[K]>();
+  const [feedback, setFeedback] = useState('');
+  const [fieldSelections, setFieldSelections] = useState<FormRecord>({});
+  const [assetReads, setAssetReads] = useState(0);
+  const formHeading = useRef<HTMLHeadingElement>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
+  const editButtons = useRef(new Map<string, HTMLButtonElement>());
+  const opener = useRef<string>();
+  useEffect(() => {
+    if (editing) {
+      formHeading.current?.focus();
+    } else if (opener.current) {
+      (editButtons.current.get(opener.current) ?? createButton.current)?.focus();
+      opener.current = undefined;
+    }
+  }, [editing]);
+  const readingAsset = assetReads > 0;
+  const previous: FormRecord =
+    editing && editing !== 'new' ? { ...editing, ...spec.editValues?.(editing) } : {};
+  const values = {
+    ...(editing && editing !== 'new' ? previous : spec.defaults),
+    ...fieldSelections,
+  };
+  const fields = spec.fields.filter((field) => !field.visibleWhen || field.visibleWhen(values));
+  function selectRecord(record?: SetupRecords[K] | 'new') {
+    if (record) opener.current = record === 'new' ? 'new' : record.id;
+    setEditing(record);
+    setFieldSelections({});
+    setFeedback('');
+    save.reset();
+  }
+  const save = useMutation({
+    mutationFn: async (form: FormData) => {
+      const values: FormRecord = {
+        ...spec.defaults,
+        ...(spec.kind === 'sports' ? { quota: previous.quota } : {}),
+        id: editing && editing !== 'new' ? editing.id : crypto.randomUUID(),
+      };
+      for (const field of fields) {
+        if (field.immutable && previous.id) {
+          values[field.name] = previous[field.name];
+          continue;
+        }
+        const raw = form.get(field.name);
+        if (field.type === 'checkbox') values[field.name] = raw === 'on';
+        else if (field.type === 'multi') values[field.name] = form.getAll(field.name).map(String);
+        else if (field.type === 'pdf' || field.type === 'image') {
+          values[field.name] =
+            raw instanceof File && raw.name
+              ? await readDemoFile(raw, fileTypes[field.type])
+              : (previous[field.name] ?? '');
+          if (field.type === 'pdf')
+            values.rulebookMetadata =
+              raw instanceof File && raw.name
+                ? { name: raw.name, size: raw.size }
+                : previous.rulebookMetadata;
+        } else if (field.type === 'number')
+          values[field.name] = raw === '' ? undefined : Number(raw);
+        else if (field.type === 'date') values[field.name] = fromBangkok(String(raw ?? ''));
+        else values[field.name] = String(raw ?? '').trim();
+        if (
+          !field.optional &&
+          !['checkbox', 'multi', 'pdf', 'image'].includes(field.type ?? '') &&
+          !String(values[field.name] ?? '').trim()
+        ) {
+          throw new AdapterError('VALIDATION', `กรุณากรอก ${field.label}`);
+        }
+      }
+      await adapter.saveRecord(eventSlug, spec.kind, spec.parse(values, previous));
+      await refresh();
+    },
+    onSuccess: () => {
+      setEditing(undefined);
+      setFieldSelections({});
+      setFeedback('บันทึกในโหมดตัวอย่างแล้ว');
+      if (afterSave) router.push(afterSave);
+    },
+    retry: false,
+  });
+  const remove = useMutation({
+    mutationFn: async (record: SetupRecords[K]) => {
+      await adapter.removeRecord(eventSlug, spec.kind, record.id);
+      await refresh();
+    },
+    onSuccess: () => {
+      setConfirm(undefined);
+      setFeedback('นำรายการออกในโหมดตัวอย่างแล้ว');
+    },
+  });
+  return (
+    <section className="vs-stack">
+      {feedback && <Notice kind="success">{feedback}</Notice>}
+      {editing ? (
+        <form
+          className="vs-card vs-stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (readOnly || readingAsset || save.isPending) return;
+            save.mutate(new FormData(event.currentTarget));
+          }}
+          key={editing === 'new' ? 'new' : editing.id}
+        >
+          <h2 ref={formHeading} tabIndex={-1}>
+            {editing === 'new' ? 'เพิ่ม' : 'แก้ไข'}
+            {spec.caption}
+          </h2>
+          <fieldset className="vs-form-grid" disabled={readOnly || save.isPending}>
+            {fields.map((field) => {
+              const raw = values[field.name];
+              if (field.type === 'venue-map')
+                return (
+                  <VenueMapField
+                    key={field.name}
+                    value={textValue(values, field.name)}
+                    disabled={Boolean(readOnly) || save.isPending}
+                    onReading={(change) => setAssetReads((current) => current + change)}
+                  />
+                );
+              if (field.type === 'pdf')
+                return (
+                  <RulebookField
+                    key={field.name}
+                    field={field}
+                    saved={values.rulebookMetadata as SetupRecords['sports']['rulebookMetadata']}
+                  />
+                );
+              const value = String(raw ?? '');
+              if (field.type === 'multi')
+                return (
+                  <fieldset key={field.name} className="vs-stack">
+                    <legend>{field.label}</legend>
+                    {field.options?.map(([id, title]) => (
+                      <Field key={id} label={title}>
+                        <input
+                          type="checkbox"
+                          name={field.name}
+                          value={id}
+                          defaultChecked={Array.isArray(raw) && raw.includes(id)}
+                        />
+                      </Field>
+                    ))}
+                  </fieldset>
+                );
+              return (
+                <Field key={field.name} label={field.label}>
+                  {field.type === 'image' ? (
+                    <input name={field.name} type="file" accept={fileTypes[field.type].join(',')} />
+                  ) : field.options ? (
+                    <select
+                      name={field.name}
+                      defaultValue={value}
+                      required={!field.optional}
+                      disabled={field.immutable && Boolean(previous.id)}
+                      onChange={
+                        field.controlsFields
+                          ? (event) => {
+                              const form = event.currentTarget.form;
+                              const currentValues = form
+                                ? Object.fromEntries(new FormData(form))
+                                : {};
+                              setFieldSelections((current) => ({
+                                ...current,
+                                ...currentValues,
+                              }));
+                            }
+                          : undefined
+                      }
+                    >
+                      <option value="">เลือก</option>
+                      {field.options.map(([id, title]) => (
+                        <option key={id} value={id}>
+                          {title}
+                        </option>
+                      ))}
+                    </select>
+                  ) : field.type === 'textarea' ? (
+                    <textarea
+                      name={field.name}
+                      defaultValue={value}
+                      required={!field.optional}
+                      rows={4}
+                    />
+                  ) : (
+                    <input
+                      name={field.name}
+                      type={field.type === 'date' ? 'datetime-local' : (field.type ?? 'text')}
+                      defaultValue={
+                        field.type === 'checkbox'
+                          ? undefined
+                          : field.type === 'date'
+                            ? bangkokInput(value)
+                            : value
+                      }
+                      defaultChecked={field.type === 'checkbox' ? Boolean(raw) : undefined}
+                      required={field.type !== 'checkbox' && !field.optional}
+                      pattern={field.pattern}
+                      placeholder={field.placeholder}
+                      min={field.min}
+                      max={field.max}
+                      maxLength={field.maxLength}
+                      step={field.type === 'number' ? 'any' : undefined}
+                    />
+                  )}
+                </Field>
+              );
+            })}
+          </fieldset>
+          {spec.formContent?.(values)}
+          {save.isError && <ErrorNotice error={save.error} />}
+          <div className="vs-actions">
+            {!readOnly && (
+              <button className="vs-button vs-primary" disabled={save.isPending || readingAsset}>
+                {save.isPending ? 'กำลังบันทึก…' : 'บันทึก (จำลอง)'}
+              </button>
+            )}
+            {afterSave ? (
+              <Action href={afterSave}>กลับรายการ</Action>
+            ) : (
+              <button type="button" className="vs-button" onClick={() => selectRecord(undefined)}>
+                กลับรายการ
+              </button>
+            )}
+          </div>
+        </form>
+      ) : (
+        <>
+          {!readOnly &&
+            !creationDisabled &&
+            (createHref ? (
+              <Action href={createHref} primary>
+                เพิ่ม{spec.caption}
+              </Action>
+            ) : (
+              <div>
+                <button
+                  ref={createButton}
+                  className="vs-button vs-primary"
+                  onClick={() => selectRecord('new')}
+                >
+                  เพิ่ม{spec.caption}
+                </button>
+              </div>
+            ))}
+          {rows.length ? (
+            <div className="vs-card">
+              {rows.map((record) => (
+                <div key={record.id} className="vs-management-record">
+                  {openHref ? (
+                    <RecordLink
+                      href={openHref(record)}
+                      title={record.name}
+                      description={spec.summarize(record)}
+                    />
+                  ) : (
+                    <span>
+                      <strong>{record.name}</strong>
+                      <small>{spec.summarize(record)}</small>
+                    </span>
+                  )}
+                  <div className="vs-actions">
+                    {!openHref && (
+                      <button
+                        ref={(button) => {
+                          if (button) editButtons.current.set(record.id, button);
+                          else editButtons.current.delete(record.id);
+                        }}
+                        className="vs-button"
+                        onClick={() => selectRecord(record)}
+                      >
+                        {readOnly ? 'ดูรายละเอียด' : 'เปิดรายละเอียด'}
+                      </button>
+                    )}
+                    {extra?.(record)}
+                    {!readOnly &&
+                      ['news', 'sports', 'divisions', 'teams', 'entries', 'venues'].includes(
+                        spec.kind,
+                      ) && (
+                        <button
+                          className="vs-button"
+                          onClick={() => {
+                            remove.reset();
+                            setConfirm(record);
+                          }}
+                        >
+                          นำออก
+                        </button>
+                      )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Empty>ยังไม่มี{spec.caption}</Empty>
+          )}
+        </>
+      )}
+      {confirm && (
+        <Modal title={`นำ ${confirm.name} ออกจากรายการ`} onClose={() => setConfirm(undefined)}>
+          <p>รายการนี้จะไม่แสดงในหน้าที่เกี่ยวข้อง</p>
+          {remove.isError && <ErrorNotice error={remove.error} />}
+          <button
+            className="vs-button vs-primary"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate(confirm)}
+          >
+            ยืนยันนำออก (จำลอง)
+          </button>
+        </Modal>
+      )}
+    </section>
+  );
+}
+
+export function SetupScreen({
+  route,
+  data,
+  adapter,
+  refresh,
+}: {
+  route: ScreenRoute;
+  data: ManagementData;
+  adapter: VersportAdapter;
+  refresh: () => Promise<void>;
+}) {
+  const common = {
+    adapter,
+    refresh,
+    slug: data.event.slug,
+    readOnly: ['archived', 'suspended'].includes(data.event.status),
+  };
+  const venueOptions = asOptions(data.venues);
+  const teamOptions = asOptions(data.teams);
+  const divisionOptions = data.divisions
+    .filter(({ sportId }) => data.sports.some(({ id }) => id === sportId))
+    .map((row): Option => [row.id, `${lookup(data.sports, row.sportId)} · ${row.name}`]);
+  const manage = eventPath(data.event.slug, '/manage');
+  switch (route.section) {
+    case 'sports':
+      return (
+        <RecordEditor
+          {...common}
+          rows={data.sports}
+          extra={(item) => (
+            <Action href={`${manage}/sports/${item.id}/divisions`}>รุ่นการแข่งขัน</Action>
+          )}
+          spec={{
+            kind: 'sports',
+            caption: 'ชนิดกีฬา',
+            defaults: { active: true },
+            fields: [
+              name('ชื่อกีฬา'),
+              slug,
+              label('description', 'รายละเอียด', { type: 'textarea' }),
+              select('venueId', 'สนามหลัก', venueOptions, true),
+              label('minAthletesPerTeam', 'ผู้เล่นขั้นต่ำต่อทีม', {
+                type: 'number',
+                min: 1,
+                max: 200,
+                optional: true,
+              }),
+              label('maxAthletesPerTeam', 'ผู้เล่นสูงสุดต่อทีม', {
+                type: 'number',
+                min: 1,
+                max: 200,
+                optional: true,
+              }),
+              label('contactInfo', 'ข้อมูลติดต่อผู้ประสานงาน', { optional: true }),
+              label('ruleUrl', 'ระเบียบการแข่งขัน PDF', { type: 'pdf', optional: true }),
+              label('imageUrl', 'ภาพชนิดกีฬา', { type: 'image', optional: true }),
+              boolean('active', 'แสดงชนิดกีฬา'),
+            ],
+            summarize: (v) =>
+              `${v.active ? 'เปิดใช้งาน' : 'ซ่อน'} · ${lookup(data.venues, v.venueId)}`,
+            parse: (v, previous) => ({
+              ...named(v),
+              slug: textValue(v, 'slug'),
+              sportCategory: previous.sportCategory as SetupRecords['sports']['sportCategory'],
+              description: textValue(v, 'description'),
+              venueId: textValue(v, 'venueId'),
+              quota: v.quota as number | undefined,
+              minAthletesPerTeam: v.minAthletesPerTeam as number | undefined,
+              maxAthletesPerTeam: v.maxAthletesPerTeam as number | undefined,
+              contactInfo: textValue(v, 'contactInfo') || undefined,
+              ruleUrl: textValue(v, 'ruleUrl'),
+              rulebookMetadata: v.rulebookMetadata as SetupRecords['sports']['rulebookMetadata'],
+              imageUrl: textValue(v, 'imageUrl') || undefined,
+              active: !!v.active,
+            }),
+          }}
+        />
+      );
+    case 'divisions': {
+      if (!route.parentId)
+        return (
+          <div className="vs-stack">
+            {data.sports.length ? (
+              data.sports.map((sport) => (
+                <RecordLink
+                  key={sport.id}
+                  href={`${manage}/sports/${sport.id}/divisions`}
+                  title={sport.name}
+                />
+              ))
+            ) : (
+              <Empty>ยังไม่มีชนิดกีฬา</Empty>
+            )}
+          </div>
+        );
+      const sport = data.sports.find((row) => row.id === route.parentId);
+      if (!sport) return <Notice kind="error">ไม่พบชนิดกีฬา</Notice>;
+      const groupStage = (v: FormRecord) => v.format === 'group_knockout';
+      const leagueStage = (v: FormRecord) => groupStage(v) || v.format === 'round_robin';
+      const usesSets = (v: FormRecord) => v.scoreType === 'sets' || v.scoreType === 'esports';
+      const usesTime = (v: FormRecord) => v.scoreType === 'time';
+      const numberField = (
+        key: string,
+        title: string,
+        min: number,
+        visibleWhen: FieldSpec['visibleWhen'],
+        max?: number,
+      ) => label(key, title, { type: 'number', optional: true, min, max, visibleWhen });
+      return (
+        <div className="vs-stack vs-division-setup">
+          <div className="vs-division-context">
+            <span>{sport.name}</span>
+            <Action href={`${manage}/sports`}>กลับชนิดกีฬา</Action>
+          </div>
+          <RecordEditor
+            key={sport.id}
+            {...common}
+            rows={data.divisions.filter((item) => item.sportId === sport.id)}
+            spec={{
+              kind: 'divisions',
+              caption: 'รุ่นการแข่งขัน',
+              defaults: { format: 'knockout', scoreType: 'points', thirdPlace: 'single' },
+              editValues: (row) => ({
+                ...row.scoringConfig,
+                ...row.qualificationConfig,
+                allow_draw: row.scoringConfig?.allow_draw?.toString(),
+                criteria: row.tieBreakerRules?.criteria.join(', '),
+              }),
+              fields: [
+                name('ชื่อรุ่น'),
+                {
+                  ...select('format', 'รูปแบบ', [
+                    ['knockout', 'แพ้คัดออก'],
+                    ['round_robin', 'พบกันหมด'],
+                    ['group_knockout', 'รอบกลุ่มและแพ้คัดออก'],
+                  ]),
+                  controlsFields: true,
+                },
+                {
+                  ...select('scoreType', 'ประเภทคะแนน', [
+                    ['points', 'แต้ม'],
+                    ['sets', 'เซต'],
+                    ['time', 'เวลา'],
+                    ['esports', 'อีสปอร์ต'],
+                  ]),
+                  controlsFields: true,
+                },
+                select('thirdPlace', 'กติกาอันดับสาม', [
+                  ['single', 'อันดับเดียว'],
+                  ['shared', 'อันดับสามร่วม'],
+                ]),
+                numberField('win_points', 'คะแนนเมื่อชนะ', 0, leagueStage),
+                numberField('draw_points', 'คะแนนเมื่อเสมอ', 0, leagueStage),
+                numberField('loss_points', 'คะแนนเมื่อแพ้', 0, leagueStage),
+                {
+                  ...select(
+                    'allow_draw',
+                    'อนุญาตผลเสมอ',
+                    [
+                      ['true', 'อนุญาต'],
+                      ['false', 'ไม่อนุญาต'],
+                    ],
+                    true,
+                  ),
+                  visibleWhen: leagueStage,
+                },
+                numberField('walkover_win_score', 'คะแนนชนะเมื่อคู่แข่งไม่ลงแข่ง', 0, (v) => !usesTime(v)),
+                numberField('walkover_loss_score', 'คะแนนแพ้เมื่อไม่ลงแข่ง', 0, (v) => !usesTime(v)),
+                {
+                  ...select(
+                    'best_of',
+                    'จำนวนเซตหรือเกมสูงสุด',
+                    [
+                      ['1', '1'],
+                      ['3', '3'],
+                      ['5', '5'],
+                      ['7', '7'],
+                    ],
+                    true,
+                  ),
+                  visibleWhen: usesSets,
+                },
+                numberField('points_per_set', 'คะแนนต่อเซต', 1, usesSets),
+                numberField('win_by_margin', 'ส่วนต่างคะแนนขั้นต่ำ', 1, usesSets),
+                {
+                  ...select(
+                    'time_direction',
+                    'เกณฑ์ตัดสินตามเวลา',
+                    [
+                      ['lowest_wins', 'เวลาน้อยสุดชนะ'],
+                      ['highest_wins', 'เวลามากสุดชนะ'],
+                    ],
+                    true,
+                  ),
+                  visibleWhen: usesTime,
+                },
+                numberField('group_count', 'จำนวนกลุ่ม', 1, groupStage, 16),
+                numberField('advance_per_group', 'จำนวนทีมเข้ารอบต่อกลุ่ม', 1, groupStage, 8),
+                numberField('best_third_count', 'จำนวนทีมอันดับสามที่เข้ารอบ', 0, groupStage, 8),
+                label('criteria', 'เกณฑ์ตัดสินเมื่อเสมอตามลำดับ (คั่นด้วยจุลภาค)', {
+                  optional: true,
+                  visibleWhen: leagueStage,
+                  placeholder: 'points, head_to_head, goal_difference',
+                }),
+              ],
+              summarize: (v) =>
+                `${v.format} · ${v.scoreType} · ${v.thirdPlace === 'shared' ? 'อันดับสามร่วม' : 'อันดับสามเดียว'}`,
+              parse: (v, previous) => {
+                const scoring = {
+                  win_points: v.win_points,
+                  draw_points: v.draw_points,
+                  loss_points: v.loss_points,
+                  allow_draw: v.allow_draw ? v.allow_draw === 'true' : undefined,
+                  walkover_win_score: v.walkover_win_score,
+                  walkover_loss_score: v.walkover_loss_score,
+                  best_of: v.best_of ? Number(v.best_of) : undefined,
+                  points_per_set: v.points_per_set,
+                  win_by_margin: v.win_by_margin,
+                  time_direction: v.time_direction || undefined,
+                };
+                const entered = Object.fromEntries(
+                  Object.entries(scoring).filter(([, value]) => value !== undefined),
+                );
+                const qualification = {
+                  group_count: v.group_count,
+                  advance_per_group: v.advance_per_group,
+                  best_third_count: v.best_third_count,
+                };
+                const criteria = textValue(v, 'criteria');
+                return validateDivision({
+                  ...named(v),
+                  sportId: sport.id,
+                  format: v.format,
+                  scoreType: v.scoreType,
+                  thirdPlace: v.thirdPlace,
+                  scoringConfig: Object.keys(entered).length
+                    ? {
+                        ...(previous.scoringConfig as SetupRecords['divisions']['scoringConfig']),
+                        ...entered,
+                        schema_version: 1,
+                      }
+                    : undefined,
+                  qualificationConfig: Object.values(qualification).some(
+                    (value) => value !== undefined,
+                  )
+                    ? { ...qualification, schema_version: 1 }
+                    : undefined,
+                  tieBreakerRules: criteria
+                    ? {
+                        schema_version: 1,
+                        criteria: criteria.split(',').map((value) => value.trim()),
+                      }
+                    : undefined,
+                });
+              },
+            }}
+          />
+        </div>
+      );
+    }
+    case 'teams': {
+      const eligibleDivisions = divisionOptions.filter(([id]) => {
+        const division = data.divisions.find((row) => row.id === id);
+        return data.sports.some(
+          (sport) => sport.id === division?.sportId && sport.sportCategory !== 'individual',
+        );
+      });
+      const hasIndividualDivisions = divisionOptions.length > eligibleDivisions.length;
+      return (
+        <div className="vs-stack">
+          <div>
+            <Action href="#entries">จัดการรายการสมัคร</Action>
+          </div>
+          <RecordEditor
+            {...common}
+            rows={data.teams}
+            spec={{
+              kind: 'teams',
+              caption: data.event.teamLabel,
+              defaults: { color: '#2563EB' },
+              fields: [
+                label('name', `ชื่อ${data.event.teamLabel}`, { maxLength: 255 }),
+                label('abbreviation', 'ชื่อย่อ', { maxLength: 50, optional: true }),
+                label('color', 'สีทีม', { pattern: '#[A-Fa-f0-9]{6}', optional: true }),
+                label('logoUrl', 'โลโก้ทีม', { type: 'image', optional: true }),
+              ],
+              summarize: (v) => v.abbreviation,
+              parse: (v, previous) => ({
+                ...validateTeam({ ...v, logoUrl: textValue(v, 'logoUrl') || undefined }),
+                description: textValue(previous, 'description'),
+              }),
+            }}
+          />
+          <h2 id="entries">รายการสมัคร</h2>
+          {hasIndividualDivisions && (
+            <Notice>กีฬาประเภทบุคคลต้องลงสมัครพร้อมนักกีฬา ฟังก์ชันนี้ยังไม่พร้อม</Notice>
+          )}
+          {(!teamOptions.length || !eligibleDivisions.length) && !common.readOnly && (
+            <Notice>ต้องมีทีมและรุ่นการแข่งขันประเภททีมก่อนเพิ่มรายการสมัคร</Notice>
+          )}
+          <RecordEditor
+            {...common}
+            creationDisabled={!teamOptions.length || !eligibleDivisions.length}
+            rows={data.entries.filter((entry) =>
+              eligibleDivisions.some(([id]) => id === entry.divisionId),
+            )}
+            spec={{
+              kind: 'entries',
+              caption: 'รายการสมัคร',
+              defaults: { status: 'active' },
+              fields: [
+                { ...select('teamId', data.event.teamLabel, teamOptions), immutable: true },
+                {
+                  ...select('divisionId', 'รุ่นการแข่งขัน', eligibleDivisions),
+                  immutable: true,
+                  controlsFields: true,
+                },
+                label('groupName', 'ชื่อกลุ่ม', { optional: true, maxLength: 64 }),
+                label('seedNumber', 'หมายเลขทีมวาง', {
+                  type: 'number',
+                  min: 1,
+                  max: 64,
+                  optional: true,
+                }),
+                select('status', 'สถานะรายการสมัคร', Object.entries(entryStatuses)),
+              ],
+              formContent: (v) =>
+                v.divisionId ? (
+                  <p className="vs-muted" role="status">
+                    รายการสมัครที่ใช้งาน{' '}
+                    {
+                      data.entries.filter(
+                        (entry) =>
+                          entry.divisionId === v.divisionId &&
+                          (entry.status ?? 'active') === 'active',
+                      ).length
+                    }{' '}
+                    / {activeEntryLimit}
+                  </p>
+                ) : null,
+              summarize: (v) =>
+                `${lookup(data.divisions, v.divisionId)} · ${entryStatuses[v.status ?? 'active']}`,
+              parse: (v) => ({
+                ...validateEntry({
+                  ...v,
+                  groupName: textValue(v, 'groupName') || null,
+                  seedNumber: v.seedNumber ?? null,
+                }),
+                name: lookup(data.teams, textValue(v, 'teamId')),
+              }),
+            }}
+          />
+        </div>
+      );
+    }
+    case 'venues':
+      return (
+        <div className="vs-venue-setup">
+          <RecordEditor
+            {...common}
+            rows={data.venues}
+            extra={(item) => (
+              <Share
+                path={eventPath(data.event.slug, `/venues/${encodeURIComponent(item.id)}`)}
+                label="แชร์ลิงก์ / QR สนาม"
+              />
+            )}
+            spec={{
+              kind: 'venues',
+              caption: 'สนาม',
+              fields: [
+                label('name', 'ชื่อสนาม', { maxLength: 255 }),
+                label('notes', 'หมายเหตุ', { optional: true, maxLength: 2000 }),
+                label('latitude', 'ละติจูด', { type: 'number', min: -90, max: 90, optional: true }),
+                label('longitude', 'ลองจิจูด', {
+                  type: 'number',
+                  min: -180,
+                  max: 180,
+                  optional: true,
+                }),
+                label('mapUrl', 'ภาพแผนที่', { type: 'venue-map', optional: true }),
+              ],
+              summarize: (v) => v.notes,
+              formContent: () => (
+                <p className="vs-muted">
+                  ภาพแผนที่เป็นตัวอย่างในโหมดจำลอง ส่วน QR ใช้แชร์ลิงก์หน้าสนามสาธารณะ
+                </p>
+              ),
+              parse: validateVenue,
+            }}
+          />
+        </div>
+      );
+    case 'members':
+      return (
+        <MembersManagement
+          data={data}
+          adapter={adapter}
+          refresh={refresh}
+          readOnly={common.readOnly}
+        />
+      );
+    default:
+      return null;
+  }
+}

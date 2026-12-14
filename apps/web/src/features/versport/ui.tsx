@@ -1,0 +1,309 @@
+'use client';
+
+import Link from 'next/link';
+import { useState, type ReactNode } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { ChevronRight } from 'lucide-react';
+import QRCode from 'qrcode';
+import type { EventData, Match, MatchStatus, ResultStatus, SportEvent } from './contracts';
+import { eventPath } from './routes';
+import {
+  Alert as Notice,
+  Button,
+  Dialog as Modal,
+  FormField as Field,
+  Input,
+  StatusChip,
+  buttonClass,
+} from './primitives';
+
+export { Notice, Modal, Field };
+export { EmptyState as Empty } from './primitives';
+
+export const dateLabel = (date: string | null, dateStyle: 'medium' | 'long' = 'medium') =>
+  date
+    ? new Intl.DateTimeFormat('th-TH-u-ca-buddhist', {
+        dateStyle,
+        timeZone: 'Asia/Bangkok',
+      }).format(new Date(date))
+    : 'รอยืนยันวัน';
+export const timeLabel = (date: string | null) =>
+  date
+    ? new Intl.DateTimeFormat('th-TH', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Asia/Bangkok',
+      }).format(new Date(date))
+    : 'รอยืนยันเวลา';
+export const matchStatusLabels: Record<MatchStatus, string> = {
+  scheduled: 'รอแข่งขัน',
+  live: 'กำลังแข่งขัน',
+  finished: 'จบการแข่งขัน',
+  postponed: 'เลื่อนการแข่งขัน',
+  cancelled: 'ยกเลิก',
+};
+export const resultStatusLabels: Record<ResultStatus, string> = {
+  pending: 'รอผล',
+  live_provisional: 'คะแนนระหว่างแข่งขัน',
+  submitted: 'ส่งผลแล้ว',
+  verified: 'ตรวจรับรองแล้ว',
+  official: 'ผลทางการ',
+  disputed: 'อยู่ระหว่างพิจารณา',
+};
+
+export function Brand() {
+  return (
+    <Link href="/" className="vs-brand">
+      <span className="vs-art vs-art-brand" aria-hidden="true" />
+      versport
+    </Link>
+  );
+}
+
+export function Action({
+  href,
+  children,
+  primary = false,
+}: {
+  href: string;
+  children: ReactNode;
+  primary?: boolean;
+}) {
+  return (
+    <Link className={buttonClass(primary)} href={href}>
+      {children}
+    </Link>
+  );
+}
+
+export function ErrorNotice({ error }: { error: unknown }) {
+  return (
+    <Notice kind="error">
+      {error instanceof Error ? error.message : 'เกิดข้อผิดพลาด กรุณาลองอีกครั้ง'}
+    </Notice>
+  );
+}
+
+export function RecordLink({
+  href,
+  title,
+  description,
+}: {
+  href: string;
+  title: string;
+  description?: ReactNode;
+}) {
+  return (
+    <Link className="vs-record" href={href}>
+      <span>
+        <strong>{title}</strong>
+        {description && <small>{description}</small>}
+      </span>
+      <ChevronRight size={20} aria-hidden="true" />
+    </Link>
+  );
+}
+
+export function PublicNav({ slug, selected }: { slug: string; selected: string }) {
+  const links = [
+    { key: 'home', label: 'หน้าแรก', path: '', icon: 'home' },
+    { key: 'schedule', label: 'ตาราง', path: '/schedule', icon: 'calendar' },
+    { key: 'results', label: 'ผลแข่ง', path: '/results', icon: 'trophy' },
+    { key: 'more', label: 'เพิ่มเติม', path: '/more', icon: 'menu' },
+  ];
+  return (
+    <nav className="vs-public-nav" aria-label="เมนูงานกีฬา">
+      {links.map(({ key, label, path, icon }) => (
+        <Link
+          key={key}
+          href={eventPath(slug, path)}
+          aria-current={key === selected ? 'page' : undefined}
+        >
+          <span className={`vs-art vs-art-${icon}`} aria-hidden="true" />
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export function Hero({ event, children }: { event: Pick<SportEvent, 'title' | 'theme'>; children?: ReactNode }) {
+  return (
+    <section className="vs-hero">
+      <span className="vs-art vs-art-speed-lines" aria-hidden="true" />
+      {event.theme.assets?.banner && (
+        <div
+          className="vs-hero-image"
+          style={{ backgroundImage: `url("${event.theme.assets.banner.src}")` }}
+        />
+      )}
+      <div className="vs-hero-content">
+        <p className="vs-hero-event" lang="en">
+          {event.title}
+        </p>
+        <div className="vs-hero-title" lang="en">
+          <div>GAME ON.</div>
+          <span>PLAY TOGETHER.</span>
+        </div>
+        <p>ทุกการแข่งขัน อยู่ใกล้กว่าที่เคย</p>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+export function MatchCard({
+  match,
+  data,
+  href,
+  featured = false,
+  scoreOnly = false,
+  scorekeeper = false,
+}: {
+  match: Pick<Match, 'id' | 'divisionId' | 'homeId' | 'awayId' | 'venueId' | 'round' |
+    'startsAt' | 'matchStatus' | 'resultStatus' | 'scoreDisplay' | 'matchNumber'> & Partial<Pick<Match, 'locked'>>;
+  data: {
+    teams: Pick<EventData['teams'][number], 'id' | 'name'>[];
+    divisions: Pick<EventData['divisions'][number], 'id' | 'sportId'>[];
+    sports: Pick<EventData['sports'][number], 'id' | 'name'>[];
+    venues: Pick<EventData['venues'][number], 'id' | 'name'>[];
+    opponentNames?: EventData['opponentNames'];
+  };
+  href?: string;
+  featured?: boolean;
+  scoreOnly?: boolean;
+  scorekeeper?: boolean;
+}) {
+  const division = data.divisions.find((row) => row.id === match.divisionId);
+  const sport = data.sports.find((row) => row.id === division?.sportId);
+  const team = (id: string) =>
+    data.teams.find((row) => row.id === id)?.name ?? data.opponentNames?.[id] ?? 'รอคู่แข่งขัน';
+  const venue = data.venues.find((row) => row.id === match.venueId)?.name ?? 'รอยืนยันสนาม';
+  if (scorekeeper) {
+    return (
+      <article className="vs-card vs-stack vs-scorekeeper-card">
+        <h2>{match.id} · {sport?.name}</h2>
+        <p>{team(match.homeId)} — {team(match.awayId)}</p>
+        <p className="vs-muted">
+          {dateLabel(match.startsAt, 'long')} · {timeLabel(match.startsAt)} · {venue}
+          {match.matchNumber !== undefined && ` · แมตช์ที่ ${match.matchNumber}`}
+        </p>
+        <div className="vs-match-head">
+          <span className={`vs-badge vs-match-${match.matchStatus}`}>{matchStatusLabels[match.matchStatus]}</span>
+          <StatusChip>{resultStatusLabels[match.resultStatus]}</StatusChip>
+          {match.locked && <StatusChip>ล็อกผล</StatusChip>}
+        </div>
+        {href && (
+          <Link className="vs-match-link" href={href} aria-label={`เปิดแมตช์ ${match.id}`}>
+            เปิดแมตช์
+          </Link>
+        )}
+      </article>
+    );
+  }
+  return (
+    <article className={`vs-match vs-card${featured ? ' vs-match-featured' : ''}`}>
+      <div className="vs-match-head">
+        <span>
+          {sport?.name} · {match.round}
+        </span>
+        <span className={featured ? 'vs-match-status' : `vs-badge vs-match-${match.matchStatus}`}>
+          {matchStatusLabels[match.matchStatus]}
+        </span>
+      </div>
+      <div className="vs-match-body">
+        <span>
+          <span className="vs-art vs-art-shield" aria-hidden="true" />
+          {team(match.homeId)}
+        </span>
+        <span>
+          <strong className="vs-score">
+            {match.scoreDisplay ??
+              (!scoreOnly && match.matchStatus === 'scheduled' ? timeLabel(match.startsAt) : '–')}
+          </strong>
+          <small>{venue}</small>
+        </span>
+        <span>
+          <span className="vs-art vs-art-shield" aria-hidden="true" />
+          {team(match.awayId)}
+        </span>
+      </div>
+      {(match.scoreDisplay !== null ||
+        match.matchStatus === 'finished' ||
+        match.resultStatus !== 'pending') && (
+        <StatusChip status={match.resultStatus === 'official' ? 'verified' : 'provisional'}>
+          {match.resultStatus === 'official' ? 'ผลทางการ' : 'ผลไม่เป็นทางการ'}
+        </StatusChip>
+      )}
+      {href && (
+        <Link
+          className={featured ? 'vs-match-overlay' : 'vs-match-link'}
+          href={href}
+          aria-label={`ดูรายละเอียด · เปิดแมตช์ ${match.id} ${team(match.homeId)} พบ ${team(match.awayId)}`}
+        >
+          {!featured && (
+            <>
+              ดูรายละเอียด <ChevronRight size={16} aria-hidden="true" />
+            </>
+          )}
+        </Link>
+      )}
+    </article>
+  );
+}
+
+export function Share({
+  path,
+  label = 'แชร์ลิงก์ / QR',
+  primary,
+}: {
+  path: string;
+  label?: string;
+  primary?: boolean;
+}) {
+  const [url, setUrl] = useState('');
+  const [qr, setQr] = useState('');
+  const [qrFailed, setQrFailed] = useState(false);
+  const copy = useMutation({ mutationFn: () => navigator.clipboard.writeText(url) });
+  return (
+    <>
+      <Button
+        primary={primary}
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          const link = new URL(path, window.location.origin).href;
+          setUrl(link);
+          setQr('');
+          setQrFailed(false);
+          copy.reset();
+          void QRCode.toDataURL(link, { margin: 2, width: 240 }).then(setQr, () =>
+            setQrFailed(true),
+          );
+        }}
+      >
+        {label}
+      </Button>
+      {url && (
+        <Modal title="แชร์ลิงก์" onClose={() => setUrl('')}>
+          <Field label="ลิงก์สำหรับแชร์">
+            <Input readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
+          </Field>
+          {qr && (
+            <>
+              <img className="vs-qr" src={qr} width={240} height={240} alt="QR สำหรับเปิดลิงก์นี้" />
+              <a className="vs-button" download="versport-qr.png" href={qr}>
+                ดาวน์โหลด QR
+              </a>
+            </>
+          )}
+          {qrFailed && <Notice kind="warning">สร้าง QR ไม่สำเร็จ ใช้ลิงก์ด้านบนเพื่อแชร์ได้</Notice>}
+          <Button primary onClick={() => copy.mutate()}>
+            คัดลอกลิงก์
+          </Button>
+          {copy.isSuccess && <Notice kind="success">คัดลอกลิงก์แล้ว</Notice>}
+          {copy.isError && <Notice kind="error">คัดลอกอัตโนมัติไม่ได้ กรุณาคัดลอกจากช่องลิงก์</Notice>}
+        </Modal>
+      )}
+    </>
+  );
+}

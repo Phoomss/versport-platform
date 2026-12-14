@@ -1,0 +1,711 @@
+'use client';
+
+import { useMutation } from '@tanstack/react-query';
+import { useRef, useState, type FormEvent } from 'react';
+import {
+  AdapterError,
+  type EventData,
+  type ImpactPreview,
+  type Match,
+  type ResultExceptionCommand,
+  type ResultScoreCommand,
+  type VersportAdapter,
+} from '../contracts';
+import { useAuth } from '../auth/provider';
+import { Button, StatusChip } from '../primitives';
+import { eventPath, type ScreenRoute } from '../routes';
+import { bangkokInput, SelectField } from '../setup-screens';
+import {
+  Action,
+  dateLabel,
+  Empty,
+  ErrorNotice,
+  Field,
+  MatchCard,
+  matchStatusLabels,
+  Modal,
+  Notice,
+  resultStatusLabels,
+  timeLabel,
+} from '../ui';
+import {
+  canEnterScore,
+  initialScore,
+  resultParticipants,
+  resultProtected,
+  scoreEntries,
+} from './result-model';
+import { ScoreInputs } from './score-inputs';
+import { ScheduleConflict } from './schedule-model';
+import { isReadonly } from './shell';
+
+type Props = {
+  route: ScreenRoute;
+  data: EventData;
+  adapter: VersportAdapter;
+  refresh: () => Promise<void>;
+};
+const teamName = (data: EventData, id: string) =>
+  data.teams.find((team) => team.id === id)?.name ?? 'รอคู่แข่งขัน';
+const matchName = (data: EventData, match: Match) =>
+  `${teamName(data, match.homeId)} — ${teamName(data, match.awayId)}`;
+const resultMessage = {
+  score: 'บันทึกคะแนนชั่วคราวแล้ว (จำลอง)',
+  submit: 'ส่งผลจบแมตช์แล้ว (จำลอง)',
+  verify: 'ตรวจรับรองผลแล้ว (จำลอง)',
+  officialize: 'ประกาศผลอย่างเป็นทางการแล้ว (จำลอง)',
+  exception: 'บันทึกข้อยกเว้นแล้ว (จำลอง)',
+};
+const pageSize = 8;
+
+export function ManageResults({ route, data, adapter, refresh }: Props) {
+  if (!route.resourceId) return <ResultQueue data={data} />;
+  const match = data.matches.find(({ id }) => id === route.resourceId);
+  return match ? (
+    <ResultDetail key={match.id} match={match} data={data} adapter={adapter} refresh={refresh} />
+  ) : (
+    <Notice kind="error">ไม่พบผลการแข่งขันในงานนี้</Notice>
+  );
+}
+
+function ResultQueue({ data }: { data: EventData }) {
+  const [search, setSearch] = useState('');
+  const [sport, setSport] = useState('');
+  const [status, setStatus] = useState('');
+  const [result, setResult] = useState('');
+  const [page, setPage] = useState(1);
+  const filtered = data.matches
+    .filter((match) => {
+      const division = data.divisions.find(({ id }) => id === match.divisionId);
+      return (
+        (!sport || division?.sportId === sport) &&
+        (!status || match.matchStatus === status) &&
+        (!result || match.resultStatus === result) &&
+        `${match.id} ${matchName(data, match)} ${division?.name ?? ''}`
+          .toLocaleLowerCase('th')
+          .includes(search.trim().toLocaleLowerCase('th'))
+      );
+    })
+    .sort(
+      (a, b) => Number(b.resultStatus === 'submitted') - Number(a.resultStatus === 'submitted'),
+    );
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const current = Math.min(page, pages);
+  return (
+    <div className="vs-stack vs-results-admin">
+      <section className="vs-card vs-form-grid vs-result-filters" aria-label="ตัวกรองผลการแข่งขัน">
+        <Field label="ค้นหาผลการแข่งขัน">
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+          />
+        </Field>
+        <SelectField
+          label="ชนิดกีฬา"
+          optional
+          options={data.sports.map(({ id, name }) => [id, name])}
+          value={sport}
+          onChange={(value) => {
+            setSport(value);
+            setPage(1);
+          }}
+        />
+        <SelectField
+          label="สถานะแมตช์"
+          optional
+          options={Object.entries(matchStatusLabels)}
+          value={status}
+          onChange={(value) => {
+            setStatus(value);
+            setPage(1);
+          }}
+        />
+        <SelectField
+          label="สถานะผล"
+          optional
+          options={Object.entries(resultStatusLabels)}
+          value={result}
+          onChange={(value) => {
+            setResult(value);
+            setPage(1);
+          }}
+        />
+      </section>
+      <p role="status" className="vs-muted">
+        {filtered.length} แมตช์
+      </p>
+      {filtered.length ? (
+        <ul className="vs-card vs-result-records" aria-label="รายการผลการแข่งขัน">
+          {filtered.slice((current - 1) * pageSize, current * pageSize).map((match) => (
+            <li key={match.id} className="vs-management-record">
+              <div>
+                <strong>
+                  {match.id} · {matchName(data, match)}
+                </strong>
+                <small>
+                  {match.round} · {match.scoreDisplay ?? 'ยังไม่มีคะแนน'}
+                </small>
+              </div>
+              <div>
+                <small>{matchStatusLabels[match.matchStatus]}</small>
+                <StatusChip>{resultStatusLabels[match.resultStatus]}</StatusChip>
+              </div>
+              <Action
+                href={eventPath(data.event.slug, `/manage/results/${encodeURIComponent(match.id)}`)}
+              >
+                เปิดรายละเอียด {match.id}
+              </Action>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty>{data.matches.length ? 'ไม่พบผลการแข่งขันตามตัวกรอง' : 'ยังไม่มีผลการแข่งขัน'}</Empty>
+      )}
+      {pages > 1 && (
+        <nav className="vs-actions" aria-label="หน้ารายการผลการแข่งขัน">
+          <Button disabled={current === 1} onClick={() => setPage(current - 1)}>
+            ก่อนหน้า
+          </Button>
+          <span>
+            หน้า {current} / {pages}
+          </span>
+          <Button disabled={current === pages} onClick={() => setPage(current + 1)}>
+            ถัดไป
+          </Button>
+        </nav>
+      )}
+    </div>
+  );
+}
+
+type Submission =
+  | { operation: 'score' | 'submit'; command: ResultScoreCommand }
+  | { operation: 'verify' | 'officialize'; version: number; note?: string }
+  | { operation: 'exception'; command: ResultExceptionCommand };
+
+function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & { match: Match }) {
+  const slug = data.event.slug;
+  const { profile } = useAuth();
+  const [confirmation, setConfirmation] = useState<{
+    operation: 'verify' | 'officialize';
+    version: number;
+  }>();
+  const [exception, setException] = useState(false);
+  const [note, setNote] = useState('');
+  const [success, setSuccess] = useState('');
+  const busy = useRef(false);
+  const division = data.divisions.find(({ id }) => id === match.divisionId);
+  const readonly = isReadonly(data.event);
+  const save = useMutation({
+    async mutationFn(input: Submission) {
+      if (!navigator.onLine) throw new AdapterError('UNAVAILABLE', 'ออฟไลน์ กรุณาเชื่อมต่อก่อนบันทึก');
+      if (input.operation === 'score') await adapter.saveProvisional(slug, match.id, input.command);
+      else if (input.operation === 'submit')
+        await adapter.submitResult(slug, match.id, input.command);
+      else if (input.operation === 'exception')
+        await adapter.recordResultException(slug, match.id, input.command);
+      else if ('version' in input) {
+        const command = {
+          version: input.version,
+          note: input.note,
+          client_request_id: crypto.randomUUID(),
+        };
+        if (input.operation === 'verify') await adapter.verifyResult(slug, match.id, command);
+        else await adapter.officializeResult(slug, match.id, command);
+      }
+      await refresh();
+      return input.operation;
+    },
+    onSuccess(operation) {
+      setSuccess(resultMessage[operation]);
+      setConfirmation(undefined);
+      setException(false);
+    },
+    onSettled() {
+      busy.current = false;
+    },
+    retry: false,
+  });
+  const reload = useMutation({
+    mutationFn: refresh,
+    onSuccess() {
+      save.reset();
+      setConfirmation(undefined);
+      setException(false);
+    },
+    retry: false,
+  });
+  const needsReload =
+    save.error instanceof AdapterError &&
+    !(save.error instanceof ScheduleConflict) &&
+    ['CONFLICT', 'UNKNOWN_OUTCOME'].includes(save.error.code);
+  function send(submission: Submission) {
+    if (busy.current || needsReload || readonly) return;
+    busy.current = true;
+    setSuccess('');
+    save.mutate(submission);
+  }
+  const error = save.isError && (
+    <div className="vs-stack">
+      <ErrorNotice error={save.error} />
+      {save.error instanceof ScheduleConflict && (
+        <ul>
+          {save.error.collisions.map((item) => (
+            <li key={item.matchId}>
+              {item.matchId} · {dateLabel(item.startsAt)} {timeLabel(item.startsAt)}–
+              {timeLabel(item.endsAt)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {needsReload && (
+        <Button disabled={reload.isPending} onClick={() => reload.mutate()}>
+          ตรวจสอบผลล่าสุด
+        </Button>
+      )}
+      {reload.isError && <ErrorNotice error={reload.error} />}
+    </div>
+  );
+
+  return (
+    <div className="vs-stack vs-results-admin">
+      {success && <Notice kind="success">{success}</Notice>}
+      {save.isPending && <Notice>กำลังบันทึกผลการแข่งขัน</Notice>}
+      <MatchCard match={match} data={data} scoreOnly />
+      <section className="vs-card vs-stack">
+        <h2>สถานะผลการแข่งขัน</h2>
+        <p>{matchName(data, match)}</p>
+        <p>
+          แมตช์: {matchStatusLabels[match.matchStatus]} · ผล:{' '}
+          {resultStatusLabels[match.resultStatus]} · Version {match.version}
+        </p>
+        {match.reportedBy && <p>ผู้ส่งผล: {match.reportedBy}</p>}
+        {match.verifiedBy && <p>ผู้ตรวจรับรอง: {match.verifiedBy}</p>}
+        {match.selfVerified && <Notice>ผู้ดูแลงานส่งผลและตรวจรับรองด้วยบัญชีเดียวกัน (จำลอง)</Notice>}
+        {match.resultStatus === 'official' && <Notice kind="success">ผลอย่างเป็นทางการ</Notice>}
+        {resultProtected(match) && (
+          <Notice kind="warning">ผลนี้เปิดให้อ่านอย่างเดียวสำหรับการแก้ไขปกติ</Notice>
+        )}
+        {division && resultParticipants(match).length !== 2 && !resultProtected(match) && (
+          <Notice>บันทึกคะแนนได้เมื่อมีคู่แข่งขันที่รองรับครบสองช่อง</Notice>
+        )}
+        {!confirmation && !exception && error}
+        <div className="vs-actions vs-result-actions">
+          {!readonly && match.resultStatus === 'submitted' && !resultProtected(match) && (
+            <Button
+              primary
+              disabled={save.isPending || needsReload}
+              onClick={() => {
+                save.reset();
+                setNote('');
+                setConfirmation({ operation: 'verify', version: match.version });
+              }}
+            >
+              ตรวจรับรองผล
+            </Button>
+          )}
+          {!readonly && match.resultStatus === 'verified' && (
+            <Button
+              primary
+              disabled={save.isPending || needsReload}
+              onClick={() => {
+                save.reset();
+                setNote('');
+                setConfirmation({ operation: 'officialize', version: match.version });
+              }}
+            >
+              ประกาศผลอย่างเป็นทางการ
+            </Button>
+          )}
+          {!readonly && !resultProtected(match) && match.matchStatus !== 'cancelled' && (
+            <Button
+              disabled={save.isPending || needsReload}
+              onClick={() => {
+                save.reset();
+                setException(true);
+              }}
+            >
+              บันทึกข้อยกเว้น
+            </Button>
+          )}
+          <Action href={eventPath(slug, `/matches/${encodeURIComponent(match.id)}`)}>
+            ดูผลสาธารณะ
+          </Action>
+          {match.bracketConfigured && ['verified', 'official'].includes(match.resultStatus) && (
+            <Action
+              href={eventPath(slug, `/manage/bracket/${encodeURIComponent(match.divisionId)}`)}
+            >
+              ดูสายการแข่งขัน
+            </Action>
+          )}
+          <Action href={eventPath(slug, '/manage/results')}>กลับรายการผลการแข่งขัน</Action>
+        </div>
+      </section>
+      {!readonly && division && canEnterScore(match) && (
+        <ResultScoreForm
+          key={match.version}
+          match={match}
+          data={data}
+          type={division.scoreType}
+          maxSets={division.scoringConfig?.best_of}
+          disabled={save.isPending || needsReload}
+          submit={send}
+        />
+      )}
+      {!readonly &&
+        !match.isBye &&
+        match.resultStatus !== 'disputed' &&
+        (match.locked || ['verified', 'official'].includes(match.resultStatus)) && (
+          <UnlockResult
+            match={match}
+            adapter={adapter}
+            slug={slug}
+            refresh={refresh}
+            disabled={save.isPending || needsReload}
+            onSuccess={() => setSuccess('ปลดล็อกผลและปรับข้อมูลที่เกี่ยวข้องแล้ว (จำลอง)')}
+          />
+        )}
+      {confirmation && (
+        <Modal
+          title={
+            confirmation.operation === 'verify'
+              ? 'ยืนยันการตรวจรับรองผล'
+              : 'ยืนยันการประกาศผลอย่างเป็นทางการ'
+          }
+          closeDisabled={save.isPending}
+          onClose={() => setConfirmation(undefined)}
+        >
+          <p>
+            {match.id} · {match.scoreDisplay ?? '–'}
+          </p>
+          {confirmation.operation === 'verify' &&
+            match.reportedById &&
+            match.reportedById === (profile?.username ?? profile?.email) && (
+              <Notice kind="warning">คุณเป็นผู้ส่งผลและจะตรวจรับรองด้วยบัญชีเดียวกัน</Notice>
+            )}
+          {error}
+          <Field label="หมายเหตุ">
+            <textarea
+              value={note}
+              maxLength={1000}
+              disabled={save.isPending}
+              onChange={(event) => setNote(event.target.value)}
+            />
+          </Field>
+          <Button
+            primary
+            disabled={save.isPending || needsReload}
+            onClick={() => send({ ...confirmation, note: note.trim() || undefined })}
+          >
+            ยืนยัน (จำลอง)
+          </Button>
+        </Modal>
+      )}
+      {exception && (
+        <Modal
+          title="บันทึกข้อยกเว้นการแข่งขัน"
+          closeDisabled={save.isPending}
+          onClose={() => setException(false)}
+        >
+          <ExceptionFields
+            match={match}
+            data={data}
+            disabled={save.isPending || needsReload}
+            submit={send}
+          />
+          {error}
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function ResultScoreForm({
+  match,
+  data,
+  type,
+  maxSets,
+  disabled,
+  submit,
+}: {
+  match: Match;
+  data: EventData;
+  type: Parameters<typeof initialScore>[0];
+  maxSets?: number;
+  disabled: boolean;
+  submit: (input: Submission) => void;
+}) {
+  const [draft, setDraft] = useState(() => initialScore(type, match.score));
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trigger = (event.nativeEvent as SubmitEvent).submitter;
+    submit({
+      operation: trigger?.getAttribute('value') === 'submit' ? 'submit' : 'score',
+      command: {
+        version: match.version,
+        client_request_id: crypto.randomUUID(),
+        entries: scoreEntries(match, draft),
+      },
+    });
+  }
+  return (
+    <form className="vs-card vs-stack" onSubmit={onSubmit}>
+      <h2>กรอกผลการแข่งขัน</h2>
+      <fieldset className="vs-ea-fieldset vs-stack" disabled={disabled}>
+        <ScoreInputs
+          draft={draft}
+          setDraft={setDraft}
+          names={[teamName(data, match.homeId), teamName(data, match.awayId)]}
+          maxSets={maxSets}
+        />
+        <div className="vs-actions vs-result-actions">
+          <Button type="submit" value="score">
+            บันทึกคะแนนชั่วคราว
+          </Button>
+          <Button primary type="submit" value="submit">
+            ส่งผลจบแมตช์ (จำลอง)
+          </Button>
+        </div>
+      </fieldset>
+    </form>
+  );
+}
+
+function ExceptionFields({
+  match,
+  data,
+  disabled,
+  submit,
+}: {
+  match: Match;
+  data: EventData;
+  disabled: boolean;
+  submit: (input: Submission) => void;
+}) {
+  const participants = resultParticipants(match);
+  const [kind, setKind] = useState<ResultExceptionCommand['exceptionType']>(
+    participants.length === 2 ? 'walkover' : 'cancelled',
+  );
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const get = (key: string) => String(form.get(key) ?? '').trim();
+    const when = get('when');
+    const start = when ? new Date(`${when}+07:00`) : null;
+    submit({
+      operation: 'exception',
+      command: {
+        version: match.version,
+        exceptionType: kind,
+        reason: get('reason'),
+        winnerEntryId: get('winner') || undefined,
+        ...(kind === 'postponed'
+          ? {
+              newStartAt:
+                start && Number.isFinite(start.valueOf()) ? start.toISOString() : when || null,
+              newVenueId: get('venue') || null,
+            }
+          : {}),
+      },
+    });
+  }
+  return (
+    <form className="vs-stack" onSubmit={onSubmit}>
+      <fieldset className="vs-ea-fieldset vs-stack" disabled={disabled}>
+        <Field label="ประเภทข้อยกเว้น">
+          <select
+            value={kind}
+            onChange={(event) =>
+              setKind(event.target.value as ResultExceptionCommand['exceptionType'])
+            }
+          >
+            <option value="walkover" disabled={participants.length !== 2}>
+              ชนะผ่าน
+            </option>
+            <option value="dq" disabled={participants.length !== 2}>
+              ตัดสิทธิ์
+            </option>
+            <option value="cancelled">ยกเลิกแมตช์</option>
+            <option value="postponed">เลื่อนหรือย้ายสนาม</option>
+          </select>
+        </Field>
+        {(kind === 'walkover' || kind === 'dq') && (
+          <Field label="ผู้ชนะ">
+            <select name="winner" required defaultValue="">
+              <option value="">เลือก</option>
+              {participants.map(({ teamId, entryId }) => (
+                <option key={entryId} value={entryId}>
+                  {teamName(data, teamId)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {kind === 'postponed' && (
+          <>
+            <Field label="วันและเวลาใหม่ (เวลาไทย)">
+              <input
+                type="datetime-local"
+                name="when"
+                defaultValue={match.matchStatus === 'postponed' ? bangkokInput(match.startsAt) : ''}
+              />
+            </Field>
+            <Field label="สนามแข่งขัน">
+              <select name="venue" defaultValue={match.venueId}>
+                <option value="">ไม่ระบุ</option>
+                {data.venues.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </>
+        )}
+        <Field label="เหตุผล">
+          <textarea name="reason" required minLength={3} maxLength={1000} />
+        </Field>
+        <Button primary type="submit">
+          ยืนยันข้อยกเว้น (จำลอง)
+        </Button>
+      </fieldset>
+    </form>
+  );
+}
+
+function UnlockResult({
+  match,
+  adapter,
+  slug,
+  refresh,
+  disabled,
+  onSuccess,
+}: {
+  match: Match;
+  adapter: VersportAdapter;
+  slug: string;
+  refresh: () => Promise<void>;
+  disabled: boolean;
+  onSuccess: () => void;
+}) {
+  const [impact, setImpact] = useState<ImpactPreview>();
+  const [reason, setReason] = useState('');
+  const [step, setStep] = useState<1 | 2>(1);
+  const committed = useRef(false);
+  const preview = useMutation({
+    mutationFn: () => adapter.previewUnlock(slug, match.id),
+    onSuccess(next) {
+      setImpact(next);
+      setReason('');
+      setStep(1);
+      committed.current = false;
+    },
+    retry: false,
+  });
+  const apply = useMutation({
+    async mutationFn(snapshot: ImpactPreview) {
+      await adapter.unlock(slug, match.id, {
+        version: snapshot.version,
+        expectedImpactHash: snapshot.impactHash,
+        confirmCascade: true,
+        reason: reason.trim(),
+      });
+      await refresh();
+    },
+    onSuccess() {
+      setImpact(undefined);
+      onSuccess();
+    },
+    retry: false,
+  });
+  function requestPreview() {
+    apply.reset();
+    preview.mutate();
+  }
+  const stale = impact && (impact.version !== match.version || apply.isError);
+  return (
+    <div className="vs-stack">
+      <Button disabled={disabled || preview.isPending} onClick={requestPreview}>
+        ดูผลกระทบก่อนปลดล็อก
+      </Button>
+      {preview.isError && !impact && <ErrorNotice error={preview.error} />}
+      {impact && (
+        <Modal
+          key={step}
+          title={step === 1 ? 'ผลกระทบก่อนปลดล็อก' : 'ยืนยันการแก้ผลย้อนหลัง ขั้นที่ 2'}
+          closeDisabled={apply.isPending}
+          onClose={() => setImpact(undefined)}
+        >
+          <Notice kind="warning">
+            การปลดล็อก {impact.matchId} จะล้างผลและคู่แข่งขันของแมตช์ปลายทางที่แสดง
+          </Notice>
+          <p>
+            Version {impact.version} · {impact.impactHash}
+          </p>
+          <h3>แมตช์ปลายทาง</h3>
+          {impact.downstreamMatches.length ? (
+            <ul>
+              {impact.downstreamMatches.map((item) => (
+                <li key={item.id}>
+                  {item.id} · {item.round} · {resultStatusLabels[item.resultStatus]}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>ไม่มีแมตช์ปลายทาง</p>
+          )}
+          <h3>อันดับที่ได้รับผลกระทบ</h3>
+          {impact.affectedPlacements.length ? (
+            <ul>
+              {impact.affectedPlacements.map((item) => (
+                <li key={item.id}>
+                  อันดับ {item.rank} · {item.name}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>ไม่มีอันดับที่ได้รับผลกระทบ</p>
+          )}
+          <Field label="เหตุผลในการปลดล็อก">
+            <textarea
+              readOnly={step === 2}
+              required
+              minLength={5}
+              maxLength={1000}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </Field>
+          {preview.isError && <ErrorNotice error={preview.error} />}
+          {apply.isError && <ErrorNotice error={apply.error} />}
+          {stale ? (
+            <Button disabled={preview.isPending} onClick={requestPreview}>
+              ขอดูผลกระทบใหม่
+            </Button>
+          ) : step === 1 ? (
+            <Button primary disabled={reason.trim().length < 5} onClick={() => setStep(2)}>
+              ยืนยันขั้นที่ 1
+            </Button>
+          ) : (
+            <Button
+              primary
+              disabled={apply.isPending}
+              onClick={() => {
+                if (!committed.current) {
+                  committed.current = true;
+                  apply.mutate(impact);
+                }
+              }}
+            >
+              ยืนยันการปลดล็อก (จำลอง)
+            </Button>
+          )}
+        </Modal>
+      )}
+    </div>
+  );
+}

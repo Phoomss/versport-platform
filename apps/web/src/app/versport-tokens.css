@@ -1,0 +1,214 @@
+/* Resolved local variables from Figma Design System 0:1. Collection mode names are preserved. */
+:root {
+  --spacing-4: 4px;
+  --spacing-8: 8px;
+  --spacing-12: 12px;
+  --spacing-16: 16px;
+  --spacing-24: 24px;
+  --radius-12: 12px;
+  --radius-16: 16px;
+  --radius-24: 24px;
+  --radius-40: 40px;
+  --spacing-0: 0px;
+  --spacing-20: 20px;
+  --spacing-32: 32px;
+  --spacing-40: 40px;
+  --spacing-48: 48px;
+  --spacing-64: 64px;
+  --radius-4: 4px;
+  --radius-8: 8px;
+  --type-heading-size: 1.125rem;
+  --type-heading-line: 1.75rem;
+  --type-display-size: 2.375rem;
+  --type-display-line: 2.75rem;
+  --type-body-size: 1rem;
+  --type-body-line: 1.625rem;
+  --type-caption-size: 0.75rem;
+  --type-caption-line: 1.125rem;
+  --type-label-size: 0.75rem;
+  --type-label-line: 1.125rem;
+  --type-score-size: 1.875rem;
+  --type-score-line: 2.375rem;
+  --color-white: #ffffff;
+  --color-hero-muted: #cbd5e1;
+  --color-blue: #2563eb;
+  --color-red: #dc2626;
+  --color-focus-inner: #ffffff;
+  --color-focus-outer: #000000;
+}
+
+:root,
+[data-versport-theme='Athletic / Light'],
+[data-versport-theme='Sport Tech / Light'],
+[data-versport-theme='Future / Light'],
+[data-versport-theme='Energy / Light'],
+[data-versport-theme='Universal / Light'] {
+  --color-surface: #ffffff;
+  --color-muted: #58636b;
+  --color-line: #17203316;
+  --color-glass: #ffffffe6;
+  --color-glass-border: #ffffffe6;
+  --color-glass-active: #f1f5f0;
+  --color-surface-raised: #ffffff;
+  --color-muted-surface: #f1f5f9;
+  --color-accent-surface: #f1f5f0;
+  --color-control-border: #64748b;
+  --color-border: #d8e0de;
+  --color-glass-solid: #ffffff;
+  --color-error: #991b1b;
+  --color-on-error: #ffffff;
+  --color-status-neutral-fg: #475569;
+  --color-status-neutral-bg: #f1f5f9;
+  --color-status-live-fg: #166534;
+  --color-status-live-bg: #dcfce7;
+  --color-status-finished-fg: #1d4ed8;
+  --color-status-finished-bg: #dbeafe;
+  --color-status-warning-fg: #92400e;
+  --color-status-warning-bg: #fef3c7;
+  --color-status-danger-fg: #991b1b;
+  --color-status-danger-bg: #fee2e2;
+  --color-status-provisional-fg: #854d0e;
+  --color-status-provisional-bg: #fef9c3;
+  --color-status-submitted-fg: #5b21b6;
+  --color-status-submitted-bg: #ede9fe;
+  --color-status-verified-fg: #155e75;
+  --color-status-verified-bg: #cffafe;
+}
+
+[data-versport-theme='Athletic / Dark'],
+[data-versport-theme='Sport Tech / Dark'],
+[data-versport-theme='Future / Dark'],
+[data-versport-theme='Energy / Dark'],
+[data-versport-theme='Universal / Dark'] {
+  --color-surface: #ffffff0d;
+  --color-muted: #bcc5c2;
+  --color-line: #ffffff1a;
+  --color-glass: #171c19e6;
+  --color-glass-border: #ffffff55;
+  --color-glass-active: #333a35;
+  --color-surface-raised: #242924;
+  --color-muted-surface: #263246;
+  --color-accent-surface: #333a35;
+  --color-control-border: #94a3b8;
+  --color-border: #404a47;
+  --color-glass-solid: #171c19;
+  --color-error: #fecaca;
+  --color-on-error: #000000;
+  --color-status-neutral-fg: #cbd5e1;
+  --color-status-neutral-bg: #263246;
+  --color-status-live-fg: #bbf7d0;
+  --color-status-live-bg: #173a28;
+  --color-status-finished-fg: #bfdbfe;
+  --color-status-finished-bg: #1e3152;
+  --color-status-warning-fg: #fde68a;
+  --color-status-warning-bg: #493515;
+  --color-status-danger-fg: #fecaca;
+  --color-status-danger-bg: #492020;
+  --color-status-provisional-fg: #fef08a;
+  --color-status-provisional-bg: #443b17;
+  --color-status-submitted-fg: #ddd6fe;
+  --color-status-submitted-bg: #34244f;
+  --color-status-verified-fg: #a5f3fc;
+  --color-status-verified-bg: #153940;
+}
+
+:root,
+[data-versport-theme='Athletic / Light'] {
+  --color-brand: #c6f432;
+  --color-hero: #111710;
+  --color-background: #f5f7f2;
+  --color-text: #111710;
+  --color-accent: #354d0a;
+  --color-on-brand: #000000;
+  --color-hero-accent: #c6f432;
+}
+
+[data-versport-theme='Athletic / Dark'] {
+  --color-brand: #c6f432;
+  --color-hero: #111710;
+  --color-background: #111710;
+  --color-text: #ffffff;
+  --color-accent: #c6f432;
+  --color-on-brand: #000000;
+  --color-hero-accent: #c6f432;
+}
+
+[data-versport-theme='Sport Tech / Light'] {
+  --color-brand: #2563eb;
+  --color-hero: #0b1220;
+  --color-background: #f1f5f9;
+  --color-text: #0b1220;
+  --color-accent: #2563eb;
+  --color-on-brand: #ffffff;
+  --color-hero-accent: #93c5fd;
+}
+
+[data-versport-theme='Sport Tech / Dark'] {
+  --color-brand: #2563eb;
+  --color-hero: #0b1220;
+  --color-background: #0b1220;
+  --color-text: #ffffff;
+  --color-accent: #93c5fd;
+  --color-on-brand: #ffffff;
+  --color-hero-accent: #93c5fd;
+}
+
+[data-versport-theme='Future / Light'] {
+  --color-brand: #7c3aed;
+  --color-hero: #17132b;
+  --color-background: #f5f3ff;
+  --color-text: #17132b;
+  --color-accent: #6d28d9;
+  --color-on-brand: #ffffff;
+  --color-hero-accent: #c4b5fd;
+}
+
+[data-versport-theme='Future / Dark'] {
+  --color-brand: #7c3aed;
+  --color-hero: #17132b;
+  --color-background: #17132b;
+  --color-text: #ffffff;
+  --color-accent: #c4b5fd;
+  --color-on-brand: #ffffff;
+  --color-hero-accent: #c4b5fd;
+}
+
+[data-versport-theme='Energy / Light'] {
+  --color-brand: #ea580c;
+  --color-hero: #1c1815;
+  --color-background: #faf7f2;
+  --color-text: #1c1815;
+  --color-accent: #c2410c;
+  --color-on-brand: #000000;
+  --color-hero-accent: #fdba74;
+}
+
+[data-versport-theme='Energy / Dark'] {
+  --color-brand: #ea580c;
+  --color-hero: #1c1815;
+  --color-background: #1c1815;
+  --color-text: #ffffff;
+  --color-accent: #fdba74;
+  --color-on-brand: #000000;
+  --color-hero-accent: #fdba74;
+}
+
+[data-versport-theme='Universal / Light'] {
+  --color-brand: #059669;
+  --color-hero: #092b23;
+  --color-background: #f0fdf4;
+  --color-text: #092b23;
+  --color-accent: #047857;
+  --color-on-brand: #000000;
+  --color-hero-accent: #6ee7b7;
+}
+
+[data-versport-theme='Universal / Dark'] {
+  --color-brand: #059669;
+  --color-hero: #092b23;
+  --color-background: #092b23;
+  --color-text: #ffffff;
+  --color-accent: #6ee7b7;
+  --color-on-brand: #000000;
+  --color-hero-accent: #6ee7b7;
+}

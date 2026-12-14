@@ -1,0 +1,316 @@
+.vs-competition {
+  display: grid;
+  gap: var(--spacing-16);
+  align-content: start;
+  min-width: 0;
+}
+
+.vs-competition-heading {
+  display: grid;
+  gap: var(--spacing-8);
+}
+
+.vs-competition-heading h1 {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 2.375rem;
+}
+
+.vs-competition-heading p,
+.vs-competition > .vs-muted {
+  color: var(--muted-foreground);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.vs-competition-controls,
+.vs-competition-days {
+  display: flex;
+  gap: var(--spacing-8);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.vs-competition-controls > * {
+  flex: 0 1 10rem;
+}
+
+.vs-filter-screen .vs-form-grid,
+.vs-filter-screen .vs-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-16);
+}
+
+.vs-filter-screen .vs-field {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding-inline: var(--spacing-16);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-12);
+  background: var(--card);
+}
+
+.vs-filter-screen .vs-field > :is(select, input) {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding-inline: var(--spacing-8);
+  border: 0;
+  background: transparent;
+}
+
+.vs-filter-screen .vs-field > label {
+  flex: none;
+  white-space: nowrap;
+}
+
+.vs-filter-screen option {
+  color: var(--foreground);
+  background: var(--popover);
+}
+
+.vs-competition-days > * {
+  flex: 1 1 0;
+}
+
+.vs-competition-days [aria-pressed='true'] {
+  background: var(--color-glass-active);
+  border-color: var(--color-accent);
+}
+
+.vs-competition-select,
+.vs-competition .vs-button:not(.vs-primary) {
+  background: var(--card);
+}
+
+.vs-competition-select {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  min-width: 0;
+  gap: var(--spacing-4);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-12);
+  padding: 0 var(--spacing-12);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.vs-competition-select select {
+  height: 46px;
+  flex: 1 1 auto;
+  min-width: 0;
+  background: var(--popover);
+  color: var(--foreground);
+}
+
+.vs-competition-select select:not(:focus-visible) {
+  background: transparent;
+}
+
+.vs-competition-select option {
+  color: var(--foreground);
+  background: var(--popover);
+}
+
+.vs-competition-single {
+  justify-self: start;
+  max-width: 100%;
+}
+
+.vs-competition-list,
+.vs-match-information {
+  display: grid;
+  gap: var(--spacing-16);
+}
+.vs-competition-empty .vs-empty {
+  display: grid;
+  gap: var(--spacing-8);
+  border: 0;
+  padding-block: var(--spacing-8);
+}
+.vs-competition-empty strong {
+  color: var(--foreground);
+  font-size: var(--type-heading-size);
+}
+
+.vs-match-information {
+  gap: var(--spacing-4);
+  min-height: 188px;
+  align-content: start;
+  font-size: 0.875rem;
+}
+.vs-match-information > p {
+  margin: 0;
+  line-height: 1.3125rem;
+}
+.vs-match-information > p + p {
+  margin-block-start: 0;
+}
+
+.vs-match-information h2 {
+  font-size: var(--type-heading-size);
+}
+
+.vs-match-information .vs-result-status {
+  color: var(--color-status-verified-fg);
+}
+
+.vs-bracket-status {
+  color: var(--color-status-finished-fg);
+}
+
+.vs-competition .vs-match-featured .vs-score {
+  overflow-wrap: anywhere;
+}
+
+.vs-venue-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.vs-bracket-board {
+  overflow: auto;
+  display: grid;
+  gap: var(--spacing-12);
+}
+
+.vs-bracket-rounds {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(8.25rem, 1fr);
+  gap: var(--spacing-12);
+}
+
+.vs-bracket-rounds > section {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--spacing-12);
+  min-width: 0;
+}
+
+.vs-bracket-rounds > section:last-child ol {
+  align-content: center;
+}
+
+.vs-bracket-board-extended {
+  background: transparent;
+  padding: var(--spacing-4);
+}
+
+.vs-bracket-board-extended .vs-bracket-rounds > section:last-child ol {
+  align-content: start;
+}
+
+.vs-bracket-rounds > section > h2 {
+  font-size: 0.875rem;
+}
+
+.vs-bracket-rounds ol {
+  display: grid;
+  gap: var(--spacing-12);
+  align-content: start;
+}
+
+.vs-bracket-node {
+  display: grid;
+  gap: var(--spacing-8);
+  min-height: 44px;
+  padding: var(--spacing-12);
+  border-radius: var(--radius-16);
+  background: var(--card);
+  font-size: 0.75rem;
+  line-height: var(--type-caption-line);
+}
+
+.vs-bracket-node:hover {
+  background: var(--color-glass-active);
+}
+
+.vs-bracket-node small,
+.vs-bracket-board > p {
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+.vs-bracket-rounds > section > h2 {
+  line-height: var(--type-caption-line);
+}
+
+.vs-bracket-node .vs-score {
+  font-family: var(--vs-font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+.vs-bracket-list .vs-bracket-rounds {
+  grid-auto-flow: row;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.vs-medal-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 var(--spacing-16);
+  table-layout: fixed;
+  margin-top: 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.vs-medal-table caption {
+  text-align: left;
+  margin-block-end: calc(-1 * var(--spacing-16));
+  padding: var(--spacing-16) var(--spacing-16) 0;
+  border-radius: var(--radius-16) var(--radius-16) 0 0;
+  background: var(--card);
+  font-size: var(--type-heading-size);
+  font-weight: 600;
+}
+
+.vs-medal-table col:not(:nth-child(2)) {
+  width: 14%;
+}
+
+.vs-medal-table th,
+.vs-medal-table td {
+  padding: var(--spacing-8) var(--spacing-4);
+  background: var(--card);
+  text-align: center;
+}
+
+.vs-medal-table tr > :nth-child(2) {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.vs-medal-table thead th {
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+  padding-block: var(--spacing-8) var(--spacing-12);
+}
+
+.vs-medal-table tr > :first-child {
+  border-radius: var(--radius-8) 0 0 var(--radius-8);
+}
+
+.vs-medal-table tr > :last-child {
+  border-radius: 0 var(--radius-8) var(--radius-8) 0;
+}
+
+.vs-medal-table thead tr > :first-child {
+  border-radius: 0 0 0 var(--radius-16);
+}
+
+.vs-medal-table thead tr > :last-child {
+  border-radius: 0 0 var(--radius-16) 0;
+}
+
+@media (min-width: 540px) {
+  .vs-bracket-rounds {
+    grid-auto-columns: minmax(9.5rem, 1fr);
+  }
+}

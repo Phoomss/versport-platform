@@ -1,3 +1,10 @@
+import { apiTransportMode, internalApiOrigin } from './transport-config.mjs';
+
+const mode = apiTransportMode(process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT, process.env.NODE_ENV);
+if (mode === 'real' && process.env.VERSPORT_API_INTERNAL_ORIGIN !== undefined) {
+  internalApiOrigin(process.env.VERSPORT_API_INTERNAL_ORIGIN, process.env.NODE_ENV);
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',

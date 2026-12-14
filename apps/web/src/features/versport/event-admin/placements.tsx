@@ -1,0 +1,396 @@
+'use client';
+
+import { useMutation } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import {
+  AdapterError,
+  type ManagementData,
+  type MedalType,
+  type PlacementInput,
+  type VersportAdapter,
+} from '../contracts';
+import { Button, Dialog, FormField, Input, Select, StatusChip } from '../primitives';
+import { MedalTable } from '../public-competition/medals';
+import { eventPath } from '../routes';
+import { Action, Empty, ErrorNotice, Notice } from '../ui';
+import {
+  medalForRank,
+  medalLabels,
+  placementEntryId,
+  placementReadiness,
+  validatePlacementInputs,
+} from './placement-model';
+import { isReadonly } from './shell';
+
+type Placement = ManagementData['placements'][number];
+type DraftRow = PlacementInput & { key: number };
+
+export function ManagePlacements({
+  data,
+  adapter,
+  refresh,
+}: {
+  data: ManagementData;
+  adapter: VersportAdapter;
+  refresh: () => Promise<void>;
+}) {
+  const [sportId, setSportId] = useState(data.sports[0]?.id ?? '');
+  const [divisionId, setDivisionId] = useState('');
+  const sport = data.sports.find(({ id }) => id === sportId) ?? data.sports[0];
+  const divisions = data.divisions.filter(({ sportId }) => sportId === sport?.id);
+  const division = divisions.find(({ id }) => id === divisionId) ?? divisions[0];
+  const { event } = data;
+  return (
+    <>
+      <section className="vs-card vs-stack" aria-label="เลือกรุ่นสำหรับจัดอันดับ">
+        {sport ? (
+          <div className="vs-form-grid vs-ea-form-grid">
+            <FormField label="ชนิดกีฬา">
+              <Select
+                value={sport.id}
+                onChange={(e) => {
+                  setSportId(e.target.value);
+                  setDivisionId('');
+                }}
+              >
+                {data.sports.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+            <FormField label="รุ่นการแข่งขัน">
+              <Select
+                value={division?.id ?? ''}
+                disabled={!divisions.length}
+                onChange={(e) => setDivisionId(e.target.value)}
+              >
+                {!divisions.length && <option value="">ยังไม่มีรุ่นการแข่งขัน</option>}
+                {divisions.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          </div>
+        ) : (
+          <Empty>ยังไม่มีชนิดกีฬา</Empty>
+        )}
+        {division && (
+          <DivisionPlacements key={division.id} {...{ division, data, adapter, refresh }} />
+        )}
+      </section>
+      <section className="vs-card vs-stack" aria-label="สรุปเหรียญรางวัล">
+        {data.medals.length ? (
+          <MedalTable rows={data.medals} label={event.teamLabel} showPoints />
+        ) : (
+          <Empty>ยังไม่มีทีมสำหรับสรุปเหรียญ</Empty>
+        )}
+        <div className="vs-actions">
+          <Action href={eventPath(event.slug, '/manage/results')}>ตรวจรับรองผล</Action>
+          {event.visibility === 'public' && ['active', 'archived'].includes(event.status) && (
+            <Action href={eventPath(event.slug, '/medals')}>ดูตารางเหรียญสาธารณะ</Action>
+          )}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function DivisionPlacements({
+  division,
+  data,
+  adapter,
+  refresh,
+}: {
+  division: ManagementData['divisions'][number];
+  data: ManagementData;
+  adapter: VersportAdapter;
+  refresh: () => Promise<void>;
+}) {
+  const [original, setOriginal] = useState<Placement[]>();
+  const [draft, setDraft] = useState<DraftRow[]>([]);
+  const [validation, setValidation] = useState<AdapterError>();
+  const [confirmation, setConfirmation] = useState<PlacementInput[]>();
+  const [saved, setSaved] = useState(false);
+  const nextKey = useRef(0);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const entries = data.entries.filter(({ divisionId }) => divisionId === division.id);
+  const current = data.placements
+    .filter(({ divisionId }) => divisionId === division.id)
+    .sort((a, b) => a.rank - b.rank);
+  const entryName = (id: string) => entries.find((entry) => entry.id === id)?.name ?? id;
+  const placementName = (row: Placement) =>
+    data.teams.find(({ id }) => id === row.teamId)?.name ?? row.name;
+  const { event } = data;
+  const readiness = placementReadiness(data.matches, division.id);
+  const readonly = isReadonly(event) || event.status === 'pending';
+  const canEdit = readiness.ready && !readonly && entries.length > 0;
+  const save = useMutation({
+    mutationFn: (request: { input: PlacementInput[]; original: Placement[] }) =>
+      adapter.replacePlacements(event.slug, division.id, request.input, request.original),
+    async onSuccess() {
+      await refresh();
+      setConfirmation(undefined);
+      setOriginal(undefined);
+      setSaved(true);
+      requestAnimationFrame(() => editButton.current?.focus());
+    },
+  });
+  const omitted = original?.filter(
+    (row) => !confirmation?.some(({ entryId }) => entryId === placementEntryId(row, entries)),
+  );
+
+  function openEditor() {
+    setOriginal(current);
+    setSaved(false);
+    setValidation(undefined);
+    setDraft(
+      current.map((row) => ({
+        key: nextKey.current++,
+        entryId: placementEntryId(row, entries) ?? '',
+        rank: row.rank,
+        medalType: row.medalType ?? medalForRank(row.rank),
+        points: row.points ?? 0,
+      })),
+    );
+  }
+
+  function updateRow(key: number, patch: Partial<PlacementInput>) {
+    setValidation(undefined);
+    setDraft((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  }
+
+  function review() {
+    setValidation(undefined);
+    try {
+      setConfirmation(
+        validatePlacementInputs(
+          draft.map(({ entryId, rank, medalType, points }) => ({
+            entryId,
+            rank,
+            medalType,
+            points,
+          })),
+          division.thirdPlace,
+          entries,
+        ),
+      );
+      save.reset();
+    } catch (error) {
+      if (!(error instanceof AdapterError)) throw error;
+      setValidation(error);
+    }
+  }
+
+  function cancelEdit() {
+    setOriginal(undefined);
+    requestAnimationFrame(() => editButton.current?.focus());
+  }
+
+  return (
+    <div className="vs-stack">
+      <div className="vs-ea-identity">
+        <h2>{division.name}</h2>
+        <StatusChip>{readiness.ready ? 'พร้อมบันทึกอันดับ' : 'รอรับรองผล'}</StatusChip>
+      </div>
+      <p className="vs-muted">
+        {division.thirdPlace === 'shared' ? 'อันดับ 3 ร่วมได้สูงสุด 2 รายการ' : 'อันดับ 3 ได้ 1 รายการ'}
+        {' · '}
+        {readiness.official}/{readiness.total} แมตช์รับรองผลแล้ว
+      </p>
+      {event.status === 'pending' && <Notice kind="warning">งานรออนุมัติ เปิดให้อ่านอย่างเดียว</Notice>}
+      {!readiness.ready && (
+        <Notice kind="warning">
+          {readiness.total
+            ? 'รับรองผลทุกแมตช์ที่ไม่ยกเลิกก่อนบันทึกอันดับ'
+            : 'ต้องมีอย่างน้อยหนึ่งแมตช์ที่ไม่ยกเลิกก่อนบันทึกอันดับ'}
+        </Notice>
+      )}
+      {current.length ? (
+        <ul className="vs-ea-checklist" aria-label="อันดับที่บันทึกแล้ว">
+          {current.map((row) => (
+            <li key={row.id}>
+              {row.rank} · {placementName(row)} ·{' '}
+              {medalLabels[row.medalType ?? medalForRank(row.rank)]} · {row.points ?? 0} คะแนน
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty>ยังไม่มีอันดับที่บันทึกสำหรับรุ่นนี้</Empty>
+      )}
+      {!entries.length && <Empty>ยังไม่มีรายการสมัครในรุ่นนี้</Empty>}
+      {saved && <Notice kind="success">บันทึกอันดับและอัปเดตตารางเหรียญแล้ว</Notice>}
+      {!original ? (
+        <div className="vs-actions">
+          <Button ref={editButton} primary disabled={!canEdit} onClick={openEditor}>
+            บันทึกอันดับรางวัล
+          </Button>
+        </div>
+      ) : (
+        <form
+          className="vs-stack"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            review();
+          }}
+        >
+          <h3>บันทึกอันดับรางวัล</h3>
+          {validation && <ErrorNotice error={validation} />}
+          <fieldset disabled={!canEdit || save.isPending} className="vs-ea-fieldset vs-stack">
+            <legend>รายการอันดับของรุ่น</legend>
+            <div className="vs-form-grid vs-ea-form-grid">
+              {draft.map((row, index) => {
+                const fieldError = (field: string) =>
+                  validation?.fields?.includes(`${index}.${field}`)
+                    ? validation.message
+                    : undefined;
+                return (
+                  <fieldset className="vs-ea-fieldset vs-stack" key={row.key}>
+                    <legend>รายการ {index + 1}</legend>
+                    <FormField label="รายการสมัคร" error={fieldError('entryId')}>
+                      <Select
+                        value={row.entryId}
+                        onChange={(e) => updateRow(row.key, { entryId: e.target.value })}
+                      >
+                        <option value="">เลือกรายการสมัคร</option>
+                        {entries
+                          .filter((entry) => entry.status === 'active' || entry.id === row.entryId)
+                          .map((entry) => (
+                            <option key={entry.id} value={entry.id}>
+                              {entry.name}
+                            </option>
+                          ))}
+                      </Select>
+                    </FormField>
+                    <div className="vs-form-grid">
+                      <FormField label="อันดับ" error={fieldError('rank')}>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={32}
+                          value={Number.isNaN(row.rank) ? '' : row.rank}
+                          onChange={(e) =>
+                            updateRow(row.key, { rank: e.currentTarget.valueAsNumber })
+                          }
+                        />
+                      </FormField>
+                      <FormField label="เหรียญ" error={fieldError('medalType')}>
+                        <Select
+                          value={row.medalType}
+                          onChange={(e) =>
+                            updateRow(row.key, { medalType: e.target.value as MedalType })
+                          }
+                        >
+                          {Object.entries(medalLabels).map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </Select>
+                      </FormField>
+                      <FormField label="คะแนน" error={fieldError('points')}>
+                        <Input
+                          type="number"
+                          min={0}
+                          max={1000}
+                          value={row.points ?? ''}
+                          onChange={(e) =>
+                            updateRow(row.key, {
+                              points:
+                                e.currentTarget.value === ''
+                                  ? undefined
+                                  : e.currentTarget.valueAsNumber,
+                            })
+                          }
+                        />
+                      </FormField>
+                    </div>
+                    <div>
+                      <Button
+                        onClick={() => {
+                          setValidation(undefined);
+                          setDraft((rows) => rows.filter(({ key }) => key !== row.key));
+                        }}
+                      >
+                        นำรายการ {index + 1} ออกจากแบบร่าง
+                      </Button>
+                    </div>
+                  </fieldset>
+                );
+              })}
+            </div>
+            <Notice kind="warning">ตรวจรายการสมัคร อันดับ และเหรียญตามกติกาของรุ่น</Notice>
+            <div className="vs-actions">
+              <Button
+                onClick={() => {
+                  const key = nextKey.current++;
+                  setDraft((rows) => [
+                    ...rows,
+                    { key, entryId: '', rank: 1, medalType: 'gold', points: 0 },
+                  ]);
+                }}
+                disabled={draft.length >= 32}
+              >
+                เพิ่มรายการอันดับ
+              </Button>
+              <Button primary type="submit">
+                ตรวจอันดับ (จำลอง)
+              </Button>
+            </div>
+          </fieldset>
+          <div>
+            <Button onClick={cancelEdit}>ยกเลิก</Button>
+          </div>
+        </form>
+      )}
+      {confirmation && original && (
+        <Dialog
+          title="ยืนยันอันดับรางวัล"
+          closeDisabled={save.isPending}
+          onClose={() => setConfirmation(undefined)}
+        >
+          <ul aria-label="อันดับที่จะบันทึก">
+            {confirmation.map((row) => (
+              <li key={row.entryId}>
+                {row.rank} · {entryName(row.entryId)} · {medalLabels[row.medalType]} · {row.points}{' '}
+                คะแนน
+              </li>
+            ))}
+          </ul>
+          {!!omitted?.length && (
+            <Notice kind="warning">
+              <div>
+                อันดับเดิมที่จะถูกนำออก
+                <ul>
+                  {omitted.map((row) => (
+                    <li key={row.id}>
+                      {row.rank} · {placementName(row)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Notice>
+          )}
+          <p>ระบบจะใช้อันดับชุดนี้แทนชุดเดิมของรุ่นและอัปเดตตารางเหรียญ</p>
+          {save.isError && <ErrorNotice error={save.error} />}
+          <div className="vs-actions">
+            <Button
+              primary
+              disabled={!canEdit || save.isPending}
+              onClick={() => save.mutate({ input: confirmation, original })}
+            >
+              {save.isPending ? 'กำลังบันทึกอันดับ…' : 'ยืนยัน (จำลอง)'}
+            </Button>
+            <Button disabled={save.isPending} onClick={() => setConfirmation(undefined)}>
+              กลับไปแก้ไข
+            </Button>
+          </div>
+        </Dialog>
+      )}
+    </div>
+  );
+}

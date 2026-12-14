@@ -1,0 +1,119 @@
+﻿'use client';
+
+import { useState, type ChangeEvent } from 'react';
+import { AdapterError } from '../contracts';
+import { Button, FormField, Input } from '../primitives';
+
+const imageTypes = ['image/png', 'image/jpeg', 'image/webp'] as const;
+
+export async function validateDemoFile(file: File, allowed: readonly string[], byteLimit?: number) {
+  const pdf = file.type === 'application/pdf';
+  const maxBytes = byteLimit ?? (pdf ? 10 * 1024 * 1024 : 2_000_000);
+  if (file.size === 0 || file.size > maxBytes || !allowed.includes(file.type))
+    throw new AdapterError('VALIDATION', `ชนิดไฟล์ไม่รองรับหรือขนาดเกิน ${pdf ? 10 : 2} MB`);
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const prefix = new TextDecoder('ascii').decode(bytes);
+  const valid = {
+    'application/pdf': prefix.startsWith('%PDF-'),
+    'image/png':
+      bytes[0] === 0x89 &&
+      prefix.slice(1, 4) === 'PNG' &&
+      bytes[4] === 13 &&
+      bytes[5] === 10 &&
+      bytes[6] === 26 &&
+      bytes[7] === 10,
+    'image/jpeg': bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff,
+    'image/webp': prefix.startsWith('RIFF') && prefix.slice(8, 12) === 'WEBP',
+  };
+  if (!valid[file.type as keyof typeof valid])
+    throw new AdapterError('VALIDATION', 'เนื้อหาไฟล์ไม่ตรงกับชนิดที่เลือก');
+}
+
+export async function readDemoFile(file: File, allowed: readonly string[], byteLimit?: number) {
+  await validateDemoFile(file, allowed, byteLimit);
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new AdapterError('VALIDATION', 'อ่านไฟล์ไม่สำเร็จ'));
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(file);
+  });
+}
+
+type ImagePreview = { name: string; src: string };
+
+export function ImageField({
+  label,
+  asset,
+  disabled,
+  byteLimit,
+  onChange,
+  onReading,
+}: {
+  label: string;
+  asset?: ImagePreview;
+  disabled?: boolean;
+  byteLimit?: number;
+  onChange: (asset?: ImagePreview) => void;
+  onReading: (change: number) => void;
+}) {
+  const [error, setError] = useState('');
+  const [reading, setReading] = useState(false);
+  async function select(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    setError('');
+    setReading(true);
+    onReading(1);
+    try {
+      const src = await readDemoFile(file, imageTypes, byteLimit);
+      const image = new Image();
+      image.src = src;
+      try {
+        await image.decode();
+      } catch {
+        throw new AdapterError('VALIDATION', 'เปิดภาพตัวอย่างไม่ได้');
+      }
+      onChange({ name: file.name, src });
+    } catch (cause) {
+      setError(cause instanceof AdapterError ? cause.message : 'อ่านไฟล์ไม่สำเร็จ');
+    } finally {
+      input.value = '';
+      setReading(false);
+      onReading(-1);
+    }
+  }
+  return (
+    <div className="vs-stack vs-ea-asset">
+      <FormField label={label} error={error || undefined}>
+        <Input
+          type="file"
+          accept={imageTypes.join(',')}
+          onChange={select}
+          disabled={disabled || reading}
+        />
+      </FormField>
+      {error && (
+        <span className="sr-only" role="alert">
+          {error}
+        </span>
+      )}
+      {reading && <p role="status">กำลังอ่านไฟล์…</p>}
+      {asset && (
+        <div className="vs-ea-asset-current">
+          <img src={asset.src} alt="" width={44} height={44} />
+          <span>{asset.name}</span>
+          <Button
+            disabled={disabled || reading}
+            onClick={() => {
+              setError('');
+              onChange(undefined);
+            }}
+          >
+            นำภาพออก
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

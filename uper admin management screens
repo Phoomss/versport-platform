@@ -1,0 +1,22 @@
+warning: in the working copy of 'apps/web/src/features/versport/auth/mock.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/web/src/features/versport/contracts.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/web/src/features/versport/demo-app.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/web/src/features/versport/layouts.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/web/src/features/versport/mock-adapter.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/web/src/features/versport/primitives.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/web/src/features/versport/setup-screens.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/documentation/frontend/VERSPORT_FE_QA.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/e2e/production/fe-02.spec.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/e2e/specs/versport.spec.ts', LF will be replaced by CRLF the next time Git touches it
+ apps/web/src/app/(platform)/admin/page.tsx       |  11 [31m--[m
+ apps/web/src/features/versport/auth/mock.ts      |  15 [32m+[m[31m-[m
+ apps/web/src/features/versport/contracts.ts      |   3 [31m-[m
+ apps/web/src/features/versport/demo-app.tsx      |  24 [32m++[m[31m-[m
+ apps/web/src/features/versport/layouts.tsx       | 108 [32m+++++++++[m[31m----[m
+ apps/web/src/features/versport/mock-adapter.ts   |  86 [32m++[m[31m--------[m
+ apps/web/src/features/versport/primitives.tsx    |   5 [32m+[m[31m-[m
+ apps/web/src/features/versport/setup-screens.tsx | 192 [32m+[m[31m----------------------[m
+ docs/documentation/frontend/VERSPORT_FE_QA.md    |  18 [32m+++[m
+ tests/e2e/production/fe-02.spec.ts               |  21 [32m++[m[31m-[m
+ tests/e2e/specs/versport.spec.ts                 |  11 [32m+[m[31m-[m
+ 11 files changed, 167 insertions(+), 327 deletions(-)

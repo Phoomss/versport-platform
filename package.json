@@ -28,6 +28,10 @@
     "db:studio": "pnpm --filter @versport/database db:studio",
     "infra:up": "docker compose -f infra/docker-compose.dev.yml up -d",
     "infra:down": "docker compose -f infra/docker-compose.dev.yml down",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "docker:ps": "docker compose ps",
     "clean": "turbo run clean && rm -rf node_modules"
   },
   "devDependencies": {
