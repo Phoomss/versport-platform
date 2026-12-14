@@ -6,7 +6,7 @@ import { AuthLayout } from '../layouts';
 import { Button, Input } from '../primitives';
 import { Action, Field, Notice } from '../ui';
 import { AuthError, validTotp, type SessionGrant } from './contracts';
-import { AuthFeedback, PasswordField, useSubmission } from './forms';
+import { AuthFeedback, AuthSpinner, PasswordField, useSubmission } from './forms';
 import { safeReturnPath } from './membership';
 import { useAuth } from './provider';
 
@@ -47,8 +47,9 @@ export function Login() {
       <noscript>เปิดใช้งาน JavaScript เพื่อเข้าสู่ระบบ</noscript>
       <form
         method="post"
-        className="vs-stack vs-auth-form"
+        className="vs-card vs-stack vs-auth-form vs-auth-card"
         key={mfa ? 'mfa' : 'login'}
+        aria-busy={submission.pending || undefined}
         onSubmit={(event) => {
           event.preventDefault();
           const input = secret.current;
@@ -77,27 +78,53 @@ export function Login() {
         }}
       >
         {mfa ? (
-          <Field label="รหัส TOTP">
-            <Input
-              ref={secret}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              aria-invalid={submission.error ? true : undefined}
-              required
-            />
-          </Field>
+          <>
+            <Field label="รหัส TOTP">
+              <Input
+                ref={secret}
+                className="vs-auth-totp-input"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="000000"
+                maxLength={6}
+                disabled={submission.pending}
+                aria-invalid={submission.error ? true : undefined}
+                required
+              />
+            </Field>
+            <p className="vs-auth-help">กรอกตัวเลข 6 หลักจากแอป Authenticator</p>
+          </>
         ) : (
           <>
             <Field label="บัญชีผู้ใช้">
-              <Input ref={identifier} autoComplete="username" required maxLength={255} />
+              <Input
+                ref={identifier}
+                autoComplete="username"
+                placeholder="ชื่อผู้ใช้หรืออีเมล เช่น superadmin"
+                disabled={submission.pending}
+                required
+                maxLength={255}
+              />
             </Field>
             <p className="vs-auth-help">ใช้ชื่อผู้ใช้หรืออีเมล</p>
-            <PasswordField label="รหัสผ่าน" inputRef={secret} autoComplete="current-password" />
+            <PasswordField
+              label="รหัสผ่าน"
+              inputRef={secret}
+              autoComplete="current-password"
+              placeholder="กรอกรหัสผ่านของคุณ"
+              disabled={submission.pending}
+            />
           </>
         )}
         <AuthFeedback error={submission.error} />
         <Button primary type="submit" disabled={!ready || submission.pending}>
-          {submission.pending ? 'กำลังดำเนินการ…' : mfa ? 'ยืนยันรหัส' : 'เข้าสู่ระบบ'}
+          {submission.pending ? (
+            <AuthSpinner label={mfa ? 'กำลังยืนยันรหัส…' : 'กำลังเข้าสู่ระบบ…'} />
+          ) : mfa ? (
+            'ยืนยันรหัส'
+          ) : (
+            'เข้าสู่ระบบ'
+          )}
         </Button>
         {mfa ? (
           <Button
@@ -111,11 +138,16 @@ export function Login() {
             กลับเข้าสู่ระบบ
           </Button>
         ) : (
-          <>
-            <Action href="/forgot-password">ลืมรหัสผ่าน</Action>
+          <div className="vs-auth-links" aria-label="ตัวเลือกเพิ่มเติม">
+            <div className="vs-auth-divider" aria-hidden="true">
+              <span>หรือ</span>
+            </div>
+            <div className="vs-auth-link-grid">
+              <Action href="/forgot-password">ลืมรหัสผ่าน</Action>
+              <Action href="/activate">เปิดใช้งานบัญชี</Action>
+            </div>
             <Action href="/">กลับหน้าสาธารณะ</Action>
-            <Action href="/activate">เปิดใช้งานบัญชี</Action>
-          </>
+          </div>
         )}
       </form>
     </AuthLayout>

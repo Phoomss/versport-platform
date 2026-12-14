@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Menu } from 'lucide-react';
+import { Menu, ShieldCheck, Smartphone, Trophy } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { MouseEvent, ReactNode, Ref } from 'react';
 import { Dialog, IconButton } from './primitives';
@@ -65,21 +65,63 @@ export function AuthLayout({
   const mode = useAuthMode();
   return (
     <ThemeScope theme={{ preset: 'Athletic', mode: 'light' }} className="vs-auth-shell">
-      <main className="vs-public vs-auth" id="main-content">
-        <header className="vs-public-header">
-          <Brand />
-        </header>
-        <div className="vs-auth-heading">
-          <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
-            {title}
-          </h1>
-          {subtitle && <p>{subtitle}</p>}
-        </div>
-        {children}
-        <footer className="vs-auth-footer">
-          {mode === 'real' ? 'VERSPORT' : 'VERSPORT · โหมดตัวอย่าง'}
-        </footer>
-      </main>
+      <div className="vs-auth-stage">
+        <aside className="vs-auth-showcase" aria-hidden="true">
+          <div className="vs-auth-showcase-inner">
+            <span className="vs-auth-showcase-badge">VERSPORT PLATFORM</span>
+            <p className="vs-auth-showcase-title">ระบบบริหารจัดการการแข่งขันกีฬาส่วนกลาง</p>
+            <p className="vs-auth-showcase-desc">
+              เข้าถึงตารางแข่ง บันทึกผลคะแนน และจัดการสิทธิ์ทุกบทบาทได้อย่างปลอดภัยในที่เดียว
+            </p>
+            <ul className="vs-auth-showcase-list">
+              <li>
+                <span className="vs-auth-showcase-icon">
+                  <ShieldCheck size={20} />
+                </span>
+                <div>
+                  <strong>ปลอดภัยมาตรฐานองค์กร</strong>
+                  <span>แยกสิทธิ์ตามงานกีฬา รองรับการยืนยันตัวตนสองชั้น (MFA)</span>
+                </div>
+              </li>
+              <li>
+                <span className="vs-auth-showcase-icon">
+                  <Trophy size={20} />
+                </span>
+                <div>
+                  <strong>ครบทุกบทบาทในที่เดียว</strong>
+                  <span>Super Admin, Event Admin, ผู้บันทึกคะแนน และผู้จัดการทีม</span>
+                </div>
+              </li>
+              <li>
+                <span className="vs-auth-showcase-icon">
+                  <Smartphone size={20} />
+                </span>
+                <div>
+                  <strong>ใช้งานลื่นไหลทุกหน้าจอ</strong>
+                  <span>ออกแบบมาเพื่อทั้งมือถือข้างสนาม แท็บเล็ต และคอมพิวเตอร์</span>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </aside>
+        <main className="vs-public vs-auth" id="main-content">
+          <div className="vs-auth-inner">
+            <header className="vs-public-header">
+              <Brand />
+            </header>
+            <div className="vs-auth-heading">
+              <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+                {title}
+              </h1>
+              {subtitle && <p>{subtitle}</p>}
+            </div>
+            <div className="vs-stack vs-auth-body">{children}</div>
+            <footer className="vs-auth-footer">
+              {mode === 'real' ? 'VERSPORT' : 'VERSPORT · โหมดตัวอย่าง'}
+            </footer>
+          </div>
+        </main>
+      </div>
     </ThemeScope>
   );
 }

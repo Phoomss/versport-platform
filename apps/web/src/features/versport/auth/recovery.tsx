@@ -6,7 +6,7 @@ import { AuthLayout } from '../layouts';
 import { Button, Input } from '../primitives';
 import { Action, Field, Notice } from '../ui';
 import { validPassword } from './contracts';
-import { AuthFeedback, NewPasswords, readPassword, useSubmission } from './forms';
+import { AuthFeedback, AuthSpinner, NewPasswords, readPassword, useSubmission } from './forms';
 import { useAuth } from './provider';
 
 export function Recovery({ section, title }: { section: string; title: string }) {
@@ -33,7 +33,8 @@ export function Recovery({ section, title }: { section: string; title: string })
       ) : (
         <form
           method="post"
-          className="vs-stack vs-auth-form"
+          className="vs-card vs-stack vs-auth-form vs-auth-card"
+          aria-busy={submission.pending || undefined}
           onSubmit={(event) => {
             event.preventDefault();
             const form = event.currentTarget;
@@ -58,7 +59,15 @@ export function Recovery({ section, title }: { section: string; title: string })
           {forgot ? (
             <>
               <Field label="อีเมลบัญชี">
-                <Input type="email" name="email" autoComplete="email" required maxLength={255} />
+                <Input
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  placeholder="name@example.com"
+                  disabled={submission.pending}
+                  required
+                  maxLength={255}
+                />
               </Field>
               <p className="vs-auth-help">ระบบจะไม่เปิดเผยว่ามีบัญชีหรือไม่</p>
             </>
@@ -66,10 +75,17 @@ export function Recovery({ section, title }: { section: string; title: string })
             <>
               {!linkToken && (
                 <Field label="รหัสจากลิงก์">
-                  <Input name="token" autoComplete="off" required maxLength={256} />
+                  <Input
+                    name="token"
+                    autoComplete="off"
+                    placeholder="วางรหัสที่ได้รับจากอีเมล"
+                    disabled={submission.pending}
+                    required
+                    maxLength={256}
+                  />
                 </Field>
               )}
-              <NewPasswords />
+              <NewPasswords disabled={submission.pending} />
             </>
           )}
           <AuthFeedback error={submission.error} />
@@ -77,13 +93,23 @@ export function Recovery({ section, title }: { section: string; title: string })
             <Action href="/forgot-password">ขอลิงก์ใหม่</Action>
           )}
           <Button primary type="submit" disabled={submission.pending}>
-            {submission.pending
-              ? 'กำลังดำเนินการ…'
-              : forgot
-                ? 'ส่งคำขอ'
-                : activation
-                  ? 'เปิดใช้งานบัญชี'
-                  : 'ตั้งรหัสผ่านใหม่'}
+            {submission.pending ? (
+              <AuthSpinner
+                label={
+                  forgot
+                    ? 'กำลังส่งคำขอ…'
+                    : activation
+                      ? 'กำลังเปิดใช้งานบัญชี…'
+                      : 'กำลังตั้งรหัสผ่านใหม่…'
+                }
+              />
+            ) : forgot ? (
+              'ส่งคำขอ'
+            ) : activation ? (
+              'เปิดใช้งานบัญชี'
+            ) : (
+              'ตั้งรหัสผ่านใหม่'
+            )}
           </Button>
         </form>
       )}

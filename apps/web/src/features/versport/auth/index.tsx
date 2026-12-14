@@ -4,6 +4,7 @@ import type { ScreenRoute } from '../routes';
 import { AuthLayout } from '../layouts';
 import { Skeleton } from '../primitives';
 import { Account, SessionGate, WorkspaceScreen } from './account';
+import { AuthSpinner } from './forms';
 import { Login } from './login';
 import { useAuth } from './provider';
 import { Recovery } from './recovery';
@@ -11,8 +12,14 @@ import './screens.css';
 
 export function AuthLoading() {
   return (
-    <AuthLayout title="กำลังตรวจสอบเซสชัน">
-      <Skeleton />
+    <AuthLayout title="กำลังตรวจสอบเซสชัน" subtitle="กรุณารอสักครู่ ระบบกำลังเตรียมพื้นที่ทำงานของคุณ">
+      <div className="vs-card vs-stack vs-auth-loading" role="status" aria-live="polite" aria-busy="true">
+        <div className="vs-auth-loading-row">
+          <AuthSpinner label="กำลังยืนยันสิทธิ์การเข้าใช้งาน…" />
+        </div>
+        <Skeleton />
+        <Skeleton />
+      </div>
     </AuthLayout>
   );
 }

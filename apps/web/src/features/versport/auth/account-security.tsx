@@ -2,11 +2,12 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { Check, Copy } from 'lucide-react';
 import type { Session } from '../contracts';
 import { Button, Input } from '../primitives';
 import { Field, Notice } from '../ui';
 import { AuthError, validTotp, type MfaSetup } from './contracts';
-import { AuthFeedback, PasswordField, useSubmission } from './forms';
+import { AuthFeedback, AuthSpinner, PasswordField, useSubmission } from './forms';
 import { useAuth } from './provider';
 
 export function ProfileNameEditor({ profile }: { profile: Session }) {
@@ -69,7 +70,7 @@ export function ProfileNameEditor({ profile }: { profile: Session }) {
           <AuthFeedback error={submission.error} />
           <div className="vs-auth-actions">
             <Button primary type="submit" disabled={submission.pending}>
-              {submission.pending ? 'กำลังบันทึก…' : 'บันทึกชื่อ'}
+              {submission.pending ? <AuthSpinner label="กำลังบันทึก…" /> : 'บันทึกชื่อ'}
             </Button>
             <Button
               disabled={submission.pending}
@@ -92,6 +93,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
   const router = useRouter();
   const [setup, setSetup] = useState<MfaSetup | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [disabling, setDisabling] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
@@ -153,7 +155,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
             });
           }}
         >
-          {submission.pending ? 'กำลังสร้างรหัส…' : 'ตั้งค่า MFA'}
+          {submission.pending ? <AuthSpinner label="กำลังสร้างรหัส…" /> : 'ตั้งค่า MFA'}
         </Button>
       )}
 
@@ -161,6 +163,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
         <form
           method="post"
           className="vs-stack vs-auth-form"
+          aria-busy={submission.pending || undefined}
           onSubmit={(event) => {
             event.preventDefault();
             const input = codeRef.current;
@@ -172,6 +175,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
                 await enableMfa(code);
                 session.updateProfile({ mfaEnabled: true });
                 setSetup(null);
+                setCopied(false);
                 setNotice('เปิดใช้งาน MFA เรียบร้อย');
               } catch (error) {
                 handleExpiry(error);
@@ -193,12 +197,27 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
           <div className="vs-auth-secret">
             <span className="vs-auth-help">รหัสลับ (Manual Key)</span>
             <code>{setup.secret}</code>
+            <Button
+              onClick={() => {
+                if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                  void navigator.clipboard.writeText(setup.secret).then(() => setCopied(true));
+                }
+              }}
+            >
+              <span className="vs-auth-spinner-wrap">
+                {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                <span>{copied ? 'คัดลอกรหัสลับแล้ว' : 'คัดลอกรหัสลับ'}</span>
+              </span>
+            </Button>
           </div>
           <Field label="รหัส TOTP 6 หลัก">
             <Input
               ref={codeRef}
+              className="vs-auth-totp-input"
               inputMode="numeric"
               autoComplete="one-time-code"
+              placeholder="000000"
+              disabled={submission.pending}
               maxLength={6}
               required
             />
@@ -206,12 +225,17 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
           <AuthFeedback error={submission.error} />
           <div className="vs-auth-actions">
             <Button primary type="submit" disabled={submission.pending}>
-              {submission.pending ? 'กำลังยืนยัน…' : 'ยืนยันเปิดใช้งาน MFA'}
+              {submission.pending ? (
+                <AuthSpinner label="กำลังยืนยัน…" />
+              ) : (
+                'ยืนยันเปิดใช้งาน MFA'
+              )}
             </Button>
             <Button
               disabled={submission.pending}
               onClick={() => {
                 submission.clearError();
+                setCopied(false);
                 setSetup(null);
               }}
             >
@@ -269,8 +293,11 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
           <Field label="รหัส TOTP 6 หลัก">
             <Input
               ref={codeRef}
+              className="vs-auth-totp-input"
               inputMode="numeric"
               autoComplete="one-time-code"
+              placeholder="000000"
+              disabled={submission.pending}
               maxLength={6}
               required
             />
@@ -278,7 +305,11 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
           <AuthFeedback error={submission.error} />
           <div className="vs-auth-actions">
             <Button primary type="submit" disabled={submission.pending}>
-              {submission.pending ? 'กำลังดำเนินการ…' : 'ยืนยันปิดใช้งาน MFA'}
+              {submission.pending ? (
+                <AuthSpinner label="กำลังดำเนินการ…" />
+              ) : (
+                'ยืนยันปิดใช้งาน MFA'
+              )}
             </Button>
             <Button
               disabled={submission.pending}

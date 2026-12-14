@@ -1486,6 +1486,38 @@ transport remains disabled. Full Backend integration, standalone
 deployment and Integrated MVP v1.0.0 acceptance remain outside this
 verification.
 
+### Service Auth Integration (Real Auth Client & Seeded Accounts)
+
+**Scope and transport.** On `feat/service-auth-integration`, the authentication
+screens (`/login`, `/activate`, `/forgot-password`, `/reset-password`,
+`/account`, `/workspace`) connect to the live NestJS Auth and Self-Account
+endpoints (`/api/v1/auth/*` and `/api/v1/users/me*`) when
+`NEXT_PUBLIC_VERSPORT_TRANSPORT=real`. Access tokens remain in memory only
+(zero `localStorage`/`sessionStorage`/`IndexedDB` persistence), refresh relies
+on the Backend HttpOnly `versport_refresh_token` cookie with
+`versport_csrf_token` → `X-CSRF-Token` double-submit validation and Web Locks
+serialization, and `apps/web/src/app/api/v1/[...path]/route.ts` forwards
+same-origin `/api/v1/*` requests to the validated `VERSPORT_API_INTERNAL_ORIGIN`
+only in Real mode (failing closed with `404` otherwise).
+
+**Seeded system accounts (`packages/database/prisma/seed.ts`, event `versport-demo`).**
+Default development credentials can be overridden with `SEED_ADMIN_PASSWORD` and
+`SEED_STAFF_PASSWORD`:
+
+| Role | Username | Email | Password | Scope |
+|---|---|---|---|---|
+| Super Admin | `superadmin` | `admin@versport.local` | `Admin@Versport2026!` | Platform Super Admin + Event Admin (`versport-demo`) |
+| Event Admin | `eventadmin` | `eventadmin@versport.local` | `Staff@Versport2026!` | Event Admin (`versport-demo`) |
+| Scorekeeper | `scorekeeper` | `scorekeeper@versport.local` | `Staff@Versport2026!` | Scorekeeper (`versport-demo`, sport `football`) |
+| Team Manager | `teammanager` | `teammanager@versport.local` | `Staff@Versport2026!` | Team Manager (`versport-demo`, `ทีมสีแดง`) |
+
+**Verification.** Controlled transport tests (`auth-service-integration.spec.ts`
+and `int-01-transport.spec.ts`) passed **21/21**. Existing Mock Edition auth
+regression (`fe-04.spec.ts`) passed **12/12**. Live browser verification against
+the Docker Compose stack passed **8/8** on both `http://localhost` (Caddy) and
+`http://localhost:3000` (Next.js proxy), and all four seeded accounts verified
+against live `POST /api/v1/auth/login` and `GET /api/v1/users/me/memberships`.
+
 ## 7. UX / Design System / Accessibility QA
 
 ### 7.1 Theme and visual verification
