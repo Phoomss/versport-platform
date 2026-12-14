@@ -289,6 +289,7 @@ export function ScheduleManagement({
   const [saved, setSaved] = useState(false);
   const [discard, setDiscard] = useState<{ href?: string }>();
   const [conflict, setConflict] = useState<ScheduleConflict>();
+  const [overrideReason, setOverrideReason] = useState('');
   const opener = useRef<HTMLButtonElement>();
   const editorTitle = useRef<HTMLHeadingElement>(null);
   const listTitle = useRef<HTMLDivElement>(null);
@@ -325,7 +326,12 @@ export function ScheduleManagement({
   }, [dirty]);
 
   const save = useMutation({
-    async mutationFn({ match, draft, initial }: NonNullable<typeof editor>) {
+    async mutationFn({
+      match,
+      draft,
+      initial,
+      override,
+    }: NonNullable<typeof editor> & { override?: { reason: string } }) {
       const entriesChanged = !match || draft.home !== initial.home || draft.away !== initial.away;
       const entries: MatchSlot[] = [];
       if (entriesChanged) {
@@ -346,6 +352,7 @@ export function ScheduleManagement({
         durationMinutes: Number(draft.durationMinutes),
         status: draft.status,
         entries: entriesChanged ? entries : undefined,
+        ...(override ? { overrideConflict: true, overrideReason: override.reason.trim() } : {}),
       };
       if (match) await adapter.updateScheduleMatch(data.event.slug, match.id, command);
       else
@@ -358,6 +365,8 @@ export function ScheduleManagement({
     onSuccess() {
       restoreFocus.current = true;
       setEditor(undefined);
+      setConflict(undefined);
+      setOverrideReason('');
       setSaved(true);
     },
     onError(error) {
@@ -601,6 +610,30 @@ export function ScheduleManagement({
               </li>
             ))}
           </ul>
+          {mode === 'real' && editor && (
+            <div className="vs-stack">
+              <Field label="เหตุผลหากต้องการบันทึกแบบบังคับ (Override Conflict)">
+                <textarea
+                  rows={2}
+                  minLength={3}
+                  maxLength={1000}
+                  value={overrideReason}
+                  placeholder="ระบุเหตุผลอย่างน้อย 3 ตัวอักษรเพื่อยืนยันบันทึกแม้เวลาซ้อนทับ"
+                  onChange={(ev) => setOverrideReason(ev.target.value)}
+                />
+              </Field>
+              <Button
+                disabled={save.isPending || overrideReason.trim().length < 3}
+                onClick={() => {
+                  if (busy.current) return;
+                  busy.current = true;
+                  save.mutate({ ...editor, override: { reason: overrideReason.trim() } });
+                }}
+              >
+                {save.isPending ? 'กำลังบันทึก…' : 'ยืนยันบันทึกแม้เวลาซ้อนทับ'}
+              </Button>
+            </div>
+          )}
           <Button primary onClick={() => setConflict(undefined)}>
             กลับแก้ไขเวลา
           </Button>

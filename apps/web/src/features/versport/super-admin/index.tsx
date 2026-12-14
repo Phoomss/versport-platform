@@ -7,8 +7,10 @@ import { Button, Skeleton } from '../primitives';
 import type { ScreenRoute } from '../routes';
 import { Action, ErrorNotice } from '../ui';
 import { AccountWorkspace } from './accounts';
+import { PlatformAuditLogsWorkspace } from './audit-logs';
 import type { SuperAdminAdapter } from './contracts';
 import { EventDetail, EventForm, EventList, eventSubtitle } from './events';
+import { PlatformReportsWorkspace } from './reports';
 import { PlatformLayout } from './shell';
 import './screens.css';
 
@@ -27,6 +29,9 @@ export function SuperAdminWorkspace({
     queryKey: ['versport', 'private', 'super-admin', epoch],
     queryFn: () => adapter.read(),
   });
+  if (route.section === 'reports') {
+    return <PlatformReportsWorkspace route={route} adapter={adapter} />;
+  }
   if (result.isPending)
     return (
       <main id="main-content" className="vs-public">
@@ -50,6 +55,9 @@ export function SuperAdminWorkspace({
       await result.refetch();
     },
   };
+  if (route.section === 'audit-logs') {
+    return <PlatformAuditLogsWorkspace route={route} data={data} adapter={adapter} />;
+  }
   if (route.section === 'accounts') return <AccountWorkspace route={route} {...props} />;
   if (clone || route.mode === 'new')
     return (

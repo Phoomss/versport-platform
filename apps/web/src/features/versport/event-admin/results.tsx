@@ -389,6 +389,42 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
             }
           />
         )}
+      {mode === 'real' && match.obsOverlayToken && (
+        <section className="vs-card vs-stack" aria-label="OBS Overlay">
+          <h2>ลิงก์ถ่ายทอดสด OBS Overlay</h2>
+          <p className="vs-muted">
+            ใช้ URL ด้านล่างเป็น Browser Source ใน OBS Studio เพื่อแสดงสกอร์แบบเรียลไทม์
+          </p>
+          <code className="vs-code-pill">
+            {typeof window !== 'undefined'
+              ? `${window.location.origin}/obs/overlay/${match.obsOverlayToken}`
+              : `/obs/overlay/${match.obsOverlayToken}`}
+          </code>
+          <div className="vs-actions">
+            <Button
+              onClick={() => {
+                const url = `${window.location.origin}/obs/overlay/${match.obsOverlayToken}`;
+                void navigator.clipboard?.writeText(url);
+                setSuccess('คัดลอกลิงก์ OBS Overlay แล้ว');
+              }}
+            >
+              คัดลอกลิงก์ OBS
+            </Button>
+            {!readonly && adapter.rotateMatchObsToken && (
+              <Button
+                onClick={() => {
+                  void adapter
+                    .rotateMatchObsToken!(slug, match.id)
+                    .then(() => refresh())
+                    .then(() => setSuccess('หมุนโทเคน OBS Overlay ใหม่แล้ว ลิงก์เดิมถูกยกเลิก'));
+                }}
+              >
+                หมุนโทเคน OBS ใหม่
+              </Button>
+            )}
+          </div>
+        </section>
+      )}
       {confirmation && (
         <Modal
           title={

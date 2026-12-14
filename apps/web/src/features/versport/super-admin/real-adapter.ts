@@ -4,7 +4,10 @@ import {
   adminCreateEventApi,
   adminCreateUserApi,
   adminDeactivateEventMembershipApi,
+  adminExportPlatformReportApi,
   adminGetEventApi,
+  adminGetPlatformReportApi,
+  adminListAuditLogsApi,
   adminListEventMembershipsApi,
   adminListEventsApi,
   adminListUsersApi,
@@ -12,7 +15,9 @@ import {
   adminRevokeUserSessionsApi,
   adminSendPasswordResetApi,
   adminUnlockUserApi,
+  adminUpdateEventMembershipApi,
   adminUpdateEventStatusApi,
+  adminUpdateUserApi,
   adminUpdateUserStatusApi,
   type AdminEventDetailDto,
   type AdminEventSummaryDto,
@@ -209,7 +214,12 @@ export function createRealSuperAdminAdapter(request: AuthorizedRequestFn): Super
         throw new PlatformError(issue?.message ?? 'ตรวจสอบข้อมูลงาน', issue?.path[0]?.toString());
       }
       try {
-        const created = await request((token) => adminCreateEventApi(token, parsed.data));
+        const created = await request((token) =>
+          adminCreateEventApi(token, {
+            ...parsed.data,
+            ...(input.description !== undefined ? { description: input.description } : {}),
+          }),
+        );
         return toPlatformEvent(created);
       } catch (error) {
         throw mapPlatformError(error, 'ไม่สามารถสร้างงานกีฬาได้');
@@ -344,6 +354,49 @@ export function createRealSuperAdminAdapter(request: AuthorizedRequestFn): Super
         await request((token) => adminDeactivateEventMembershipApi(token, eventId, membershipId));
       } catch (error) {
         throw mapPlatformError(error, 'ไม่สามารถปิดใช้งานสิทธิ์สมาชิกได้');
+      }
+    },
+
+    async updateUser(userId, input) {
+      try {
+        const updated = await request((token) => adminUpdateUserApi(token, userId, input));
+        return toPlatformUser(updated);
+      } catch (error) {
+        throw mapPlatformError(error, 'ไม่สามารถแก้ไขข้อมูลบัญชีผู้ใช้ได้');
+      }
+    },
+
+    async updateMembership(eventId, membershipId, input) {
+      try {
+        await request((token) =>
+          adminUpdateEventMembershipApi(token, eventId, membershipId, input),
+        );
+      } catch (error) {
+        throw mapPlatformError(error, 'ไม่สามารถแก้ไขสิทธิ์สมาชิกในงานกีฬาได้');
+      }
+    },
+
+    async getOverviewReport(query) {
+      try {
+        return await request((token) => adminGetPlatformReportApi(token, query));
+      } catch (error) {
+        throw mapPlatformError(error, 'ไม่สามารถโหลดรายงานภาพรวมแพลตฟอร์มได้');
+      }
+    },
+
+    async exportOverviewReport(input) {
+      try {
+        return await request((token) => adminExportPlatformReportApi(token, input));
+      } catch (error) {
+        throw mapPlatformError(error, 'ไม่สามารถส่งออกรายงานแพลตฟอร์มได้');
+      }
+    },
+
+    async listAuditLogs(query) {
+      try {
+        return await request((token) => adminListAuditLogsApi(token, query));
+      } catch (error) {
+        throw mapPlatformError(error, 'ไม่สามารถโหลดบันทึกเหตุการณ์ระบบได้');
       }
     },
   };

@@ -14,6 +14,8 @@ const formats: Record<SetupRecords['divisions']['format'], string> = {
   knockout: 'แพ้คัดออก',
   round_robin: 'พบกันหมด',
   group_knockout: 'แบ่งกลุ่มแล้วแพ้คัดออก',
+  ranking: 'จัดอันดับ',
+  esports: 'อีสปอร์ต',
 };
 
 export function Sports({ data, resourceId }: { data: EventData; resourceId?: string }) {

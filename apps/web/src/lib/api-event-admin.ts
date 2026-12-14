@@ -719,6 +719,8 @@ export async function tenantCreateNewsApi(
     content: string;
     coverImage?: string | null;
     isPinned?: boolean;
+    isTicker?: boolean;
+    tickerExpiresAt?: string | null;
     status?: z.infer<typeof newsStatusSchema>;
     publishedAt?: string | null;
   },
@@ -738,6 +740,8 @@ export async function tenantCreateNewsApi(
         content: body.content,
         ...(body.coverImage !== undefined ? { coverImage: body.coverImage } : {}),
         ...(body.isPinned !== undefined ? { isPinned: body.isPinned } : {}),
+        ...(body.isTicker !== undefined ? { isTicker: body.isTicker } : {}),
+        ...(body.tickerExpiresAt !== undefined ? { tickerExpiresAt: body.tickerExpiresAt } : {}),
         ...(body.status !== undefined ? { status: body.status } : {}),
         ...(body.publishedAt !== undefined ? { publishedAt: body.publishedAt } : {}),
       }),
@@ -757,6 +761,8 @@ export async function tenantUpdateNewsApi(
     content?: string;
     coverImage?: string | null;
     isPinned?: boolean;
+    isTicker?: boolean;
+    tickerExpiresAt?: string | null;
     status?: z.infer<typeof newsStatusSchema>;
     publishedAt?: string | null;
   },
@@ -778,6 +784,8 @@ export async function tenantUpdateNewsApi(
           ...(body.content !== undefined ? { content: body.content } : {}),
           ...(body.coverImage !== undefined ? { coverImage: body.coverImage } : {}),
           ...(body.isPinned !== undefined ? { isPinned: body.isPinned } : {}),
+          ...(body.isTicker !== undefined ? { isTicker: body.isTicker } : {}),
+          ...(body.tickerExpiresAt !== undefined ? { tickerExpiresAt: body.tickerExpiresAt } : {}),
           ...(body.status !== undefined ? { status: body.status } : {}),
           ...(body.publishedAt !== undefined ? { publishedAt: body.publishedAt } : {}),
         }),
@@ -854,6 +862,7 @@ export async function tenantCreateSportApi(
     contactInfo?: string | null;
     minAthletesPerTeam?: number | null;
     maxAthletesPerTeam?: number | null;
+    defaultMatchDurationMin?: number;
     isActive?: boolean;
   },
   signal?: AbortSignal,
@@ -878,6 +887,9 @@ export async function tenantCreateSportApi(
         ...(body.maxAthletesPerTeam !== undefined
           ? { maxAthletesPerTeam: body.maxAthletesPerTeam }
           : {}),
+        ...(body.defaultMatchDurationMin !== undefined
+          ? { defaultMatchDurationMin: body.defaultMatchDurationMin }
+          : {}),
         ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
       }),
     },
@@ -898,6 +910,7 @@ export async function tenantUpdateSportApi(
     contactInfo?: string | null;
     minAthletesPerTeam?: number | null;
     maxAthletesPerTeam?: number | null;
+    defaultMatchDurationMin?: number;
     isActive?: boolean;
   },
   signal?: AbortSignal,
@@ -923,6 +936,9 @@ export async function tenantUpdateSportApi(
             : {}),
           ...(body.maxAthletesPerTeam !== undefined
             ? { maxAthletesPerTeam: body.maxAthletesPerTeam }
+            : {}),
+          ...(body.defaultMatchDurationMin !== undefined
+            ? { defaultMatchDurationMin: body.defaultMatchDurationMin }
             : {}),
           ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
         }),

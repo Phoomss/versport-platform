@@ -3,7 +3,7 @@
 import { Ban, CheckCircle2, Clock, ShieldPlus, UserPlus, Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useAuthMode } from '../auth/provider';
-import { Button, FormField, Input, Select, StatusChip } from '../primitives';
+import { Button, Dialog, FormField, Input, Select, StatusChip } from '../primitives';
 import { Empty, ErrorNotice, Notice } from '../ui';
 import type { ScreenRoute } from '../routes';
 import {
@@ -485,6 +485,10 @@ function AccountDetail({
     | 'revoke-sessions'
   >();
   const [removeMember, setRemoveMember] = useState<Membership>();
+  const [editingUser, setEditingUser] = useState(false);
+  const [editingMember, setEditingMember] = useState<Membership>();
+  const editSubmission = usePlatformSubmission();
+  const memberSubmission = usePlatformSubmission();
   const status = accountStatus(user);
   const nextAction = user.isActive ? 'ระงับบัญชี' : 'เปิดใช้งานบัญชีอีกครั้ง';
   const canAssign = data.events.some(({ status }) => status !== 'archived');
@@ -531,6 +535,9 @@ function AccountDetail({
                 <StatusChip status={member.isActive ? 'live' : 'neutral'}>
                   {member.isActive ? 'สมาชิกเปิดใช้งาน' : 'สมาชิกปิดใช้งาน'}
                 </StatusChip>
+                {mode === 'real' && adapter.updateMembership && (
+                  <Button onClick={() => setEditingMember(member)}>แก้ไขสิทธิ์</Button>
+                )}
                 {mode === 'real' && member.isActive && adapter.deactivateMembership && (
                   <Button onClick={() => setRemoveMember(member)}>ปิดสิทธิ์</Button>
                 )}
@@ -557,6 +564,9 @@ function AccountDetail({
               {nextAction}
             </Button>
           )
+        )}
+        {mode === 'real' && adapter.updateUser && (
+          <Button onClick={() => setEditingUser(true)}>แก้ไขข้อมูลบัญชี</Button>
         )}
         {mode === 'real' && user.isLocked && adapter.unlockUser && (
           <Button onClick={() => setConfirm('unlock')}>ปลดล็อกบัญชี</Button>
@@ -699,6 +709,129 @@ function AccountDetail({
           </p>
           <Notice kind="warning">บัญชีจะไม่สามารถเข้าถึงพื้นที่นี้ของงานกีฬาได้จนกว่าจะเปิดสิทธิ์ใหม่</Notice>
         </ConfirmChange>
+      )}
+      {editingUser && adapter.updateUser && (
+        <Dialog
+          title="แก้ไขข้อมูลบัญชีผู้ใช้"
+          closeDisabled={editSubmission.pending}
+          onClose={() => setEditingUser(false)}
+        >
+          <form
+            className="vs-stack"
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              const form = new FormData(ev.currentTarget);
+              void editSubmission.run(
+                async () => {
+                  await adapter.updateUser!(user.id, {
+                    fullName: formText(form, 'fullName'),
+                    username: formText(form, 'username'),
+                    email: formText(form, 'email'),
+                    isSuperAdmin: form.get('isSuperAdmin') === 'true',
+                  });
+                  await refresh();
+                },
+                () => {
+                  onFeedback('อัปเดตข้อมูลบัญชีผู้ใช้เรียบร้อยแล้ว');
+                  setEditingUser(false);
+                },
+              );
+            }}
+          >
+            {editSubmission.error && <ErrorNotice error={editSubmission.error} />}
+            <fieldset className="vs-sa-fieldset vs-stack" disabled={editSubmission.pending}>
+              <FormField label="ชื่อที่แสดง">
+                <Input name="fullName" defaultValue={user.fullName} required maxLength={255} />
+              </FormField>
+              <FormField label="ชื่อผู้ใช้">
+                <Input
+                  name="username"
+                  defaultValue={user.username}
+                  required
+                  maxLength={64}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                />
+              </FormField>
+              <FormField label="อีเมลบัญชี">
+                <Input name="email" type="email" defaultValue={user.email} required maxLength={254} />
+              </FormField>
+              <FormField label="ประเภทบัญชี">
+                <Select name="isSuperAdmin" defaultValue={String(user.isSuperAdmin)}>
+                  <option value="false">บัญชีทั่วไป</option>
+                  <option value="true">Super Admin</option>
+                </Select>
+              </FormField>
+              <div className="vs-actions">
+                <Button primary type="submit">
+                  {editSubmission.pending ? 'กำลังบันทึก…' : 'บันทึกการแก้ไข'}
+                </Button>
+                <Button onClick={() => setEditingUser(false)}>ยกเลิก</Button>
+              </div>
+            </fieldset>
+          </form>
+        </Dialog>
+      )}
+      {editingMember && adapter.updateMembership && (
+        <Dialog
+          title="แก้ไขสิทธิ์สมาชิกในงานกีฬา"
+          closeDisabled={memberSubmission.pending}
+          onClose={() => setEditingMember(undefined)}
+        >
+          <form
+            className="vs-stack"
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              const form = new FormData(ev.currentTarget);
+              const nextRole = formText(form, 'role') as Membership['role'];
+              const nextActive = form.get('isActive') === 'true';
+              const reason = formText(form, 'reason');
+              void memberSubmission.run(
+                async () => {
+                  await adapter.updateMembership!(editingMember.eventId, editingMember.membershipId, {
+                    role: nextRole,
+                    isActive: nextActive,
+                    ...(reason ? { reason } : {}),
+                  });
+                  await refresh();
+                },
+                () => {
+                  onFeedback('อัปเดตสิทธิ์สมาชิกในงานกีฬาเรียบร้อยแล้ว');
+                  setEditingMember(undefined);
+                },
+              );
+            }}
+          >
+            <p>
+              {user.email} · {data.events.find(({ id }) => id === editingMember.eventId)?.name}
+            </p>
+            {memberSubmission.error && <ErrorNotice error={memberSubmission.error} />}
+            <fieldset className="vs-sa-fieldset vs-stack" disabled={memberSubmission.pending}>
+              <FormField label="บทบาทในงาน">
+                <Select name="role" defaultValue={editingMember.role}>
+                  <option value="event_admin">Event Admin</option>
+                  <option value="scorekeeper">Scorekeeper</option>
+                  <option value="team_manager">Team Manager</option>
+                </Select>
+              </FormField>
+              <FormField label="สถานะสมาชิก">
+                <Select name="isActive" defaultValue={String(editingMember.isActive)}>
+                  <option value="true">เปิดใช้งาน</option>
+                  <option value="false">ปิดใช้งาน</option>
+                </Select>
+              </FormField>
+              <FormField label="เหตุผล (ไม่บังคับ)">
+                <Input name="reason" maxLength={500} placeholder="เช่น ปรับบทบาทหลังเริ่มงาน" />
+              </FormField>
+              <div className="vs-actions">
+                <Button primary type="submit">
+                  {memberSubmission.pending ? 'กำลังบันทึก…' : 'บันทึกสิทธิ์'}
+                </Button>
+                <Button onClick={() => setEditingMember(undefined)}>ยกเลิก</Button>
+              </div>
+            </fieldset>
+          </form>
+        </Dialog>
       )}
     </section>
   );

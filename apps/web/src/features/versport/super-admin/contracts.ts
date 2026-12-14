@@ -5,6 +5,7 @@ export interface CreateEventInput {
   institutionName: string;
   name: string;
   slug: string;
+  description?: string | null;
   teamLabel: string;
   isPublic: boolean;
   startDate: string | null;
@@ -98,6 +99,57 @@ export const realEventTransitions: Record<EventStatus, readonly EventStatus[]> =
   archived: [],
 };
 
+export interface PlatformOverviewReport {
+  generatedAt: string;
+  filters: { year: number | null; status: EventStatus | null };
+  totals: {
+    totalEvents: number;
+    totalInstitutions: number;
+    byStatus: Record<EventStatus, number>;
+    totalTeams: number;
+    totalAthletes: number;
+    totalMatches: number;
+    officialMatches: number;
+    completionRatePercent: number;
+  };
+  events: Array<{
+    eventId: string;
+    slug: string;
+    name: string;
+    institutionName: string;
+    status: EventStatus;
+    startDate: string | null;
+    endDate: string | null;
+    teamsCount: number;
+    athletesCount: number;
+    matchesCount: number;
+    officialMatchesCount: number;
+    progressPercent: number;
+  }>;
+}
+
+export interface PlatformAuditLogItem {
+  id: string;
+  eventId: string | null;
+  userId: string | null;
+  actor: { id: string; username: string; fullName: string } | null;
+  action: string;
+  targetTable: string;
+  targetId: string | null;
+  oldValue?: unknown;
+  newValue?: unknown;
+  reason: string | null;
+  disputeNote: string | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: string;
+}
+
+export interface PaginatedPlatformAuditLogs {
+  items: PlatformAuditLogItem[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+}
+
 export interface SuperAdminAdapter {
   read(): Promise<PlatformSnapshot>;
   createEvent(input: CreateEventInput): Promise<PlatformEvent>;
@@ -112,6 +164,16 @@ export interface SuperAdminAdapter {
   createUser(
     input: CreateUserInput,
   ): Promise<{ user: PlatformUser; activationEmailQueued: boolean }>;
+  updateUser?(
+    userId: string,
+    input: {
+      username?: string;
+      email?: string;
+      fullName?: string;
+      isSuperAdmin?: boolean;
+      mustChangePassword?: boolean;
+    },
+  ): Promise<PlatformUser>;
   updateUserStatus(
     userId: string,
     input: { isActive: boolean; reason?: string },
@@ -120,12 +182,38 @@ export interface SuperAdminAdapter {
     eventId: string,
     input: { userId: string; role: 'event_admin' | 'scorekeeper' | 'team_manager' },
   ): Promise<void>;
+  updateMembership?(
+    eventId: string,
+    membershipId: string,
+    input: {
+      role?: 'event_admin' | 'scorekeeper' | 'team_manager';
+      isActive?: boolean;
+      reason?: string;
+    },
+  ): Promise<void>;
   simulateActivation(userId: string): Promise<void>;
   resendActivation?(userId: string): Promise<{ expiresIn: number }>;
   unlockUser?(userId: string): Promise<PlatformUser>;
   sendPasswordReset?(userId: string): Promise<{ expiresIn: number }>;
   revokeSessions?(userId: string): Promise<{ revokedSessions: number }>;
   deactivateMembership?(eventId: string, membershipId: string): Promise<void>;
+  getOverviewReport?(query?: {
+    year?: number;
+    status?: EventStatus;
+  }): Promise<PlatformOverviewReport>;
+  exportOverviewReport?(input: {
+    year?: number;
+    status?: EventStatus;
+    format: 'csv' | 'json';
+  }): Promise<{ blob: Blob; filename: string }>;
+  listAuditLogs?(query?: {
+    scope?: 'all' | 'platform' | 'tenant';
+    eventId?: string;
+    action?: string;
+    targetTable?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedPlatformAuditLogs>;
 }
 
 export class PlatformError extends Error {

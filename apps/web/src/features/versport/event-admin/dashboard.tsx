@@ -1,17 +1,25 @@
 ﻿import Link from 'next/link';
 import {
   Award,
+  CalendarClock,
   CalendarDays,
   ChevronRight,
   ClipboardCheck,
   ExternalLink,
+  FileBadge,
+  FileSpreadsheet,
   GitBranch,
+  History,
+  IdCard,
+  Images,
   Layers,
   MapPin,
   Medal,
   Newspaper,
   Palette,
+  Scale,
   ShieldCheck,
+  UserCheck,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -289,6 +297,41 @@ export function Dashboard({ data }: { data: ManagementData }) {
             })}
         </div>
       </section>
+
+      {mode === 'real' && (
+        <section className="vs-card vs-stack">
+          <div className="vs-section-head">
+            <div>
+              <h2>เครื่องมือขั้นสูง เอกสาร และประวัติ</h2>
+              <p className="vs-muted">จัดตารางอัตโนมัติ ตรวจนักกีฬา E-ID คำประท้วง เกียรติบัตร และรายงาน</p>
+            </div>
+          </div>
+          <div className="vs-ea-feature-actions">
+            {(
+              [
+                ['auto-schedule', 'จัดตารางอัตโนมัติ', 'Preview / Commit และตารางคะแนน', CalendarClock],
+                ['athletes', 'นักกีฬาและ E-ID', 'รับรองนักกีฬาและออกบัตร QR', IdCard],
+                ['checkin', 'เช็กชื่อข้างสนาม', 'สแกน QR E-ID หรือเช็กชื่อมือ', UserCheck],
+                ['disputes', 'คำประท้วงผล', 'ตรวจหลักฐานและบันทึกคำตัดสิน', Scale],
+                ['certificates', 'เกียรติบัตร E-Cert', 'ออก ดาวน์โหลด และเพิกถอน PDF', FileBadge],
+                ['exports', 'ส่งออกรายงาน', 'สร้างรายงานทางการ XLSX / PDF', FileSpreadsheet],
+                ['media', 'คลังสื่อ', 'อัปโหลดและจัดการภาพงานกีฬา', Images],
+                ['audit-logs', 'บันทึกเหตุการณ์', 'ตรวจสอบประวัติการแก้ไขทั้งหมด', History],
+              ] as const
+            ).map(([key, label, hint, Icon]) => (
+              <Link key={key} href={`${manage}/${key}`} className="vs-feature-tile">
+                <span className="vs-feature-tile-icon" aria-hidden="true">
+                  <Icon size={18} />
+                </span>
+                <span className="vs-feature-tile-body">
+                  <strong>{label}</strong>
+                  <small>{hint}</small>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }

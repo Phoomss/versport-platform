@@ -250,6 +250,8 @@ function Editor({
   const [body, setBody] = useState(article?.body ?? '');
   const [status, setStatus] = useState<Article['status']>(article?.status ?? 'draft');
   const [when, setWhen] = useState(toBangkok(article?.publishedAt));
+  const [isTicker, setIsTicker] = useState(Boolean(article?.isTicker));
+  const [tickerExpiry, setTickerExpiry] = useState(toBangkok(article?.tickerExpiresAt ?? undefined));
   const [cover, setCover] = useState(() => {
     const src = publicImageSource(article?.coverUrl);
     return src ? { name: 'ภาพปกปัจจุบัน', src } : undefined;
@@ -294,6 +296,12 @@ function Editor({
       content: body,
       status,
       isPinned: fields.get('pinned') === 'true',
+      ...(mode === 'real'
+        ? {
+            isTicker,
+            tickerExpiresAt: isTicker && tickerExpiry ? fromBangkok(tickerExpiry) : null,
+          }
+        : {}),
       publishedAt: when ? fromBangkok(when) : null,
     };
   }
@@ -405,6 +413,28 @@ function Editor({
                   <option value="true">เปิด</option>
                 </Select>
               </FormField>
+              {mode === 'real' && (
+                <>
+                  <FormField label="แสดงเป็นข่าววิ่ง (Ticker)">
+                    <Select
+                      value={String(isTicker)}
+                      onChange={(ev) => setIsTicker(ev.target.value === 'true')}
+                    >
+                      <option value="false">ปิด</option>
+                      <option value="true">เปิดใช้งานข่าววิ่ง</option>
+                    </Select>
+                  </FormField>
+                  {isTicker && (
+                    <FormField label="วันหมดอายุข่าววิ่ง (กรุงเทพฯ)">
+                      <Input
+                        type="datetime-local"
+                        value={tickerExpiry}
+                        onChange={(ev) => setTickerExpiry(ev.target.value)}
+                      />
+                    </FormField>
+                  )}
+                </>
+              )}
             </div>
             <div className="vs-ea-editor-body vs-stack">
               <div className="vs-actions" role="group" aria-label="เครื่องมือจัดรูปแบบ">

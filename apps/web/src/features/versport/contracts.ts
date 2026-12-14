@@ -7,7 +7,13 @@ import type { NewsCommand, NewsStatus, ThemeDraft } from './event-admin/contract
 export const presets = ['Athletic', 'Sport Tech', 'Future', 'Energy', 'Universal'] as const;
 export type Preset = (typeof presets)[number];
 export type ThemeMode = 'light' | 'dark';
-export const eventFonts = ['Noto Sans Thai', 'Barlow Condensed', 'Inter'] as const;
+export const eventFonts = [
+  'Noto Sans Thai',
+  'Prompt',
+  'Sarabun',
+  'Barlow Condensed',
+  'Inter',
+] as const;
 export type EventFont = (typeof eventFonts)[number];
 
 export interface EventTheme {
@@ -49,6 +55,8 @@ export interface SetupRecords {
     status: NewsStatus;
     publishedAt: string;
     pinned: boolean;
+    isTicker?: boolean;
+    tickerExpiresAt?: string | null;
   };
   sports: Entity & {
     slug: string;
@@ -59,6 +67,7 @@ export interface SetupRecords {
     quota?: number;
     minAthletesPerTeam?: number;
     maxAthletesPerTeam?: number;
+    defaultMatchDurationMin?: number;
     contactInfo?: string;
     ruleUrl: string;
     rulebookMetadata?: { name: string; size: number };
@@ -66,7 +75,7 @@ export interface SetupRecords {
   };
   divisions: Entity & {
     sportId: string;
-    format: 'knockout' | 'round_robin' | 'group_knockout';
+    format: 'knockout' | 'round_robin' | 'group_knockout' | 'ranking' | 'esports';
     scoreType: ScoreType;
     thirdPlace: 'single' | 'shared';
     tieBreakerRules?: TieBreakerRulesV1;
@@ -86,6 +95,8 @@ export interface SetupRecords {
     latitude?: number | null;
     longitude?: number | null;
     mapUrl: string;
+    googleMapsUrl?: string | null;
+    qrCodeToken?: string;
   };
   members: Entity & {
     userId: string;
@@ -172,6 +183,7 @@ export interface Match {
   selfVerified?: boolean;
   winnerEntryId?: string;
   loserEntryId?: string;
+  obsOverlayToken?: string;
 }
 
 export interface BracketSlot {
@@ -397,4 +409,6 @@ export interface VersportAdapter extends MembersAdapter {
   ): Promise<void>;
   previewUnlock(slug: string, matchId: string): Promise<ImpactPreview>;
   unlock(slug: string, matchId: string, command: UnlockCommand): Promise<void>;
+  rotateVenueQr?(slug: string, venueId: string): Promise<{ qrCodeToken: string }>;
+  rotateMatchObsToken?(slug: string, matchId: string): Promise<{ obsOverlayToken: string }>;
 }

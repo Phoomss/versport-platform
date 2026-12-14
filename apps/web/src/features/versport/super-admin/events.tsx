@@ -293,6 +293,7 @@ export function EventForm({
       name: formText(form, 'name'),
       slug: formText(form, 'slug'),
       institutionName: formText(form, 'institutionName'),
+      ...(mode === 'real' ? { description: formText(form, 'description') || null } : {}),
       teamLabel: formText(form, 'teamLabel'),
       isPublic: form.get('visibility') === 'public',
       startDate: formText(form, 'startDate') || null,
@@ -414,6 +415,16 @@ export function EventForm({
             </Select>,
           )}
         </div>
+        {mode === 'real' && (
+          <FormField label="คำอธิบายงานกีฬา (ไม่บังคับ)">
+            <textarea
+              name="description"
+              rows={2}
+              maxLength={5000}
+              placeholder="รายละเอียดเพิ่มเติมเกี่ยวกับการแข่งขัน"
+            />
+          </FormField>
+        )}
         {clone && (
           <fieldset className="vs-sa-fieldset vs-sa-options">
             <legend>โครงสร้างที่ต้องการคัดลอก</legend>

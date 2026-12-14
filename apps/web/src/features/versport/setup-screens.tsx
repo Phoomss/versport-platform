@@ -585,10 +585,24 @@ export function SetupScreen({
           spec={{
             kind: 'sports',
             caption: 'ชนิดกีฬา',
-            defaults: { active: true },
+            defaults: { active: true, sportCategory: 'team', defaultMatchDurationMin: 60 },
             fields: [
               name('ชื่อกีฬา'),
               slug,
+              ...(mode === 'real'
+                ? [
+                    select('sportCategory', 'ประเภทกีฬา', [
+                      ['team', 'ประเภททีม'],
+                      ['individual', 'ประเภทบุคคล'],
+                    ]),
+                    label('defaultMatchDurationMin', 'ระยะเวลาแมตช์เริ่มต้น (นาที)', {
+                      type: 'number',
+                      min: 5,
+                      max: 480,
+                      optional: true,
+                    }),
+                  ]
+                : []),
               label('description', 'รายละเอียด', { type: 'textarea' }),
               select('venueId', 'สนามหลัก', venueOptions, true),
               label('minAthletesPerTeam', 'ผู้เล่นขั้นต่ำต่อทีม', {
@@ -609,16 +623,20 @@ export function SetupScreen({
               boolean('active', 'แสดงชนิดกีฬา'),
             ],
             summarize: (v) =>
-              `${v.active ? 'เปิดใช้งาน' : 'ซ่อน'} · ${lookup(data.venues, v.venueId)}`,
+              `${v.active ? 'เปิดใช้งาน' : 'ซ่อน'} · ${v.sportCategory === 'individual' ? 'บุคคล' : 'ทีม'} · ${lookup(data.venues, v.venueId)}`,
             parse: (v, previous) => ({
               ...named(v),
               slug: textValue(v, 'slug'),
-              sportCategory: previous.sportCategory as SetupRecords['sports']['sportCategory'],
+              sportCategory:
+                (textValue(v, 'sportCategory') as SetupRecords['sports']['sportCategory']) ||
+                (previous.sportCategory as SetupRecords['sports']['sportCategory']) ||
+                'team',
               description: textValue(v, 'description'),
               venueId: textValue(v, 'venueId'),
               quota: v.quota as number | undefined,
               minAthletesPerTeam: v.minAthletesPerTeam as number | undefined,
               maxAthletesPerTeam: v.maxAthletesPerTeam as number | undefined,
+              defaultMatchDurationMin: v.defaultMatchDurationMin as number | undefined,
               contactInfo: textValue(v, 'contactInfo') || undefined,
               ruleUrl: textValue(v, 'ruleUrl'),
               rulebookMetadata: v.rulebookMetadata as SetupRecords['sports']['rulebookMetadata'],
@@ -685,6 +703,12 @@ export function SetupScreen({
                     ['knockout', 'แพ้คัดออก'],
                     ['round_robin', 'พบกันหมด'],
                     ['group_knockout', 'รอบกลุ่มและแพ้คัดออก'],
+                    ...(mode === 'real'
+                      ? ([
+                          ['ranking', 'จัดอันดับคะแนน/เวลา'],
+                          ['esports', 'อีสปอร์ต'],
+                        ] as Option[])
+                      : []),
                   ]),
                   controlsFields: true,
                 },
@@ -912,10 +936,33 @@ export function SetupScreen({
             {...common}
             rows={data.venues}
             extra={(item) => (
-              <Share
-                path={eventPath(data.event.slug, `/venues/${encodeURIComponent(item.id)}`)}
-                label="แชร์ลิงก์ / QR สนาม"
-              />
+              <>
+                <Share
+                  path={eventPath(data.event.slug, `/venues/${encodeURIComponent(item.id)}`)}
+                  label="แชร์ลิงก์ / QR สนาม"
+                />
+                {mode === 'real' && item.googleMapsUrl && (
+                  <a
+                    className="vs-button"
+                    href={item.googleMapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Google Maps
+                  </a>
+                )}
+                {mode === 'real' && !common.readOnly && adapter.rotateVenueQr && (
+                  <button
+                    type="button"
+                    className="vs-button"
+                    onClick={() => {
+                      void adapter.rotateVenueQr!(data.event.slug, item.id).then(() => refresh());
+                    }}
+                  >
+                    หมุน QR ใหม่
+                  </button>
+                )}
+              </>
             )}
             spec={{
               kind: 'venues',

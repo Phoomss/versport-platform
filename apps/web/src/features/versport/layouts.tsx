@@ -2,11 +2,18 @@ import Link from 'next/link';
 import {
   ArrowLeftRight,
   Award,
+  BarChart3,
+  CalendarClock,
   CalendarDays,
   ChevronRight,
   ClipboardCheck,
   ExternalLink,
+  FileBadge,
+  FileSpreadsheet,
   GitBranch,
+  History,
+  IdCard,
+  Images,
   Layers,
   LayoutDashboard,
   MapPin,
@@ -14,9 +21,11 @@ import {
   Menu,
   Newspaper,
   Palette,
+  Scale,
   ShieldCheck,
   Smartphone,
   Trophy,
+  UserCheck,
   UserCog,
   Users,
   type LucideIcon,
@@ -217,7 +226,7 @@ const adminSectionIcons: Record<keyof typeof adminSections, LucideIcon> = {
   members: ShieldCheck,
 };
 
-function buildNavGroups(platform: boolean, slug: string): NavGroup[] {
+function buildNavGroups(platform: boolean, slug: string, realMode: boolean): NavGroup[] {
   if (platform) {
     return [
       {
@@ -225,6 +234,22 @@ function buildNavGroups(platform: boolean, slug: string): NavGroup[] {
         items: [
           { key: 'events', href: '/super-admin/events', label: 'งานกีฬา', icon: Trophy },
           { key: 'accounts', href: '/super-admin/accounts', label: 'บัญชีผู้ใช้', icon: Users },
+          ...(realMode
+            ? [
+                {
+                  key: 'reports',
+                  href: '/super-admin/reports',
+                  label: 'รายงานแพลตฟอร์ม',
+                  icon: BarChart3,
+                },
+                {
+                  key: 'audit-logs',
+                  href: '/super-admin/audit-logs',
+                  label: 'บันทึกเหตุการณ์ระบบ',
+                  icon: History,
+                },
+              ]
+            : []),
         ],
       },
       {
@@ -258,6 +283,9 @@ function buildNavGroups(platform: boolean, slug: string): NavGroup[] {
         sectionItem('sports'),
         sectionItem('divisions'),
         sectionItem('teams'),
+        ...(realMode
+          ? [{ key: 'athletes', href: `${manage}/athletes`, label: 'นักกีฬาและ E-ID', icon: IdCard }]
+          : []),
         sectionItem('venues'),
       ],
     },
@@ -265,11 +293,74 @@ function buildNavGroups(platform: boolean, slug: string): NavGroup[] {
       title: 'ตารางและผลการแข่งขัน',
       items: [
         sectionItem('schedule'),
+        ...(realMode
+          ? [
+              {
+                key: 'auto-schedule',
+                href: `${manage}/auto-schedule`,
+                label: 'จัดตารางอัตโนมัติ',
+                icon: CalendarClock,
+              },
+            ]
+          : []),
         sectionItem('bracket'),
+        ...(realMode
+          ? [
+              {
+                key: 'checkin',
+                href: `${manage}/checkin`,
+                label: 'เช็กชื่อข้างสนาม',
+                icon: UserCheck,
+              },
+            ]
+          : []),
         sectionItem('results'),
+        ...(realMode
+          ? [
+              {
+                key: 'disputes',
+                href: `${manage}/disputes`,
+                label: 'คำประท้วงผล',
+                icon: Scale,
+              },
+            ]
+          : []),
         sectionItem('placements'),
       ],
     },
+    ...(realMode
+      ? [
+          {
+            title: 'เอกสาร สื่อ และประวัติ',
+            items: [
+              {
+                key: 'certificates',
+                href: `${manage}/certificates`,
+                label: 'เกียรติบัตร E-Cert',
+                icon: FileBadge,
+              },
+              {
+                key: 'exports',
+                href: `${manage}/exports`,
+                label: 'ส่งออกรายงาน',
+                icon: FileSpreadsheet,
+              },
+              {
+                key: 'media',
+                href: `${manage}/media`,
+                label: 'คลังสื่อ',
+                icon: Images,
+              },
+              {
+                key: 'audit-logs',
+                href: `${manage}/audit-logs`,
+                label: 'บันทึกเหตุการณ์',
+                icon: History,
+              },
+            ],
+          },
+        ]
+      : []),
     {
       title: 'ทีมงานและบัญชี',
       items: [
@@ -338,7 +429,7 @@ export function ManagementLayout({
   const platform = route.audience === 'super-admin';
   const slug = route.slug ?? '';
   const manage = eventPath(slug, '/manage');
-  const groups = buildNavGroups(platform, slug);
+  const groups = buildNavGroups(platform, slug, mode === 'real');
   const breadcrumbs = buildBreadcrumbs(route, heading);
 
   function intercept(event: MouseEvent<HTMLDivElement>) {

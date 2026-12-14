@@ -6,6 +6,31 @@ import { createRealEventAdminAdapter } from '../../../apps/web/src/features/vers
 import { ScheduleConflict } from '../../../apps/web/src/features/versport/event-admin/schedule-model';
 import { PlatformError } from '../../../apps/web/src/features/versport/super-admin/contracts';
 import { createRealSuperAdminAdapter } from '../../../apps/web/src/features/versport/super-admin/real-adapter';
+import {
+  tenantAutoScheduleCommitApi,
+  tenantAutoSchedulePreviewApi,
+  tenantConfirmCheckinApi,
+  tenantCreateTeamAthleteApi,
+  tenantDeleteMediaApi,
+  tenantDivisionStandingsApi,
+  tenantGetExportStatusApi,
+  tenantGetMatchRosterApi,
+  tenantIssueCertificatesApi,
+  tenantListAthletesApi,
+  tenantListAuditLogsApi,
+  tenantListCertificatesApi,
+  tenantListDisputesApi,
+  tenantListMediaApi,
+  tenantRejectAthleteApi,
+  tenantReissueAthleteEidApi,
+  tenantRequestExportApi,
+  tenantReviewDisputeApi,
+  tenantRevokeCertificateApi,
+  tenantRotateMatchObsTokenApi,
+  tenantRotateVenueQrApi,
+  tenantVerifyAthleteApi,
+  tenantVerifyCheckinQrApi,
+} from '../../../apps/web/src/lib/api-event-admin-extended';
 
 const ts = '2026-12-14T10:00:00.000Z';
 const userId = '10000000-0000-4000-8000-000000000010';
@@ -767,5 +792,542 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
 
     // 7. Unsupported public/staff methods throw AdapterError('UNAVAILABLE')
     await expect(ea.directory()).rejects.toBeInstanceOf(AdapterError);
+  });
+
+  test('Super Admin Set 1: updateUser, updateMembership, overview report, CSV export, and audit logs', async () => {
+    const calls: string[] = [];
+    mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = init?.method ?? 'GET';
+      calls.push(`${method} ${url}`);
+
+      if (url === '/api/v1/auth/login') {
+        return Response.json({
+          mfaRequired: false,
+          accessToken: 'token-sa-set1',
+          tokenType: 'Bearer',
+          expiresIn: 900,
+          csrfToken,
+          user: baseAdminUser,
+        });
+      }
+      if (url === '/api/v1/users/me/memberships') {
+        return Response.json({ items: [] });
+      }
+      if (url === `/api/v1/admin/users/${user2Id}` && method === 'PATCH') {
+        const body = JSON.parse(String(init?.body));
+        return Response.json({
+          ...baseAdminUser,
+          id: user2Id,
+          fullName: body.fullName ?? 'Updated Staff',
+          isActive: body.isActive ?? true,
+        });
+      }
+      if (url === `/api/v1/admin/events/${eventId}/memberships/${membershipId}` && method === 'PATCH') {
+        const body = JSON.parse(String(init?.body));
+        return Response.json({
+          ...baseMembershipItem,
+          role: body.role ?? 'scorekeeper',
+          isActive: body.isActive ?? true,
+        });
+      }
+      if (url === '/api/v1/admin/reports/export' && method === 'POST') {
+        return new Response('eventId,slug\n1,versport-demo\n', {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv; charset=utf-8' },
+        });
+      }
+      if (url.startsWith('/api/v1/admin/reports/overview')) {
+        return Response.json({
+          generatedAt: ts,
+          filters: { year: 2026, status: 'active' },
+          totals: {
+            totalEvents: 1,
+            totalInstitutions: 1,
+            byStatus: { draft: 0, pending: 0, active: 1, suspended: 0, archived: 0 },
+            totalTeams: 8,
+            totalAthletes: 44,
+            totalMatches: 12,
+            officialMatches: 6,
+            completionRatePercent: 50,
+          },
+          events: [
+            {
+              eventId,
+              slug: 'versport-demo',
+              name: 'กีฬาสาธิต Versport',
+              institutionName: 'มหาวิทยาลัยตัวอย่าง',
+              status: 'active',
+              startDate: '2026-12-15',
+              endDate: '2026-12-20',
+              teamsCount: 8,
+              athletesCount: 44,
+              matchesCount: 12,
+              officialMatchesCount: 6,
+              progressPercent: 50,
+            },
+          ],
+        });
+      }
+      if (url.startsWith('/api/v1/admin/audit-logs')) {
+        return Response.json({
+          items: [
+            {
+              id: '10000000-0000-4000-8000-000000000500',
+              eventId: null,
+              userId,
+              actor: { id: userId, username: 'superadmin', fullName: 'Versport Super Admin' },
+              action: 'EVENT_CREATED',
+              targetTable: 'events',
+              targetId: eventId,
+              oldValue: null,
+              newValue: { slug: 'versport-demo' },
+              reason: null,
+              disputeNote: null,
+              ipAddress: '127.0.0.1',
+              userAgent: 'playwright',
+              createdAt: ts,
+            },
+          ],
+          pagination: { page: 1, limit: 25, total: 1, totalPages: 1 },
+        });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    const auth = createRealAuth();
+    await loginAsSuperAdmin(auth);
+    const sa = createRealSuperAdminAdapter(auth.request);
+
+    const updatedUser = await sa.updateUser!(user2Id, { fullName: 'Staff Updated', isActive: true });
+    expect(updatedUser.fullName).toBe('Staff Updated');
+
+    await sa.updateMembership!(eventId, membershipId, {
+      role: 'scorekeeper',
+      isActive: true,
+    });
+
+    const report = await sa.getOverviewReport!({ year: 2026, status: 'active' });
+    expect(report.totals.completionRatePercent).toBe(50);
+    expect(report.events).toHaveLength(1);
+
+    const exported = await sa.exportOverviewReport!({ format: 'csv', year: 2026 });
+    expect(exported.filename).toContain('.csv');
+    expect(await exported.blob.text()).toContain('versport-demo');
+
+    const logs = await sa.listAuditLogs!({ scope: 'platform', page: 1, limit: 25 });
+    expect(logs.items).toHaveLength(1);
+    expect(logs.items[0].action).toBe('EVENT_CREATED');
+    expect(calls).toContain(`PATCH /api/v1/admin/users/${user2Id}`);
+    expect(calls).toContain(`PATCH /api/v1/admin/events/${eventId}/memberships/${membershipId}`);
+  });
+
+  test('Event Admin Sets 2 & 3: extended APIs validate & decode all responses accurately', async () => {
+    const athleteId = '10000000-0000-4000-8000-000000000301';
+    const disputeId = '10000000-0000-4000-8000-000000000302';
+    const certId = '10000000-0000-4000-8000-000000000303';
+    const mediaId = '10000000-0000-4000-8000-000000000304';
+    const exportJobId = '10000000-0000-4000-8000-000000000305';
+    const rosterId = '10000000-0000-4000-8000-000000000306';
+    const token = 'token-ea-extended';
+
+    const baseAthlete = {
+      id: athleteId,
+      eventId,
+      teamId: team1Id,
+      teamName: 'ทีมสีแดง',
+      identifierType: 'student_code',
+      studentCode: '67010001',
+      fullName: 'สมชาย ใจดี',
+      photoKey: null,
+      photoSignedUrl: null,
+      isVerified: false,
+      rejectionReason: null,
+      consentAt: ts,
+      anonymizedAt: null,
+      hasActiveEid: false,
+      createdAt: ts,
+      updatedAt: ts,
+    };
+
+    const baseCert = {
+      id: certId,
+      eventId,
+      placementId,
+      divisionId,
+      teamId: team1Id,
+      teamName: 'ทีมสีแดง',
+      athleteId,
+      athleteName: 'สมชาย ใจดี',
+      rank: 1,
+      medalType: 'gold' as const,
+      verifyCode: 'VS-2026-CERT0001',
+      pdfReady: true,
+      status: 'active' as const,
+      issuedAt: ts,
+      revokedAt: null,
+      revokedReason: null,
+    };
+
+    const baseDispute = {
+      id: disputeId,
+      eventId,
+      matchId,
+      teamId: team1Id,
+      teamName: 'ทีมสีแดง',
+      submittedBy: userId,
+      reason: 'คะแนนไม่ตรงใบรายงานผล',
+      status: 'open' as const,
+      reviewedBy: null,
+      decisionNote: null,
+      submittedAt: ts,
+      resolvedAt: null,
+      attachments: [],
+      createdAt: ts,
+      updatedAt: ts,
+    };
+
+    mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = init?.method ?? 'GET';
+
+      if (url === `/api/v1/e/versport-demo/venues/${venueId}/rotate-qr` && method === 'POST') {
+        return Response.json({ id: venueId, qrCodeToken: 'qr-token-new-123' });
+      }
+      if (url === `/api/v1/e/versport-demo/matches/${matchId}/obs-token/rotate` && method === 'POST') {
+        return Response.json({ matchId, obsOverlayToken: 'obs-token-new-456' });
+      }
+      if (url === `/api/v1/e/versport-demo/divisions/${divisionId}/auto-schedule/preview`) {
+        return Response.json({
+          divisionId,
+          format: 'knockout',
+          totalMatches: 1,
+          playableMatches: 1,
+          byeMatches: 0,
+          groupAssignments: [],
+          matches: [
+            {
+              tempKey: 'R1M1',
+              roundNumber: 1,
+              matchNumber: 1,
+              stage: 'รอบชิงชนะเลิศ',
+              groupName: null,
+              isBye: false,
+              status: 'scheduled',
+              resultStatus: 'pending',
+              nextMatchTempKey: null,
+              nextSlot: null,
+              loserNextMatchTempKey: null,
+              loserNextSlot: null,
+              venueId,
+              startAt: ts,
+              scheduledEndAt: ts,
+              durationMinutes: 60,
+              slots: [{ slot: 1, entryId: entry1Id, teamId: team1Id, teamName: 'ทีมสีแดง' }],
+            },
+          ],
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/divisions/${divisionId}/auto-schedule/commit`) {
+        return Response.json({
+          divisionId,
+          format: 'knockout',
+          totalMatches: 1,
+          playableMatches: 1,
+          byeMatches: 0,
+          groupAssignments: [],
+          matches: [],
+          committed: true,
+          createdMatchIds: [matchId],
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/divisions/${divisionId}/standings`) {
+        return Response.json({
+          eventId,
+          divisionId,
+          divisionName: 'ฟุตบอลชาย รุ่นทั่วไป',
+          format: 'round_robin',
+          cached: false,
+          calculatedAt: ts,
+          groups: [
+            {
+              groupName: null,
+              hasManualTieBreak: false,
+              rows: [
+                {
+                  rank: 1,
+                  entryId: entry1Id,
+                  teamId: team1Id,
+                  teamName: 'ทีมสีแดง',
+                  shortName: 'RED',
+                  colorHex: '#DC2626',
+                  logoUrl: null,
+                  groupName: null,
+                  played: 1,
+                  won: 1,
+                  drawn: 0,
+                  lost: 0,
+                  points: 3,
+                  goalsFor: 2,
+                  goalsAgainst: 1,
+                  goalDifference: 1,
+                  setsWon: 0,
+                  setsLost: 0,
+                  setRatio: 0,
+                  pointsFor: 0,
+                  pointsAgainst: 0,
+                  pointRatio: 0,
+                  fairPlayPenalty: 0,
+                  needsManualTieBreak: false,
+                },
+              ],
+            },
+          ],
+        });
+      }
+      if (url === '/api/v1/e/versport-demo/exports' && method === 'POST') {
+        return Response.json({
+          jobId: exportJobId,
+          eventId,
+          format: 'xlsx',
+          sportId: null,
+          status: 'queued',
+          isDraft: true,
+          fileKey: null,
+          requestedByUserId: userId,
+          createdAt: ts,
+          completedAt: null,
+          error: null,
+          downloadUrl: null,
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/exports/${exportJobId}` && method === 'GET') {
+        return Response.json({
+          jobId: exportJobId,
+          eventId,
+          format: 'xlsx',
+          sportId: null,
+          status: 'completed',
+          isDraft: false,
+          fileKey: 'exports/report.xlsx',
+          requestedByUserId: userId,
+          createdAt: ts,
+          completedAt: ts,
+          error: null,
+          downloadUrl: 'http://localhost:9000/versport/exports/report.xlsx',
+          expiresInSeconds: 3600,
+        });
+      }
+      if (url.startsWith('/api/v1/e/versport-demo/audit-logs')) {
+        return Response.json({
+          items: [],
+          pagination: { page: 1, limit: 25, total: 0, totalPages: 0 },
+        });
+      }
+      if (url.startsWith('/api/v1/e/versport-demo/athletes') && method === 'GET') {
+        return Response.json({
+          items: [baseAthlete],
+          pagination: { page: 1, limit: 25, total: 1, totalPages: 1 },
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/teams/${team1Id}/athletes` && method === 'POST') {
+        return Response.json(baseAthlete, { status: 201 });
+      }
+      if (url === `/api/v1/e/versport-demo/athletes/${athleteId}/verify`) {
+        return Response.json({ ...baseAthlete, isVerified: true, hasActiveEid: true });
+      }
+      if (url === `/api/v1/e/versport-demo/athletes/${athleteId}/reject`) {
+        return Response.json({ ...baseAthlete, isVerified: false, rejectionReason: 'รูปไม่ชัด' });
+      }
+      if (url === `/api/v1/e/versport-demo/athletes/${athleteId}/e-id/reissue`) {
+        return Response.json({
+          athleteId,
+          eventId,
+          teamId: team1Id,
+          teamName: 'ทีมสีแดง',
+          fullName: 'สมชาย ใจดี',
+          studentCode: '67010001',
+          photoSignedUrl: null,
+          eIdQrToken: 'eid-qr-jwt-sample',
+        });
+      }
+      if (url.startsWith('/api/v1/e/versport-demo/disputes') && method === 'GET') {
+        return Response.json({
+          items: [baseDispute],
+          pagination: { page: 1, limit: 25, total: 1, totalPages: 1 },
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/disputes/${disputeId}/review`) {
+        return Response.json({ ...baseDispute, status: 'upheld', decisionNote: 'ตรวจสอบแล้วถูกต้อง' });
+      }
+      if (url.startsWith('/api/v1/e/versport-demo/certificates') && method === 'GET') {
+        return Response.json({
+          items: [baseCert],
+          pagination: { page: 1, limit: 25, total: 1, totalPages: 1 },
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/divisions/${divisionId}/certificates/issue`) {
+        return Response.json({
+          divisionId,
+          issuedCount: 1,
+          skippedExistingCount: 0,
+          certificates: [baseCert],
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/certificates/${certId}/revoke`) {
+        return Response.json({ ...baseCert, status: 'revoked', revokedAt: ts, revokedReason: 'ชื่อสะกดผิด' });
+      }
+      if (url.startsWith('/api/v1/e/versport-demo/media') && method === 'GET') {
+        return Response.json({
+          items: [],
+          pagination: { page: 1, limit: 24, total: 0, totalPages: 0 },
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/media/${mediaId}` && method === 'DELETE') {
+        return Response.json({ softDeleted: true, mediaId });
+      }
+      if (url === `/api/v1/e/versport-demo/matches/${matchId}/roster`) {
+        return Response.json({
+          matchId,
+          eventId,
+          divisionId,
+          sportId,
+          entries: [
+            {
+              entryId: entry1Id,
+              slot: 1,
+              teamId: team1Id,
+              teamName: 'ทีมสีแดง',
+              checkedInCount: 0,
+              eligibleCount: 1,
+              athletes: [
+                {
+                  athleteId,
+                  studentCode: '67010001',
+                  fullName: 'สมชาย ใจดี',
+                  isVerified: true,
+                  roleInEntry: 'player',
+                  checkedIn: false,
+                  checkedInAt: null,
+                  checkedInBy: null,
+                },
+              ],
+            },
+          ],
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/matches/${matchId}/check-in/verify-qr`) {
+        return Response.json({
+          eligible: true,
+          alreadyCheckedIn: false,
+          checkedInAt: null,
+          matchId,
+          entryId: entry1Id,
+          slot: 1,
+          athlete: {
+            id: athleteId,
+            teamId: team1Id,
+            teamName: 'ทีมสีแดง',
+            studentCode: '67010001',
+            fullName: 'สมชาย ใจดี',
+            isVerified: true,
+            photoSignedUrl: null,
+          },
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/matches/${matchId}/check-in/confirm`) {
+        return Response.json({
+          rosterId,
+          matchId,
+          entryId: entry1Id,
+          slot: 1,
+          method: 'qr',
+          checkedInAt: ts,
+          checkedInBy: userId,
+          athlete: {
+            id: athleteId,
+            teamId: team1Id,
+            teamName: 'ทีมสีแดง',
+            studentCode: '67010001',
+            fullName: 'สมชาย ใจดี',
+            photoSignedUrl: null,
+          },
+        });
+      }
+
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    const rotatedQr = await tenantRotateVenueQrApi(token, 'versport-demo', venueId);
+    expect(rotatedQr.qrCodeToken).toBe('qr-token-new-123');
+
+    const rotatedObs = await tenantRotateMatchObsTokenApi(token, 'versport-demo', matchId);
+    expect(rotatedObs.obsOverlayToken).toBe('obs-token-new-456');
+
+    const preview = await tenantAutoSchedulePreviewApi(token, 'versport-demo', divisionId, {
+      durationMinutes: 60,
+    });
+    expect(preview.totalMatches).toBe(1);
+
+    const committed = await tenantAutoScheduleCommitApi(token, 'versport-demo', divisionId, {
+      durationMinutes: 60,
+    });
+    expect(committed.committed).toBe(true);
+
+    const standings = await tenantDivisionStandingsApi(token, 'versport-demo', divisionId);
+    expect(standings.groups[0].rows[0].points).toBe(3);
+
+    const job = await tenantRequestExportApi(token, 'versport-demo', { format: 'xlsx' });
+    expect(job.status).toBe('queued');
+    const doneJob = await tenantGetExportStatusApi(token, 'versport-demo', exportJobId);
+    expect(doneJob.status).toBe('completed');
+
+    const tenantLogs = await tenantListAuditLogsApi(token, 'versport-demo', { page: 1 });
+    expect(tenantLogs.items).toEqual([]);
+
+    const athletes = await tenantListAthletesApi(token, 'versport-demo');
+    expect(athletes.items).toHaveLength(1);
+    const createdAthlete = await tenantCreateTeamAthleteApi(token, 'versport-demo', team1Id, {
+      studentCode: '67010001',
+      fullName: 'สมชาย ใจดี',
+      consentAccepted: true,
+    });
+    expect(createdAthlete.studentCode).toBe('67010001');
+    const verified = await tenantVerifyAthleteApi(token, 'versport-demo', athleteId);
+    expect(verified.isVerified).toBe(true);
+    const rejected = await tenantRejectAthleteApi(token, 'versport-demo', athleteId, 'รูปไม่ชัด');
+    expect(rejected.rejectionReason).toBe('รูปไม่ชัด');
+    const eid = await tenantReissueAthleteEidApi(token, 'versport-demo', athleteId);
+    expect(eid.eIdQrToken).toBe('eid-qr-jwt-sample');
+
+    const disputes = await tenantListDisputesApi(token, 'versport-demo');
+    expect(disputes.items).toHaveLength(1);
+    const reviewed = await tenantReviewDisputeApi(token, 'versport-demo', disputeId, {
+      status: 'upheld',
+      decisionNote: 'ตรวจสอบแล้วถูกต้อง',
+    });
+    expect(reviewed.status).toBe('upheld');
+
+    const certs = await tenantListCertificatesApi(token, 'versport-demo');
+    expect(certs.items).toHaveLength(1);
+    const issued = await tenantIssueCertificatesApi(token, 'versport-demo', divisionId);
+    expect(issued.issuedCount).toBe(1);
+    const revoked = await tenantRevokeCertificateApi(token, 'versport-demo', certId, 'ชื่อสะกดผิด');
+    expect(revoked.status).toBe('revoked');
+
+    const mediaList = await tenantListMediaApi(token, 'versport-demo');
+    expect(mediaList.items).toEqual([]);
+    const deletedMedia = await tenantDeleteMediaApi(token, 'versport-demo', mediaId);
+    expect(deletedMedia.softDeleted).toBe(true);
+
+    const roster = await tenantGetMatchRosterApi(token, 'versport-demo', matchId);
+    expect(roster.entries[0].athletes[0].fullName).toBe('สมชาย ใจดี');
+    const qrCheck = await tenantVerifyCheckinQrApi(token, 'versport-demo', matchId, 'eid-qr-jwt-sample');
+    expect(qrCheck.eligible).toBe(true);
+    const confirmed = await tenantConfirmCheckinApi(token, 'versport-demo', matchId, {
+      method: 'qr',
+      token: 'eid-qr-jwt-sample',
+    });
+    expect(confirmed.method).toBe('qr');
   });
 });

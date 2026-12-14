@@ -6,10 +6,18 @@ import { Suspense, useMemo, useState } from 'react';
 import { AuthLoading, AuthScreen } from './auth';
 import { Account, SessionGate } from './auth/account';
 import { AuthProvider, useAuth } from './auth/provider';
-import { getRealAuth } from './auth/real-adapter';
+import { getRealAuth, type AuthorizedRequestFn } from './auth/real-adapter';
 import { AdapterError, type VersportAdapter } from './contracts';
+import { AthletesManagement } from './event-admin/athletes';
+import { TenantAuditLogs } from './event-admin/audit-logs';
+import { AutoScheduleAndStandings } from './event-admin/auto-schedule';
 import { ManageBracket } from './event-admin/bracket';
+import { CertificatesManagement } from './event-admin/certificates';
+import { MatchCheckinManagement } from './event-admin/checkin';
 import { Dashboard } from './event-admin/dashboard';
+import { DisputesManagement } from './event-admin/disputes';
+import { OfficialExports } from './event-admin/exports';
+import { MediaGalleryManagement } from './event-admin/media';
 import { NewsManagement } from './event-admin/news';
 import { ManagePlacements } from './event-admin/placements';
 import { createRealEventAdminAdapter } from './event-admin/real-adapter';
@@ -58,6 +66,7 @@ export default function RealAuthApp({ route }: { route: ScreenRoute }) {
           <RealScreen
             key={JSON.stringify(route)}
             route={route}
+            request={auth.request}
             superAdminAdapter={superAdminAdapter}
             eventAdminAdapter={eventAdminAdapter}
           />
@@ -69,10 +78,12 @@ export default function RealAuthApp({ route }: { route: ScreenRoute }) {
 
 function RealScreen({
   route,
+  request,
   superAdminAdapter,
   eventAdminAdapter,
 }: {
   route: ScreenRoute;
+  request: AuthorizedRequestFn;
   superAdminAdapter: SuperAdminAdapter;
   eventAdminAdapter: VersportAdapter;
 }) {
@@ -121,6 +132,7 @@ function RealScreen({
         route={route}
         slug={slug}
         epoch={state.epoch}
+        request={request}
         adapter={eventAdminAdapter}
       />
     );
@@ -133,11 +145,13 @@ function RealEventAdminScreen({
   route,
   slug,
   epoch,
+  request,
   adapter,
 }: {
   route: ScreenRoute;
   slug: string;
   epoch: number;
+  request: AuthorizedRequestFn;
   adapter: VersportAdapter;
 }) {
   const client = useQueryClient();
@@ -205,6 +219,22 @@ function RealEventAdminScreen({
         <ManageResults {...props} />
       ) : route.section === 'placements' ? (
         <ManagePlacements {...props} />
+      ) : route.section === 'auto-schedule' ? (
+        <AutoScheduleAndStandings data={data} request={request} refresh={refresh} />
+      ) : route.section === 'athletes' ? (
+        <AthletesManagement data={data} request={request} />
+      ) : route.section === 'checkin' ? (
+        <MatchCheckinManagement data={data} request={request} />
+      ) : route.section === 'disputes' ? (
+        <DisputesManagement data={data} request={request} refresh={refresh} />
+      ) : route.section === 'certificates' ? (
+        <CertificatesManagement data={data} request={request} />
+      ) : route.section === 'exports' ? (
+        <OfficialExports data={data} request={request} />
+      ) : route.section === 'media' ? (
+        <MediaGalleryManagement data={data} request={request} />
+      ) : route.section === 'audit-logs' ? (
+        <TenantAuditLogs data={data} request={request} />
       ) : (
         <SetupScreen {...props} />
       )}

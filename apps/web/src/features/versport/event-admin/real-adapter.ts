@@ -70,6 +70,10 @@ import {
   type TenantTeamItemDto,
   type TenantVenueItemDto,
 } from '../../../lib/api-event-admin';
+import {
+  tenantRotateMatchObsTokenApi,
+  tenantRotateVenueQrApi,
+} from '../../../lib/api-event-admin-extended';
 import { ApiError } from '../../../lib/api-http';
 import { AuthError } from '../auth/contracts';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
@@ -167,7 +171,12 @@ function toEventTheme(dto: TenantEventSettingsDto): EventTheme {
     preset,
     mode: isDarkHex(cfg?.background_color) ? 'dark' : 'light',
     brand: primary && !isPresetDefault ? primary : primary,
-    font: cfg?.font_family === 'Noto Sans Thai' ? 'Noto Sans Thai' : 'Noto Sans Thai',
+    font:
+      cfg?.font_family === 'Prompt' ||
+      cfg?.font_family === 'Sarabun' ||
+      cfg?.font_family === 'Noto Sans Thai'
+        ? cfg.font_family
+        : 'Noto Sans Thai',
     assets: Object.keys(assets).length ? assets : undefined,
   };
 }
@@ -178,6 +187,10 @@ function toThemeConfig(theme: EventTheme): ThemeConfigV1 {
       ? theme.brand.toUpperCase()
       : PRESET_PRIMARY[theme.preset] ?? '#1D4ED8';
   const dark = theme.mode === 'dark';
+  const backendFont: ThemeConfigV1['font_family'] =
+    theme.font === 'Sarabun' || theme.font === 'Prompt' || theme.font === 'Noto Sans Thai'
+      ? theme.font
+      : 'Prompt';
   return {
     schema_version: 1,
     primary_color: primary,
@@ -185,7 +198,7 @@ function toThemeConfig(theme: EventTheme): ThemeConfigV1 {
     accent_color: '#F59E0B',
     background_color: dark ? '#0F172A' : '#FFFFFF',
     surface_color: dark ? '#1E293B' : '#F8FAFC',
-    font_family: theme.font === 'Noto Sans Thai' ? 'Noto Sans Thai' : 'Prompt',
+    font_family: backendFont,
   };
 }
 
@@ -219,6 +232,8 @@ function toNewsRecord(dto: TenantNewsItemDto): SetupRecords['news'] {
     status: dto.status,
     publishedAt: dto.publishedAt ?? '',
     pinned: dto.isPinned,
+    isTicker: dto.isTicker,
+    tickerExpiresAt: dto.tickerExpiresAt,
   };
 }
 
@@ -233,6 +248,7 @@ function toSportRecord(dto: TenantSportItemDto): SetupRecords['sports'] {
     active: dto.isActive,
     minAthletesPerTeam: dto.minAthletesPerTeam ?? undefined,
     maxAthletesPerTeam: dto.maxAthletesPerTeam ?? undefined,
+    defaultMatchDurationMin: dto.defaultMatchDurationMin,
     contactInfo: dto.contactInfo ?? undefined,
     ruleUrl: dto.rulebookUrl ?? '',
     rulebookMetadata: dto.rulebookUrl
@@ -243,10 +259,6 @@ function toSportRecord(dto: TenantSportItemDto): SetupRecords['sports'] {
 }
 
 function toDivisionRecord(dto: TenantDivisionItemDto): SetupRecords['divisions'] {
-  const format: SetupRecords['divisions']['format'] =
-    dto.format === 'knockout' || dto.format === 'round_robin' || dto.format === 'group_knockout'
-      ? dto.format
-      : 'knockout';
   const tieParsed = tieBreakerRulesV1Schema.safeParse(dto.tieBreakerRules);
   const scoringParsed = scoringConfigV1Schema.safeParse(dto.scoringConfig);
   const qualParsed = qualificationConfigV1Schema.safeParse(dto.qualificationConfig);
@@ -254,7 +266,7 @@ function toDivisionRecord(dto: TenantDivisionItemDto): SetupRecords['divisions']
     id: dto.id,
     name: dto.name,
     sportId: dto.sportId,
-    format,
+    format: dto.format,
     scoreType: dto.scoreType,
     thirdPlace: dto.thirdPlaceRule,
     tieBreakerRules: tieParsed.success ? tieParsed.data : undefined,
@@ -271,6 +283,8 @@ function toVenueRecord(dto: TenantVenueItemDto): SetupRecords['venues'] {
     latitude: dto.mapLat,
     longitude: dto.mapLng,
     mapUrl: dto.mapImageUrl ?? '',
+    googleMapsUrl: dto.googleMapsUrl,
+    qrCodeToken: dto.qrCodeToken,
   };
 }
 
@@ -426,6 +440,7 @@ function toMatchRecord(
     selfVerified: Boolean(dto.reportedBy && dto.verifiedBy && dto.reportedBy === dto.verifiedBy),
     winnerEntryId: winner?.entryId,
     loserEntryId: loser?.entryId,
+    obsOverlayToken: dto.obsOverlayToken,
   };
 }
 
@@ -798,6 +813,10 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): Versp
                 category: command.category,
                 content: command.content,
                 isPinned: command.isPinned,
+                ...(command.isTicker !== undefined ? { isTicker: command.isTicker } : {}),
+                ...(command.tickerExpiresAt !== undefined
+                  ? { tickerExpiresAt: command.tickerExpiresAt }
+                  : {}),
                 status: command.status,
                 publishedAt: command.publishedAt,
                 ...(existingCover !== undefined ? { coverImage: existingCover } : {}),
@@ -810,6 +829,10 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): Versp
                 category: command.category,
                 content: command.content,
                 isPinned: command.isPinned,
+                ...(command.isTicker !== undefined ? { isTicker: command.isTicker } : {}),
+                ...(command.tickerExpiresAt !== undefined
+                  ? { tickerExpiresAt: command.tickerExpiresAt }
+                  : {}),
                 status: command.status,
                 publishedAt: command.publishedAt,
                 ...(existingCover ? { coverImage: existingCover } : {}),
@@ -862,6 +885,9 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): Versp
             contactInfo: sport.contactInfo || null,
             minAthletesPerTeam: sport.minAthletesPerTeam ?? null,
             maxAthletesPerTeam: sport.maxAthletesPerTeam ?? null,
+            ...(sport.defaultMatchDurationMin !== undefined
+              ? { defaultMatchDurationMin: sport.defaultMatchDurationMin }
+              : {}),
             isActive: sport.active,
           };
           const saved = exists
@@ -1200,6 +1226,24 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): Versp
         }
       } catch (error) {
         throw mapAdapterError(error, 'ไม่สามารถปรับรายการกีฬาที่มอบหมายได้');
+      }
+    },
+
+    async rotateVenueQr(slug, venueId) {
+      try {
+        const res = await request((token) => tenantRotateVenueQrApi(token, slug, venueId));
+        return { qrCodeToken: res.qrCodeToken };
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถหมุนรหัส QR ของสนามได้');
+      }
+    },
+
+    async rotateMatchObsToken(slug, matchId) {
+      try {
+        const res = await request((token) => tenantRotateMatchObsTokenApi(token, slug, matchId));
+        return { obsOverlayToken: res.obsOverlayToken };
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถหมุนโทเคน OBS Overlay ได้');
       }
     },
   };

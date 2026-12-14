@@ -152,11 +152,82 @@ const createEventMembershipResultSchema = z.object({
   activationEmailQueued: z.boolean(),
 });
 
+const platformEventReportRowSchema = z.object({
+  eventId: uuidSchema,
+  slug: slugSchema,
+  name: z.string(),
+  institutionName: z.string(),
+  status: eventStatusSchema,
+  startDate: z.string().nullable(),
+  endDate: z.string().nullable(),
+  teamsCount: z.number().int().nonnegative(),
+  athletesCount: z.number().int().nonnegative(),
+  matchesCount: z.number().int().nonnegative(),
+  officialMatchesCount: z.number().int().nonnegative(),
+  progressPercent: z.number(),
+});
+
+const platformOverviewReportSchema = z.object({
+  generatedAt: z.string(),
+  filters: z.object({
+    year: z.number().int().nullable(),
+    status: eventStatusSchema.nullable(),
+  }),
+  totals: z.object({
+    totalEvents: z.number().int().nonnegative(),
+    totalInstitutions: z.number().int().nonnegative(),
+    byStatus: z.object({
+      draft: z.number().int().nonnegative(),
+      pending: z.number().int().nonnegative(),
+      active: z.number().int().nonnegative(),
+      suspended: z.number().int().nonnegative(),
+      archived: z.number().int().nonnegative(),
+    }),
+    totalTeams: z.number().int().nonnegative(),
+    totalAthletes: z.number().int().nonnegative(),
+    totalMatches: z.number().int().nonnegative(),
+    officialMatches: z.number().int().nonnegative(),
+    completionRatePercent: z.number(),
+  }),
+  events: z.array(platformEventReportRowSchema),
+});
+
+const auditLogItemSchema = z.object({
+  id: uuidSchema,
+  eventId: uuidSchema.nullable(),
+  userId: uuidSchema.nullable(),
+  actor: z
+    .object({
+      id: uuidSchema,
+      username: z.string(),
+      fullName: z.string(),
+    })
+    .nullable(),
+  action: z.string(),
+  targetTable: z.string(),
+  targetId: z.string().nullable(),
+  oldValue: z.unknown(),
+  newValue: z.unknown(),
+  reason: z.string().nullable(),
+  disputeNote: z.string().nullable(),
+  ipAddress: z.string().nullable(),
+  userAgent: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+const paginatedAuditLogsSchema = z.object({
+  items: z.array(auditLogItemSchema),
+  pagination: paginationMetaSchema,
+});
+
 export type AdminEventSummaryDto = z.infer<typeof eventSummarySchema>;
 export type AdminEventDetailDto = z.infer<typeof platformEventDetailSchema>;
 export type AdminCloneEventResultDto = z.infer<typeof cloneEventResultSchema>;
 export type AdminUserSummaryDto = z.infer<typeof safeUserSummarySchema>;
 export type AdminEventMembershipDto = z.infer<typeof eventMembershipItemSchema>;
+export type PlatformOverviewReportDto = z.infer<typeof platformOverviewReportSchema>;
+export type AuditLogItemDto = z.infer<typeof auditLogItemSchema>;
+export type PaginatedAuditLogsDto = z.infer<typeof paginatedAuditLogsSchema>;
 
 function resolveApiBase(): string {
   try {
@@ -236,6 +307,7 @@ export async function adminCreateEventApi(
     slug: string;
     institutionName: string;
     name: string;
+    description?: string | null;
     teamLabel: string;
     isPublic: boolean;
     startDate?: string | null;
@@ -256,6 +328,9 @@ export async function adminCreateEventApi(
         slug: body.slug.trim(),
         institutionName: body.institutionName.trim(),
         name: body.name.trim(),
+        ...(body.description !== undefined && body.description !== ''
+          ? { description: body.description?.trim() || null }
+          : {}),
         teamLabel: body.teamLabel.trim(),
         isPublic: body.isPublic,
         ...(body.startDate !== undefined ? { startDate: body.startDate } : {}),
@@ -573,4 +648,154 @@ export async function adminDeactivateEventMembershipApi(
       decode: (payload) => eventMembershipItemSchema.parse(payload),
     },
   );
+}
+
+export async function adminUpdateUserApi(
+  accessToken: string,
+  userId: string,
+  input: {
+    username?: string;
+    email?: string;
+    fullName?: string;
+    isSuperAdmin?: boolean;
+    mustChangePassword?: boolean;
+  },
+  signal?: AbortSignal,
+): Promise<AdminUserSummaryDto> {
+  const base = resolveApiBase();
+  return sendApiRequest(
+    (init) => fetch(`${base}/admin/users/${encodeURIComponent(userId)}`, init),
+    {
+      method: 'PATCH',
+      credentials: 'omit',
+      headers: bearerHeaders(accessToken),
+      signal,
+      json: {
+        value: input,
+        encode: (body) => ({
+          ...(body.username !== undefined ? { username: body.username.trim() } : {}),
+          ...(body.email !== undefined ? { email: body.email.trim().toLowerCase() } : {}),
+          ...(body.fullName !== undefined ? { fullName: body.fullName.trim() } : {}),
+          ...(body.isSuperAdmin !== undefined ? { isSuperAdmin: body.isSuperAdmin } : {}),
+          ...(body.mustChangePassword !== undefined
+            ? { mustChangePassword: body.mustChangePassword }
+            : {}),
+        }),
+      },
+      decode: (payload) => safeUserSummarySchema.parse(payload),
+    },
+  );
+}
+
+export async function adminUpdateEventMembershipApi(
+  accessToken: string,
+  eventId: string,
+  membershipId: string,
+  input: {
+    role?: 'event_admin' | 'scorekeeper' | 'team_manager';
+    teamId?: string | null;
+    isActive?: boolean;
+    reason?: string;
+  },
+  signal?: AbortSignal,
+): Promise<AdminEventMembershipDto> {
+  const base = resolveApiBase();
+  return sendApiRequest(
+    (init) =>
+      fetch(
+        `${base}/admin/events/${encodeURIComponent(eventId)}/memberships/${encodeURIComponent(membershipId)}`,
+        init,
+      ),
+    {
+      method: 'PATCH',
+      credentials: 'omit',
+      headers: bearerHeaders(accessToken),
+      signal,
+      json: {
+        value: input,
+        encode: (body) => ({
+          ...(body.role !== undefined ? { role: body.role } : {}),
+          ...(body.teamId !== undefined ? { teamId: body.teamId } : {}),
+          ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
+          ...(body.reason && body.reason.trim() ? { reason: body.reason.trim() } : {}),
+        }),
+      },
+      decode: (payload) => eventMembershipItemSchema.parse(payload),
+    },
+  );
+}
+
+export async function adminGetPlatformReportApi(
+  accessToken: string,
+  query: { year?: number; status?: z.infer<typeof eventStatusSchema> } = {},
+  signal?: AbortSignal,
+): Promise<PlatformOverviewReportDto> {
+  const base = resolveApiBase();
+  const qs = buildQuery(query);
+  return sendApiRequest((init) => fetch(`${base}/admin/reports/overview${qs}`, init), {
+    method: 'GET',
+    credentials: 'omit',
+    headers: bearerHeaders(accessToken),
+    signal,
+    decode: (payload) => platformOverviewReportSchema.parse(payload),
+  });
+}
+
+export async function adminExportPlatformReportApi(
+  accessToken: string,
+  input: { year?: number; status?: z.infer<typeof eventStatusSchema>; format: 'csv' | 'json' },
+  signal?: AbortSignal,
+): Promise<{ blob: Blob; filename: string }> {
+  const base = resolveApiBase();
+  const response = await fetch(`${base}/admin/reports/export`, {
+    method: 'POST',
+    credentials: 'omit',
+    headers: {
+      'Content-Type': 'application/json',
+      ...bearerHeaders(accessToken),
+    },
+    body: JSON.stringify({
+      ...(input.year !== undefined ? { year: input.year } : {}),
+      ...(input.status !== undefined ? { status: input.status } : {}),
+      format: input.format,
+    }),
+    signal,
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    throw new ApiError('http', `Export failed (HTTP ${response.status})`, {
+      status: response.status,
+    });
+  }
+  const blob = await response.blob();
+  const datePart = new Date().toISOString().slice(0, 10);
+  return {
+    blob,
+    filename: `versport-platform-report-${datePart}.${input.format}`,
+  };
+}
+
+export async function adminListAuditLogsApi(
+  accessToken: string,
+  query: {
+    scope?: 'all' | 'platform' | 'tenant';
+    eventId?: string;
+    action?: string;
+    targetTable?: string;
+    from?: string;
+    to?: string;
+    page?: number;
+    limit?: number;
+  } = {},
+  signal?: AbortSignal,
+): Promise<PaginatedAuditLogsDto> {
+  const base = resolveApiBase();
+  const qs = buildQuery(query);
+  return sendApiRequest((init) => fetch(`${base}/admin/audit-logs${qs}`, init), {
+    method: 'GET',
+    credentials: 'omit',
+    headers: bearerHeaders(accessToken),
+    signal,
+    decode: (payload) => paginatedAuditLogsSchema.parse(payload),
+  });
 }

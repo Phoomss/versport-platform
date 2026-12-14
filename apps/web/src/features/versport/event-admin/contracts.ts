@@ -55,6 +55,8 @@ export const newsCommandSchema = z
     category: z.string().trim().min(1, 'ระบุหมวดหมู่').max(64),
     content: z.string().trim().min(1, 'ระบุเนื้อหาข่าว').max(100_000),
     isPinned: z.boolean(),
+    isTicker: z.boolean().optional(),
+    tickerExpiresAt: z.string().datetime({ offset: true }).nullable().optional(),
     status: z.enum(newsStatuses),
     publishedAt: z.string().datetime({ offset: true }).nullable(),
   })
