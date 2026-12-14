@@ -2,7 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, ShieldCheck, UserPen } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Session } from '../contracts';
 import { Button, Input } from '../primitives';
 import { Field, Notice } from '../ui';
@@ -22,69 +24,78 @@ export function ProfileNameEditor({ profile }: { profile: Session }) {
   const updateProfile = adapter.updateProfile;
 
   return (
-    <section className="vs-card vs-stack vs-auth-section" aria-label="ชื่อแสดงผล">
-      {saved && <Notice kind="success">บันทึกชื่อแสดงผลเรียบร้อย</Notice>}
-      {!editing ? (
-        <Button
-          onClick={() => {
-            setSaved(false);
-            submission.clearError();
-            setEditing(true);
-          }}
-        >
-          แก้ไขชื่อแสดงผล
-        </Button>
-      ) : (
-        <form
-          method="post"
-          className="vs-stack vs-auth-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const fullName = nameRef.current?.value.trim() ?? '';
-            void submission.run(async () => {
-              if (!fullName || fullName.length > 255) throw new AuthError('INVALID_PROFILE');
-              try {
-                const updated = await updateProfile(fullName);
-                session.updateProfile({ name: updated.name });
-                setEditing(false);
-                setSaved(true);
-              } catch (error) {
-                if (error instanceof AuthError && error.code === 'SESSION_EXPIRED') {
-                  invalidate();
-                  router.replace('/login');
+    <Card aria-label="ชื่อแสดงผล">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <UserPen size={18} aria-hidden="true" className="text-accent-foreground" />
+          ชื่อแสดงผล
+        </CardTitle>
+        <CardDescription>ชื่อ-นามสกุลที่จะแสดงในหน้าจัดการและบันทึกประวัติการทำงาน</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        {saved && <Notice kind="success">บันทึกชื่อแสดงผลเรียบร้อย</Notice>}
+        {!editing ? (
+          <Button
+            onClick={() => {
+              setSaved(false);
+              submission.clearError();
+              setEditing(true);
+            }}
+          >
+            แก้ไขชื่อแสดงผล
+          </Button>
+        ) : (
+          <form
+            method="post"
+            className="vs-stack vs-auth-form gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const fullName = nameRef.current?.value.trim() ?? '';
+              void submission.run(async () => {
+                if (!fullName || fullName.length > 255) throw new AuthError('INVALID_PROFILE');
+                try {
+                  const updated = await updateProfile(fullName);
+                  session.updateProfile({ name: updated.name });
+                  setEditing(false);
+                  setSaved(true);
+                } catch (error) {
+                  if (error instanceof AuthError && error.code === 'SESSION_EXPIRED') {
+                    invalidate();
+                    router.replace('/login');
+                  }
+                  throw error;
                 }
-                throw error;
-              }
-            });
-          }}
-        >
-          <Field label="ชื่อ-นามสกุล">
-            <Input
-              ref={nameRef}
-              defaultValue={profile.name}
-              autoComplete="name"
-              required
-              maxLength={255}
-            />
-          </Field>
-          <AuthFeedback error={submission.error} />
-          <div className="vs-auth-actions">
-            <Button primary type="submit" disabled={submission.pending}>
-              {submission.pending ? <AuthSpinner label="กำลังบันทึก…" /> : 'บันทึกชื่อ'}
-            </Button>
-            <Button
-              disabled={submission.pending}
-              onClick={() => {
-                submission.clearError();
-                setEditing(false);
-              }}
-            >
-              ยกเลิก
-            </Button>
-          </div>
-        </form>
-      )}
-    </section>
+              });
+            }}
+          >
+            <Field label="ชื่อ-นามสกุล">
+              <Input
+                ref={nameRef}
+                defaultValue={profile.name}
+                autoComplete="name"
+                required
+                maxLength={255}
+              />
+            </Field>
+            <AuthFeedback error={submission.error} />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button primary type="submit" disabled={submission.pending}>
+                {submission.pending ? <AuthSpinner label="กำลังบันทึก…" /> : 'บันทึกชื่อ'}
+              </Button>
+              <Button
+                disabled={submission.pending}
+                onClick={() => {
+                  submission.clearError();
+                  setEditing(false);
+                }}
+              >
+                ยกเลิก
+              </Button>
+            </div>
+          </form>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -131,14 +142,23 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
   }
 
   return (
-    <section className="vs-card vs-stack vs-auth-section" aria-label="การยืนยันตัวตนสองชั้น">
-      <div className="vs-stack">
-        <h2>การยืนยันตัวตนสองชั้น (MFA)</h2>
-        <p className="vs-auth-help">
+    <Card aria-label="การยืนยันตัวตนสองชั้น">
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2">
+            <ShieldCheck size={18} aria-hidden="true" className="text-accent-foreground" />
+            การยืนยันตัวตนสองชั้น (MFA)
+          </CardTitle>
+          <Badge variant={enabled ? 'live' : 'neutral'}>
+            {enabled ? 'เปิดใช้งานแล้ว' : 'ยังไม่เปิด'}
+          </Badge>
+        </div>
+        <CardDescription>
           สถานะปัจจุบัน: {enabled ? 'เปิดใช้งานแล้ว (TOTP)' : 'ยังไม่เปิดใช้งาน'}
-        </p>
-      </div>
-      {notice && <Notice kind="success">{notice}</Notice>}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        {notice && <Notice kind="success">{notice}</Notice>}
 
       {!enabled && !setup && (
         <Button
@@ -325,6 +345,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
       )}
 
       {!setup && !disabling && <AuthFeedback error={submission.error} />}
-    </section>
+      </CardContent>
+    </Card>
   );
 }

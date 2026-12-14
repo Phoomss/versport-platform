@@ -2,6 +2,7 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
 import { AuthLayout } from '../layouts';
 import { Button, Input } from '../primitives';
 import { Action, Field, Notice } from '../ui';
@@ -31,87 +32,91 @@ export function Recovery({ section, title }: { section: string; title: string })
           {forgot ? 'หากอีเมลนี้มีบัญชีอยู่ ระบบจะส่งขั้นตอนถัดไป' : 'ตั้งรหัสผ่านเรียบร้อย กรุณาเข้าสู่ระบบ'}
         </Notice>
       ) : (
-        <form
-          method="post"
-          className="vs-card vs-stack vs-auth-form vs-auth-card"
-          aria-busy={submission.pending || undefined}
-          onSubmit={(event) => {
-            event.preventDefault();
-            const form = event.currentTarget;
-            const fields = new FormData(form);
-            void submission.run(async () => {
-              if (forgot) await auth.adapter.forgotPassword(String(fields.get('email') ?? ''));
-              else {
-                const password = readPassword(fields, validPassword);
-                await auth.adapter.redeem(
-                  activation ? 'activate' : 'reset',
-                  linkToken || String(fields.get('token') ?? ''),
-                  password,
-                );
-                setLinkToken('');
-                auth.invalidate();
-              }
-              form.reset();
-              setComplete(true);
-            });
-          }}
-        >
-          {forgot ? (
-            <>
-              <Field label="อีเมลบัญชี">
-                <Input
-                  type="email"
-                  name="email"
-                  autoComplete="email"
-                  placeholder="name@example.com"
-                  disabled={submission.pending}
-                  required
-                  maxLength={255}
-                />
-              </Field>
-              <p className="vs-auth-help">ระบบจะไม่เปิดเผยว่ามีบัญชีหรือไม่</p>
-            </>
-          ) : (
-            <>
-              {!linkToken && (
-                <Field label="รหัสจากลิงก์">
-                  <Input
-                    name="token"
-                    autoComplete="off"
-                    placeholder="วางรหัสที่ได้รับจากอีเมล"
-                    disabled={submission.pending}
-                    required
-                    maxLength={256}
-                  />
-                </Field>
+        <Card className="vs-auth-card border-border/90 shadow-md">
+          <CardContent className="p-5 sm:p-6">
+            <form
+              method="post"
+              className="vs-stack vs-auth-form gap-4"
+              aria-busy={submission.pending || undefined}
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const fields = new FormData(form);
+                void submission.run(async () => {
+                  if (forgot) await auth.adapter.forgotPassword(String(fields.get('email') ?? ''));
+                  else {
+                    const password = readPassword(fields, validPassword);
+                    await auth.adapter.redeem(
+                      activation ? 'activate' : 'reset',
+                      linkToken || String(fields.get('token') ?? ''),
+                      password,
+                    );
+                    setLinkToken('');
+                    auth.invalidate();
+                  }
+                  form.reset();
+                  setComplete(true);
+                });
+              }}
+            >
+              {forgot ? (
+                <div className="grid gap-1.5">
+                  <Field label="อีเมลบัญชี">
+                    <Input
+                      type="email"
+                      name="email"
+                      autoComplete="email"
+                      placeholder="name@example.com"
+                      disabled={submission.pending}
+                      required
+                      maxLength={255}
+                    />
+                  </Field>
+                  <p className="text-xs text-muted-foreground">ระบบจะไม่เปิดเผยว่ามีบัญชีหรือไม่</p>
+                </div>
+              ) : (
+                <>
+                  {!linkToken && (
+                    <Field label="รหัสจากลิงก์">
+                      <Input
+                        name="token"
+                        autoComplete="off"
+                        placeholder="วางรหัสที่ได้รับจากอีเมล"
+                        disabled={submission.pending}
+                        required
+                        maxLength={256}
+                      />
+                    </Field>
+                  )}
+                  <NewPasswords disabled={submission.pending} />
+                </>
               )}
-              <NewPasswords disabled={submission.pending} />
-            </>
-          )}
-          <AuthFeedback error={submission.error} />
-          {submission.error?.code === 'LINK_INVALID' && !activation && (
-            <Action href="/forgot-password">ขอลิงก์ใหม่</Action>
-          )}
-          <Button primary type="submit" disabled={submission.pending}>
-            {submission.pending ? (
-              <AuthSpinner
-                label={
-                  forgot
-                    ? 'กำลังส่งคำขอ…'
-                    : activation
-                      ? 'กำลังเปิดใช้งานบัญชี…'
-                      : 'กำลังตั้งรหัสผ่านใหม่…'
-                }
-              />
-            ) : forgot ? (
-              'ส่งคำขอ'
-            ) : activation ? (
-              'เปิดใช้งานบัญชี'
-            ) : (
-              'ตั้งรหัสผ่านใหม่'
-            )}
-          </Button>
-        </form>
+              <AuthFeedback error={submission.error} />
+              {submission.error?.code === 'LINK_INVALID' && !activation && (
+                <Action href="/forgot-password">ขอลิงก์ใหม่</Action>
+              )}
+              <Button primary type="submit" className="w-full" disabled={submission.pending}>
+                {submission.pending ? (
+                  <AuthSpinner
+                    label={
+                      forgot
+                        ? 'กำลังส่งคำขอ…'
+                        : activation
+                          ? 'กำลังเปิดใช้งานบัญชี…'
+                          : 'กำลังตั้งรหัสผ่านใหม่…'
+                    }
+                  />
+                ) : forgot ? (
+                  'ส่งคำขอ'
+                ) : activation ? (
+                  'เปิดใช้งานบัญชี'
+                ) : (
+                  'ตั้งรหัสผ่านใหม่'
+                )}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
       )}
       <Action href="/login">กลับเข้าสู่ระบบ</Action>
     </AuthLayout>

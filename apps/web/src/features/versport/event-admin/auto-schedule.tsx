@@ -10,6 +10,8 @@ import {
   type AutoScheduleInput,
   type AutoSchedulePreviewDto,
 } from '../../../lib/api-event-admin-extended';
+import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
 import { Button, FormField, Input, Select, StatusChip } from '../primitives';
@@ -98,46 +100,46 @@ export function AutoScheduleAndStandings({
 
   return (
     <div className="vs-stack">
-      <section className="vs-card vs-stack">
-        <div className="vs-ea-form-grid vs-form-grid">
-          <FormField label="เลือกรุ่นการแข่งขัน">
-            <Select
-              value={divisionId}
-              onChange={(e) => {
-                setDivisionId(e.target.value);
-                setPreview(null);
-                setCommitMessage('');
-              }}
+      <Card>
+        <CardContent className="p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="min-w-0 flex-1">
+              <FormField label="เลือกรุ่นการแข่งขัน">
+                <Select
+                  value={divisionId}
+                  onChange={(e) => {
+                    setDivisionId(e.target.value);
+                    setPreview(null);
+                    setCommitMessage('');
+                  }}
+                >
+                  {data.divisions.map((div) => (
+                    <option key={div.id} value={div.id}>
+                      {sportName(div.sportId)} · {div.name} ({div.format})
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            </div>
+            <Tabs
+              value={tab}
+              onValueChange={(value) => setTab(value as 'scheduler' | 'standings')}
+              className="w-full lg:w-auto"
             >
-              {data.divisions.map((div) => (
-                <option key={div.id} value={div.id}>
-                  {sportName(div.sportId)} · {div.name} ({div.format})
-                </option>
-              ))}
-            </Select>
-          </FormField>
-          <div className="vs-actions vs-tab-bar" role="tablist" aria-label="เครื่องมือตารางและคะแนน">
-            <Button
-              primary={tab === 'scheduler'}
-              role="tab"
-              aria-selected={tab === 'scheduler'}
-              onClick={() => setTab('scheduler')}
-            >
-              <CalendarClock size={17} aria-hidden="true" />
-              จัดตารางอัตโนมัติ
-            </Button>
-            <Button
-              primary={tab === 'standings'}
-              role="tab"
-              aria-selected={tab === 'standings'}
-              onClick={() => setTab('standings')}
-            >
-              <Table2 size={17} aria-hidden="true" />
-              ตารางคะแนนลีก
-            </Button>
+              <TabsList className="grid w-full grid-cols-2 lg:inline-flex lg:w-auto">
+                <TabsTrigger value="scheduler">
+                  <CalendarClock size={17} aria-hidden="true" />
+                  จัดตารางอัตโนมัติ
+                </TabsTrigger>
+                <TabsTrigger value="standings">
+                  <Table2 size={17} aria-hidden="true" />
+                  ตารางคะแนนลีก
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           </div>
-        </div>
-      </section>
+        </CardContent>
+      </Card>
 
       {tab === 'scheduler' ? (
         <section className="vs-card vs-stack">

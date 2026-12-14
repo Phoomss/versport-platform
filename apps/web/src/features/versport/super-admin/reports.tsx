@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Building2, CheckCircle2, Download, Trophy, Users } from 'lucide-react';
 import { useState } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button, FormField, Input, Select, StatusChip } from '../primitives';
 import { eventPath as tenantEventPath, type ScreenRoute } from '../routes';
 import { dateLabel, Empty, ErrorNotice, Notice } from '../ui';
@@ -100,56 +101,58 @@ export function PlatformReportsWorkspace({
       {notice && <Notice kind="success">{notice}</Notice>}
       {exportMutation.isError && <ErrorNotice error={exportMutation.error} />}
 
-      <section className="vs-card vs-stack">
-        <div className="vs-sa-filters">
-          <FormField label="กรองตามปี ค.ศ. (2000–2100)">
-            <Input
-              type="number"
-              min={2000}
-              max={2100}
-              placeholder="ทุกปี (เช่น 2026)"
-              value={year}
-              onChange={(e) => setYear(e.target.value)}
-            />
-          </FormField>
-          <FormField label="สถานะงานกีฬา">
-            <Select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as EventStatus | '')}
-            >
-              <option value="">ทุกสถานะ</option>
-              {Object.entries(statusLabels).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-          <div className="vs-actions">
-            <Button
-              primary
-              disabled={exportMutation.isPending}
-              onClick={() => {
-                setNotice('');
-                exportMutation.mutate('csv');
-              }}
-            >
-              <Download size={17} aria-hidden="true" />
-              {exportMutation.isPending ? 'กำลังส่งออก…' : 'ส่งออก CSV'}
-            </Button>
-            <Button
-              disabled={exportMutation.isPending}
-              onClick={() => {
-                setNotice('');
-                exportMutation.mutate('json');
-              }}
-            >
-              <Download size={17} aria-hidden="true" />
-              ส่งออก JSON
-            </Button>
+      <Card>
+        <CardContent className="p-5">
+          <div className="vs-sa-filters">
+            <FormField label="กรองตามปี ค.ศ. (2000–2100)">
+              <Input
+                type="number"
+                min={2000}
+                max={2100}
+                placeholder="ทุกปี (เช่น 2026)"
+                value={year}
+                onChange={(e) => setYear(e.target.value)}
+              />
+            </FormField>
+            <FormField label="สถานะงานกีฬา">
+              <Select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as EventStatus | '')}
+              >
+                <option value="">ทุกสถานะ</option>
+                {Object.entries(statusLabels).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+            <div className="vs-actions">
+              <Button
+                primary
+                disabled={exportMutation.isPending}
+                onClick={() => {
+                  setNotice('');
+                  exportMutation.mutate('csv');
+                }}
+              >
+                <Download size={17} aria-hidden="true" />
+                {exportMutation.isPending ? 'กำลังส่งออก…' : 'ส่งออก CSV'}
+              </Button>
+              <Button
+                disabled={exportMutation.isPending}
+                onClick={() => {
+                  setNotice('');
+                  exportMutation.mutate('json');
+                }}
+              >
+                <Download size={17} aria-hidden="true" />
+                ส่งออก JSON
+              </Button>
+            </div>
           </div>
-        </div>
-      </section>
+        </CardContent>
+      </Card>
 
       {reportQuery.isPending && <Notice>กำลังคำนวณข้อมูลรายงาน…</Notice>}
       {reportQuery.isError && <ErrorNotice error={reportQuery.error} />}
@@ -195,11 +198,12 @@ export function PlatformReportsWorkspace({
             </div>
           </div>
 
-          <section className="vs-card vs-stack">
-            <div className="vs-section-head">
-              <h2>ความคืบหน้ารายงานกีฬา</h2>
-              <span className="vs-muted">อัปเดตเมื่อ {dateLabel(report.generatedAt, 'long')}</span>
-            </div>
+          <Card>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+              <CardTitle>ความคืบหน้ารายงานกีฬา</CardTitle>
+              <CardDescription>อัปเดตเมื่อ {dateLabel(report.generatedAt, 'long')}</CardDescription>
+            </CardHeader>
+            <CardContent>
             {report.events.length ? (
               <div className="vs-sa-records">
                 <div className="vs-sa-record vs-sa-columns" aria-hidden="true">
@@ -252,7 +256,8 @@ export function PlatformReportsWorkspace({
             ) : (
               <Empty>ไม่พบข้อมูลงานกีฬาตามตัวกรอง</Empty>
             )}
-          </section>
+            </CardContent>
+          </Card>
         </>
       )}
     </PlatformLayout>

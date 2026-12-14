@@ -2,6 +2,8 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
 import { AuthLayout } from '../layouts';
 import { Button, Input } from '../primitives';
 import { Action, Field, Notice } from '../ui';
@@ -45,111 +47,120 @@ export function Login() {
         <Notice kind="warning">ล้างเซสชันบนอุปกรณ์นี้แล้ว แต่ยังยืนยันผลการออกจากระบบกับเซิร์ฟเวอร์ไม่ได้</Notice>
       )}
       <noscript>เปิดใช้งาน JavaScript เพื่อเข้าสู่ระบบ</noscript>
-      <form
-        method="post"
-        className="vs-card vs-stack vs-auth-form vs-auth-card"
-        key={mfa ? 'mfa' : 'login'}
-        aria-busy={submission.pending || undefined}
-        onSubmit={(event) => {
-          event.preventDefault();
-          const input = secret.current;
-          if (!ready || !input) return;
-          // Credentials stay outside native form serialization even before hydration.
-          const { epoch } = state;
-          void submission.run(async () => {
-            try {
-              if (mfa) {
-                const code = input.value;
-                if (!validTotp(code)) throw new AuthError('INVALID_TOTP');
-                open(await adapter.verifyMfa(mfa.token, code), mfa.epoch);
-              } else {
-                const result = await adapter.login(
-                  identifier.current?.value ?? '',
-                  input.value,
-                );
-                if (session.getSnapshot().epoch !== epoch) throw new AuthError('SESSION_EXPIRED');
-                if (result.kind === 'mfa') setChallenge({ token: result.mfaToken, epoch });
-                else open(result.grant, epoch);
-              }
-            } finally {
-              input.value = '';
-            }
-          });
-        }}
-      >
-        {mfa ? (
-          <>
-            <Field label="รหัส TOTP">
-              <Input
-                ref={secret}
-                className="vs-auth-totp-input"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                placeholder="000000"
-                maxLength={6}
-                disabled={submission.pending}
-                aria-invalid={submission.error ? true : undefined}
-                required
-              />
-            </Field>
-            <p className="vs-auth-help">กรอกตัวเลข 6 หลักจากแอป Authenticator</p>
-          </>
-        ) : (
-          <>
-            <Field label="บัญชีผู้ใช้">
-              <Input
-                ref={identifier}
-                autoComplete="username"
-                placeholder="ชื่อผู้ใช้หรืออีเมล เช่น superadmin"
-                disabled={submission.pending}
-                required
-                maxLength={255}
-              />
-            </Field>
-            <p className="vs-auth-help">ใช้ชื่อผู้ใช้หรืออีเมล</p>
-            <PasswordField
-              label="รหัสผ่าน"
-              inputRef={secret}
-              autoComplete="current-password"
-              placeholder="กรอกรหัสผ่านของคุณ"
-              disabled={submission.pending}
-            />
-          </>
-        )}
-        <AuthFeedback error={submission.error} />
-        <Button primary type="submit" disabled={!ready || submission.pending}>
-          {submission.pending ? (
-            <AuthSpinner label={mfa ? 'กำลังยืนยันรหัส…' : 'กำลังเข้าสู่ระบบ…'} />
-          ) : mfa ? (
-            'ยืนยันรหัส'
-          ) : (
-            'เข้าสู่ระบบ'
-          )}
-        </Button>
-        {mfa ? (
-          <Button
-            disabled={submission.pending}
-            onClick={() => {
-              adapter.cancelMfa();
-              submission.clearError();
-              setChallenge(null);
+      <Card className="vs-auth-card border-border/90 shadow-md">
+        <CardContent className="p-5 sm:p-6">
+          <form
+            method="post"
+            className="vs-stack vs-auth-form gap-4"
+            key={mfa ? 'mfa' : 'login'}
+            aria-busy={submission.pending || undefined}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const input = secret.current;
+              if (!ready || !input) return;
+              // Credentials stay outside native form serialization even before hydration.
+              const { epoch } = state;
+              void submission.run(async () => {
+                try {
+                  if (mfa) {
+                    const code = input.value;
+                    if (!validTotp(code)) throw new AuthError('INVALID_TOTP');
+                    open(await adapter.verifyMfa(mfa.token, code), mfa.epoch);
+                  } else {
+                    const result = await adapter.login(
+                      identifier.current?.value ?? '',
+                      input.value,
+                    );
+                    if (session.getSnapshot().epoch !== epoch) throw new AuthError('SESSION_EXPIRED');
+                    if (result.kind === 'mfa') setChallenge({ token: result.mfaToken, epoch });
+                    else open(result.grant, epoch);
+                  }
+                } finally {
+                  input.value = '';
+                }
+              });
             }}
           >
-            กลับเข้าสู่ระบบ
-          </Button>
-        ) : (
-          <div className="vs-auth-links" aria-label="ตัวเลือกเพิ่มเติม">
-            <div className="vs-auth-divider" aria-hidden="true">
-              <span>หรือ</span>
-            </div>
-            <div className="vs-auth-link-grid">
-              <Action href="/forgot-password">ลืมรหัสผ่าน</Action>
-              <Action href="/activate">เปิดใช้งานบัญชี</Action>
-            </div>
-            <Action href="/">กลับหน้าสาธารณะ</Action>
-          </div>
-        )}
-      </form>
+            {mfa ? (
+              <>
+                <Field label="รหัส TOTP">
+                  <Input
+                    ref={secret}
+                    className="vs-auth-totp-input text-center font-mono text-xl tracking-[0.35em]"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="000000"
+                    maxLength={6}
+                    disabled={submission.pending}
+                    aria-invalid={submission.error ? true : undefined}
+                    required
+                  />
+                </Field>
+                <p className="text-xs text-muted-foreground">กรอกตัวเลข 6 หลักจากแอป Authenticator</p>
+              </>
+            ) : (
+              <>
+                <div className="grid gap-1.5">
+                  <Field label="บัญชีผู้ใช้">
+                    <Input
+                      ref={identifier}
+                      autoComplete="username"
+                      placeholder="ชื่อผู้ใช้หรืออีเมล เช่น superadmin"
+                      disabled={submission.pending}
+                      required
+                      maxLength={255}
+                    />
+                  </Field>
+                  <p className="text-xs text-muted-foreground">ใช้ชื่อผู้ใช้หรืออีเมลที่ลงทะเบียนไว้</p>
+                </div>
+                <PasswordField
+                  label="รหัสผ่าน"
+                  inputRef={secret}
+                  autoComplete="current-password"
+                  placeholder="กรอกรหัสผ่านของคุณ"
+                  disabled={submission.pending}
+                />
+              </>
+            )}
+            <AuthFeedback error={submission.error} />
+            <Button primary type="submit" className="w-full" disabled={!ready || submission.pending}>
+              {submission.pending ? (
+                <AuthSpinner label={mfa ? 'กำลังยืนยันรหัส…' : 'กำลังเข้าสู่ระบบ…'} />
+              ) : mfa ? (
+                'ยืนยันรหัส'
+              ) : (
+                'เข้าสู่ระบบ'
+              )}
+            </Button>
+            {mfa ? (
+              <Button
+                className="w-full"
+                disabled={submission.pending}
+                onClick={() => {
+                  adapter.cancelMfa();
+                  submission.clearError();
+                  setChallenge(null);
+                }}
+              >
+                กลับเข้าสู่ระบบ
+              </Button>
+            ) : (
+              <div className="grid gap-3 pt-1" aria-label="ตัวเลือกเพิ่มเติม">
+                <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
+                  <Separator className="flex-1" />
+                  <span>หรือ</span>
+                  <Separator className="flex-1" />
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Action href="/forgot-password">ลืมรหัสผ่าน</Action>
+                  <Action href="/activate">เปิดใช้งานบัญชี</Action>
+                </div>
+                <Action href="/">กลับหน้าสาธารณะ</Action>
+              </div>
+            )}
+          </form>
+        </CardContent>
+      </Card>
     </AuthLayout>
   );
 }

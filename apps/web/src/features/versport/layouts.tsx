@@ -32,7 +32,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { MouseEvent, ReactNode, Ref } from 'react';
-import { Dialog, IconButton } from './primitives';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { IconButton } from './primitives';
 import type { EventTheme, Session, SportEvent } from './contracts';
 import { adminSections, eventPath, type ScreenRoute } from './routes';
 import { ThemeScope } from './theme-scope';
@@ -549,8 +552,12 @@ export function ManagementLayout({
         <div className="vs-sidebar-brand">
           <Brand />
           <div className="vs-sidebar-context">
-            <p>{platform ? 'PLATFORM CONTROL' : title}</p>
-            {!platform && <small>Event Admin · {slug}</small>}
+            <p className="font-semibold tracking-wide text-foreground">
+              {platform ? 'PLATFORM CONTROL' : title}
+            </p>
+            {!platform && (
+              <small className="text-muted-foreground">Event Admin · {slug}</small>
+            )}
           </div>
         </div>
         {navigation()}
@@ -558,19 +565,30 @@ export function ManagementLayout({
       <header className="vs-management-mobile">
         <div className="vs-management-mobile-left">
           <Brand />
-          <span className="vs-management-mobile-pill">
+          <Badge variant="secondary" className="vs-management-mobile-pill">
             {platform ? 'Super Admin' : title}
-          </span>
+          </Badge>
         </div>
         <IconButton label="เปิดเมนูจัดการงาน" aria-haspopup="dialog" onClick={() => setDrawer(true)}>
           <Menu size={20} aria-hidden="true" />
         </IconButton>
       </header>
-      {drawer && (
-        <Dialog title="เมนูจัดการงาน" onClose={() => setDrawer(false)}>
-          <div className="vs-management-drawer">{navigation(() => setDrawer(false))}</div>
-        </Dialog>
-      )}
+      <Sheet open={drawer} onOpenChange={setDrawer}>
+        <SheetContent side="left" closeLabel="ปิด" aria-describedby={undefined} className="p-0">
+          <SheetHeader>
+            <div className="flex items-center gap-2">
+              <Brand />
+            </div>
+            <SheetTitle>เมนูจัดการงาน</SheetTitle>
+            <p className="text-xs text-muted-foreground">
+              {platform ? 'Platform Control · Super Admin' : `Event Admin · ${title}`}
+            </p>
+          </SheetHeader>
+          <div className="vs-management-drawer flex-1 overflow-y-auto px-4 pb-6">
+            {navigation(() => setDrawer(false))}
+          </div>
+        </SheetContent>
+      </Sheet>
       <main id="main-content" className="vs-management-main vs-stack">
         {platform ? (
           <div className="vs-management-context">
@@ -823,23 +841,39 @@ export function AccountControlLayout({
         <header className="vs-management-mobile">
           <div className="vs-management-mobile-left">
             <Brand />
-            <span className="vs-management-mobile-pill">
+            <Badge variant="secondary" className="vs-management-mobile-pill">
               {isPlatformAdmin
                 ? 'Super Admin'
                 : primaryManage
                   ? primaryManage.label
                   : 'บัญชีผู้ใช้'}
-            </span>
+            </Badge>
           </div>
           <IconButton label="เปิดเมนูจัดการงาน" aria-haspopup="dialog" onClick={() => setDrawer(true)}>
             <Menu size={20} aria-hidden="true" />
           </IconButton>
         </header>
-        {drawer && (
-          <Dialog title="เมนูจัดการงาน" onClose={() => setDrawer(false)}>
-            <div className="vs-management-drawer">{navigation(() => setDrawer(false))}</div>
-          </Dialog>
-        )}
+        <Sheet open={drawer} onOpenChange={setDrawer}>
+          <SheetContent side="left" closeLabel="ปิด" aria-describedby={undefined} className="p-0">
+            <SheetHeader>
+              <div className="flex items-center gap-2">
+                <Brand />
+              </div>
+              <SheetTitle>เมนูจัดการงาน</SheetTitle>
+              <p className="text-xs text-muted-foreground">
+                {isPlatformAdmin
+                  ? 'Platform Control · Super Admin'
+                  : primaryManage
+                    ? `Event Admin · ${primaryManage.label}`
+                    : profile.email}
+              </p>
+            </SheetHeader>
+            <Separator />
+            <div className="vs-management-drawer flex-1 overflow-y-auto px-4 pb-6">
+              {navigation(() => setDrawer(false))}
+            </div>
+          </SheetContent>
+        </Sheet>
         <main id="main-content" className="vs-management-main vs-stack">
           <div className="vs-management-context">
             <p>
