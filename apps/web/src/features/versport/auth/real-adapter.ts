@@ -12,6 +12,7 @@ import {
   authSetupMfaApi,
   authVerifyMfaApi,
   readCsrfCookie,
+  usersMeApi,
   usersMyMembershipsApi,
   usersUpdateMeApi,
   type AuthSessionDto,
@@ -83,6 +84,11 @@ function toWorkspaces(
       slug: membership.eventSlug,
       audience,
       label: `${membership.eventName} · ${roleLabels[membership.role]}${teamSuffix}`,
+      eventName: membership.eventName,
+      institutionName: membership.institutionName,
+      eventStatus: membership.eventStatus,
+      teamName: membership.team?.name ?? null,
+      assignedSports: membership.assignedSports.map((sport) => sport.sportName),
     });
   }
 
@@ -219,6 +225,8 @@ export function createRealAuth() {
       mustChangePassword: sessionDto.user.mustChangePassword,
       mfaEnabled: sessionDto.user.mfaEnabled,
       isSuperAdmin: sessionDto.user.isSuperAdmin,
+      lastLoginAt: sessionDto.user.lastLoginAt,
+      passwordChangedAt: sessionDto.user.passwordChangedAt,
       workspaces: toWorkspaces(sessionDto.user.isSuperAdmin, memberships),
     };
 
@@ -345,15 +353,21 @@ export function createRealAuth() {
     },
 
     async revoke(all: boolean): Promise<void> {
+      if (all && accessToken) {
+        try {
+          await withBearer('refresh', (validToken) => authLogoutAllApi(validToken));
+        } catch (error) {
+          throw mapApiError(error, 'refresh');
+        } finally {
+          discard();
+        }
+        return;
+      }
       const token = accessToken;
       const csrf = resolveCsrfToken();
       discard();
       try {
-        if (all && token) {
-          await authLogoutAllApi(token);
-        } else {
-          await authLogoutApi({ csrfToken: csrf, accessToken: token });
-        }
+        await authLogoutApi({ csrfToken: csrf, accessToken: token });
       } catch (error) {
         throw mapApiError(error, 'refresh');
       }
@@ -408,6 +422,20 @@ export function createRealAuth() {
         usersUpdateMeApi(token, { fullName: trimmed }),
       );
       return { name: updated.fullName };
+    },
+
+    async refreshWorkspaces() {
+      const [me, memberships] = await withBearer('refresh', (token) =>
+        Promise.all([usersMeApi(token), usersMyMembershipsApi(token)]),
+      );
+      return {
+        name: me.fullName,
+        isSuperAdmin: me.isSuperAdmin,
+        mfaEnabled: me.mfaEnabled,
+        lastLoginAt: me.lastLoginAt,
+        passwordChangedAt: me.passwordChangedAt,
+        workspaces: toWorkspaces(me.isSuperAdmin, memberships.items),
+      };
     },
 
     async setupMfa() {

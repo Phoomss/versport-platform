@@ -246,6 +246,11 @@ export interface Workspace {
   slug: string;
   audience: Exclude<Audience, 'auth' | 'public'>;
   label: string;
+  eventName?: string;
+  institutionName?: string;
+  eventStatus?: 'draft' | 'pending' | 'active' | 'suspended' | 'archived';
+  teamName?: string | null;
+  assignedSports?: string[];
 }
 
 export interface Session {
@@ -255,6 +260,8 @@ export interface Session {
   mustChangePassword?: boolean;
   mfaEnabled?: boolean;
   isSuperAdmin?: boolean;
+  lastLoginAt?: string | null;
+  passwordChangedAt?: string | null;
   workspaces: Workspace[];
 }
 

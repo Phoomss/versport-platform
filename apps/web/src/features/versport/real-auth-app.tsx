@@ -104,6 +104,10 @@ function RealSwitcherEventsBoundary({
         slug: ev.slug,
         name: ev.name,
         status: ev.status,
+        institutionName: ev.institutionName,
+        visibility: ev.isPublic ? 'public' : 'private',
+        startDate: ev.startDate,
+        endDate: ev.endDate,
       }));
     },
     enabled: isSuperAdmin && state.status === 'ready',
@@ -124,8 +128,9 @@ function RealSwitcherEventsBoundary({
         fromWorkspaces.push({
           id: item.slug,
           slug: item.slug,
-          name: item.label.replace(/\s*·\s*แอดมินงานกีฬา$/, ''),
-          status: 'active',
+          name: item.eventName ?? item.label.replace(/\s*·\s*แอดมินงานกีฬา$/, ''),
+          status: item.eventStatus ?? 'active',
+          institutionName: item.institutionName,
         });
       }
     }

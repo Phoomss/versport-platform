@@ -443,6 +443,10 @@ export async function tenantListAuditLogsApi(
   query: {
     action?: string;
     targetTable?: string;
+    targetId?: string;
+    userId?: string;
+    from?: string;
+    to?: string;
     page?: number;
     limit?: number;
   } = {},

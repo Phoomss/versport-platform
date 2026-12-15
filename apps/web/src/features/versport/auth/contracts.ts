@@ -54,6 +54,12 @@ export interface AuthAdapter {
   changePassword(currentPassword: string, newPassword: string): Promise<void>;
   canBootstrap?(): boolean;
   updateProfile?(fullName: string): Promise<Pick<Session, 'name'>>;
+  refreshWorkspaces?(): Promise<
+    Pick<
+      Session,
+      'name' | 'isSuperAdmin' | 'mfaEnabled' | 'lastLoginAt' | 'passwordChangedAt' | 'workspaces'
+    >
+  >;
   setupMfa?(): Promise<MfaSetup>;
   enableMfa?(code: string): Promise<void>;
   disableMfa?(currentPassword: string, code: string): Promise<void>;

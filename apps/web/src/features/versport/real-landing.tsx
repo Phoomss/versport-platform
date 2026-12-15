@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {
   Activity,
   ArrowRight,
+  Building2,
   ChevronRight,
   ClipboardCheck,
   ShieldCheck,
@@ -13,10 +14,11 @@ import {
   UserCog,
   Users,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { workspaceDisplayTitle } from './auth/account';
 import { workspacePath } from './auth/membership';
 import { useAuth } from './auth/provider';
+import { StatusDotBadge } from './control-ui';
 import { Action, Brand } from './ui';
 
 export function RealLandingPortal() {
@@ -147,30 +149,51 @@ export function RealLandingPortal() {
                 <CardTitle>พื้นที่ทำงานของคุณ</CardTitle>
                 <CardDescription>เลือกเข้าจัดการงานกีฬาหรือแพลตฟอร์มได้ทันที</CardDescription>
               </div>
-              <Badge variant="outline">{profile.workspaces.length} พื้นที่</Badge>
+              <Link
+                href="/workspace"
+                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-border bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-accent"
+              >
+                <span>ทั้งหมด ({profile.workspaces.length})</span>
+                <ChevronRight size={14} aria-hidden="true" />
+              </Link>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {profile.workspaces.map((item) => {
                   const { label, Icon, variant } = roleMeta(item.audience);
                   const href = workspacePath(item);
+                  const title = workspaceDisplayTitle(item);
                   return (
                     <Link
                       key={href}
                       href={href}
-                      className="group flex min-h-[72px] items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-4 transition-all hover:border-accent-foreground/40 hover:bg-card hover:shadow-xs"
+                      className="group flex min-h-[76px] items-center justify-between gap-3 rounded-2xl border border-border bg-background/60 p-4 transition-all hover:border-[#86b817] hover:bg-card hover:shadow-xs"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-accent-foreground">
+                        <span
+                          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                            item.audience === 'super-admin'
+                              ? 'bg-[#111710] text-[#c6f432]'
+                              : 'bg-accent text-accent-foreground'
+                          }`}
+                        >
                           <Icon size={18} aria-hidden="true" />
                         </span>
                         <div className="grid min-w-0 gap-1">
                           <strong className="truncate text-sm font-bold text-foreground">
-                            {item.label}
+                            {title}
                           </strong>
                           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                            <Badge variant={variant}>{label}</Badge>
-                            {item.slug && <span>/e/{item.slug}</span>}
+                            <StatusDotBadge status={variant}>{label}</StatusDotBadge>
+                            {item.institutionName && (
+                              <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                                <Building2 size={11} className="shrink-0" aria-hidden="true" />
+                                <span className="truncate">{item.institutionName}</span>
+                              </span>
+                            )}
+                            {item.slug && (
+                              <span className="font-mono text-[0.7rem]">/e/{item.slug}</span>
+                            )}
                           </div>
                         </div>
                       </div>

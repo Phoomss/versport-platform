@@ -507,7 +507,7 @@ function SidebarEventSwitcher({
   if (!isSuperAdmin && events.length <= 1) return null;
   if (isSuperAdmin && events.length === 0) return null;
 
-  const value = currentSlug || '__platform__';
+  const value = currentSlug || (isSuperAdmin ? '__platform__' : '__workspace__');
 
   return (
     <div className="mb-3 grid gap-1.5 rounded-xl border border-border bg-background/75 p-2.5">
@@ -521,6 +521,7 @@ function SidebarEventSwitcher({
         className="min-h-[38px] rounded-lg bg-card px-2.5 py-1.5 text-xs font-semibold"
         onChange={(event) => {
           const next = event.target.value;
+          if (next === '__workspace__') return;
           const targetHref =
             next === '__platform__' ? '/super-admin/events' : eventPath(next, '/manage');
           if (onNavigate && !onNavigate(targetHref)) return;
@@ -528,7 +529,11 @@ function SidebarEventSwitcher({
           router.push(targetHref);
         }}
       >
-        {isSuperAdmin && <option value="__platform__">แพลตฟอร์มส่วนกลาง (Super Admin)</option>}
+        {isSuperAdmin ? (
+          <option value="__platform__">แพลตฟอร์มส่วนกลาง (Super Admin)</option>
+        ) : (
+          !currentSlug && <option value="__workspace__">เลือกงานกีฬาที่ต้องการ…</option>
+        )}
         {events.map((ev) => (
           <option key={ev.slug} value={ev.slug}>
             {ev.name} ({ev.slug})
@@ -835,6 +840,8 @@ export function AccountControlLayout({
   section,
   heading,
   subtitle,
+  headingMeta,
+  headerActions,
   breadcrumbs = [],
   navigationAction,
   children,
@@ -843,6 +850,8 @@ export function AccountControlLayout({
   section: 'workspace' | 'account';
   heading: string;
   subtitle?: string;
+  headingMeta?: ReactNode;
+  headerActions?: ReactNode;
   breadcrumbs?: { label: string; href?: string }[];
   navigationAction?: ReactNode;
   children: ReactNode;
@@ -856,6 +865,13 @@ export function AccountControlLayout({
   const primaryManage = !isPlatformAdmin
     ? profile.workspaces.find((item) => item.audience === 'manage' && item.slug)
     : undefined;
+  const primaryManageTitle = primaryManage
+    ? primaryManage.eventName ??
+      (primaryManage.label
+        .replace(/\s*·\s*(แอดมินงานกีฬา|ผู้บันทึกคะแนน|ผู้จัดการทีม).*$/, '')
+        .trim() ||
+        primaryManage.label)
+    : '';
   const slug = primaryManage?.slug ?? '';
   const manage = slug ? eventPath(slug, '/manage') : '';
 
@@ -1016,7 +1032,7 @@ export function AccountControlLayout({
                 <p>PLATFORM CONTROL</p>
               ) : primaryManage ? (
                 <>
-                  <p>{primaryManage.label}</p>
+                  <p>{primaryManageTitle}</p>
                   <small>Event Admin · {slug}</small>
                 </>
               ) : (
@@ -1036,7 +1052,7 @@ export function AccountControlLayout({
               {isPlatformAdmin
                 ? 'Super Admin'
                 : primaryManage
-                  ? primaryManage.label
+                  ? primaryManageTitle
                   : 'บัญชีผู้ใช้'}
             </Badge>
           </div>
@@ -1055,7 +1071,7 @@ export function AccountControlLayout({
                 {isPlatformAdmin
                   ? 'Platform Control · Super Admin'
                   : primaryManage
-                    ? `Event Admin · ${primaryManage.label}`
+                    ? `Event Admin · ${primaryManageTitle}`
                     : profile.email}
               </p>
             </SheetHeader>
@@ -1071,7 +1087,7 @@ export function AccountControlLayout({
               {isPlatformAdmin
                 ? 'Super Admin / แพลตฟอร์ม'
                 : primaryManage
-                  ? `Event Admin / ${primaryManage.label}`
+                  ? `Event Admin / ${primaryManageTitle}`
                   : 'บัญชีและพื้นที่ทำงาน'}
             </p>
             <span className="vs-topbar-pill">
@@ -1104,8 +1120,14 @@ export function AccountControlLayout({
             <div className="vs-page-header">
               <div className={primaryManage ? 'vs-ea-heading' : 'vs-sa-heading'}>
                 <h1>{heading}</h1>
-                {subtitle && <p className="vs-muted">{subtitle}</p>}
+                {(subtitle || headingMeta) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {subtitle && <p className="vs-muted">{subtitle}</p>}
+                    {headingMeta}
+                  </div>
+                )}
               </div>
+              {headerActions && <div className="vs-page-header-actions">{headerActions}</div>}
             </div>
             {children}
           </main>

@@ -1526,6 +1526,12 @@ export function EventDetail({
                     title: 'ส่งออกรายงานทางการ',
                     desc: 'ไฟล์สรุปผล Excel / PDF',
                   },
+                  {
+                    href: `/super-admin/audit-logs?eventId=${encodeURIComponent(event.id)}`,
+                    icon: Clock,
+                    title: 'บันทึกเหตุการณ์ของงานนี้',
+                    desc: 'ตรวจสอบประวัติการแก้ไขทั้งหมด',
+                  },
                 ].map((item) => {
                   const Icon = item.icon;
                   return (

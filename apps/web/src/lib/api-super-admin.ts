@@ -882,6 +882,8 @@ export async function adminListAuditLogsApi(
     eventId?: string;
     action?: string;
     targetTable?: string;
+    targetId?: string;
+    userId?: string;
     from?: string;
     to?: string;
     page?: number;

@@ -6,7 +6,11 @@ export interface SwitcherEventOption {
   id: string;
   slug: string;
   name: string;
-  status: string;
+  status: 'draft' | 'pending' | 'active' | 'suspended' | 'archived';
+  institutionName?: string;
+  visibility?: 'public' | 'private';
+  startDate?: string | null;
+  endDate?: string | null;
 }
 
 const AdminEventsContext = createContext<readonly SwitcherEventOption[]>([]);

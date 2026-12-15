@@ -1483,6 +1483,15 @@ function AccountDetail({
                 เพิกถอนทุกเซสชัน
               </Button>
             )}
+            {mode === 'real' && (
+              <Link
+                href={`/super-admin/audit-logs?userId=${encodeURIComponent(user.id)}`}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted/50"
+              >
+                <Clock size={15} aria-hidden="true" />
+                ดูประวัติเหตุการณ์บัญชีนี้
+              </Link>
+            )}
             {status !== 'Pending' && !user.isSuperAdmin && (
               <div className="border-t border-border pt-2.5">
                 <Button
