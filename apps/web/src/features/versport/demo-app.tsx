@@ -227,7 +227,7 @@ function ScreenData({
         <Scorekeeper data={data} />
       </ScorekeeperLayout>
     );
-  if (route.section === 'theme') return <ThemeStudio {...props} data={screen.data} />;
+  if (route.section === 'theme') return <ThemeStudio {...props} event={screen.data.event} />;
   if (route.section === 'news') return <NewsManagement {...props} data={screen.data} />;
   if (route.section === 'schedule') return <ScheduleManagement {...props} />;
   return (

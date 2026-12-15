@@ -10,6 +10,7 @@ const RealAuthScreen =
   process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT === 'real'
     ? dynamic(() => import('./real-auth-app'))
     : null;
+const RealPublicEvent = dynamic(() => import('./real-public-event'));
 
 export function ScreenEntry({ parts }: { parts: string[] }) {
   const route = resolveScreen(parts);
@@ -18,12 +19,16 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
   if (DevelopmentScreen && mode === 'mock') {
     return <DevelopmentScreen route={route} />;
   }
+  if (mode === 'real' && route.audience === 'public' && route.section === 'home' && route.slug) {
+    return <RealPublicEvent key={route.slug} slug={route.slug} />;
+  }
   if (
     RealAuthScreen &&
     mode === 'real' &&
     (route.id === 'UX-PUB-01' ||
       route.audience === 'auth' ||
       route.audience === 'super-admin' ||
+      route.audience === 'team-manager' ||
       route.audience === 'manage')
   ) {
     return <RealAuthScreen route={route} />;

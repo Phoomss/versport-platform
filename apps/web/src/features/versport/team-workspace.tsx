@@ -231,7 +231,7 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
               {event.theme.assets?.logo && (
                 <img src={event.theme.assets.logo.src} alt="" width={32} height={32} />
               )}
-              <Hero event={event}>
+              <Hero event={event} profile="preview">
                 {isPublic && (
                   <Action href={`${publicPath}/schedule`} primary>
                     ดูตารางการแข่งขัน

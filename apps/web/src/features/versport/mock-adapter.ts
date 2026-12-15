@@ -1276,6 +1276,7 @@ const adapter: VersportAdapter = {
     const dateError = invalidThemeDates(values);
     if (dateError) fail('VALIDATION', dateError);
     source.event = { ...source.event, ...structuredClone(values) };
+    return structuredClone(source.event);
   },
   async saveNews(slug, newsId, command, coverPreview) {
     const source = mockScope(slug, 'manage', true);

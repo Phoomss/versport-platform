@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronRight, Ellipsis, House, Trophy } from 'lucide-react';
 import QRCode from 'qrcode';
 import type { EventData, Match, MatchStatus, ResultStatus, SportEvent } from './contracts';
 import { eventPath } from './routes';
@@ -106,16 +106,25 @@ export function RecordLink({
   );
 }
 
-export function PublicNav({ slug, selected }: { slug: string; selected: string }) {
+export function PublicNav({ slug, selected, preview = false }: {
+  slug: string;
+  selected: string;
+  preview?: boolean;
+}) {
   const links = [
-    { key: 'home', label: 'หน้าแรก', path: '', icon: 'home' },
-    { key: 'schedule', label: 'ตาราง', path: '/schedule', icon: 'calendar' },
-    { key: 'results', label: 'ผลแข่ง', path: '/results', icon: 'trophy' },
-    { key: 'more', label: 'เพิ่มเติม', path: '/more', icon: 'menu' },
+    { key: 'home', label: 'หน้าแรก', path: '', icon: 'home', PreviewIcon: House },
+    { key: 'schedule', label: 'ตาราง', path: '/schedule', icon: 'calendar', PreviewIcon: CalendarDays },
+    { key: 'results', label: 'ผลแข่ง', path: '/results', icon: 'trophy', PreviewIcon: Trophy },
+    { key: 'more', label: 'เพิ่มเติม', path: '/more', icon: 'menu', PreviewIcon: Ellipsis },
   ];
   return (
     <nav className="vs-public-nav" aria-label="เมนูงานกีฬา">
-      {links.map(({ key, label, path, icon }) => (
+      {links.map(({ key, label, path, icon, PreviewIcon }) => preview ? (
+        <span className="vs-theme-nav-item" key={key} aria-current={key === selected ? 'page' : undefined}>
+          <PreviewIcon size={18} aria-hidden="true" />
+          {label}
+        </span>
+      ) : (
         <Link
           key={key}
           href={eventPath(slug, path)}
@@ -129,7 +138,12 @@ export function PublicNav({ slug, selected }: { slug: string; selected: string }
   );
 }
 
-export function Hero({ event, children }: { event: Pick<SportEvent, 'title' | 'theme'>; children?: ReactNode }) {
+export function Hero({ event, profile, children }: {
+  event: Pick<SportEvent, 'title' | 'theme'> & Partial<Pick<SportEvent, 'institution'>>;
+  profile?: 'public' | 'preview';
+  children?: ReactNode;
+}) {
+  const ProfileHeading = profile === 'public' ? 'h1' : 'h3';
   return (
     <section className="vs-hero">
       <span className="vs-art vs-art-speed-lines" aria-hidden="true" />
@@ -140,6 +154,12 @@ export function Hero({ event, children }: { event: Pick<SportEvent, 'title' | 't
         />
       )}
       <div className="vs-hero-content">
+        {profile ? (
+          <>
+            {event.institution && <p className="vs-hero-event">{event.institution}</p>}
+            <ProfileHeading className="vs-hero-profile-title">{event.title || 'ชื่องานกีฬา'}</ProfileHeading>
+          </>
+        ) : <>
         <p className="vs-hero-event" lang="en">
           {event.title}
         </p>
@@ -148,6 +168,7 @@ export function Hero({ event, children }: { event: Pick<SportEvent, 'title' | 't
           <span>PLAY TOGETHER.</span>
         </div>
         <p>ทุกการแข่งขัน อยู่ใกล้กว่าที่เคย</p>
+        </>}
         {children}
       </div>
     </section>

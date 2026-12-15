@@ -91,6 +91,12 @@ test('UX-EA-02 saves and discards drafts without crossing event or product scope
   await title.fill('Preview only FE06A');
   const preview = page.getByLabel('ตัวอย่างธีม');
   await expect(preview).toContainText('Preview only FE06A');
+  await preview.getByRole('button', { name: 'เว็บไซต์', exact: true }).click();
+  await expect(preview.locator('[data-device="web"]')).toBeVisible();
+  await preview.getByLabel('เวอร์ชันตัวอย่าง').selectOption('saved');
+  await expect(preview).toContainText('NPRU Sport Games');
+  await preview.getByRole('button', { name: 'มือถือ', exact: true }).click();
+  await expect(preview.locator('[data-device="phone"]')).toBeVisible();
   await page.getByRole('button', { name: 'ยกเลิกการแก้ไข' }).click();
   await page.getByRole('button', { name: 'ทิ้งฉบับร่าง' }).click();
   await expect(title).toHaveValue('NPRU Sport Games');
@@ -106,9 +112,9 @@ test('UX-EA-02 saves and discards drafts without crossing event or product scope
   await page.getByLabel('เปิดรับสมัคร (กรุงเทพฯ)', { exact: true }).fill('2027-02-10T10:45');
   await page.getByLabel('ปิดรับสมัคร (กรุงเทพฯ)', { exact: true }).fill('2027-02-10T12:00');
   await page.getByRole('button', { name: 'Future', exact: true }).click();
-  await page.getByLabel('โหมด').selectOption('light');
+  await page.getByRole('button', { name: 'สว่าง', exact: true }).click();
   await page.getByLabel('สีหลัก').fill('#FFFFFF');
-  await expect(page.getByText(/Auto-Contrast · #000000 บน #FFFFFF · 21.00:1/)).toBeVisible();
+  await expect(page.getByText(/ผ่าน WCAG AA · 21.00:1/)).toBeVisible();
   await page.getByLabel('สีหลัก').fill('red');
   await page.getByRole('button', { name: 'บันทึกธีม (จำลอง)' }).click();
   await expect(page.getByRole('main').getByRole('alert')).toContainText('#RRGGBB');

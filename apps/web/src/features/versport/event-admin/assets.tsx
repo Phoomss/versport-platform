@@ -1,6 +1,7 @@
 ﻿'use client';
 
-import { useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
+import { Image as ImageIcon } from 'lucide-react';
 import { AdapterError } from '../contracts';
 import { Button, FormField, Input } from '../primitives';
 
@@ -43,6 +44,7 @@ type ImagePreview = { name: string; src: string };
 
 export function ImageField({
   label,
+  compactTitle,
   asset,
   disabled,
   byteLimit,
@@ -50,6 +52,7 @@ export function ImageField({
   onReading,
 }: {
   label: string;
+  compactTitle?: string;
   asset?: ImagePreview;
   disabled?: boolean;
   byteLimit?: number;
@@ -58,6 +61,7 @@ export function ImageField({
 }) {
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   async function select(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const file = input.files?.[0];
@@ -82,6 +86,60 @@ export function ImageField({
       setReading(false);
       onReading(-1);
     }
+  }
+  if (compactTitle) {
+    return (
+      <div className="vs-theme-asset">
+        <p className="vs-theme-field-label">{compactTitle}</p>
+        <input
+          ref={fileInput}
+          className="sr-only"
+          tabIndex={-1}
+          type="file"
+          aria-label={label}
+          accept={imageTypes.join(',')}
+          onChange={select}
+          disabled={disabled || reading}
+        />
+        <div className="vs-theme-asset-row">
+          <div className="vs-theme-asset-thumbnail">
+            {asset ? <img src={asset.src} alt="" /> : <ImageIcon size={23} aria-hidden="true" />}
+          </div>
+          <div className="vs-theme-asset-details">
+            <small className="vs-muted" title={asset?.name}>
+              {asset?.name ?? 'ยังไม่มีรูป'}
+            </small>
+            <div className="vs-actions">
+              <Button
+                disabled={disabled || reading}
+                aria-label={`${asset ? 'เปลี่ยนไฟล์' : 'เลือกไฟล์'} ${compactTitle}`}
+                onClick={() => fileInput.current?.click()}
+              >
+                {asset ? 'เปลี่ยนไฟล์' : 'เลือกไฟล์'}
+              </Button>
+              {asset && (
+                <Button
+                  disabled={disabled || reading}
+                  aria-label={`ลบ${compactTitle}`}
+                  onClick={() => {
+                    setError('');
+                    onChange(undefined);
+                  }}
+                >
+                  ลบ
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+        {reading && <small role="status">กำลังอ่านไฟล์…</small>}
+        {error && (
+          <small className="vs-field-error" role="alert">
+            {error}
+          </small>
+        )}
+      </div>
+    );
   }
   return (
     <div className="vs-stack vs-ea-asset">

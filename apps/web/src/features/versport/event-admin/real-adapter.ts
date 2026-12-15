@@ -2,9 +2,7 @@ import {
   qualificationConfigV1Schema,
   scoreDetailV1Schema,
   scoringConfigV1Schema,
-  themeConfigV1Schema,
   tieBreakerRulesV1Schema,
-  type ThemeConfigV1,
 } from '@versport/shared';
 import {
   tenantAssignMemberSportsApi,
@@ -60,7 +58,6 @@ import {
   tenantVerifyResultApi,
   type TenantDivisionItemDto,
   type TenantEntryItemDto,
-  type TenantEventSettingsDto,
   type TenantMatchItemDto,
   type TenantMedalRowDto,
   type TenantMembershipItemDto,
@@ -80,12 +77,10 @@ import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import {
   AdapterError,
   type BracketSlot,
-  type EventTheme,
   type ImpactPreview,
   type ManagementData,
   type Match,
   type MedalRow,
-  type Preset,
   type ScoreType,
   type ScoreValue,
   type SetupKind,
@@ -94,17 +89,9 @@ import {
   type SportEvent,
   type VersportAdapter,
 } from '../contracts';
-import { opaqueHex } from '../theme';
-import type { NewsStatus, ThemeDraft } from './contracts';
+import { eventFromThemeDto, themeAppearanceChanged, themeConfigPatch } from '../theme';
+import type { NewsStatus } from './contracts';
 import { ScheduleConflict, type ScheduleCollision } from './schedule-model';
-
-const PRESET_PRIMARY: Record<Preset, string> = {
-  Athletic: '#1D4ED8',
-  'Sport Tech': '#0EA5E9',
-  Future: '#7C3AED',
-  Energy: '#EA580C',
-  Universal: '#0F766E',
-};
 
 const DATA_URL_PATTERN = /^data:([^;,]+);base64,(.+)$/;
 
@@ -134,88 +121,6 @@ function dataUrlToBlob(dataUrl: string, baseName: string): { blob: Blob; filenam
   return {
     blob: new Blob([bytes], { type: mime }),
     filename: `${baseName}.${ext}`,
-  };
-}
-
-function isDarkHex(hex?: string): boolean {
-  if (!hex || !opaqueHex.test(hex)) return false;
-  const raw = parseInt(hex.slice(1), 16);
-  const r = (raw >> 16) & 255;
-  const g = (raw >> 8) & 255;
-  const b = raw & 255;
-  return 0.299 * r + 0.587 * g + 0.114 * b < 128;
-}
-
-function resolvePresetFromColor(color?: string): Preset {
-  if (!color) return 'Athletic';
-  const upper = color.toUpperCase();
-  for (const [preset, hex] of Object.entries(PRESET_PRIMARY)) {
-    if (hex.toUpperCase() === upper) return preset as Preset;
-  }
-  return 'Athletic';
-}
-
-function toEventTheme(dto: TenantEventSettingsDto): EventTheme {
-  const parsed = themeConfigV1Schema.safeParse(dto.themeConfig);
-  const cfg = parsed.success ? parsed.data : undefined;
-  const assets: EventTheme['assets'] = {};
-  if (dto.logoUrl) assets.logo = { name: 'โลโก้ปัจจุบัน', src: dto.logoUrl };
-  if (dto.heroBannerUrl) assets.banner = { name: 'แบนเนอร์ปัจจุบัน', src: dto.heroBannerUrl };
-  if (dto.faviconUrl) assets.favicon = { name: 'Favicon ปัจจุบัน', src: dto.faviconUrl };
-
-  const primary = cfg?.primary_color?.toUpperCase();
-  const preset = resolvePresetFromColor(primary);
-  const isPresetDefault = primary && PRESET_PRIMARY[preset].toUpperCase() === primary;
-
-  return {
-    preset,
-    mode: isDarkHex(cfg?.background_color) ? 'dark' : 'light',
-    brand: primary && !isPresetDefault ? primary : primary,
-    font:
-      cfg?.font_family === 'Prompt' ||
-      cfg?.font_family === 'Sarabun' ||
-      cfg?.font_family === 'Noto Sans Thai'
-        ? cfg.font_family
-        : 'Noto Sans Thai',
-    assets: Object.keys(assets).length ? assets : undefined,
-  };
-}
-
-function toThemeConfig(theme: EventTheme): ThemeConfigV1 {
-  const primary =
-    theme.brand && opaqueHex.test(theme.brand)
-      ? theme.brand.toUpperCase()
-      : PRESET_PRIMARY[theme.preset] ?? '#1D4ED8';
-  const dark = theme.mode === 'dark';
-  const backendFont: ThemeConfigV1['font_family'] =
-    theme.font === 'Sarabun' || theme.font === 'Prompt' || theme.font === 'Noto Sans Thai'
-      ? theme.font
-      : 'Prompt';
-  return {
-    schema_version: 1,
-    primary_color: primary,
-    secondary_color: dark ? '#E2E8F0' : '#0F172A',
-    accent_color: '#F59E0B',
-    background_color: dark ? '#0F172A' : '#FFFFFF',
-    surface_color: dark ? '#1E293B' : '#F8FAFC',
-    font_family: backendFont,
-  };
-}
-
-function toSportEvent(dto: TenantEventSettingsDto): SportEvent {
-  return {
-    slug: dto.slug,
-    title: dto.name,
-    institution: dto.institutionName,
-    description: dto.description ?? undefined,
-    startsAt: dto.startDate ?? undefined,
-    endsAt: dto.endDate ?? undefined,
-    registrationOpenAt: dto.registrationOpenAt ?? undefined,
-    registrationCloseAt: dto.registrationCloseAt ?? undefined,
-    teamLabel: dto.teamLabel,
-    theme: toEventTheme(dto),
-    status: dto.status,
-    visibility: dto.isPublic ? 'public' : 'private',
   };
 }
 
@@ -597,7 +502,6 @@ async function fetchAllPages<T>(
 }
 
 interface SlugCache {
-  settings: TenantEventSettingsDto;
   sportIds: Set<string>;
   divisionSportMap: Map<string, string>;
   teamIds: Set<string>;
@@ -607,7 +511,11 @@ interface SlugCache {
   placementsById: Map<string, SetupRecords['placements']>;
 }
 
-export function createRealEventAdminAdapter(request: AuthorizedRequestFn): VersportAdapter {
+export type RealEventAdminAdapter = VersportAdapter & {
+  themeSettings(slug: string): Promise<SportEvent>;
+};
+
+export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealEventAdminAdapter {
   const caches = new Map<string, SlugCache>();
   const newsReceipts = new Map<string, NewsStatus | 'deleted'>();
 
@@ -720,7 +628,6 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): Versp
         const medals = medalsDto.standings.map(toMedalRow);
 
         caches.set(slug, {
-          settings: settingsDto,
           sportIds: new Set(sports.map((s) => s.id)),
           divisionSportMap: new Map(divisions.map((d) => [d.id, d.sportId])),
           teamIds: new Set(teams.map((t) => t.id)),
@@ -731,7 +638,7 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): Versp
         });
 
         return {
-          event: toSportEvent(settingsDto),
+          event: eventFromThemeDto(settingsDto),
           news,
           sports,
           divisions,
@@ -749,53 +656,61 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): Versp
       }
     },
 
-    async saveTheme(slug: string, draft: ThemeDraft): Promise<void> {
+    async themeSettings(slug) {
       try {
-        const previous = cacheFor(slug)?.settings;
-        const assetKeys: Array<['logo' | 'banner' | 'favicon', 'logo' | 'hero_banner' | 'favicon']> =
-          [
-            ['logo', 'logo'],
-            ['banner', 'hero_banner'],
-            ['favicon', 'favicon'],
-          ];
+        const dto = await request((token) => tenantGetSettingsApi(token, slug));
+        return eventFromThemeDto(dto);
+      } catch (error) {
+        throw mapAdapterError(error, 'ไม่สามารถโหลดการตั้งค่าธีมได้');
+      }
+    },
 
-        const uploadedUrls: Partial<Record<'logoUrl' | 'heroBannerUrl' | 'faviconUrl', string | null>> =
-          {};
-
-        for (const [frontKey, apiAssetType] of assetKeys) {
-          const asset = draft.theme.assets?.[frontKey];
-          const urlField =
-            frontKey === 'logo'
-              ? 'logoUrl'
-              : frontKey === 'banner'
-                ? 'heroBannerUrl'
-                : 'faviconUrl';
-          if (asset && isDataUrl(asset.src)) {
-            const { blob, filename } = dataUrlToBlob(asset.src, frontKey);
+    async saveTheme(slug, draft, baseline, onAssetSaved) {
+      try {
+        const previous = themeAppearanceChanged(draft.theme, baseline.theme)
+          ? await request((token) => tenantGetSettingsApi(token, slug))
+          : undefined;
+        const config = previous
+          ? themeConfigPatch(draft.theme, baseline.theme, previous.themeConfig)
+          : undefined;
+        const patch: Parameters<typeof tenantUpdateSettingsApi>[2] = {
+          name: draft.title !== baseline.title ? draft.title : undefined,
+          institutionName: draft.institution !== baseline.institution ? draft.institution : undefined,
+          description: draft.description !== baseline.description ? draft.description ?? null : undefined,
+          teamLabel: draft.teamLabel !== baseline.teamLabel ? draft.teamLabel : undefined,
+          isPublic: draft.visibility !== baseline.visibility ? draft.visibility === 'public' : undefined,
+          startDate: draft.startsAt !== baseline.startsAt ? draft.startsAt?.slice(0, 10) ?? null : undefined,
+          endDate: draft.endsAt !== baseline.endsAt ? draft.endsAt?.slice(0, 10) ?? null : undefined,
+          registrationOpenAt: draft.registrationOpenAt !== baseline.registrationOpenAt
+            ? draft.registrationOpenAt ?? null : undefined,
+          registrationCloseAt: draft.registrationCloseAt !== baseline.registrationCloseAt
+            ? draft.registrationCloseAt ?? null : undefined,
+          themeConfig: config,
+        };
+        const assetFields = [
+          ['logo', 'logo', 'logoUrl'],
+          ['banner', 'hero_banner', 'heroBannerUrl'],
+          ['favicon', 'favicon', 'faviconUrl'],
+        ] as const;
+        for (const [field, assetType, urlField] of assetFields) {
+          const asset = draft.theme.assets?.[field];
+          const saved = baseline.theme.assets?.[field];
+          if (asset && isDataUrl(asset.src) && asset.src !== saved?.src) {
+            const { blob, filename } = dataUrlToBlob(asset.src, field);
             const uploaded = await request((token) =>
-              tenantUploadAssetApi(token, slug, apiAssetType, blob, filename),
+              tenantUploadAssetApi(token, slug, assetType, blob, filename),
             );
-            uploadedUrls[urlField] = uploaded.url;
-          } else if (!asset && previous?.[urlField]) {
-            uploadedUrls[urlField] = null;
+            // The upload endpoint already persists the URL and may enqueue a replacement WebP.
+            onAssetSaved?.(field, { name: asset.name, src: uploaded.url });
+          } else if (!asset && saved) {
+            patch[urlField] = null;
           }
         }
 
-        await request((token) =>
-          tenantUpdateSettingsApi(token, slug, {
-            name: draft.title.trim(),
-            institutionName: draft.institution.trim(),
-            description: draft.description?.trim() ? draft.description.trim() : null,
-            teamLabel: draft.teamLabel.trim(),
-            isPublic: draft.visibility === 'public',
-            startDate: draft.startsAt ? draft.startsAt.slice(0, 10) : null,
-            endDate: draft.endsAt ? draft.endsAt.slice(0, 10) : null,
-            registrationOpenAt: draft.registrationOpenAt ?? null,
-            registrationCloseAt: draft.registrationCloseAt ?? null,
-            themeConfig: toThemeConfig(draft.theme),
-            ...uploadedUrls,
-          }),
-        );
+        const dto = Object.values(patch).some((value) => value !== undefined)
+          ? await request((token) => tenantUpdateSettingsApi(token, slug, patch))
+          : await request((token) => tenantGetSettingsApi(token, slug));
+        return eventFromThemeDto(dto);
       } catch (error) {
         throw mapAdapterError(error, 'ไม่สามารถบันทึกอัตลักษณ์และธีมงานได้');
       }

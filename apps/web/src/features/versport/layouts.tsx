@@ -54,11 +54,13 @@ export function PublicLayout({
   event,
   theme = event.theme,
   selected,
+  navigation = true,
   children,
 }: {
   event: SportEvent;
   theme?: EventTheme;
   selected: string;
+  navigation?: boolean;
   children: ReactNode;
 }) {
   const { slug, title, shortTitle } = event;
@@ -81,12 +83,12 @@ export function PublicLayout({
           <Link className="vs-event-label" href={eventPath(slug)}>
             {shortTitle ?? title}
           </Link>
-          <Link className="vs-menu-link" href={eventPath(slug, '/more')}>
+          {navigation && <Link className="vs-menu-link" href={eventPath(slug, '/more')}>
             เมนู
-          </Link>
+          </Link>}
         </header>
         {children}
-        <PublicNav slug={slug} selected={selected} />
+        {navigation && <PublicNav slug={slug} selected={selected} />}
       </main>
     </ThemeScope>
   );

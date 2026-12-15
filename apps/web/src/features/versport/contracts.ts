@@ -380,7 +380,15 @@ export interface VersportAdapter extends MembersAdapter {
   saveAssignedScore(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
   submitAssignedResult(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
   ownTeam(slug: string, teamId?: string): Promise<TeamWorkspaceData>;
-  saveTheme(slug: string, theme: ThemeDraft): Promise<void>;
+  saveTheme(
+    slug: string,
+    theme: ThemeDraft,
+    baseline: ThemeDraft,
+    onAssetSaved?: (
+      key: keyof NonNullable<EventTheme['assets']>,
+      asset: NonNullable<NonNullable<EventTheme['assets']>[typeof key]>,
+    ) => void,
+  ): Promise<SportEvent>;
   saveNews(
     slug: string,
     newsId: string | undefined,

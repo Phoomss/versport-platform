@@ -9,24 +9,23 @@ import { AuthLoading, AuthScreen } from './auth';
 import { Account, SessionGate } from './auth/account';
 import { AuthProvider, useAuth } from './auth/provider';
 import { getRealAuth, type AuthorizedRequestFn } from './auth/real-adapter';
-import { AdapterError, type VersportAdapter } from './contracts';
+import { AdapterError } from './contracts';
 import { AthletesManagement } from './event-admin/athletes';
 import { TenantAuditLogs } from './event-admin/audit-logs';
 import { AutoScheduleAndStandings } from './event-admin/auto-schedule';
 import { ManageBracket } from './event-admin/bracket';
 import { CertificatesManagement } from './event-admin/certificates';
 import { MatchCheckinManagement } from './event-admin/checkin';
-import {
-  Dashboard,
-  DashboardHeaderActions,
-  DashboardHeaderMeta,
-} from './event-admin/dashboard';
+import { Dashboard, DashboardHeaderActions, DashboardHeaderMeta } from './event-admin/dashboard';
 import { DisputesManagement } from './event-admin/disputes';
 import { OfficialExports } from './event-admin/exports';
 import { MediaGalleryManagement } from './event-admin/media';
 import { NewsManagement } from './event-admin/news';
 import { ManagePlacements } from './event-admin/placements';
-import { createRealEventAdminAdapter } from './event-admin/real-adapter';
+import {
+  createRealEventAdminAdapter,
+  type RealEventAdminAdapter,
+} from './event-admin/real-adapter';
 import { ManageResults } from './event-admin/results';
 import { ScheduleManagement } from './event-admin/schedule';
 import { EventAdminShell } from './event-admin/shell';
@@ -38,7 +37,8 @@ import { SetupScreen } from './setup-screens';
 import { SuperAdminWorkspace } from './super-admin';
 import type { SuperAdminAdapter } from './super-admin/contracts';
 import { createRealSuperAdminAdapter } from './super-admin/real-adapter';
-import { Action, Brand, ErrorNotice } from './ui';
+import { ThemeScope } from './theme-scope';
+import { Action, Brand, ErrorNotice, Hero } from './ui';
 import './event-admin/screens.css';
 
 function Loading() {
@@ -149,7 +149,7 @@ function RealScreen({
   route: ScreenRoute;
   request: AuthorizedRequestFn;
   superAdminAdapter: SuperAdminAdapter;
-  eventAdminAdapter: VersportAdapter;
+  eventAdminAdapter: RealEventAdminAdapter;
 }) {
   const { profile, state } = useAuth();
   const pathname = usePathname();
@@ -206,6 +206,25 @@ function RealScreen({
     );
   }
 
+  if (
+    route.audience === 'team-manager' &&
+    route.slug &&
+    (profile.isSuperAdmin ||
+      profile.workspaces.some(
+        (item) => item.slug === route.slug && item.audience === 'team-manager',
+      ))
+  ) {
+    return (
+      <RealThemeScreen
+        route={route}
+        slug={route.slug}
+        epoch={state.epoch}
+        adapter={eventAdminAdapter}
+        readOnly
+      />
+    );
+  }
+
   return <SessionGate pathname={pathname} forbidden />;
 }
 
@@ -220,7 +239,94 @@ function RealEventAdminScreen({
   slug: string;
   epoch: number;
   request: AuthorizedRequestFn;
-  adapter: VersportAdapter;
+  adapter: RealEventAdminAdapter;
+}) {
+  if (route.section === 'theme') {
+    return <RealThemeScreen route={route} slug={slug} epoch={epoch} adapter={adapter} />;
+  }
+  return (
+    <RealManagementScreen
+      route={route}
+      slug={slug}
+      epoch={epoch}
+      request={request}
+      adapter={adapter}
+    />
+  );
+}
+
+function RealThemeScreen({
+  route,
+  slug,
+  epoch,
+  adapter,
+  readOnly = false,
+}: {
+  route: ScreenRoute;
+  slug: string;
+  epoch: number;
+  adapter: RealEventAdminAdapter;
+  readOnly?: boolean;
+}) {
+  const client = useQueryClient();
+  const result = useQuery({
+    queryKey: ['versport', 'private', 'theme', slug, epoch],
+    queryFn: () => adapter.themeSettings(slug),
+  });
+  if (result.data) {
+    if (readOnly)
+      return (
+        <main id="main-content" className="vs-public vs-stack">
+          <header className="vs-public-header">
+            <Brand />
+          </header>
+          <h1>ตัวอย่างธีมงาน</h1>
+          <p className="vs-muted">ธีมที่บันทึกแล้ว · อ่านอย่างเดียว</p>
+          <ThemeScope theme={result.data.theme} className="vs-preview-phone vs-surface" preview>
+            {result.data.theme.assets?.logo && (
+              <img src={result.data.theme.assets.logo.src} alt="" width={30} height={30} />
+            )}
+            <Hero event={result.data} profile="preview" />
+            <p>
+              คำเรียกทีม <strong>{result.data.teamLabel}</strong>
+            </p>
+          </ThemeScope>
+          <Action href="/workspace">กลับไปเลือกพื้นที่ทำงาน</Action>
+        </main>
+      );
+    return (
+      <ThemeStudio
+        route={route}
+        event={result.data}
+        adapter={adapter}
+        refresh={async () => {
+          await client.invalidateQueries({ queryKey: ['versport', 'private', 'manage', slug] });
+        }}
+      />
+    );
+  }
+  if (result.isPending) return <Loading />;
+  return (
+    <main id="main-content" className="vs-public vs-stack">
+      <h1>{route.title}</h1>
+      <ErrorNotice error={result.error} />
+      <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
+    </main>
+  );
+}
+
+function RealManagementScreen({
+  route,
+  slug,
+  epoch,
+  request,
+  adapter,
+}: {
+  route: ScreenRoute;
+  slug: string;
+  epoch: number;
+  request: AuthorizedRequestFn;
+  adapter: RealEventAdminAdapter;
 }) {
   const client = useQueryClient();
   const key = ['versport', 'private', 'manage', slug, epoch];
@@ -261,7 +367,6 @@ function RealEventAdminScreen({
   const data = result.data;
   const props = { route, data, adapter, refresh };
 
-  if (route.section === 'theme') return <ThemeStudio {...props} />;
   if (route.section === 'news') return <NewsManagement {...props} />;
   if (route.section === 'schedule') return <ScheduleManagement {...props} />;
 

@@ -629,7 +629,16 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
         });
       }
       if (url === '/api/v1/e/versport-demo/settings' && method === 'PATCH') {
-        return Response.json({ ...baseEvent, logoUrl: 'http://localhost:9000/versport-public/logo.png' });
+        const body = JSON.parse(String(init?.body));
+        expect(body).toMatchObject({ description: 'คำอธิบายใหม่', themeConfig: {
+          schema_version: 1,
+          primary_color: '#059669',
+          background_color: '#0F172A',
+          font_family: 'Sarabun',
+        } });
+        expect(body).not.toHaveProperty('logoUrl');
+        expect(body).not.toHaveProperty('startDate');
+        return Response.json({ ...baseEvent, ...body, logoUrl: 'http://localhost:9000/versport-public/logo.png' });
       }
       if (url === '/api/v1/e/versport-demo/matches' && method === 'POST') {
         return apiErrorResponse('CONFLICT_SCHEDULE', 409, 'Venue overlap detected', [
@@ -715,17 +724,15 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
     expect(data.members).toHaveLength(1);
 
     // 2. Save theme uploads data-URL logo via multipart endpoint
-    await ea.saveTheme('versport-demo', {
-      title: 'กีฬาสาธิต Versport',
-      institution: 'มหาวิทยาลัยตัวอย่าง',
+    const updated = await ea.saveTheme('versport-demo', {
+      ...data.event,
       description: 'คำอธิบายใหม่',
       teamLabel: 'ทีม',
       visibility: 'public',
       theme: {
-        preset: 'Athletic',
-        mode: 'light',
-        brand: '#1D4ED8',
-        font: 'Noto Sans Thai',
+        preset: 'Universal',
+        mode: 'dark',
+        font: 'Sarabun',
         assets: {
           logo: {
             name: 'logo.png',
@@ -733,8 +740,9 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
           },
         },
       },
-    });
+    }, data.event);
     expect(uploadedTargets).toEqual(['logo']);
+    expect(updated.theme).toMatchObject({ preset: 'Universal', mode: 'dark', font: 'Sarabun' });
 
     // 3. Schedule overlap maps 409 CONFLICT_SCHEDULE -> ScheduleConflict
     await expect(

@@ -38,13 +38,11 @@
 }
 
 .vs-ea-shell .vs-management-main > .vs-card,
-.vs-ea-studio,
 .vs-ea-metrics {
   max-width: 1060px;
 }
 
-.vs-ea-shell .vs-management-main > .vs-card,
-.vs-ea-studio > form {
+.vs-ea-shell .vs-management-main > .vs-card {
   padding: 1.5rem;
 }
 
@@ -129,16 +127,474 @@
 }
 
 .vs-ea-studio {
-  grid-template-columns: minmax(0, 1.7fr) minmax(250px, 1fr);
-  gap: 1.4rem;
+  grid-template-columns: minmax(0, 1.52fr) minmax(300px, 1fr);
+  align-items: stretch;
+  gap: clamp(1rem, 1.6vw, 1.75rem);
 }
 
-.vs-ea-studio .vs-preview-phone {
-  border: 1px solid var(--input);
+.vs-theme-editor,
+.vs-theme-preview {
+  min-width: 0;
+  padding: clamp(1rem, 1.65vw, 1.85rem);
+  align-content: start;
+  background: var(--card);
+  border-radius: 0.9rem;
 }
 
-.vs-ea-studio .vs-preview > p {
-  margin-bottom: 0.45rem;
+.vs-theme-section {
+  min-width: 0;
+  gap: 0.85rem;
+}
+
+.vs-theme-section + .vs-theme-section,
+.vs-theme-save {
+  border-top: 1px solid var(--border);
+  padding-top: 1.15rem;
+}
+
+.vs-theme-section h2,
+.vs-theme-preview h2 {
+  font-size: clamp(1.125rem, 1.35vw, 1.45rem);
+  line-height: 1.35;
+  font-weight: 750;
+}
+
+.vs-theme-field-label {
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.vs-theme-editor .vs-ea-form-grid {
+  gap: 0.8rem 1.15rem;
+}
+
+.vs-theme-editor .vs-field :is(input, select, textarea) {
+  border-color: var(--border);
+  border-radius: 0.55rem;
+}
+
+.vs-theme-editor #theme-brand::placeholder {
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+
+.vs-theme-editor .vs-ea-event-metadata summary {
+  font-size: 0.825rem;
+  color: var(--muted-foreground);
+}
+
+.vs-theme-team-label {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+}
+
+.vs-theme-presets {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.42rem;
+  margin-top: -0.45rem;
+}
+
+.vs-theme-presets .vs-button {
+  padding-inline: 0.45rem;
+  font-size: 0.82rem;
+}
+
+.vs-theme-presets [aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--color-brand) 75%, var(--foreground));
+  background: color-mix(in srgb, var(--color-brand) 60%, var(--card));
+  color: var(--color-on-brand);
+}
+
+.vs-theme-segment {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--muted);
+  border-radius: 0.65rem;
+}
+
+.vs-theme-segment .vs-button {
+  flex: 1;
+  font-size: 0.85rem;
+  padding-inline: 0.65rem;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.vs-theme-segment .vs-button[aria-pressed='true'] {
+  background: var(--card);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+
+.vs-theme-color {
+  position: relative;
+  min-width: 0;
+}
+
+.vs-theme-color #theme-brand {
+  padding-inline-end: 5rem;
+}
+
+.vs-theme-picker {
+  position: absolute;
+  top: 1.62rem;
+  inset-inline-end: 0.45rem;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 44px;
+}
+
+.vs-theme-picker input[type='color'] {
+  width: 44px;
+  min-height: 44px;
+  padding: 0.45rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.vs-theme-picker label {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.vs-theme-contrast {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.4rem;
+  padding: 0.28rem 0.55rem;
+  border-radius: 0.45rem;
+  background: var(--success-surface);
+  color: var(--success-text);
+  font-size: 0.8rem;
+}
+
+.vs-theme-editor .vs-ea-assets {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.vs-theme-asset,
+.vs-theme-asset-details {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 0.32rem;
+}
+
+.vs-theme-asset-row {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 0.4rem;
+}
+
+.vs-theme-asset-thumbnail {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+
+.vs-theme-asset-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.vs-theme-asset-details small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.vs-theme-asset-details .vs-actions {
+  gap: 0.25rem;
+}
+
+.vs-theme-asset-details .vs-button {
+  flex: 0 0 auto;
+  padding-inline: 0.42rem;
+  font-size: 0.78rem;
+}
+
+.vs-theme-save {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.vs-theme-save .vs-primary {
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--foreground);
+}
+
+.vs-theme-save .vs-theme-back {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.vs-theme-mobile-jump {
+  display: none;
+}
+
+.vs-theme-preview {
+  gap: 1rem;
+}
+
+.vs-theme-devices {
+  justify-self: center;
+}
+
+.vs-theme-device {
+  width: min(100%, 310px);
+  justify-self: center;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 80%, var(--background));
+  border-radius: 2.55rem;
+  background: var(--foreground);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--foreground) 25%, var(--background));
+}
+
+.vs-theme-device[data-device='web'] {
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--muted);
+  box-shadow: none;
+}
+
+.vs-theme-device-screen {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.vs-theme-device[data-device='phone'] .vs-theme-device-screen {
+  border-radius: 2.12rem;
+}
+
+.vs-theme-device-chrome {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 29px;
+  gap: 0.45rem;
+  padding: 0.35rem 0.7rem;
+  color: var(--muted-foreground);
+  font-size: 0.72rem;
+}
+
+.vs-theme-device[data-device='web'] .vs-theme-device-chrome {
+  justify-content: flex-start;
+  background: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.vs-theme-phone-camera {
+  width: 28%;
+  height: 16px;
+  border-radius: 18px;
+  background: var(--color-black, #000);
+}
+
+.vs-theme-window-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.vs-theme-window-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+
+.vs-theme-device-screen .vs-public-header {
+  position: static;
+  justify-content: flex-start;
+  min-height: 48px;
+  gap: 0.75rem;
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+
+.vs-theme-device-screen .vs-public-header img {
+  object-fit: contain;
+}
+
+.vs-theme-device-title {
+  padding: 0.75rem;
+  line-height: 1.4;
+  font-size: 1rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.vs-theme-device-screen .vs-hero {
+  border-radius: 0;
+  min-height: 0;
+}
+
+.vs-theme-device-screen .vs-hero-content {
+  align-content: center;
+  min-height: 150px;
+  gap: 0.45rem;
+  padding: 0.8rem;
+  background: linear-gradient(90deg, rgb(6 12 24 / 80%), rgb(6 12 24 / 25%));
+}
+
+.vs-theme-device-screen .vs-hero-image {
+  opacity: 0.85;
+}
+
+.vs-theme-device-screen .vs-hero-event {
+  display: none;
+}
+
+.vs-theme-device-screen .vs-hero-title,
+.vs-theme-device-screen .vs-hero-title > span {
+  color: inherit;
+  font-family: inherit;
+  font-style: normal;
+  font-size: clamp(1.12rem, 2.15vw, 1.55rem);
+  line-height: 1.2;
+}
+
+.vs-theme-preview-content {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.7rem;
+}
+
+.vs-theme-preview-content .vs-button {
+  width: 100%;
+  white-space: normal;
+}
+
+.vs-theme-example-match {
+  display: grid;
+  gap: 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  padding: 0.65rem;
+  background: var(--card);
+  font-size: 0.8rem;
+}
+
+.vs-theme-example-match > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+}
+
+.vs-theme-device-screen .vs-public-nav {
+  position: static;
+  width: 100%;
+  transform: none;
+  padding: 0.15rem 0.3rem 0.4rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--card);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.vs-theme-device[data-device='phone'] .vs-theme-device-screen::after {
+  content: '';
+  display: block;
+  width: 32%;
+  height: 4px;
+  margin: 0.25rem auto 0.4rem;
+  border-radius: 4px;
+  background: var(--foreground);
+}
+
+.vs-theme-nav-item {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.15rem;
+  min-height: 42px;
+  font-size: 0.67rem;
+  color: var(--muted-foreground);
+}
+
+.vs-theme-nav-item[aria-current='page'] {
+  color: var(--foreground);
+  box-shadow: inset 0 2px currentColor;
+}
+
+.vs-theme-preview-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+@media (max-width: 1180px) {
+  .vs-theme-presets {
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  }
+
+  .vs-theme-asset-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1000px) {
+  .vs-ea-studio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vs-theme-mobile-jump {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-self: start;
+    gap: 0.4rem;
+    color: var(--foreground);
+    text-decoration: underline;
+  }
+}
+
+@media (max-width: 520px) {
+  .vs-theme-editor .vs-ea-assets {
+    grid-template-columns: 1fr;
+  }
+
+  .vs-theme-asset-row {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
 }
 
 .vs-ea-asset,
@@ -300,8 +756,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .vs-ea-shell .vs-management-main > .vs-card,
-  .vs-ea-studio > form {
+  .vs-ea-shell .vs-management-main > .vs-card {
     padding: 1rem;
   }
 
