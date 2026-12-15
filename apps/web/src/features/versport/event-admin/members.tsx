@@ -1,9 +1,9 @@
 'use client';
 
-import { ShieldCheck, UserPlus, Users } from 'lucide-react';
+import { ExternalLink, ShieldCheck, UserPlus, Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { useAuthMode } from '../auth/provider';
+import { useAuth, useAuthMode } from '../auth/provider';
 import {
   EmptyPanel,
   SearchField,
@@ -13,7 +13,7 @@ import {
   TableToolbar,
 } from '../control-ui';
 import type { ManagementData, SetupRecords } from '../contracts';
-import { ErrorNotice, Field, Modal, Notice } from '../ui';
+import { Action, ErrorNotice, Field, Modal, Notice } from '../ui';
 import { Button, Select } from '../primitives';
 import { memberRoles, type LookupUser, type MembersAdapter } from './member-contracts';
 
@@ -31,6 +31,7 @@ const memberState = (member: Member) => (member.active ? 'สมาชิกเ�
 
 export function MembersManagement({ data, adapter, refresh, readOnly }: Props) {
   const mode = useAuthMode();
+  const { profile } = useAuth();
   const [query, setQuery] = useState('');
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
@@ -57,15 +58,23 @@ export function MembersManagement({ data, adapter, refresh, readOnly }: Props) {
   return (
     <section className="vs-stack">
       {!readOnly && (
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button primary onClick={() => open({ kind: 'link' })}>
-            <ShieldCheck size={16} aria-hidden="true" />
-            เชื่อมบัญชีเดิม
-          </Button>
-          <Button onClick={() => open({ kind: 'invite' })}>
-            <UserPlus size={16} aria-hidden="true" />
-            เชิญสมาชิกใหม่
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button primary onClick={() => open({ kind: 'link' })}>
+              <ShieldCheck size={16} aria-hidden="true" />
+              เชื่อมบัญชีเดิม
+            </Button>
+            <Button onClick={() => open({ kind: 'invite' })}>
+              <UserPlus size={16} aria-hidden="true" />
+              เชิญสมาชิกใหม่
+            </Button>
+          </div>
+          {mode === 'real' && profile?.isSuperAdmin && (
+            <Action href="/super-admin/accounts">
+              <ExternalLink size={15} aria-hidden="true" />
+              จัดการบัญชีกลาง (Super Admin)
+            </Action>
+          )}
         </div>
       )}
       {feedback && <Notice kind={feedback.warning ? 'warning' : 'success'}>{feedback.text}</Notice>}

@@ -73,6 +73,8 @@ function toPlatformUser(dto: AdminUserSummaryDto): PlatformUser {
     lockedUntil: dto.lockedUntil,
     mfaEnabled: dto.mfaEnabled,
     lastLoginAt: dto.lastLoginAt,
+    createdAt: dto.createdAt,
+    updatedAt: dto.updatedAt,
   };
 }
 
@@ -110,8 +112,20 @@ function mapPlatformError(error: unknown, fallback = 'ไม่สามาร�
     if (/slug/i.test(msg)) return new PlatformError('Slug นี้ถูกใช้งานแล้ว', 'slug');
     if (/username/i.test(msg)) return new PlatformError('ชื่อผู้ใช้นี้ถูกใช้งานแล้ว', 'username');
     if (/email/i.test(msg)) return new PlatformError('อีเมลนี้ถูกใช้งานแล้ว', 'email');
-    if (/membership|already/i.test(msg)) {
+    if (/membership|already/i.test(msg) && !/activat/i.test(msg)) {
       return new PlatformError('บัญชีนี้มีสิทธิ์ในงานที่เลือกอยู่แล้ว', 'eventId');
+    }
+    if (/already activat/i.test(msg)) {
+      return new PlatformError('บัญชีนี้เปิดใช้งานเรียบร้อยแล้ว');
+    }
+    if (/last.*super\s*admin/i.test(msg)) {
+      return new PlatformError('ไม่สามารถปลดสิทธิ์หรือระงับ Super Admin คนสุดท้ายของระบบได้');
+    }
+    if (/suspend.*self|own account/i.test(msg)) {
+      return new PlatformError('ไม่สามารถระงับบัญชีที่กำลังใช้งานอยู่ของตนเองได้');
+    }
+    if (/inactive/i.test(msg)) {
+      return new PlatformError('บัญชีนี้ยังไม่ได้เปิดใช้งานหรือถูกระงับอยู่');
     }
     return new PlatformError(msg || 'ข้อมูลขัดแย้งกับสถานะปัจจุบัน', field);
   }
@@ -187,6 +201,12 @@ export function createRealSuperAdminAdapter(request: AuthorizedRequestFn): Super
               eventId: item.eventId,
               role: item.role,
               isActive: item.isActive,
+              teamId: item.teamId,
+              teamName: item.team?.name ?? null,
+              assignedSports: item.assignedSports.map((s) => ({
+                sportId: s.sportId,
+                sportName: s.sportName,
+              })),
             });
             membershipsByUser.set(item.userId, existing);
           }
@@ -275,12 +295,26 @@ export function createRealSuperAdminAdapter(request: AuthorizedRequestFn): Super
           issue?.path[0]?.toString(),
         );
       }
+      if (input.password !== undefined && input.password !== '') {
+        if (input.password.trim().length < 10) {
+          throw new PlatformError('รหัสผ่านเริ่มต้นต้องมีอย่างน้อย 10 ตัวอักษร', 'password');
+        }
+        if (input.password.length > 128) {
+          throw new PlatformError('รหัสผ่านเริ่มต้นต้องไม่เกิน 128 ตัวอักษร', 'password');
+        }
+      }
       try {
         const result = await request((token) =>
           adminCreateUserApi(token, {
             ...parsed.data,
             ...(input.isSuperAdmin !== undefined ? { isSuperAdmin: input.isSuperAdmin } : {}),
-            ...(input.password ? { password: input.password, isActive: input.isActive ?? true } : {}),
+            ...(input.password
+              ? {
+                  password: input.password,
+                  isActive: input.isActive ?? true,
+                  mustChangePassword: input.mustChangePassword ?? true,
+                }
+              : {}),
           }),
         );
         return {

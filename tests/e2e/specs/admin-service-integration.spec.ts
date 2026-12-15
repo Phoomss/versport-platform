@@ -404,7 +404,15 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
       matches: 12,
     });
     expect(snapshot.users[0]!.memberships).toEqual([
-      { membershipId, eventId, role: 'event_admin', isActive: true },
+      {
+        membershipId,
+        eventId,
+        role: 'event_admin',
+        isActive: true,
+        teamId: null,
+        teamName: null,
+        assignedSports: [],
+      },
     ]);
 
     // Duplicate slug maps to PlatformError with field='slug'

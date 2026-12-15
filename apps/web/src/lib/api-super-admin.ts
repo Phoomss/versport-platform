@@ -81,6 +81,39 @@ const safeUserSummarySchema = z.object({
   updatedAt: z.string(),
 });
 
+const userEventMembershipSummarySchema = z.object({
+  membershipId: uuidSchema,
+  eventId: uuidSchema,
+  eventSlug: slugSchema,
+  eventName: z.string(),
+  institutionName: z.string(),
+  eventStatus: eventStatusSchema,
+  role: eventRoleSchema,
+  isActive: z.boolean(),
+  team: z
+    .object({
+      id: uuidSchema,
+      name: z.string(),
+      shortName: z.string().nullable(),
+    })
+    .nullable(),
+  assignedSports: z.array(
+    z.object({
+      assignmentId: uuidSchema,
+      sportId: uuidSchema,
+      sportName: z.string(),
+      sportSlug: z.string(),
+      assignedAt: z.string(),
+    }),
+  ),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+const platformUserDetailSchema = safeUserSummarySchema.extend({
+  memberships: z.array(userEventMembershipSummarySchema),
+});
+
 const paginatedUsersSchema = z.object({
   items: z.array(safeUserSummarySchema),
   meta: paginationMetaSchema,
@@ -224,6 +257,7 @@ export type AdminEventSummaryDto = z.infer<typeof eventSummarySchema>;
 export type AdminEventDetailDto = z.infer<typeof platformEventDetailSchema>;
 export type AdminCloneEventResultDto = z.infer<typeof cloneEventResultSchema>;
 export type AdminUserSummaryDto = z.infer<typeof safeUserSummarySchema>;
+export type AdminUserDetailDto = z.infer<typeof platformUserDetailSchema>;
 export type AdminEventMembershipDto = z.infer<typeof eventMembershipItemSchema>;
 export type PlatformOverviewReportDto = z.infer<typeof platformOverviewReportSchema>;
 export type AuditLogItemDto = z.infer<typeof auditLogItemSchema>;
@@ -427,6 +461,7 @@ export async function adminListUsersApi(
     search?: string;
     isActive?: boolean;
     isSuperAdmin?: boolean;
+    mustChangePassword?: boolean;
   } = {},
   signal?: AbortSignal,
 ) {
@@ -441,6 +476,21 @@ export async function adminListUsersApi(
   });
 }
 
+export async function adminGetUserApi(
+  accessToken: string,
+  userId: string,
+  signal?: AbortSignal,
+): Promise<AdminUserDetailDto> {
+  const base = resolveApiBase();
+  return sendApiRequest((init) => fetch(`${base}/admin/users/${encodeURIComponent(userId)}`, init), {
+    method: 'GET',
+    credentials: 'omit',
+    headers: bearerHeaders(accessToken),
+    signal,
+    decode: (payload) => platformUserDetailSchema.parse(payload),
+  });
+}
+
 export async function adminCreateUserApi(
   accessToken: string,
   input: {
@@ -449,6 +499,7 @@ export async function adminCreateUserApi(
     fullName: string;
     isSuperAdmin?: boolean;
     password?: string;
+    mustChangePassword?: boolean;
     isActive?: boolean;
     sendActivationEmail?: boolean;
   },
@@ -468,6 +519,9 @@ export async function adminCreateUserApi(
         fullName: body.fullName.trim(),
         ...(body.isSuperAdmin !== undefined ? { isSuperAdmin: body.isSuperAdmin } : {}),
         ...(body.password ? { password: body.password } : {}),
+        ...(body.mustChangePassword !== undefined
+          ? { mustChangePassword: body.mustChangePassword }
+          : {}),
         ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
         ...(body.sendActivationEmail !== undefined
           ? { sendActivationEmail: body.sendActivationEmail }

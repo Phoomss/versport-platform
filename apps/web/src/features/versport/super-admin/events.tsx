@@ -164,6 +164,7 @@ export function EventList({
       [event.name, event.slug, event.institutionName].some((value) =>
         value.toLowerCase().includes(search),
       ),
+    mode === 'real' ? 10 : 3,
   );
   const activeStatusFilter = list.filters[0] ?? '';
   const hasFilters = Boolean(list.search || list.filters[0] || list.filters[1]);
@@ -432,7 +433,7 @@ export function EventList({
 
                     <div className="flex flex-wrap items-center gap-2 lg:justify-end">
                       <Link
-                        className="inline-flex min-h-[40px] items-center rounded-xl border border-transparent px-3 text-xs font-semibold text-foreground/85 transition-colors hover:border-border hover:bg-muted/50 hover:text-foreground"
+                        className="inline-flex min-h-[44px] items-center rounded-xl border border-transparent px-3 text-xs font-semibold text-foreground/85 transition-colors hover:border-border hover:bg-muted/50 hover:text-foreground"
                         href={eventPath(event.id)}
                         aria-label={`ดูรายละเอียด ${event.name}`}
                       >
@@ -444,7 +445,7 @@ export function EventList({
                           onClick={() => onClone(event.id)}
                           aria-label={`โคลนงาน ${event.name}`}
                           title="โคลนโครงสร้างจากงานนี้"
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground/85 transition-colors hover:bg-muted/50 hover:text-foreground"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground/85 transition-colors hover:bg-muted/50 hover:text-foreground"
                         >
                           <Copy size={13} aria-hidden="true" />
                           <span>โคลน</span>
@@ -455,14 +456,14 @@ export function EventList({
                           href={tenantEventPath(event.slug)}
                           aria-label={`ดูหน้าสาธารณะ ${event.name}`}
                           title="เปิดหน้าสาธารณะของงานกีฬา"
-                          className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
                         >
                           <ExternalLink size={14} aria-hidden="true" />
                         </Link>
                       )}
                       {mode === 'real' && (
                         <Link
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#c6f432] bg-[#c6f432]/25 px-3.5 text-xs font-bold text-[#253606] transition-colors hover:bg-[#c6f432]/60"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#c6f432] bg-[#c6f432]/25 px-3.5 text-xs font-bold text-[#253606] transition-colors hover:bg-[#c6f432]/60"
                           href={tenantEventPath(event.slug, '/manage')}
                           aria-label={`จัดการงาน ${event.name}`}
                         >

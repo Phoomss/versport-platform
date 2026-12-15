@@ -121,10 +121,11 @@ export function Filter({
   );
 }
 
-const pageSize = 3;
+const defaultPageSize = 3;
 export function useRecordList<T>(
   records: T[],
   matches: (item: T, search: string, filters: string[]) => boolean,
+  pageSize = defaultPageSize,
 ) {
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<string[]>([]);

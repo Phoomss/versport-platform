@@ -42,12 +42,13 @@ export interface CreateUserInput {
   sendActivationEmail: boolean;
   isSuperAdmin?: boolean;
   password?: string;
+  mustChangePassword?: boolean;
   isActive?: boolean;
 }
 
 export interface PlatformUser extends Omit<
   CreateUserInput,
-  'sendActivationEmail' | 'password' | 'isActive' | 'isSuperAdmin'
+  'sendActivationEmail' | 'password' | 'isActive' | 'isSuperAdmin' | 'mustChangePassword'
 > {
   id: string;
   isSuperAdmin: boolean;
@@ -58,6 +59,8 @@ export interface PlatformUser extends Omit<
   lockedUntil?: string | null;
   mfaEnabled?: boolean;
   lastLoginAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Membership {
@@ -65,6 +68,9 @@ export interface Membership {
   eventId: string;
   role: 'event_admin' | 'scorekeeper' | 'team_manager';
   isActive: boolean;
+  teamId?: string | null;
+  teamName?: string | null;
+  assignedSports?: Array<{ sportId: string; sportName: string }>;
 }
 
 // Joins event, account and membership projections for the two platform workspaces.
