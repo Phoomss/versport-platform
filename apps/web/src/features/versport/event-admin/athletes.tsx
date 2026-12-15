@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { CheckCheck, CheckCircle2, QrCode, UserPlus, XCircle } from 'lucide-react';
+import { CheckCheck, CheckCircle2, IdCard, QrCode, UserPlus, XCircle } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import {
@@ -16,8 +16,16 @@ import {
 } from '../../../lib/api-event-admin-extended';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
-import { Button, Dialog, FormField, Input, Select, StatusChip } from '../primitives';
-import { Empty, ErrorNotice, Notice } from '../ui';
+import {
+  EmptyPanel,
+  SearchField,
+  StatusDotBadge,
+  TableCard,
+  TableFooter,
+  TableToolbar,
+} from '../control-ui';
+import { Button, Dialog, FormField, Input, Select } from '../primitives';
+import { ErrorNotice, Notice } from '../ui';
 import { isReadonly } from './shell';
 
 function EidQrPreview({ card, onClose }: { card: AthleteEidCardDto; onClose: () => void }) {
@@ -192,61 +200,70 @@ export function AthletesManagement({
         </div>
       )}
 
-      <section className="vs-card vs-stack">
-        <div className="vs-sa-filters">
-          <FormField label="ค้นหานักกีฬา">
-            <Input
-              type="search"
-              placeholder="ชื่อ-นามสกุล หรือรหัสนักศึกษา…"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-            />
-          </FormField>
-          <FormField label={data.event.teamLabel}>
-            <Select
-              value={teamId}
-              onChange={(e) => {
-                setTeamId(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">ทุกทีม</option>
-              {data.teams.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-          <FormField label="สถานะการรับรอง">
-            <Select
-              value={isVerified}
-              onChange={(e) => {
-                setIsVerified(e.target.value as '' | 'true' | 'false');
-                setPage(1);
-              }}
-            >
-              <option value="">ทั้งหมด</option>
-              <option value="false">รอตรวจสอบ</option>
-              <option value="true">รับรองแล้ว</option>
-            </Select>
-          </FormField>
-        </div>
+      <TableCard>
+        <TableToolbar countText={result ? `แสดง ${result.pagination.total} คน` : undefined}>
+          <SearchField
+            label="ค้นหานักกีฬา"
+            placeholder="ค้นหาชื่อ-นามสกุล หรือรหัสนักศึกษา..."
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+          />
+          <Select
+            aria-label={data.event.teamLabel}
+            className="w-auto min-w-[155px]"
+            value={teamId}
+            onChange={(e) => {
+              setTeamId(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">{data.event.teamLabel}: ทั้งหมด</option>
+            {data.teams.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="สถานะการรับรอง"
+            className="w-auto min-w-[150px]"
+            value={isVerified}
+            onChange={(e) => {
+              setIsVerified(e.target.value as '' | 'true' | 'false');
+              setPage(1);
+            }}
+          >
+            <option value="">สถานะ: ทั้งหมด</option>
+            <option value="false">สถานะ: รอตรวจสอบ</option>
+            <option value="true">สถานะ: รับรองแล้ว</option>
+          </Select>
+        </TableToolbar>
 
-        {athletesQuery.isPending && <Notice>กำลังโหลดรายชื่อนักกีฬา…</Notice>}
-        {athletesQuery.isError && <ErrorNotice error={athletesQuery.error} />}
+        {athletesQuery.isPending && (
+          <div className="p-5">
+            <Notice>กำลังโหลดรายชื่อนักกีฬา…</Notice>
+          </div>
+        )}
+        {athletesQuery.isError && (
+          <div className="p-5">
+            <ErrorNotice error={athletesQuery.error} />
+          </div>
+        )}
 
         {result && (
           <>
             {result.items.length ? (
-              <ul className="vs-audit-list">
+              <ul className="divide-y divide-border">
                 {result.items.map((athlete) => (
-                  <li key={athlete.id} className="vs-audit-item">
-                    <div className="vs-audit-head">
-                      <div className="vs-audit-title">
+                  <li
+                    key={athlete.id}
+                    className="grid gap-2 px-5 py-4 transition-colors hover:bg-muted/20"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         {!readOnly && !athlete.isVerified && (
                           <input
                             type="checkbox"
@@ -255,26 +272,30 @@ export function AthletesManagement({
                             onChange={() => toggleSelect(athlete.id)}
                           />
                         )}
-                        <strong>{athlete.fullName}</strong>
-                        <StatusChip status={athlete.isVerified ? 'live' : 'warning'}>
+                        <strong className="text-sm font-semibold text-foreground">
+                          {athlete.fullName}
+                        </strong>
+                        <StatusDotBadge status={athlete.isVerified ? 'live' : 'warning'}>
                           {athlete.isVerified ? 'รับรองแล้ว' : 'รอตรวจสอบ'}
-                        </StatusChip>
-                        {athlete.hasActiveEid && <StatusChip status="verified">E-ID พร้อมใช้</StatusChip>}
+                        </StatusDotBadge>
+                        {athlete.hasActiveEid && (
+                          <StatusDotBadge status="verified">E-ID พร้อมใช้</StatusDotBadge>
+                        )}
                       </div>
-                      <span className="vs-muted">
+                      <span className="text-xs font-medium text-muted-foreground">
                         {athlete.teamName ??
                           data.teams.find((t) => t.id === athlete.teamId)?.name ??
                           ''}
                       </span>
                     </div>
-                    <p className="vs-muted">
+                    <p className="text-xs text-muted-foreground">
                       รหัส: {athlete.studentCode} ({athlete.identifierType})
                     </p>
                     {athlete.rejectionReason && (
                       <Notice kind="warning">เหตุผลที่ปฏิเสธ: {athlete.rejectionReason}</Notice>
                     )}
                     {!readOnly && (
-                      <div className="vs-actions">
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
                         {!athlete.isVerified && (
                           <Button
                             primary
@@ -309,27 +330,26 @@ export function AthletesManagement({
                 ))}
               </ul>
             ) : (
-              <Empty>ยังไม่มีรายชื่อนักกีฬาตามตัวกรอง</Empty>
+              <div className="p-5">
+                <EmptyPanel
+                  icon={IdCard}
+                  title="ยังไม่มีรายชื่อนักกีฬาตามตัวกรอง"
+                  description="กดปุ่ม เพิ่มนักกีฬา ด้านบนเพื่อลงทะเบียนนักกีฬาใหม่เข้าทีม"
+                />
+              </div>
             )}
 
-            <nav className="vs-ea-pagination" aria-label="หน้ารายชื่อนักกีฬา">
-              <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                ก่อนหน้า
-              </Button>
-              <span role="status">
-                หน้า {result.pagination.page} / {Math.max(1, result.pagination.totalPages)} ·{' '}
-                {result.pagination.total} คน
-              </span>
-              <Button
-                disabled={page >= Math.max(1, result.pagination.totalPages)}
-                onClick={() => setPage(page + 1)}
-              >
-                ถัดไป
-              </Button>
-            </nav>
+            <TableFooter
+              page={result.pagination.page}
+              totalPages={result.pagination.totalPages}
+              totalItems={result.pagination.total}
+              unit="คน"
+              onPrev={() => setPage(page - 1)}
+              onNext={() => setPage(page + 1)}
+            />
           </>
         )}
-      </section>
+      </TableCard>
 
       {rejectTarget && (
         <Dialog

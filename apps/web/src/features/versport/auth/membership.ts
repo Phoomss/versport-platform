@@ -13,8 +13,11 @@ export function safeReturnPath(raw: string | null, session: Session) {
   if (!raw || !/^\/[a-z\d-]+(?:\/[A-Za-z\d-]+)*$/.test(raw)) return '/workspace';
   if (raw === '/account' || raw === '/workspace') return raw;
   const route = resolveScreen(raw.slice(1).split('/'));
+  if (!route) return '/workspace';
+  if (session.isSuperAdmin && (route.audience === 'super-admin' || route.audience === 'manage')) {
+    return raw;
+  }
   if (
-    !route ||
     !session.workspaces.some(
       (item) => item.audience === route.audience && item.slug === (route.slug ?? ''),
     )

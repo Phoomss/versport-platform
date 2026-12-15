@@ -1,11 +1,20 @@
 'use client';
 
+import { ShieldCheck, UserPlus, Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useAuthMode } from '../auth/provider';
+import {
+  EmptyPanel,
+  SearchField,
+  StatusDotBadge,
+  TableCard,
+  TableFooter,
+  TableToolbar,
+} from '../control-ui';
 import type { ManagementData, SetupRecords } from '../contracts';
-import { Empty, ErrorNotice, Field, Modal, Notice } from '../ui';
-import { Button } from '../primitives';
+import { ErrorNotice, Field, Modal, Notice } from '../ui';
+import { Button, Select } from '../primitives';
 import { memberRoles, type LookupUser, type MembersAdapter } from './member-contracts';
 
 type Member = SetupRecords['members'];
@@ -48,109 +57,126 @@ export function MembersManagement({ data, adapter, refresh, readOnly }: Props) {
   return (
     <section className="vs-stack">
       {!readOnly && (
-        <div className="vs-member-actions">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button primary onClick={() => open({ kind: 'link' })}>
+            <ShieldCheck size={16} aria-hidden="true" />
             เชื่อมบัญชีเดิม
           </Button>
-          <Button onClick={() => open({ kind: 'invite' })}>เชิญสมาชิกใหม่</Button>
+          <Button onClick={() => open({ kind: 'invite' })}>
+            <UserPlus size={16} aria-hidden="true" />
+            เชิญสมาชิกใหม่
+          </Button>
         </div>
       )}
       {feedback && <Notice kind={feedback.warning ? 'warning' : 'success'}>{feedback.text}</Notice>}
-      <div className="vs-card vs-form-grid">
-        <Field label="ค้นหาสมาชิกในงาน">
-          <input
-            type="search"
+
+      <TableCard>
+        <TableToolbar countText={`แสดง ${filtered.length} สมาชิก`}>
+          <SearchField
+            label="ค้นหาสมาชิกในงาน"
+            placeholder="ค้นหาชื่อ อีเมล หรือชื่อผู้ใช้..."
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
+            onChange={(value) => {
+              setQuery(value);
               setPage(1);
             }}
           />
-        </Field>
-        <Field label="กรองบทบาท">
-          <select
+          <Select
+            aria-label="กรองบทบาท"
+            className="w-auto min-w-[155px]"
             value={role}
             onChange={(event) => {
               setRole(event.target.value);
               setPage(1);
             }}
           >
-            <option value="">ทุกบทบาท</option>
+            <option value="">บทบาท: ทั้งหมด</option>
             {Object.entries(memberRoles).map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                บทบาท: {label}
               </option>
             ))}
-          </select>
-        </Field>
-        <Field label="กรองสถานะสมาชิก">
-          <select
+          </Select>
+          <Select
+            aria-label="กรองสถานะสมาชิก"
+            className="w-auto min-w-[150px]"
             value={status}
             onChange={(event) => {
               setStatus(event.target.value);
               setPage(1);
             }}
           >
-            <option value="">ทุกสถานะ</option>
-            <option value="active">เปิดใช้งาน</option>
-            <option value="inactive">ปิดใช้งาน</option>
-          </select>
-        </Field>
-      </div>
-      {visible.length ? (
-        <div className="vs-card">
-          {visible.map((member) => (
-            <div className="vs-management-record" key={member.id}>
-              <span>
-                <strong>{member.name}</strong>
-                <small>{member.email}</small>
-                <small>
-                  {memberRoles[member.role]} · {memberState(member)}
-                </small>
-                {member.accountActive === false && (
-                  <small>
-                    {member.invited
-                      ? mode === 'real'
-                        ? 'รอผู้ใช้เปิดใช้งานบัญชี'
-                        : 'บัญชีจำลองรอเปิดใช้งาน'
-                      : 'บัญชียังไม่เปิดใช้งาน'}
+            <option value="">สถานะ: ทั้งหมด</option>
+            <option value="active">สถานะ: เปิดใช้งาน</option>
+            <option value="inactive">สถานะ: ปิดใช้งาน</option>
+          </Select>
+        </TableToolbar>
+
+        {visible.length ? (
+          <div className="divide-y divide-border">
+            {visible.map((member) => (
+              <div
+                className="vs-management-record flex flex-wrap items-center justify-between gap-3 rounded-none border-0 bg-transparent px-5 py-4 transition-colors hover:bg-muted/20"
+                key={member.id}
+              >
+                <div className="grid min-w-0 gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong className="text-sm font-semibold text-foreground">{member.name}</strong>
+                    <StatusDotBadge status={member.active ? 'live' : 'neutral'}>
+                      {memberState(member)}
+                    </StatusDotBadge>
+                    <StatusDotBadge status="finished">{memberRoles[member.role]}</StatusDotBadge>
+                  </div>
+                  <small className="text-xs text-muted-foreground">
+                    {member.email}
+                    {member.teamId
+                      ? ` · ${data.teams.find(({ id }) => id === member.teamId)?.name ?? ''}`
+                      : ''}
+                    {member.role === 'scorekeeper' ? ` · กีฬา ${member.sportIds.length} รายการ` : ''}
                   </small>
-                )}
-                {member.teamId && (
-                  <small>{data.teams.find(({ id }) => id === member.teamId)?.name}</small>
-                )}
-                {member.role === 'scorekeeper' && (
-                  <small>กีฬา {member.sportIds.length} รายการ</small>
-                )}
-              </span>
-              {!readOnly && member.role !== 'event_admin' && !member.protected && (
-                <div className="vs-actions">
-                  <Button onClick={() => open({ kind: 'edit', member })}>แก้ไขสมาชิก</Button>
-                  {member.role === 'scorekeeper' && (
-                    <Button onClick={() => open({ kind: 'sports', member })}>มอบหมายกีฬา</Button>
+                  {member.accountActive === false && (
+                    <small className="text-xs text-[#b45309]">
+                      {member.invited
+                        ? mode === 'real'
+                          ? 'รอผู้ใช้เปิดใช้งานบัญชี'
+                          : 'บัญชีจำลองรอเปิดใช้งาน'
+                        : 'บัญชียังไม่เปิดใช้งาน'}
+                    </small>
                   )}
-                  <Button onClick={() => open({ kind: 'status', member })}>
-                    {member.active ? 'ปิดใช้งานสมาชิก' : 'เปิดใช้งานสมาชิก'}
-                  </Button>
                 </div>
-              )}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <Empty>ไม่พบสมาชิกในงานนี้</Empty>
-      )}
-      <div className="vs-member-actions">
-        <Button disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
-          ก่อนหน้า
-        </Button>
-        <span role="status">
-          หน้า {currentPage} / {pages} · {filtered.length} สมาชิก
-        </span>
-        <Button disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)}>
-          ถัดไป
-        </Button>
-      </div>
+                {!readOnly && member.role !== 'event_admin' && !member.protected && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button onClick={() => open({ kind: 'edit', member })}>แก้ไขสมาชิก</Button>
+                    {member.role === 'scorekeeper' && (
+                      <Button onClick={() => open({ kind: 'sports', member })}>มอบหมายกีฬา</Button>
+                    )}
+                    <Button onClick={() => open({ kind: 'status', member })}>
+                      {member.active ? 'ปิดใช้งานสมาชิก' : 'เปิดใช้งานสมาชิก'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="p-5">
+            <EmptyPanel
+              icon={Users}
+              title="ไม่พบสมาชิกในงานนี้"
+              description="กดปุ่ม เชื่อมบัญชีเดิม หรือ เชิญสมาชิกใหม่ เพื่อเพิ่มผู้บันทึกคะแนนหรือผู้จัดการทีม"
+            />
+          </div>
+        )}
+
+        <TableFooter
+          page={currentPage}
+          totalPages={pages}
+          totalItems={filtered.length}
+          unit="สมาชิก"
+          onPrev={() => setPage(currentPage - 1)}
+          onNext={() => setPage(currentPage + 1)}
+        />
+      </TableCard>
       {panel && !readOnly && (
         <MemberDialog
           data={data}

@@ -18,6 +18,8 @@ export function EventAdminShell({
   event,
   heading,
   subtitle,
+  headingMeta,
+  headerActions,
   onNavigate,
   children,
 }: {
@@ -25,6 +27,8 @@ export function EventAdminShell({
   event: SportEvent;
   heading?: string;
   subtitle?: string;
+  headingMeta?: ReactNode;
+  headerActions?: ReactNode;
   onNavigate?: (href: string) => boolean;
   children: ReactNode;
 }) {
@@ -43,6 +47,8 @@ export function EventAdminShell({
         heading={heading}
         headingRef={headingRef}
         subtitle={subtitle}
+        headingMeta={headingMeta}
+        headerActions={headerActions}
         onNavigate={onNavigate}
         navigationAction={
           <button

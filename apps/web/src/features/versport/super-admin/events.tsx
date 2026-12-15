@@ -4,18 +4,25 @@ import Link from 'next/link';
 import {
   Archive,
   CheckCircle2,
-  Copy,
   FileEdit,
-  Plus,
-  Settings2,
+  Settings,
   Trophy,
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthMode } from '../auth/provider';
-import { Button, FormField, Input, Select, StatusChip } from '../primitives';
+import {
+  EmptyPanel,
+  SearchField,
+  StatStrip,
+  StatusDotBadge,
+  TableCard,
+  TableFooter,
+  TableToolbar,
+} from '../control-ui';
+import { Button, FormField, Input, Select } from '../primitives';
 import { eventPath as tenantEventPath } from '../routes';
-import { Action, dateLabel, Empty, ErrorNotice, Notice } from '../ui';
+import { Action, dateLabel, ErrorNotice, Notice } from '../ui';
 import {
   mockEventTransitions,
   PlatformError,
@@ -27,9 +34,7 @@ import {
 } from './contracts';
 import {
   ConfirmChange,
-  Filter,
   formText,
-  Pagination,
   usePlatformSubmission,
   useRecordList,
 } from './controls';
@@ -68,7 +73,7 @@ function administrators(data: PlatformSnapshot, eventId: string) {
   );
 }
 
-export function EventList({ data, onClone }: { data: PlatformSnapshot; onClone: () => void }) {
+export function EventList({ data }: { data: PlatformSnapshot }) {
   const mode = useAuthMode();
   const visibleStatuses =
     mode === 'real'
@@ -85,131 +90,133 @@ export function EventList({ data, onClone }: { data: PlatformSnapshot; onClone: 
   );
   const activeStatusFilter = list.filters[0] ?? '';
   const hasFilters = Boolean(list.search || list.filters[0] || list.filters[1]);
-  const summaryCards = [
-    {
-      key: '',
-      label: 'งานกีฬาทั้งหมด',
-      count: data.events.length,
-      icon: Trophy,
-      tone: 'all',
-    },
-    {
-      key: 'active',
-      label: 'เปิดใช้งานอยู่',
-      count: data.events.filter((e) => e.status === 'active').length,
-      icon: CheckCircle2,
-      tone: 'live',
-    },
-    {
-      key: 'draft',
-      label: 'ฉบับร่าง',
-      count: data.events.filter((e) => e.status === 'draft').length,
-      icon: FileEdit,
-      tone: 'neutral',
-    },
-    {
-      key: 'archived',
-      label: 'เก็บถาวร',
-      count: data.events.filter((e) => e.status === 'archived').length,
-      icon: Archive,
-      tone: 'finished',
-    },
-  ] as const;
 
   return (
     <>
-      <div className="vs-kpi-strip" role="group" aria-label="สรุปจำนวนงานกีฬาตามสถานะ">
-        {summaryCards.map(({ key, label, count, icon: Icon, tone }) => {
-          const selected = activeStatusFilter === key;
-          return (
-            <button
-              key={label}
-              type="button"
-              className="vs-kpi-card"
-              data-tone={tone}
-              aria-pressed={selected}
-              onClick={() => list.changeFilter(0, selected && key ? '' : key)}
-            >
-              <span className="vs-kpi-head">
-                <span>{label}</span>
-                <Icon size={18} aria-hidden="true" />
-              </span>
-              <strong>{count}</strong>
-            </button>
-          );
-        })}
-      </div>
-      <div className="vs-actions vs-sa-actions">
-        <Action primary href={eventsPath + '/new'}>
-          <Plus size={18} aria-hidden="true" />
-          สร้างงานใหม่
-        </Action>
-        <Button onClick={onClone} disabled={!data.events.length}>
-          <Copy size={17} aria-hidden="true" />
-          โคลนงานเดิม
-        </Button>
-      </div>
-      <section className="vs-card vs-stack vs-sa-list-card">
-        <div className="vs-sa-filters">
-          <FormField label="ค้นหางานกีฬา">
-            <Input
-              type="search"
-              placeholder="ชื่องาน, slug หรือสถาบัน…"
-              maxLength={100}
-              value={list.search}
-              onChange={(event) => list.changeSearch(event.target.value)}
-            />
-          </FormField>
-          <Filter
-            label="สถานะงาน"
-            options={visibleStatuses}
+      <StatStrip
+        label="สรุปจำนวนงานกีฬาตามสถานะ"
+        items={[
+          {
+            key: 'all',
+            label: 'งานกีฬาทั้งหมด',
+            value: data.events.length,
+            caption: 'รายการทั้งหมด',
+            icon: Trophy,
+            tone: 'default',
+            active: activeStatusFilter === '',
+            onClick: () => list.changeFilter(0, ''),
+          },
+          {
+            key: 'active',
+            label: 'เปิดใช้งานอยู่',
+            value: data.events.filter((e) => e.status === 'active').length,
+            caption: 'Active',
+            icon: CheckCircle2,
+            tone: 'live',
+            active: activeStatusFilter === 'active',
+            onClick: () => list.changeFilter(0, activeStatusFilter === 'active' ? '' : 'active'),
+          },
+          {
+            key: 'draft',
+            label: 'ฉบับร่าง',
+            value: data.events.filter((e) => e.status === 'draft').length,
+            caption: 'Draft',
+            icon: FileEdit,
+            tone: 'default',
+            active: activeStatusFilter === 'draft',
+            onClick: () => list.changeFilter(0, activeStatusFilter === 'draft' ? '' : 'draft'),
+          },
+          {
+            key: 'archived',
+            label: 'เก็บถาวร',
+            value: data.events.filter((e) => e.status === 'archived').length,
+            caption: 'Archived',
+            icon: Archive,
+            tone: 'finished',
+            active: activeStatusFilter === 'archived',
+            onClick: () => list.changeFilter(0, activeStatusFilter === 'archived' ? '' : 'archived'),
+          },
+        ]}
+      />
+
+      <TableCard>
+        <TableToolbar
+          countText={
+            <span className="flex items-center gap-2.5">
+              <span>แสดง {list.total} รายการ</span>
+              {hasFilters && (
+                <button
+                  type="button"
+                  className="text-xs font-semibold text-accent-foreground underline underline-offset-4 hover:opacity-80"
+                  onClick={() => {
+                    list.changeSearch('');
+                    list.changeFilter(0, '');
+                    list.changeFilter(1, '');
+                  }}
+                >
+                  ล้างตัวกรอง
+                </button>
+              )}
+            </span>
+          }
+        >
+          <SearchField
+            label="ค้นหางานกีฬา"
+            placeholder="ค้นหางานกีฬา... (ชื่องาน, slug หรือสถาบัน...)"
+            value={list.search}
+            onChange={list.changeSearch}
+          />
+          <Select
+            aria-label="สถานะงาน"
+            className="w-auto min-w-[148px]"
             value={list.filters[0] ?? ''}
-            onChange={(value) => list.changeFilter(0, value)}
-          />
-          <Filter
-            label="การมองเห็น"
-            options={[
-              ['true', 'สาธารณะ'],
-              ['false', 'ภายใน'],
-            ]}
+            onChange={(e) => list.changeFilter(0, e.target.value)}
+          >
+            <option value="">สถานะ: ทั้งหมด</option>
+            {visibleStatuses.map(([key, label]) => (
+              <option key={key} value={key}>
+                สถานะ: {label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="การมองเห็น"
+            className="w-auto min-w-[158px]"
             value={list.filters[1] ?? ''}
-            onChange={(value) => list.changeFilter(1, value)}
-          />
-        </div>
-        {hasFilters && (
-          <div className="vs-filter-bar">
-            <span className="vs-muted">แสดง {list.total} จาก {data.events.length} งาน</span>
-            <button
-              type="button"
-              className="vs-text-button"
-              onClick={() => {
-                list.changeSearch('');
-                list.changeFilter(0, '');
-                list.changeFilter(1, '');
-              }}
-            >
-              ล้างตัวกรอง
-            </button>
-          </div>
-        )}
+            onChange={(e) => list.changeFilter(1, e.target.value)}
+          >
+            <option value="">การมองเห็น: ทั้งหมด</option>
+            <option value="true">การมองเห็น: สาธารณะ</option>
+            <option value="false">การมองเห็น: ภายใน</option>
+          </Select>
+        </TableToolbar>
+
         {list.rows.length ? (
           <div className="vs-sa-records">
-            <div className="vs-sa-record vs-sa-columns" aria-hidden="true">
+            <div
+              className="vs-sa-record vs-sa-columns border-b border-border bg-muted/30 px-5 py-3 text-xs font-semibold text-muted-foreground"
+              aria-hidden="true"
+            >
               <span>งาน / Slug</span>
               <span>สถาบัน / ผู้ดูแล</span>
               <span>สถานะ</span>
-              <span>การดำเนินการ</span>
+              <span className="text-right">การดำเนินการ</span>
             </div>
-            <ul>
+            <ul className="divide-y divide-border">
               {list.rows.map((event) => (
-                <li className="vs-sa-record" key={event.id}>
+                <li
+                  className="vs-sa-record px-5 py-4 transition-colors hover:bg-muted/20"
+                  key={event.id}
+                >
                   <div>
-                    <strong>{event.name}</strong>
-                    <small>{event.slug}</small>
+                    <strong className="text-[0.94rem] font-semibold text-foreground">
+                      {event.name}
+                    </strong>
+                    <small className="text-xs text-muted-foreground">{event.slug}</small>
                   </div>
                   <div>
-                    <span>{event.institutionName}</span>
-                    <small>
+                    <span className="text-sm text-foreground">{event.institutionName}</span>
+                    <small className="text-xs text-muted-foreground">
                       {event.status === 'archived'
                         ? 'อ่านอย่างเดียว'
                         : administrators(data, event.id)
@@ -217,15 +224,17 @@ export function EventList({ data, onClone }: { data: PlatformSnapshot; onClone: 
                             .join(', ') || 'ยังไม่มี Event Admin'}
                     </small>
                   </div>
-                  <div>
-                    <StatusChip status={statusTones[event.status]}>
+                  <div className="grid justify-items-start gap-1">
+                    <StatusDotBadge status={statusTones[event.status]}>
                       {statusLabels[event.status]}
-                    </StatusChip>
-                    <small>{visibilityLabel(event)}</small>
+                    </StatusDotBadge>
+                    <small className="text-xs text-muted-foreground">
+                      {visibilityLabel(event)}
+                    </small>
                   </div>
-                  <div className="vs-sa-row-actions">
+                  <div className="vs-sa-row-actions sm:justify-end">
                     <Link
-                      className="vs-sa-link"
+                      className="inline-flex min-h-[38px] items-center rounded-lg px-2.5 text-sm font-medium text-foreground/85 transition-colors hover:bg-muted/60 hover:text-foreground"
                       href={eventPath(event.id)}
                       aria-label={`ดูรายละเอียด ${event.name}`}
                     >
@@ -233,11 +242,11 @@ export function EventList({ data, onClone }: { data: PlatformSnapshot; onClone: 
                     </Link>
                     {mode === 'real' && (
                       <Link
-                        className="vs-sa-link vs-sa-link-secondary"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-accent/70"
                         href={tenantEventPath(event.slug, '/manage')}
                         aria-label={`จัดการงาน ${event.name}`}
                       >
-                        <Settings2 size={15} aria-hidden="true" />
+                        <Settings size={14} aria-hidden="true" />
                         จัดการ
                       </Link>
                     )}
@@ -247,10 +256,23 @@ export function EventList({ data, onClone }: { data: PlatformSnapshot; onClone: 
             </ul>
           </div>
         ) : (
-          <Empty>ไม่พบงานกีฬาตามตัวกรอง</Empty>
+          <div className="p-5">
+            <EmptyPanel
+              icon={Trophy}
+              title="ไม่พบงานกีฬาตามตัวกรอง"
+              description="ลองเปลี่ยนคำค้นหาหรือล้างตัวกรองสถานะเพื่อดูรายการทั้งหมด"
+            />
+          </div>
         )}
-        <Pagination {...list} />
-      </section>
+
+        <TableFooter
+          page={list.page}
+          totalPages={list.totalPages}
+          totalItems={list.total}
+          onPrev={() => list.setPage(Math.max(1, list.page - 1))}
+          onNext={() => list.setPage(Math.min(list.totalPages, list.page + 1))}
+        />
+      </TableCard>
     </>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
+import { Award, Trophy } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useAuthMode } from '../auth/provider';
 import {
@@ -10,10 +11,11 @@ import {
   type PlacementInput,
   type VersportAdapter,
 } from '../contracts';
-import { Button, Dialog, FormField, Input, Select, StatusChip } from '../primitives';
+import { EmptyPanel, StatusDotBadge, TableCard } from '../control-ui';
+import { Button, Dialog, FormField, Input, Select } from '../primitives';
 import { MedalTable } from '../public-competition/medals';
 import { eventPath } from '../routes';
-import { Action, Empty, ErrorNotice, Notice } from '../ui';
+import { Action, ErrorNotice, Notice } from '../ui';
 import {
   medalForRank,
   medalLabels,
@@ -42,61 +44,76 @@ export function ManagePlacements({
   const division = divisions.find(({ id }) => id === divisionId) ?? divisions[0];
   const { event } = data;
   return (
-    <>
-      <section className="vs-card vs-stack" aria-label="เลือกรุ่นสำหรับจัดอันดับ">
-        {sport ? (
-          <div className="vs-form-grid vs-ea-form-grid">
-            <FormField label="ชนิดกีฬา">
-              <Select
-                value={sport.id}
-                onChange={(e) => {
-                  setSportId(e.target.value);
-                  setDivisionId('');
-                }}
-              >
-                {data.sports.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-            <FormField label="รุ่นการแข่งขัน">
-              <Select
-                value={division?.id ?? ''}
-                disabled={!divisions.length}
-                onChange={(e) => setDivisionId(e.target.value)}
-              >
-                {!divisions.length && <option value="">ยังไม่มีรุ่นการแข่งขัน</option>}
-                {divisions.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-          </div>
-        ) : (
-          <Empty>ยังไม่มีชนิดกีฬา</Empty>
-        )}
-        {division && (
-          <DivisionPlacements key={division.id} {...{ division, data, adapter, refresh }} />
-        )}
-      </section>
-      <section className="vs-card vs-stack" aria-label="สรุปเหรียญรางวัล">
-        {data.medals.length ? (
-          <MedalTable rows={data.medals} label={event.teamLabel} showPoints />
-        ) : (
-          <Empty>ยังไม่มีทีมสำหรับสรุปเหรียญ</Empty>
-        )}
-        <div className="vs-actions">
-          <Action href={eventPath(event.slug, '/manage/results')}>ตรวจรับรองผล</Action>
-          {event.visibility === 'public' && ['active', 'archived'].includes(event.status) && (
-            <Action href={eventPath(event.slug, '/medals')}>ดูตารางเหรียญสาธารณะ</Action>
+    <div className="vs-stack">
+      <TableCard className="p-5">
+        <div className="vs-stack" aria-label="เลือกรุ่นสำหรับจัดอันดับ">
+          {sport ? (
+            <div className="vs-form-grid vs-ea-form-grid">
+              <FormField label="ชนิดกีฬา">
+                <Select
+                  value={sport.id}
+                  onChange={(e) => {
+                    setSportId(e.target.value);
+                    setDivisionId('');
+                  }}
+                >
+                  {data.sports.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <FormField label="รุ่นการแข่งขัน">
+                <Select
+                  value={division?.id ?? ''}
+                  disabled={!divisions.length}
+                  onChange={(e) => setDivisionId(e.target.value)}
+                >
+                  {!divisions.length && <option value="">ยังไม่มีรุ่นการแข่งขัน</option>}
+                  {divisions.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            </div>
+          ) : (
+            <EmptyPanel
+              icon={Award}
+              title="ยังไม่มีชนิดกีฬา"
+              description="เพิ่มชนิดกีฬาและรุ่นการแข่งขันก่อนเพื่อจัดอันดับและสรุปเหรียญรางวัล"
+            />
+          )}
+          {division && (
+            <DivisionPlacements key={division.id} {...{ division, data, adapter, refresh }} />
           )}
         </div>
-      </section>
-    </>
+      </TableCard>
+      <TableCard className="p-5">
+        <div className="vs-stack" aria-label="สรุปเหรียญรางวัล">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-foreground">ตารางสรุปเหรียญรางวัล</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <Action href={eventPath(event.slug, '/manage/results')}>ตรวจรับรองผล</Action>
+              {event.visibility === 'public' && ['active', 'archived'].includes(event.status) && (
+                <Action href={eventPath(event.slug, '/medals')}>ดูตารางเหรียญสาธารณะ</Action>
+              )}
+            </div>
+          </div>
+          {data.medals.length ? (
+            <MedalTable rows={data.medals} label={event.teamLabel} showPoints />
+          ) : (
+            <EmptyPanel
+              icon={Trophy}
+              title="ยังไม่มีทีมสำหรับสรุปเหรียญ"
+              description="เมื่อเพิ่มทีมและบันทึกอันดับรางวัล ตารางเหรียญจะคำนวณให้อัตโนมัติ"
+            />
+          )}
+        </div>
+      </TableCard>
+    </div>
   );
 }
 
@@ -194,9 +211,11 @@ function DivisionPlacements({
 
   return (
     <div className="vs-stack">
-      <div className="vs-ea-identity">
-        <h2>{division.name}</h2>
-        <StatusChip>{readiness.ready ? 'พร้อมบันทึกอันดับ' : 'รอรับรองผล'}</StatusChip>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+        <h2 className="text-base font-bold text-foreground">{division.name}</h2>
+        <StatusDotBadge status={readiness.ready ? 'live' : 'warning'}>
+          {readiness.ready ? 'พร้อมบันทึกอันดับ' : 'รอรับรองผล'}
+        </StatusDotBadge>
       </div>
       <p className="vs-muted">
         {division.thirdPlace === 'shared' ? 'อันดับ 3 ร่วมได้สูงสุด 2 รายการ' : 'อันดับ 3 ได้ 1 รายการ'}
@@ -221,9 +240,15 @@ function DivisionPlacements({
           ))}
         </ul>
       ) : (
-        <Empty>ยังไม่มีอันดับที่บันทึกสำหรับรุ่นนี้</Empty>
+        <EmptyPanel
+          icon={Award}
+          title="ยังไม่มีอันดับที่บันทึกสำหรับรุ่นนี้"
+          description="เมื่อรับรองผลครบทุกแมตช์แล้ว สามารถกดบันทึกอันดับรางวัลได้ทันที"
+        />
       )}
-      {!entries.length && <Empty>ยังไม่มีรายการสมัครในรุ่นนี้</Empty>}
+      {!entries.length && (
+        <EmptyPanel icon={Award} title="ยังไม่มีรายการสมัครในรุ่นนี้" />
+      )}
       {saved && <Notice kind="success">บันทึกอันดับและอัปเดตตารางเหรียญแล้ว</Notice>}
       {!original ? (
         <div className="vs-actions">

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Trash2, Upload } from 'lucide-react';
+import { Images, Trash2, Upload } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import {
   tenantDeleteMediaApi,
@@ -10,8 +10,9 @@ import {
 } from '../../../lib/api-event-admin-extended';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
+import { EmptyPanel, TableCard, TableFooter } from '../control-ui';
 import { Button, FormField, Input, Select } from '../primitives';
-import { dateLabel, Empty, ErrorNotice, Notice } from '../ui';
+import { dateLabel, ErrorNotice, Notice } from '../ui';
 import { isReadonly } from './shell';
 
 export function MediaGalleryManagement({
@@ -78,74 +79,95 @@ export function MediaGalleryManagement({
       {feedback && <Notice kind="success">{feedback}</Notice>}
 
       {!readOnly && (
-        <form className="vs-card vs-stack" onSubmit={handleUpload}>
-          <h2>อัปโหลดภาพเข้าคลังสื่อ (Media Gallery)</h2>
-          {uploadMutation.isError && <ErrorNotice error={uploadMutation.error} />}
-          <div className="vs-form-grid vs-ea-form-grid">
-            <FormField label="เลือกไฟล์รูปภาพ (PNG / JPEG / WebP)">
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                required
-                onChange={(e) => setSelectedFile(e.currentTarget.files?.[0] ?? null)}
-              />
-            </FormField>
-            <FormField label="คำบรรยายภาพ (ไม่บังคับ)">
-              <Input
-                maxLength={500}
-                placeholder="เช่น พิธีเปิดการแข่งขันฟุตบอล"
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-              />
-            </FormField>
-            <FormField label="ผูกกับข่าวสาร (ไม่บังคับ)">
-              <Select value={newsId} onChange={(e) => setNewsId(e.target.value)}>
-                <option value="">ไม่ผูกกับข่าว</option>
-                {data.news.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-            <FormField label="ผูกกับแมตช์ (ไม่บังคับ)">
-              <Select value={matchId} onChange={(e) => setMatchId(e.target.value)}>
-                <option value="">ไม่ผูกกับแมตช์</option>
-                {data.matches.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.round} · #{m.matchNumber ?? m.id.slice(0, 6)}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-          </div>
-          <div className="vs-actions vs-ea-actions">
-            <Button primary type="submit" disabled={!selectedFile || uploadMutation.isPending}>
-              <Upload size={16} aria-hidden="true" />
-              {uploadMutation.isPending ? 'กำลังอัปโหลด…' : 'อัปโหลดภาพ'}
-            </Button>
-          </div>
-        </form>
+        <TableCard className="p-5">
+          <form className="vs-stack" onSubmit={handleUpload}>
+            <div>
+              <h2 className="text-base font-bold text-foreground">
+                อัปโหลดภาพเข้าคลังสื่อ (Media Gallery)
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                รองรับไฟล์ PNG, JPEG และ WebP พร้อมผูกภาพเข้ากับข่าวสารหรือแมตช์การแข่งขันได้
+              </p>
+            </div>
+            {uploadMutation.isError && <ErrorNotice error={uploadMutation.error} />}
+            <div className="vs-form-grid vs-ea-form-grid">
+              <FormField label="เลือกไฟล์รูปภาพ (PNG / JPEG / WebP)">
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  required
+                  onChange={(e) => setSelectedFile(e.currentTarget.files?.[0] ?? null)}
+                />
+              </FormField>
+              <FormField label="คำบรรยายภาพ (ไม่บังคับ)">
+                <Input
+                  maxLength={500}
+                  placeholder="เช่น พิธีเปิดการแข่งขันฟุตบอล"
+                  value={caption}
+                  onChange={(e) => setCaption(e.target.value)}
+                />
+              </FormField>
+              <FormField label="ผูกกับข่าวสาร (ไม่บังคับ)">
+                <Select value={newsId} onChange={(e) => setNewsId(e.target.value)}>
+                  <option value="">ไม่ผูกกับข่าว</option>
+                  {data.news.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <FormField label="ผูกกับแมตช์ (ไม่บังคับ)">
+                <Select value={matchId} onChange={(e) => setMatchId(e.target.value)}>
+                  <option value="">ไม่ผูกกับแมตช์</option>
+                  {data.matches.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.round} · #{m.matchNumber ?? m.id.slice(0, 6)}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            </div>
+            <div className="vs-actions vs-ea-actions">
+              <Button primary type="submit" disabled={!selectedFile || uploadMutation.isPending}>
+                <Upload size={16} aria-hidden="true" />
+                {uploadMutation.isPending ? 'กำลังอัปโหลด…' : 'อัปโหลดภาพ'}
+              </Button>
+            </div>
+          </form>
+        </TableCard>
       )}
 
-      <section className="vs-card vs-stack">
-        <h2>ภาพในคลังสื่อ</h2>
-        {mediaQuery.isPending && <Notice>กำลังโหลดคลังสื่อ…</Notice>}
-        {mediaQuery.isError && <ErrorNotice error={mediaQuery.error} />}
-        {deleteMutation.isError && <ErrorNotice error={deleteMutation.error} />}
+      <TableCard>
+        <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
+          <h2 className="text-base font-bold text-foreground">ภาพในคลังสื่อ</h2>
+          {result && (
+            <span className="text-xs font-medium text-muted-foreground">
+              {result.pagination.total} ภาพ
+            </span>
+          )}
+        </div>
+        <div className="p-5">
+          {mediaQuery.isPending && <Notice>กำลังโหลดคลังสื่อ…</Notice>}
+          {mediaQuery.isError && <ErrorNotice error={mediaQuery.error} />}
+          {deleteMutation.isError && <ErrorNotice error={deleteMutation.error} />}
 
-        {result && (
-          <>
-            {result.items.length ? (
+          {result &&
+            (result.items.length ? (
               <div className="vs-media-grid">
                 {result.items.map((item) => (
-                  <figure key={item.id} className="vs-media-card">
+                  <figure
+                    key={item.id}
+                    className="vs-media-card overflow-hidden rounded-xl border border-border bg-card"
+                  >
                     <a href={item.fileUrl} target="_blank" rel="noreferrer">
                       <img src={item.fileUrl} alt={item.caption ?? 'ภาพงานกีฬา'} loading="lazy" />
                     </a>
-                    <figcaption className="vs-stack">
-                      <strong>{item.caption || 'ไม่มีคำบรรยาย'}</strong>
-                      <small>
+                    <figcaption className="vs-stack p-3">
+                      <strong className="text-sm font-semibold text-foreground">
+                        {item.caption || 'ไม่มีคำบรรยาย'}
+                      </strong>
+                      <small className="text-xs text-muted-foreground">
                         {dateLabel(item.createdAt)}
                         {item.fileSizeBytes
                           ? ` · ${Math.ceil(item.fileSizeBytes / 1024)} KB`
@@ -165,27 +187,25 @@ export function MediaGalleryManagement({
                 ))}
               </div>
             ) : (
-              <Empty>ยังไม่มีภาพในคลังสื่อของงานนี้</Empty>
-            )}
+              <EmptyPanel
+                icon={Images}
+                title="ยังไม่มีภาพในคลังสื่อของงานนี้"
+                description="อัปโหลดภาพบรรยากาศการแข่งขันด้านบนเพื่อเผยแพร่ในแกลเลอรี"
+              />
+            ))}
+        </div>
 
-            <nav className="vs-ea-pagination" aria-label="หน้าคลังสื่อ">
-              <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                ก่อนหน้า
-              </Button>
-              <span role="status">
-                หน้า {result.pagination.page} / {Math.max(1, result.pagination.totalPages)} ·{' '}
-                {result.pagination.total} ภาพ
-              </span>
-              <Button
-                disabled={page >= Math.max(1, result.pagination.totalPages)}
-                onClick={() => setPage(page + 1)}
-              >
-                ถัดไป
-              </Button>
-            </nav>
-          </>
+        {result && (
+          <TableFooter
+            page={result.pagination.page}
+            totalPages={Math.max(1, result.pagination.totalPages)}
+            totalItems={result.pagination.total}
+            unit="ภาพ"
+            onPrev={() => setPage(page - 1)}
+            onNext={() => setPage(page + 1)}
+          />
         )}
-      </section>
+      </TableCard>
     </div>
   );
 }

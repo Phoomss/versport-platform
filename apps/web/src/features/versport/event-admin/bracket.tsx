@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
+import { GitBranch } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuthMode } from '../auth/provider';
 import {
@@ -10,13 +11,13 @@ import {
   type MatchSlot,
   type VersportAdapter,
 } from '../contracts';
+import { EmptyPanel, TableCard } from '../control-ui';
 import { Button } from '../primitives';
 import { BracketBoard, groupBracketRounds } from '../public-competition/bracket';
 import { eventPath, type ScreenRoute } from '../routes';
 import { SelectField } from '../setup-screens';
 import {
   Action,
-  Empty,
   ErrorNotice,
   Field,
   matchStatusLabels,
@@ -50,19 +51,32 @@ export function ManageBracket({
   if (route.resourceId && !division) return <Notice kind="error">ไม่พบรุ่นการแข่งขัน</Notice>;
   if (!division)
     return data.divisions.length ? (
-      <div className="vs-stack">
-        <h2>เลือกรุ่นการแข่งขัน</h2>
-        {data.divisions.map((item) => (
-          <RecordLink
-            key={item.id}
-            href={eventPath(slug, `/manage/bracket/${encodeURIComponent(item.id)}`)}
-            title={item.name}
-            description={data.sports.find(({ id }) => id === item.sportId)?.name}
-          />
-        ))}
-      </div>
+      <TableCard className="p-5">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-foreground">เลือกรุ่นการแข่งขัน</h2>
+          <span className="text-xs font-medium text-muted-foreground">
+            {data.divisions.length} รุ่น
+          </span>
+        </div>
+        <div className="vs-stack">
+          {data.divisions.map((item) => (
+            <RecordLink
+              key={item.id}
+              href={eventPath(slug, `/manage/bracket/${encodeURIComponent(item.id)}`)}
+              title={item.name}
+              description={data.sports.find(({ id }) => id === item.sportId)?.name}
+            />
+          ))}
+        </div>
+      </TableCard>
     ) : (
-      <Empty>ยังไม่มีรุ่นการแข่งขัน</Empty>
+      <TableCard className="p-5">
+        <EmptyPanel
+          icon={GitBranch}
+          title="ยังไม่มีรุ่นการแข่งขัน"
+          description="เพิ่มชนิดกีฬาและรุ่นการแข่งขันก่อนเพื่อสร้างสายการแข่งขัน"
+        />
+      </TableCard>
     );
 
   return (
@@ -176,7 +190,13 @@ function BracketEditor({
             />
           )}
           {rounds.size === 0 ? (
-            <Empty>ยังไม่มีแมตช์ในสายนี้</Empty>
+            <TableCard className="p-5">
+              <EmptyPanel
+                icon={GitBranch}
+                title="ยังไม่มีแมตช์ในสายนี้"
+                description="สร้างแมตช์ในสายด้วยตนเองหรือใช้เครื่องมือจัดตารางอัตโนมัติ"
+              />
+            </TableCard>
           ) : list ? (
             <div className="vs-stack" aria-label="รายการตามรอบ">
               {[...rounds]

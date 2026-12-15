@@ -12,11 +12,15 @@ export function PlatformLayout({
   route,
   heading,
   subtitle,
+  headingMeta,
+  headerActions,
   children,
 }: {
   route: ScreenRoute;
   heading?: string;
   subtitle?: string;
+  headingMeta?: ReactNode;
+  headerActions?: ReactNode;
   children: ReactNode;
 }) {
   const { logout } = useAuth();
@@ -31,6 +35,8 @@ export function PlatformLayout({
         heading={heading}
         headingRef={headingRef}
         subtitle={subtitle}
+        headingMeta={headingMeta}
+        headerActions={headerActions}
         navigationAction={
           <button
             type="button"

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import { Download, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react';
+import { Download, FileDown, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   tenantGetExportStatusApi,
@@ -10,8 +10,9 @@ import {
 } from '../../../lib/api-event-admin-extended';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
-import { Button, FormField, Select, StatusChip } from '../primitives';
-import { dateLabel, Empty, ErrorNotice, Notice, timeLabel } from '../ui';
+import { EmptyPanel, StatusDotBadge, TableCard } from '../control-ui';
+import { Button, FormField, Select } from '../primitives';
+import { dateLabel, ErrorNotice, Notice, timeLabel } from '../ui';
 
 const statusLabels: Record<ExportJobResponseDto['status'], string> = {
   queued: 'อยู่ในคิว',
@@ -74,83 +75,97 @@ export function OfficialExports({
 
   return (
     <div className="vs-stack">
-      <section className="vs-card vs-stack">
-        <h2>สร้างรายงานทางการ (Official Export)</h2>
-        <p className="vs-muted">
-          ระบบจะสร้างไฟล์ผ่าน Worker แบบเบื้องหลัง หากยังมีแมตช์ที่ยังไม่เป็นทางการ ระบบจะติดลายน้ำ
-          DRAFT ให้อัตโนมัติ
-        </p>
-        {requestMutation.isError && <ErrorNotice error={requestMutation.error} />}
-        <div className="vs-form-grid vs-ea-form-grid">
-          <FormField label="รูปแบบไฟล์">
-            <Select
-              value={format}
-              onChange={(e) => setFormat(e.target.value === 'pdf' ? 'pdf' : 'xlsx')}
+      <TableCard className="p-5">
+        <div className="vs-stack">
+          <div>
+            <h2 className="text-base font-bold text-foreground">สร้างรายงานทางการ (Official Export)</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              ระบบจะสร้างไฟล์ผ่าน Worker แบบเบื้องหลัง หากยังมีแมตช์ที่ยังไม่เป็นทางการ ระบบจะติดลายน้ำ
+              DRAFT ให้อัตโนมัติ
+            </p>
+          </div>
+          {requestMutation.isError && <ErrorNotice error={requestMutation.error} />}
+          <div className="vs-form-grid vs-ea-form-grid">
+            <FormField label="รูปแบบไฟล์">
+              <Select
+                value={format}
+                onChange={(e) => setFormat(e.target.value === 'pdf' ? 'pdf' : 'xlsx')}
+              >
+                <option value="xlsx">Excel (.xlsx) — ตารางผลและเหรียญ</option>
+                <option value="pdf">PDF (.pdf) — เอกสารสรุปทางการ</option>
+              </Select>
+            </FormField>
+            <FormField label="ขอบเขตชนิดกีฬา">
+              <Select value={sportId} onChange={(e) => setSportId(e.target.value)}>
+                <option value="">ทุกชนิดกีฬาในงาน</option>
+                {data.sports.map((sport) => (
+                  <option key={sport.id} value={sport.id}>
+                    {sport.name}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          </div>
+          <div className="vs-actions vs-ea-actions">
+            <Button
+              primary
+              disabled={requestMutation.isPending}
+              onClick={() => requestMutation.mutate()}
             >
-              <option value="xlsx">Excel (.xlsx) — ตารางผลและเหรียญ</option>
-              <option value="pdf">PDF (.pdf) — เอกสารสรุปทางการ</option>
-            </Select>
-          </FormField>
-          <FormField label="ขอบเขตชนิดกีฬา">
-            <Select value={sportId} onChange={(e) => setSportId(e.target.value)}>
-              <option value="">ทุกชนิดกีฬาในงาน</option>
-              {data.sports.map((sport) => (
-                <option key={sport.id} value={sport.id}>
-                  {sport.name}
-                </option>
-              ))}
-            </Select>
-          </FormField>
+              {format === 'xlsx' ? (
+                <FileSpreadsheet size={17} aria-hidden="true" />
+              ) : (
+                <FileText size={17} aria-hidden="true" />
+              )}
+              {requestMutation.isPending ? 'กำลังส่งคำขอ…' : `สั่งสร้างรายงาน ${format.toUpperCase()}`}
+            </Button>
+          </div>
         </div>
-        <div className="vs-actions vs-ea-actions">
-          <Button
-            primary
-            disabled={requestMutation.isPending}
-            onClick={() => requestMutation.mutate()}
-          >
-            {format === 'xlsx' ? (
-              <FileSpreadsheet size={17} aria-hidden="true" />
-            ) : (
-              <FileText size={17} aria-hidden="true" />
-            )}
-            {requestMutation.isPending ? 'กำลังส่งคำขอ…' : `สั่งสร้างรายงาน ${format.toUpperCase()}`}
-          </Button>
-        </div>
-      </section>
+      </TableCard>
 
-      <section className="vs-card vs-stack">
-        <h2>รายการส่งออกล่าสุด</h2>
+      <TableCard>
+        <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
+          <h2 className="text-base font-bold text-foreground">รายการส่งออกล่าสุด</h2>
+          <span className="text-xs font-medium text-muted-foreground">{jobs.length} รายการ</span>
+        </div>
         {jobs.length ? (
-          <ul className="vs-audit-list">
+          <ul className="divide-y divide-border">
             {jobs.map((job) => (
-              <li key={job.jobId} className="vs-audit-item">
-                <div className="vs-audit-head">
-                  <div className="vs-audit-title">
-                    <strong>รายงาน {job.format.toUpperCase()}</strong>
-                    <StatusChip status={statusTones[job.status]}>
+              <li
+                key={job.jobId}
+                className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/25 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong className="text-sm font-semibold text-foreground">
+                      รายงาน {job.format.toUpperCase()}
+                    </strong>
+                    <StatusDotBadge status={statusTones[job.status]}>
                       {statusLabels[job.status]}
-                    </StatusChip>
-                    {job.isDraft && <StatusChip status="warning">DRAFT</StatusChip>}
+                    </StatusDotBadge>
+                    {job.isDraft && <StatusDotBadge status="warning">DRAFT</StatusDotBadge>}
                   </div>
-                  <time className="vs-muted" dateTime={job.createdAt}>
-                    {dateLabel(job.createdAt)} · {timeLabel(job.createdAt)} น.
-                  </time>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <time dateTime={job.createdAt}>
+                      {dateLabel(job.createdAt)} · {timeLabel(job.createdAt)} น.
+                    </time>
+                    {job.sportId && (
+                      <span>
+                        กีฬา: {data.sports.find((s) => s.id === job.sportId)?.name ?? job.sportId}
+                      </span>
+                    )}
+                  </div>
+                  {job.error && <Notice kind="error">{job.error}</Notice>}
                 </div>
-                {job.sportId && (
-                  <p className="vs-muted">
-                    กีฬา: {data.sports.find((s) => s.id === job.sportId)?.name ?? job.sportId}
-                  </p>
-                )}
-                {job.error && <Notice kind="error">{job.error}</Notice>}
-                <div className="vs-actions">
+                <div className="flex flex-wrap items-center gap-2">
                   {job.downloadUrl && (
                     <a
-                      className="vs-button vs-primary"
+                      className="vs-button vs-primary inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-xs font-semibold"
                       href={job.downloadUrl}
                       target="_blank"
                       rel="noreferrer"
                     >
-                      <Download size={16} aria-hidden="true" />
+                      <Download size={15} aria-hidden="true" />
                       ดาวน์โหลดไฟล์
                     </a>
                   )}
@@ -163,9 +178,15 @@ export function OfficialExports({
             ))}
           </ul>
         ) : (
-          <Empty>ยังไม่มีคำขอส่งออกในเซสชันนี้ เลือกรูปแบบด้านบนเพื่อสร้างไฟล์</Empty>
+          <div className="p-5">
+            <EmptyPanel
+              icon={FileDown}
+              title="ยังไม่มีคำขอส่งออกในเซสชันนี้"
+              description="เลือกรูปแบบไฟล์ Excel หรือ PDF ด้านบนแล้วกดสั่งสร้างรายงานทางการ"
+            />
+          </div>
         )}
-      </section>
+      </TableCard>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
+import { ClipboardCheck } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import {
   AdapterError,
@@ -12,13 +13,20 @@ import {
   type VersportAdapter,
 } from '../contracts';
 import { useAuth, useAuthMode } from '../auth/provider';
-import { Button, StatusChip } from '../primitives';
+import {
+  EmptyPanel,
+  SearchField,
+  StatusDotBadge,
+  TableCard,
+  TableFooter,
+  TableToolbar,
+} from '../control-ui';
+import { Button, Select } from '../primitives';
 import { eventPath, type ScreenRoute } from '../routes';
-import { bangkokInput, SelectField } from '../setup-screens';
+import { bangkokInput } from '../setup-screens';
 import {
   Action,
   dateLabel,
-  Empty,
   ErrorNotice,
   Field,
   MatchCard,
@@ -64,6 +72,24 @@ const realResultMessage = {
   exception: 'บันทึกข้อยกเว้นแล้ว',
 };
 const pageSize = 8;
+const matchTone: Record<Match['matchStatus'], 'neutral' | 'live' | 'finished' | 'warning' | 'danger'> = {
+  scheduled: 'neutral',
+  live: 'live',
+  finished: 'finished',
+  postponed: 'warning',
+  cancelled: 'danger',
+};
+const resultTone: Record<
+  Match['resultStatus'],
+  'neutral' | 'provisional' | 'submitted' | 'verified' | 'live' | 'danger'
+> = {
+  pending: 'neutral',
+  live_provisional: 'provisional',
+  submitted: 'submitted',
+  verified: 'verified',
+  official: 'live',
+  disputed: 'danger',
+};
 
 export function ManageResults({ route, data, adapter, refresh }: Props) {
   if (!route.resourceId) return <ResultQueue data={data} />;
@@ -100,91 +126,121 @@ function ResultQueue({ data }: { data: EventData }) {
   const current = Math.min(page, pages);
   return (
     <div className="vs-stack vs-results-admin">
-      <section className="vs-card vs-form-grid vs-result-filters" aria-label="ตัวกรองผลการแข่งขัน">
-        <Field label="ค้นหาผลการแข่งขัน">
-          <input
-            type="search"
+      <TableCard>
+        <TableToolbar countText={`${filtered.length} แมตช์`}>
+          <SearchField
+            label="ค้นหาผลการแข่งขัน"
+            placeholder="ค้นหารหัสแมตช์, ชื่อทีม หรือรุ่นการแข่งขัน..."
             value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
+            onChange={(value) => {
+              setSearch(value);
               setPage(1);
             }}
           />
-        </Field>
-        <SelectField
-          label="ชนิดกีฬา"
-          optional
-          options={data.sports.map(({ id, name }) => [id, name])}
-          value={sport}
-          onChange={(value) => {
-            setSport(value);
-            setPage(1);
-          }}
-        />
-        <SelectField
-          label="สถานะแมตช์"
-          optional
-          options={Object.entries(matchStatusLabels)}
-          value={status}
-          onChange={(value) => {
-            setStatus(value);
-            setPage(1);
-          }}
-        />
-        <SelectField
-          label="สถานะผล"
-          optional
-          options={Object.entries(resultStatusLabels)}
-          value={result}
-          onChange={(value) => {
-            setResult(value);
-            setPage(1);
-          }}
-        />
-      </section>
-      <p role="status" className="vs-muted">
-        {filtered.length} แมตช์
-      </p>
-      {filtered.length ? (
-        <ul className="vs-card vs-result-records" aria-label="รายการผลการแข่งขัน">
-          {filtered.slice((current - 1) * pageSize, current * pageSize).map((match) => (
-            <li key={match.id} className="vs-management-record">
-              <div>
-                <strong>
-                  {match.id} · {matchName(data, match)}
-                </strong>
-                <small>
-                  {match.round} · {match.scoreDisplay ?? 'ยังไม่มีคะแนน'}
-                </small>
-              </div>
-              <div>
-                <small>{matchStatusLabels[match.matchStatus]}</small>
-                <StatusChip>{resultStatusLabels[match.resultStatus]}</StatusChip>
-              </div>
-              <Action
-                href={eventPath(data.event.slug, `/manage/results/${encodeURIComponent(match.id)}`)}
+          <Select
+            aria-label="ชนิดกีฬา"
+            value={sport}
+            onChange={(event) => {
+              setSport(event.target.value);
+              setPage(1);
+            }}
+            className="w-auto min-w-[140px]"
+          >
+            <option value="">ชนิดกีฬา: ทั้งหมด</option>
+            {data.sports.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="สถานะแมตช์"
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value);
+              setPage(1);
+            }}
+            className="w-auto min-w-[140px]"
+          >
+            <option value="">สถานะแมตช์: ทั้งหมด</option>
+            {Object.entries(matchStatusLabels).map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="สถานะผล"
+            value={result}
+            onChange={(event) => {
+              setResult(event.target.value);
+              setPage(1);
+            }}
+            className="w-auto min-w-[145px]"
+          >
+            <option value="">สถานะผล: ทั้งหมด</option>
+            {Object.entries(resultStatusLabels).map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </TableToolbar>
+
+        {filtered.length ? (
+          <ul className="divide-y divide-border" aria-label="รายการผลการแข่งขัน">
+            {filtered.slice((current - 1) * pageSize, current * pageSize).map((match) => (
+              <li
+                key={match.id}
+                className="vs-management-record flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/25 sm:flex-row sm:items-center sm:justify-between sm:px-5"
               >
-                เปิดรายละเอียด {match.id}
-              </Action>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Empty>{data.matches.length ? 'ไม่พบผลการแข่งขันตามตัวกรอง' : 'ยังไม่มีผลการแข่งขัน'}</Empty>
-      )}
-      {pages > 1 && (
-        <nav className="vs-actions" aria-label="หน้ารายการผลการแข่งขัน">
-          <Button disabled={current === 1} onClick={() => setPage(current - 1)}>
-            ก่อนหน้า
-          </Button>
-          <span>
-            หน้า {current} / {pages}
-          </span>
-          <Button disabled={current === pages} onClick={() => setPage(current + 1)}>
-            ถัดไป
-          </Button>
-        </nav>
-      )}
+                <div className="min-w-0 flex-1">
+                  <strong className="block text-sm font-semibold text-foreground">
+                    {match.id} · {matchName(data, match)}
+                  </strong>
+                  <small className="mt-0.5 block text-xs text-muted-foreground">
+                    {match.round} · {match.scoreDisplay ?? 'ยังไม่มีคะแนน'}
+                  </small>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusDotBadge status={matchTone[match.matchStatus]}>
+                    {matchStatusLabels[match.matchStatus]}
+                  </StatusDotBadge>
+                  <StatusDotBadge status={resultTone[match.resultStatus]}>
+                    {resultStatusLabels[match.resultStatus]}
+                  </StatusDotBadge>
+                  <Action
+                    href={eventPath(data.event.slug, `/manage/results/${encodeURIComponent(match.id)}`)}
+                  >
+                    เปิดรายละเอียด {match.id}
+                  </Action>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="p-5">
+            <EmptyPanel
+              icon={ClipboardCheck}
+              title={data.matches.length ? 'ไม่พบผลการแข่งขันตามตัวกรอง' : 'ยังไม่มีผลการแข่งขัน'}
+              description={
+                data.matches.length
+                  ? 'ลองปรับตัวกรองชนิดกีฬา สถานะแมตช์ หรือสถานะผล'
+                  : 'เมื่อมีการสร้างตารางและบันทึกผลคะแนน รายการจะปรากฏในคิวนี้'
+              }
+            />
+          </div>
+        )}
+
+        <TableFooter
+          page={current}
+          totalPages={pages}
+          totalItems={filtered.length}
+          unit="แมตช์"
+          onPrev={() => setPage(current - 1)}
+          onNext={() => setPage(current + 1)}
+        />
+      </TableCard>
     </div>
   );
 }

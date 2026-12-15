@@ -2,12 +2,18 @@
 
 import Link from 'next/link';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Building2, CheckCircle2, Download, Trophy, Users } from 'lucide-react';
+import { Building2, CheckCircle2, Download, Settings, Trophy, Users } from 'lucide-react';
 import { useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button, FormField, Input, Select, StatusChip } from '../primitives';
+import {
+  EmptyPanel,
+  StatStrip,
+  StatusDotBadge,
+  TableCard,
+  TableToolbar,
+} from '../control-ui';
+import { Button, Input, Select } from '../primitives';
 import { eventPath as tenantEventPath, type ScreenRoute } from '../routes';
-import { dateLabel, Empty, ErrorNotice, Notice } from '../ui';
+import { dateLabel, ErrorNotice, Notice } from '../ui';
 import type { EventStatus, SuperAdminAdapter } from './contracts';
 import { PlatformLayout } from './shell';
 
@@ -97,155 +103,160 @@ export function PlatformReportsWorkspace({
       route={route}
       heading="รายงานแพลตฟอร์ม"
       subtitle="ภาพรวมสถิติการแข่งขันข้ามสถาบัน (Zero PII) และส่งออกไฟล์ CSV / JSON"
+      headerActions={
+        <>
+          <Button
+            disabled={exportMutation.isPending}
+            onClick={() => {
+              setNotice('');
+              exportMutation.mutate('json');
+            }}
+          >
+            <Download size={16} aria-hidden="true" />
+            ส่งออก JSON
+          </Button>
+          <Button
+            primary
+            className="vs-btn-dark"
+            disabled={exportMutation.isPending}
+            onClick={() => {
+              setNotice('');
+              exportMutation.mutate('csv');
+            }}
+          >
+            <Download size={16} aria-hidden="true" />
+            {exportMutation.isPending ? 'กำลังส่งออก…' : 'ส่งออก CSV'}
+          </Button>
+        </>
+      }
     >
       {notice && <Notice kind="success">{notice}</Notice>}
       {exportMutation.isError && <ErrorNotice error={exportMutation.error} />}
-
-      <Card>
-        <CardContent className="p-5">
-          <div className="vs-sa-filters">
-            <FormField label="กรองตามปี ค.ศ. (2000–2100)">
-              <Input
-                type="number"
-                min={2000}
-                max={2100}
-                placeholder="ทุกปี (เช่น 2026)"
-                value={year}
-                onChange={(e) => setYear(e.target.value)}
-              />
-            </FormField>
-            <FormField label="สถานะงานกีฬา">
-              <Select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as EventStatus | '')}
-              >
-                <option value="">ทุกสถานะ</option>
-                {Object.entries(statusLabels).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-            <div className="vs-actions">
-              <Button
-                primary
-                disabled={exportMutation.isPending}
-                onClick={() => {
-                  setNotice('');
-                  exportMutation.mutate('csv');
-                }}
-              >
-                <Download size={17} aria-hidden="true" />
-                {exportMutation.isPending ? 'กำลังส่งออก…' : 'ส่งออก CSV'}
-              </Button>
-              <Button
-                disabled={exportMutation.isPending}
-                onClick={() => {
-                  setNotice('');
-                  exportMutation.mutate('json');
-                }}
-              >
-                <Download size={17} aria-hidden="true" />
-                ส่งออก JSON
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
       {reportQuery.isPending && <Notice>กำลังคำนวณข้อมูลรายงาน…</Notice>}
       {reportQuery.isError && <ErrorNotice error={reportQuery.error} />}
 
       {report && (
         <>
-          <div className="vs-kpi-strip" role="group" aria-label="สรุปสถิติแพลตฟอร์ม">
-            <div className="vs-kpi-card vs-kpi-static" data-tone="all">
-              <span className="vs-kpi-head">
-                <span>งานกีฬาทั้งหมด</span>
-                <Trophy size={18} aria-hidden="true" />
-              </span>
-              <strong>{report.totals.totalEvents}</strong>
-              <small>{report.totals.totalInstitutions} สถาบัน</small>
-            </div>
-            <div className="vs-kpi-card vs-kpi-static" data-tone="all">
-              <span className="vs-kpi-head">
-                <span>ทีมและนักกีฬา</span>
-                <Users size={18} aria-hidden="true" />
-              </span>
-              <strong>{report.totals.totalTeams}</strong>
-              <small>นักกีฬา {report.totals.totalAthletes} คน</small>
-            </div>
-            <div className="vs-kpi-card vs-kpi-static" data-tone="live">
-              <span className="vs-kpi-head">
-                <span>แมตช์ผลทางการ</span>
-                <CheckCircle2 size={18} aria-hidden="true" />
-              </span>
-              <strong>
-                {report.totals.officialMatches} / {report.totals.totalMatches}
-              </strong>
-              <small>ความคืบหน้า {report.totals.completionRatePercent}%</small>
-            </div>
-            <div className="vs-kpi-card vs-kpi-static" data-tone="finished">
-              <span className="vs-kpi-head">
-                <span>แยกตามสถานะงาน</span>
-                <Building2 size={18} aria-hidden="true" />
-              </span>
-              <strong>{report.totals.byStatus.active} Active</strong>
-              <small>
-                Draft {report.totals.byStatus.draft} · Archived {report.totals.byStatus.archived}
-              </small>
-            </div>
-          </div>
+          <StatStrip
+            label="สรุปสถิติแพลตฟอร์ม"
+            items={[
+              {
+                key: 'events',
+                label: 'งานกีฬาทั้งหมด',
+                value: report.totals.totalEvents,
+                caption: `${report.totals.totalInstitutions} สถาบัน`,
+                icon: Trophy,
+                tone: 'default',
+              },
+              {
+                key: 'teams',
+                label: 'ทีมและนักกีฬา',
+                value: report.totals.totalTeams,
+                caption: `นักกีฬา ${report.totals.totalAthletes} คน`,
+                icon: Users,
+                tone: 'default',
+              },
+              {
+                key: 'matches',
+                label: 'แมตช์ผลทางการ',
+                value: `${report.totals.officialMatches} / ${report.totals.totalMatches}`,
+                caption: `ความคืบหน้า ${report.totals.completionRatePercent}%`,
+                icon: CheckCircle2,
+                tone: 'live',
+              },
+              {
+                key: 'status',
+                label: 'แยกตามสถานะงาน',
+                value: `${report.totals.byStatus.active} Active`,
+                caption: `Draft ${report.totals.byStatus.draft} · Archived ${report.totals.byStatus.archived}`,
+                icon: Building2,
+                tone: 'finished',
+              },
+            ]}
+          />
 
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-              <CardTitle>ความคืบหน้ารายงานกีฬา</CardTitle>
-              <CardDescription>อัปเดตเมื่อ {dateLabel(report.generatedAt, 'long')}</CardDescription>
-            </CardHeader>
-            <CardContent>
+          <TableCard>
+            <TableToolbar
+              countText={`อัปเดตเมื่อ ${dateLabel(report.generatedAt, 'long')} · ${report.events.length} รายการ`}
+            >
+              <Input
+                type="number"
+                aria-label="กรองตามปี ค.ศ. (2000–2100)"
+                min={2000}
+                max={2100}
+                placeholder="กรองตามปี ค.ศ. (เช่น 2026)"
+                className="w-full sm:w-56"
+                value={year}
+                onChange={(e) => setYear(e.target.value)}
+              />
+              <Select
+                aria-label="สถานะงานกีฬา"
+                className="w-auto min-w-[160px]"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as EventStatus | '')}
+              >
+                <option value="">สถานะ: ทั้งหมด</option>
+                {Object.entries(statusLabels).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    สถานะ: {label}
+                  </option>
+                ))}
+              </Select>
+            </TableToolbar>
+
             {report.events.length ? (
               <div className="vs-sa-records">
-                <div className="vs-sa-record vs-sa-columns" aria-hidden="true">
+                <div
+                  className="vs-sa-record vs-sa-columns border-b border-border bg-muted/30 px-5 py-3 text-xs font-semibold text-muted-foreground"
+                  aria-hidden="true"
+                >
                   <span>งานกีฬา / สถาบัน</span>
                   <span>ทีม / นักกีฬา / แมตช์</span>
                   <span>สถานะ / คืบหน้า</span>
-                  <span>การดำเนินการ</span>
+                  <span className="text-right">การดำเนินการ</span>
                 </div>
-                <ul>
+                <ul className="divide-y divide-border">
                   {report.events.map((row) => (
-                    <li key={row.eventId} className="vs-sa-record">
+                    <li
+                      key={row.eventId}
+                      className="vs-sa-record px-5 py-4 transition-colors hover:bg-muted/20"
+                    >
                       <div>
-                        <strong>{row.name}</strong>
-                        <small>
+                        <strong className="text-[0.94rem] font-semibold text-foreground">
+                          {row.name}
+                        </strong>
+                        <small className="text-xs text-muted-foreground">
                           {row.institutionName} · {row.slug}
                         </small>
                       </div>
                       <div>
-                        <span>
+                        <span className="text-sm text-foreground">
                           ทีม {row.teamsCount} · นักกีฬา {row.athletesCount}
                         </span>
-                        <small>
+                        <small className="text-xs text-muted-foreground">
                           แมตช์ทางการ {row.officialMatchesCount} / {row.matchesCount}
                         </small>
                       </div>
-                      <div className="vs-stack">
-                        <StatusChip status={statusTones[row.status]}>
+                      <div className="grid justify-items-start gap-1">
+                        <StatusDotBadge status={statusTones[row.status]}>
                           {statusLabels[row.status]}
-                        </StatusChip>
-                        <small>{row.progressPercent}% เสร็จสิ้น</small>
+                        </StatusDotBadge>
+                        <small className="text-xs text-muted-foreground">
+                          {row.progressPercent}% เสร็จสิ้น
+                        </small>
                       </div>
-                      <div className="vs-sa-row-actions">
+                      <div className="vs-sa-row-actions sm:justify-end">
                         <Link
-                          className="vs-sa-link"
+                          className="inline-flex min-h-[38px] items-center rounded-lg px-2.5 text-sm font-medium text-foreground/85 transition-colors hover:bg-muted/60 hover:text-foreground"
                           href={`/super-admin/events/${encodeURIComponent(row.eventId)}`}
                         >
-                          รายละเอียด
+                          ดูรายละเอียด
                         </Link>
                         <Link
-                          className="vs-sa-link vs-sa-link-secondary"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-accent/70"
                           href={tenantEventPath(row.slug, '/manage')}
                         >
+                          <Settings size={14} aria-hidden="true" />
                           จัดการ
                         </Link>
                       </div>
@@ -254,10 +265,15 @@ export function PlatformReportsWorkspace({
                 </ul>
               </div>
             ) : (
-              <Empty>ไม่พบข้อมูลงานกีฬาตามตัวกรอง</Empty>
+              <div className="p-5">
+                <EmptyPanel
+                  icon={Trophy}
+                  title="ไม่พบข้อมูลงานกีฬาตามตัวกรอง"
+                  description="ลองเลือกปีหรือสถานะอื่นเพื่อดูสรุปสถิติ"
+                />
+              </div>
             )}
-            </CardContent>
-          </Card>
+          </TableCard>
         </>
       )}
     </PlatformLayout>

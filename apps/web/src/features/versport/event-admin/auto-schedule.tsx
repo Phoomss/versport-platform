@@ -14,8 +14,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
-import { Button, FormField, Input, Select, StatusChip } from '../primitives';
-import { dateLabel, Empty, ErrorNotice, Notice, timeLabel } from '../ui';
+import { EmptyPanel, StatusDotBadge, TableCard } from '../control-ui';
+import { Button, FormField, Input, Select } from '../primitives';
+import { dateLabel, ErrorNotice, Notice, timeLabel } from '../ui';
 import { fromBangkok } from './dates';
 import { isReadonly } from './shell';
 
@@ -92,9 +93,13 @@ export function AutoScheduleAndStandings({
 
   if (!data.divisions.length) {
     return (
-      <section className="vs-card">
-        <Empty>ยังไม่มีรุ่นการแข่งขัน กรุณาเพิ่มชนิดกีฬาและรุ่นก่อนใช้งาน</Empty>
-      </section>
+      <TableCard className="p-5">
+        <EmptyPanel
+          icon={CalendarClock}
+          title="ยังไม่มีรุ่นการแข่งขัน"
+          description="กรุณาเพิ่มชนิดกีฬาและรุ่นการแข่งขันก่อนใช้งานเครื่องมือจัดตารางอัตโนมัติ"
+        />
+      </TableCard>
     );
   }
 
@@ -268,7 +273,7 @@ export function AutoScheduleAndStandings({
                           <td>
                             {m.groupName ? `กลุ่ม ${m.groupName} · ` : ''}
                             {m.stage}
-                            {m.isBye && <StatusChip status="neutral">BYE</StatusChip>}
+                            {m.isBye && <StatusDotBadge status="neutral">BYE</StatusDotBadge>}
                           </td>
                           <td>
                             {m.slots.length
@@ -338,7 +343,7 @@ export function AutoScheduleAndStandings({
                             <td>
                               <strong>{row.teamName}</strong>
                               {row.needsManualTieBreak && (
-                                <StatusChip status="warning">เสมอกัน</StatusChip>
+                                <StatusDotBadge status="warning">เสมอกัน</StatusDotBadge>
                               )}
                             </td>
                             <td>{row.played}</td>
@@ -360,7 +365,11 @@ export function AutoScheduleAndStandings({
                 </div>
               ))
             ) : (
-              <Empty>ยังไม่มีข้อมูลคะแนนสำหรับรุ่นนี้</Empty>
+              <EmptyPanel
+                icon={Table2}
+                title="ยังไม่มีข้อมูลคะแนนสำหรับรุ่นนี้"
+                description="เมื่อรับรองผลการแข่งขันในรุ่นนี้แล้ว ตารางคะแนนลีกจะคำนวณให้อัตโนมัติ"
+              />
             ))}
         </section>
       )}

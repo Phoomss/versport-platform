@@ -21,48 +21,12 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
   if (
     RealAuthScreen &&
     mode === 'real' &&
-    (route.audience === 'auth' ||
+    (route.id === 'UX-PUB-01' ||
+      route.audience === 'auth' ||
       route.audience === 'super-admin' ||
       route.audience === 'manage')
   ) {
     return <RealAuthScreen route={route} />;
-  }
-  if (mode === 'real' && route.id === 'UX-PUB-01') {
-    return (
-      <main id="main-content" className="vs-public vs-stack vs-landing">
-        <header className="vs-public-header">
-          <Link href="/" className="vs-brand">
-            <span className="vs-art vs-art-brand" aria-hidden="true" />
-            versport
-          </Link>
-        </header>
-        <section className="vs-hero">
-          <span className="vs-art vs-art-speed-lines" aria-hidden="true" />
-          <div className="vs-hero-content">
-            <p className="vs-hero-event">VERSPORT PLATFORM</p>
-            <div className="vs-hero-title">
-              <div>GAME ON.</div>
-              <span>MANAGE EASILY.</span>
-            </div>
-            <p>ระบบบริหารจัดการการแข่งขันกีฬาส่วนกลาง รองรับทั้งเดสก์ท็อปและมือถือ</p>
-          </div>
-        </section>
-        <section className="vs-card vs-stack vs-landing-card">
-          <h1>เข้าใช้งานระบบจัดการแข่งขัน</h1>
-          <p className="vs-muted">
-            เข้าสู่ระบบเพื่อจัดการงานกีฬาในฐานะ Super Admin หรือ Event Admin รวมถึงตั้งค่าบัญชีและ MFA
-          </p>
-          <div className="vs-actions">
-            <Link className="vs-button vs-primary" href="/login">
-              เข้าสู่ระบบ
-            </Link>
-            <Link className="vs-button" href="/workspace">
-              เลือกพื้นที่ทำงาน
-            </Link>
-          </div>
-        </section>
-      </main>
-    );
   }
   return (
     <main id="main-content" className="vs-public vs-stack">

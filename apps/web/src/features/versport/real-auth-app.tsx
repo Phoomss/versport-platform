@@ -16,7 +16,11 @@ import { AutoScheduleAndStandings } from './event-admin/auto-schedule';
 import { ManageBracket } from './event-admin/bracket';
 import { CertificatesManagement } from './event-admin/certificates';
 import { MatchCheckinManagement } from './event-admin/checkin';
-import { Dashboard } from './event-admin/dashboard';
+import {
+  Dashboard,
+  DashboardHeaderActions,
+  DashboardHeaderMeta,
+} from './event-admin/dashboard';
 import { DisputesManagement } from './event-admin/disputes';
 import { OfficialExports } from './event-admin/exports';
 import { MediaGalleryManagement } from './event-admin/media';
@@ -28,6 +32,7 @@ import { ScheduleManagement } from './event-admin/schedule';
 import { EventAdminShell } from './event-admin/shell';
 import { ThemeStudio } from './event-admin/theme-studio';
 import { Button, Skeleton } from './primitives';
+import { RealLandingPortal } from './real-landing';
 import type { ScreenRoute } from './routes';
 import { SetupScreen } from './setup-screens';
 import { SuperAdminWorkspace } from './super-admin';
@@ -143,6 +148,10 @@ function RealScreen({
 }) {
   const { profile, state } = useAuth();
   const pathname = usePathname();
+
+  if (route.id === 'UX-PUB-01') {
+    return <RealLandingPortal />;
+  }
 
   if (route.audience === 'auth') {
     return <AuthScreen route={route} />;
@@ -264,9 +273,15 @@ function RealEventAdminScreen({
               ? `ตรวจผลการแข่งขัน ${route.resourceId}`
               : undefined
       }
+      headingMeta={
+        route.section === 'overview' ? <DashboardHeaderMeta event={data.event} /> : undefined
+      }
+      headerActions={
+        route.section === 'overview' ? <DashboardHeaderActions event={data.event} /> : undefined
+      }
     >
       {route.section === 'overview' ? (
-        <Dashboard data={data} />
+        <Dashboard data={data} headerManaged />
       ) : route.section === 'bracket' ? (
         <ManageBracket {...props} />
       ) : route.section === 'results' ? (

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
+import { Newspaper, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth, useAuthMode } from '../auth/provider';
 import {
@@ -11,6 +12,14 @@ import {
   type SetupRecords,
   type VersportAdapter,
 } from '../contracts';
+import {
+  EmptyPanel,
+  SearchField,
+  StatusDotBadge,
+  TableCard,
+  TableFooter,
+  TableToolbar,
+} from '../control-ui';
 import { Button, FormField, Input, Select, StatusChip } from '../primitives';
 import { publicImageSource, PublicImage } from '../public-supporting/components';
 import { NewsContent } from '../public-supporting/news-content';
@@ -33,6 +42,12 @@ const labels = {
   scheduled: 'Scheduled',
   published: 'Published',
   archived: 'Archived',
+};
+const newsStatusTones: Record<Article['status'], 'neutral' | 'warning' | 'live' | 'finished'> = {
+  draft: 'neutral',
+  scheduled: 'warning',
+  published: 'live',
+  archived: 'finished',
 };
 const pageSize = 5;
 
@@ -101,7 +116,15 @@ function NewsList({ data, route, adapter, base }: Props & { base: string }) {
       route={route}
       event={data.event}
       heading="จัดการข่าวสาร"
-      subtitle="ข่าวสารเฉพาะงานปัจจุบัน"
+      subtitle="ข่าวสารและประกาศประชาสัมพันธ์เฉพาะงานปัจจุบัน"
+      headerActions={
+        !readOnly ? (
+          <Action primary href={base + '/new'}>
+            <Plus size={16} aria-hidden="true" />
+            เพิ่มข่าว
+          </Action>
+        ) : undefined
+      }
     >
       {receipt && (
         <Notice kind="success">
@@ -114,123 +137,136 @@ function NewsList({ data, route, adapter, base }: Props & { base: string }) {
               : `บันทึกข่าวแล้ว · ${labels[receipt]} (จำลอง)`}
         </Notice>
       )}
-      {!readOnly && (
-        <div className="vs-actions vs-ea-actions">
-          <Action primary href={base + '/new'}>
-            เพิ่มข่าว
-          </Action>
-        </div>
-      )}
-      <section className="vs-card vs-stack vs-ea-news-list">
-        <div className="vs-ea-news-filters">
-          <FormField label="ค้นหาข่าว">
-            <Input
-              type="search"
-              value={search}
-              maxLength={100}
-              onChange={(ev) => {
-                setSearch(ev.target.value);
-                setPage(1);
-              }}
-            />
-          </FormField>
-          <FormField label="สถานะข่าว">
-            <Select
-              value={status}
-              onChange={(ev) => {
-                setStatus(ev.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">ทุกสถานะ</option>
-              {newsStatuses.map((value) => (
-                <option value={value} key={value}>
-                  {labels[value]}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-          <FormField label="หมวดหมู่">
-            <Select
-              value={category}
-              onChange={(ev) => {
-                setCategory(ev.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">ทุกหมวดหมู่</option>
-              {categories.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </Select>
-          </FormField>
-          <FormField label="การปักหมุด">
-            <Select
-              value={pinned}
-              onChange={(ev) => {
-                setPinned(ev.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">ทั้งหมด</option>
-              <option value="true">ปักหมุด</option>
-              <option value="false">ไม่ปักหมุด</option>
-            </Select>
-          </FormField>
-        </div>
+      <TableCard>
+        <TableToolbar countText={`แสดง ${matches.length} รายการ`}>
+          <SearchField
+            label="ค้นหาข่าว"
+            placeholder="ค้นหาหัวข้อข่าว, slug หรือหมวดหมู่..."
+            value={search}
+            onChange={(value) => {
+              setSearch(value.slice(0, 100));
+              setPage(1);
+            }}
+          />
+          <Select
+            aria-label="สถานะข่าว"
+            value={status}
+            onChange={(ev) => {
+              setStatus(ev.target.value);
+              setPage(1);
+            }}
+            className="w-auto min-w-[140px]"
+          >
+            <option value="">สถานะ: ทั้งหมด</option>
+            {newsStatuses.map((value) => (
+              <option value={value} key={value}>
+                {labels[value]}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="หมวดหมู่"
+            value={category}
+            onChange={(ev) => {
+              setCategory(ev.target.value);
+              setPage(1);
+            }}
+            className="w-auto min-w-[140px]"
+          >
+            <option value="">หมวดหมู่: ทั้งหมด</option>
+            {categories.map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </Select>
+          <Select
+            aria-label="การปักหมุด"
+            value={pinned}
+            onChange={(ev) => {
+              setPinned(ev.target.value);
+              setPage(1);
+            }}
+            className="w-auto min-w-[130px]"
+          >
+            <option value="">ปักหมุด: ทั้งหมด</option>
+            <option value="true">ปักหมุด</option>
+            <option value="false">ไม่ปักหมุด</option>
+          </Select>
+        </TableToolbar>
+
         {rows.length ? (
-          <div className="vs-ea-records">
-            <div className="vs-ea-record vs-ea-columns" aria-hidden="true">
+          <div className="divide-y divide-border">
+            <div
+              className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_120px_110px] items-center gap-4 bg-muted/30 px-5 py-2.5 text-xs font-semibold text-muted-foreground md:grid"
+              aria-hidden="true"
+            >
               <span>หัวข้อ / Slug</span>
               <span>หมวดหมู่ / วันเผยแพร่</span>
               <span>สถานะ</span>
-              <span>จัดการ</span>
+              <span className="text-right">จัดการ</span>
             </div>
-            <ul>
+            <ul className="divide-y divide-border">
               {rows.map((item) => (
-                <li className="vs-ea-record" key={item.id}>
-                  <div>
-                    <strong>{item.name}</strong>
-                    <small>{item.slug}</small>
+                <li
+                  className="grid grid-cols-1 gap-3 px-4 py-3.5 transition-colors hover:bg-muted/25 md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_120px_110px] md:items-center md:gap-4 md:px-5"
+                  key={item.id}
+                >
+                  <div className="min-w-0">
+                    <strong className="block truncate text-sm font-semibold text-foreground">
+                      {item.name}
+                    </strong>
+                    <small className="block truncate font-mono text-xs text-muted-foreground">
+                      {item.slug}
+                    </small>
                   </div>
-                  <div>
-                    <span>
+                  <div className="min-w-0 text-xs">
+                    <span className="block font-medium text-foreground">
                       {item.category}
                       {item.pinned && ' · ปักหมุด'}
                     </span>
-                    <small>
+                    <small className="block text-muted-foreground">
                       <PublicationTime value={item.publishedAt} />
                     </small>
                   </div>
                   <div>
-                    <StatusChip>{labels[item.status]}</StatusChip>
+                    <StatusDotBadge status={newsStatusTones[item.status]}>
+                      {labels[item.status]}
+                    </StatusDotBadge>
                   </div>
-                  <Link
-                    className="vs-ea-record-link"
-                    href={`${base}/${encodeURIComponent(item.id)}/edit`}
-                    aria-label={`${readOnly ? 'ดู' : 'แก้ไข'} ${item.name}`}
-                  >
-                    {readOnly ? 'ดูข่าว' : 'แก้ไข'}
-                  </Link>
+                  <div className="flex md:justify-end">
+                    <Link
+                      className="vs-ea-record-link inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50"
+                      href={`${base}/${encodeURIComponent(item.id)}/edit`}
+                      aria-label={`${readOnly ? 'ดู' : 'แก้ไข'} ${item.name}`}
+                    >
+                      {readOnly ? 'ดูข่าว' : 'แก้ไข'}
+                    </Link>
+                  </div>
                 </li>
               ))}
             </ul>
           </div>
         ) : (
-          <Empty>{data.news.length ? 'ไม่พบข่าวตามตัวกรอง' : 'ยังไม่มีข่าวในงานนี้'}</Empty>
+          <div className="p-5">
+            <EmptyPanel
+              icon={Newspaper}
+              title={data.news.length ? 'ไม่พบข่าวตามตัวกรอง' : 'ยังไม่มีข่าวในงานนี้'}
+              description={
+                data.news.length
+                  ? 'ลองเปลี่ยนคำค้นหาหรือล้างตัวกรองสถานะและหมวดหมู่'
+                  : 'สร้างข่าวสารและประกาศสำคัญเพื่อแสดงบนหน้าสาธารณะของงานกีฬา'
+              }
+            />
+          </div>
         )}
-        <nav className="vs-ea-pagination" aria-label="หน้ารายการข่าว">
-          <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            ก่อนหน้า
-          </Button>
-          <span role="status">
-            หน้า {page} / {pages} · {matches.length} รายการ
-          </span>
-          <Button disabled={page >= pages} onClick={() => setPage(page + 1)}>
-            ถัดไป
-          </Button>
-        </nav>
-      </section>
+
+        <TableFooter
+          page={page}
+          totalPages={pages}
+          totalItems={matches.length}
+          onPrev={() => setPage(page - 1)}
+          onNext={() => setPage(page + 1)}
+        />
+      </TableCard>
     </EventAdminShell>
   );
 }

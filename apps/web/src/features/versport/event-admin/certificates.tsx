@@ -12,8 +12,15 @@ import {
 } from '../../../lib/api-event-admin-extended';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
-import { Button, Dialog, FormField, Select, StatusChip } from '../primitives';
-import { dateLabel, Empty, ErrorNotice, Notice } from '../ui';
+import {
+  EmptyPanel,
+  StatusDotBadge,
+  TableCard,
+  TableFooter,
+  TableToolbar,
+} from '../control-ui';
+import { Button, Dialog, FormField, Select } from '../primitives';
+import { dateLabel, ErrorNotice, Notice } from '../ui';
 import { isReadonly } from './shell';
 
 export function CertificatesManagement({
@@ -125,63 +132,78 @@ export function CertificatesManagement({
         </section>
       )}
 
-      <section className="vs-card vs-stack">
-        <div className="vs-sa-filters">
-          <FormField label="กรองตามรุ่นการแข่งขัน">
-            <Select
-              value={filterDivisionId}
-              onChange={(e) => {
-                setFilterDivisionId(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">ทุกรุ่น</option>
-              {data.divisions.map((div) => (
-                <option key={div.id} value={div.id}>
-                  {div.name}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-          <FormField label="สถานะเกียรติบัตร">
-            <Select
-              value={filterStatus}
-              onChange={(e) => {
-                setFilterStatus(e.target.value as '' | 'active' | 'revoked');
-                setPage(1);
-              }}
-            >
-              <option value="">ทุกสถานะ</option>
-              <option value="active">ใช้งานได้ (Active)</option>
-              <option value="revoked">เพิกถอนแล้ว (Revoked)</option>
-            </Select>
-          </FormField>
-        </div>
+      <TableCard>
+        <TableToolbar countText={result ? `แสดง ${result.pagination.total} ฉบับ` : undefined}>
+          <Select
+            aria-label="กรองตามรุ่นการแข่งขัน"
+            className="w-auto min-w-[175px]"
+            value={filterDivisionId}
+            onChange={(e) => {
+              setFilterDivisionId(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">รุ่นการแข่งขัน: ทั้งหมด</option>
+            {data.divisions.map((div) => (
+              <option key={div.id} value={div.id}>
+                {div.name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="สถานะเกียรติบัตร"
+            className="w-auto min-w-[165px]"
+            value={filterStatus}
+            onChange={(e) => {
+              setFilterStatus(e.target.value as '' | 'active' | 'revoked');
+              setPage(1);
+            }}
+          >
+            <option value="">สถานะ: ทั้งหมด</option>
+            <option value="active">สถานะ: Active</option>
+            <option value="revoked">สถานะ: Revoked</option>
+          </Select>
+        </TableToolbar>
 
-        {listQuery.isPending && <Notice>กำลังโหลดรายการเกียรติบัตร…</Notice>}
-        {listQuery.isError && <ErrorNotice error={listQuery.error} />}
+        {listQuery.isPending && (
+          <div className="p-5">
+            <Notice>กำลังโหลดรายการเกียรติบัตร…</Notice>
+          </div>
+        )}
+        {listQuery.isError && (
+          <div className="p-5">
+            <ErrorNotice error={listQuery.error} />
+          </div>
+        )}
 
         {result && (
           <>
             {result.items.length ? (
-              <ul className="vs-audit-list">
+              <ul className="divide-y divide-border">
                 {result.items.map((cert) => (
-                  <li key={cert.id} className="vs-audit-item">
-                    <div className="vs-audit-head">
-                      <div className="vs-audit-title">
-                        <strong>{cert.athleteName ?? cert.teamName ?? cert.verifyCode}</strong>
-                        <StatusChip status={cert.status === 'active' ? 'live' : 'danger'}>
+                  <li
+                    key={cert.id}
+                    className="grid gap-2 px-5 py-4 transition-colors hover:bg-muted/20"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <strong className="text-sm font-semibold text-foreground">
+                          {cert.athleteName ?? cert.teamName ?? cert.verifyCode}
+                        </strong>
+                        <StatusDotBadge status={cert.status === 'active' ? 'live' : 'danger'}>
                           {cert.status === 'active' ? 'Active' : 'Revoked'}
-                        </StatusChip>
+                        </StatusDotBadge>
                         {cert.status === 'active' && (
-                          <StatusChip status={cert.pdfReady ? 'finished' : 'warning'}>
+                          <StatusDotBadge status={cert.pdfReady ? 'finished' : 'warning'}>
                             {cert.pdfReady ? 'PDF พร้อมดาวน์โหลด' : 'กำลังสร้าง PDF'}
-                          </StatusChip>
+                          </StatusDotBadge>
                         )}
                       </div>
-                      <span className="vs-muted">ออกเมื่อ {dateLabel(cert.issuedAt)}</span>
+                      <span className="text-xs text-muted-foreground">
+                        ออกเมื่อ {dateLabel(cert.issuedAt)}
+                      </span>
                     </div>
-                    <p className="vs-muted">
+                    <p className="text-xs text-muted-foreground">
                       รหัสตรวจสอบ: <code>{cert.verifyCode}</code>
                       {cert.rank ? ` · อันดับที่ ${cert.rank}` : ''}
                       {cert.teamName ? ` · ${cert.teamName}` : ''}
@@ -189,7 +211,7 @@ export function CertificatesManagement({
                     {cert.revokedReason && (
                       <Notice kind="warning">เหตุผลที่เพิกถอน: {cert.revokedReason}</Notice>
                     )}
-                    <div className="vs-actions">
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
                       {cert.status === 'active' && (
                         <Button
                           primary
@@ -201,7 +223,7 @@ export function CertificatesManagement({
                         </Button>
                       )}
                       <a
-                        className="vs-button"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-accent/70"
                         href={`/verify/${encodeURIComponent(cert.verifyCode)}`}
                         target="_blank"
                         rel="noreferrer"
@@ -225,27 +247,26 @@ export function CertificatesManagement({
                 ))}
               </ul>
             ) : (
-              <Empty>ยังไม่มีเกียรติบัตรที่ออกในงานนี้</Empty>
+              <div className="p-5">
+                <EmptyPanel
+                  icon={Award}
+                  title="ยังไม่มีเกียรติบัตรที่ออกในงานนี้"
+                  description="เลือกรุ่นการแข่งขันด้านบนแล้วกด ออกเกียรติบัตรทั้งรุ่น เพื่อสร้าง PDF อัตโนมัติ"
+                />
+              </div>
             )}
 
-            <nav className="vs-ea-pagination" aria-label="หน้ารายการเกียรติบัตร">
-              <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                ก่อนหน้า
-              </Button>
-              <span role="status">
-                หน้า {result.pagination.page} / {Math.max(1, result.pagination.totalPages)} ·{' '}
-                {result.pagination.total} ฉบับ
-              </span>
-              <Button
-                disabled={page >= Math.max(1, result.pagination.totalPages)}
-                onClick={() => setPage(page + 1)}
-              >
-                ถัดไป
-              </Button>
-            </nav>
+            <TableFooter
+              page={result.pagination.page}
+              totalPages={result.pagination.totalPages}
+              totalItems={result.pagination.total}
+              unit="ฉบับ"
+              onPrev={() => setPage(page - 1)}
+              onNext={() => setPage(page + 1)}
+            />
           </>
         )}
-      </section>
+      </TableCard>
 
       {revokeTarget && (
         <Dialog

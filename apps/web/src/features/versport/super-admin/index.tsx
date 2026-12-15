@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
+import { Copy, Plus } from 'lucide-react';
 import { Button, Skeleton } from '../primitives';
 import type { ScreenRoute } from '../routes';
 import { Action, ErrorNotice } from '../ui';
@@ -93,8 +94,24 @@ export function SuperAdminWorkspace({
     );
   }
   return (
-    <PlatformLayout route={route} heading="งานกีฬา" subtitle="จัดการงานกีฬาและวงจรชีวิตระดับแพลตฟอร์ม">
-      <EventList data={data} onClone={() => setClone(true)} />
+    <PlatformLayout
+      route={route}
+      heading="งานกีฬา"
+      subtitle="จัดการงานกีฬาและวงจรชีวิตระดับแพลตฟอร์ม"
+      headerActions={
+        <>
+          <Button onClick={() => setClone(true)} disabled={!data.events.length}>
+            <Copy size={16} aria-hidden="true" />
+            โคลนงานเดิม
+          </Button>
+          <Action primary href="/super-admin/events/new" className="vs-btn-dark">
+            <Plus size={17} aria-hidden="true" />
+            สร้างงานใหม่
+          </Action>
+        </>
+      }
+    >
+      <EventList data={data} />
     </PlatformLayout>
   );
 }

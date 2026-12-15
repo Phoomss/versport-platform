@@ -1,9 +1,16 @@
 'use client';
 
+import { FolderOpen, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useAuthMode } from './auth/provider';
+import {
+  EmptyPanel,
+  SearchField,
+  TableCard,
+  TableToolbar,
+} from './control-ui';
 import {
   AdapterError,
   type Entity,
@@ -16,7 +23,7 @@ import {
 import { eventPath, type ScreenRoute } from './routes';
 import { validateDivision } from './division-config';
 import { activeEntryLimit, entryStatuses, validateEntry, validateTeam } from './team-entry-config';
-import { Action, Empty, ErrorNotice, Field, Modal, Notice, RecordLink, Share } from './ui';
+import { Action, ErrorNotice, Field, Modal, Notice, RecordLink, Share } from './ui';
 import { ImageField, readDemoFile, validateDemoFile } from './event-admin/assets';
 import { MembersManagement } from './event-admin/members';
 import { validateVenue, venueMapMaxBytes } from './venue-config';
@@ -237,6 +244,7 @@ function RecordEditor<K extends SetupKind>({
   const mode = useAuthMode();
   const [editing, setEditing] = useState(initial);
   const [confirm, setConfirm] = useState<SetupRecords[K]>();
+  const [searchQuery, setSearchQuery] = useState('');
   const [feedback, setFeedback] = useState('');
   const [fieldSelections, setFieldSelections] = useState<FormRecord>({});
   const [assetReads, setAssetReads] = useState(0);
@@ -462,74 +470,131 @@ function RecordEditor<K extends SetupKind>({
         </form>
       ) : (
         <>
-          {!readOnly &&
-            !creationDisabled &&
-            (createHref ? (
-              <Action href={createHref} primary>
-                เพิ่ม{spec.caption}
-              </Action>
-            ) : (
-              <div>
-                <button
-                  ref={createButton}
-                  className="vs-button vs-primary"
-                  onClick={() => selectRecord('new')}
-                >
-                  เพิ่ม{spec.caption}
-                </button>
-              </div>
-            ))}
-          {rows.length ? (
-            <div className="vs-card">
-              {rows.map((record) => (
-                <div key={record.id} className="vs-management-record">
-                  {openHref ? (
-                    <RecordLink
-                      href={openHref(record)}
-                      title={record.name}
-                      description={spec.summarize(record)}
+          <TableCard>
+            <TableToolbar
+              countText={`แสดง ${
+                rows.filter((record) => {
+                  const q = searchQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    record.name.toLowerCase().includes(q) ||
+                    spec.summarize(record).toLowerCase().includes(q)
+                  );
+                }).length
+              } รายการ`}
+            >
+              <SearchField
+                label={`ค้นหา${spec.caption}`}
+                placeholder={`ค้นหา${spec.caption}...`}
+                value={searchQuery}
+                onChange={setSearchQuery}
+              />
+              {!readOnly &&
+                !creationDisabled &&
+                (createHref ? (
+                  <Action href={createHref} primary>
+                    <Plus size={16} aria-hidden="true" />
+                    เพิ่ม{spec.caption}
+                  </Action>
+                ) : (
+                  <button
+                    ref={createButton}
+                    type="button"
+                    className="vs-button vs-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:brightness-95"
+                    onClick={() => selectRecord('new')}
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                    เพิ่ม{spec.caption}
+                  </button>
+                ))}
+            </TableToolbar>
+
+            {(() => {
+              const q = searchQuery.trim().toLowerCase();
+              const visibleRows = q
+                ? rows.filter(
+                    (record) =>
+                      record.name.toLowerCase().includes(q) ||
+                      spec.summarize(record).toLowerCase().includes(q),
+                  )
+                : rows;
+
+              if (!visibleRows.length) {
+                return (
+                  <div className="p-5">
+                    <EmptyPanel
+                      icon={FolderOpen}
+                      title={q ? `ไม่พบ${spec.caption}ตามคำค้นหา` : `ยังไม่มี${spec.caption}`}
+                      description={
+                        q
+                          ? 'ลองเปลี่ยนคำค้นหาเพื่อดูรายการอื่น'
+                          : `กดปุ่ม เพิ่ม${spec.caption} ด้านบนเพื่อเริ่มต้นเพิ่มข้อมูล`
+                      }
                     />
-                  ) : (
-                    <span>
-                      <strong>{record.name}</strong>
-                      <small>{spec.summarize(record)}</small>
-                    </span>
-                  )}
-                  <div className="vs-actions">
-                    {!openHref && (
-                      <button
-                        ref={(button) => {
-                          if (button) editButtons.current.set(record.id, button);
-                          else editButtons.current.delete(record.id);
-                        }}
-                        className="vs-button"
-                        onClick={() => selectRecord(record)}
-                      >
-                        {readOnly ? 'ดูรายละเอียด' : 'เปิดรายละเอียด'}
-                      </button>
-                    )}
-                    {extra?.(record)}
-                    {!readOnly &&
-                      ['news', 'sports', 'divisions', 'teams', 'entries', 'venues'].includes(
-                        spec.kind,
-                      ) && (
-                        <button
-                          className="vs-button"
-                          onClick={() => {
-                            remove.reset();
-                            setConfirm(record);
-                          }}
-                        >
-                          นำออก
-                        </button>
-                      )}
                   </div>
+                );
+              }
+
+              return (
+                <div className="divide-y divide-border">
+                  {visibleRows.map((record) => (
+                    <div
+                      key={record.id}
+                      className="vs-management-record flex flex-wrap items-center justify-between gap-3 rounded-none border-0 bg-transparent px-5 py-4 transition-colors hover:bg-muted/20"
+                    >
+                      {openHref ? (
+                        <RecordLink
+                          href={openHref(record)}
+                          title={record.name}
+                          description={spec.summarize(record)}
+                        />
+                      ) : (
+                        <div className="grid min-w-0 gap-0.5">
+                          <strong className="text-[0.95rem] font-semibold text-foreground">
+                            {record.name}
+                          </strong>
+                          <small className="text-xs text-muted-foreground">
+                            {spec.summarize(record)}
+                          </small>
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!openHref && (
+                          <button
+                            ref={(button) => {
+                              if (button) editButtons.current.set(record.id, button);
+                              else editButtons.current.delete(record.id);
+                            }}
+                            type="button"
+                            className="inline-flex min-h-[38px] items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-accent/70 cursor-pointer"
+                            onClick={() => selectRecord(record)}
+                          >
+                            {readOnly ? 'ดูรายละเอียด' : 'เปิดรายละเอียด'}
+                          </button>
+                        )}
+                        {extra?.(record)}
+                        {!readOnly &&
+                          ['news', 'sports', 'divisions', 'teams', 'entries', 'venues'].includes(
+                            spec.kind,
+                          ) && (
+                            <button
+                              type="button"
+                              className="inline-flex min-h-[38px] items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground/80 transition-colors hover:border-[var(--danger-text)]/30 hover:bg-[var(--danger-surface)] hover:text-[var(--danger-text)] cursor-pointer"
+                              onClick={() => {
+                                remove.reset();
+                                setConfirm(record);
+                              }}
+                            >
+                              นำออก
+                            </button>
+                          )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          ) : (
-            <Empty>ยังไม่มี{spec.caption}</Empty>
-          )}
+              );
+            })()}
+          </TableCard>
         </>
       )}
       {confirm && (
@@ -649,19 +714,31 @@ export function SetupScreen({
     case 'divisions': {
       if (!route.parentId)
         return (
-          <div className="vs-stack">
+          <TableCard className="p-5">
             {data.sports.length ? (
-              data.sports.map((sport) => (
-                <RecordLink
-                  key={sport.id}
-                  href={`${manage}/sports/${sport.id}/divisions`}
-                  title={sport.name}
-                />
-              ))
+              <div className="vs-stack">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-bold text-foreground">เลือกชนิดกีฬา</h2>
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {data.sports.length} ชนิดกีฬา
+                  </span>
+                </div>
+                {data.sports.map((sport) => (
+                  <RecordLink
+                    key={sport.id}
+                    href={`${manage}/sports/${sport.id}/divisions`}
+                    title={sport.name}
+                  />
+                ))}
+              </div>
             ) : (
-              <Empty>ยังไม่มีชนิดกีฬา</Empty>
+              <EmptyPanel
+                icon={FolderOpen}
+                title="ยังไม่มีชนิดกีฬา"
+                description="เพิ่มชนิดกีฬาก่อนเพื่อจัดการรุ่นการแข่งขัน"
+              />
             )}
-          </div>
+          </TableCard>
         );
       const sport = data.sports.find((row) => row.id === route.parentId);
       if (!sport) return <Notice kind="error">ไม่พบชนิดกีฬา</Notice>;

@@ -1,16 +1,23 @@
 'use client';
 
-import { Ban, CheckCircle2, Clock, ShieldPlus, UserPlus, Users } from 'lucide-react';
+import { Ban, CheckCircle2, Clock, Settings, ShieldPlus, UserPlus, Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useAuthMode } from '../auth/provider';
+import {
+  EmptyPanel,
+  SearchField,
+  StatStrip,
+  StatusDotBadge,
+  TableCard,
+  TableFooter,
+  TableToolbar,
+} from '../control-ui';
 import { Button, Dialog, FormField, Input, Select, StatusChip } from '../primitives';
 import { Empty, ErrorNotice, Notice } from '../ui';
 import type { ScreenRoute } from '../routes';
 import {
   ConfirmChange,
-  Filter,
   formText,
-  Pagination,
   usePlatformSubmission,
   useRecordList,
 } from './controls';
@@ -122,161 +129,205 @@ export function AccountWorkspace({
     );
   const activeStatusFilter = list.filters[0] ?? '';
   const hasFilters = Boolean(list.search || list.filters[0] || list.filters[1]);
-  const summaryCards = [
-    { key: '', label: 'บัญชีทั้งหมด', count: data.users.length, icon: Users, tone: 'all' },
-    {
-      key: 'Active',
-      label: 'ใช้งานอยู่',
-      count: data.users.filter((u) => accountStatus(u) === 'Active').length,
-      icon: CheckCircle2,
-      tone: 'live',
-    },
-    {
-      key: 'Pending',
-      label: 'รอเปิดใช้งาน',
-      count: data.users.filter((u) => accountStatus(u) === 'Pending').length,
-      icon: Clock,
-      tone: 'warning',
-    },
-    {
-      key: 'Suspended',
-      label: 'ถูกระงับ',
-      count: data.users.filter((u) => accountStatus(u) === 'Suspended').length,
-      icon: Ban,
-      tone: 'danger',
-    },
-  ] as const;
-
   return (
-    <PlatformLayout route={route} subtitle="บัญชีผู้ใช้ระดับแพลตฟอร์ม">
-      <div className="vs-kpi-strip" role="group" aria-label="สรุปจำนวนบัญชีตามสถานะ">
-        {summaryCards.map(({ key, label, count, icon: Icon, tone }) => {
-          const selected = activeStatusFilter === key;
-          return (
-            <button
-              key={label}
-              type="button"
-              className="vs-kpi-card"
-              data-tone={tone}
-              aria-pressed={selected}
-              onClick={() => list.changeFilter(0, selected && key ? '' : key)}
-            >
-              <span className="vs-kpi-head">
-                <span>{label}</span>
-                <Icon size={18} aria-hidden="true" />
-              </span>
-              <strong>{count}</strong>
-            </button>
-          );
-        })}
-      </div>
-      <div className="vs-actions vs-sa-actions">
-        <Button primary onClick={() => navigate('create')}>
-          <UserPlus size={18} aria-hidden="true" />
-          สร้างบัญชี
-        </Button>
-        <Button
-          onClick={() => navigate('assign')}
-          disabled={!data.users.length || !data.events.some(({ status }) => status !== 'archived')}
+    <PlatformLayout
+      route={route}
+      subtitle="บัญชีผู้ใช้ระดับแพลตฟอร์มและสิทธิ์การเข้าถึง"
+      headerActions={
+        <>
+          <Button
+            onClick={() => navigate('assign')}
+            disabled={!data.users.length || !data.events.some(({ status }) => status !== 'archived')}
+          >
+            <ShieldPlus size={16} aria-hidden="true" />
+            แต่งตั้ง Event Admin
+          </Button>
+          <Button primary className="vs-btn-dark" onClick={() => navigate('create')}>
+            <UserPlus size={16} aria-hidden="true" />
+            สร้างบัญชี
+          </Button>
+        </>
+      }
+    >
+      <StatStrip
+        label="สรุปจำนวนบัญชีตามสถานะ"
+        items={[
+          {
+            key: 'all',
+            label: 'บัญชีทั้งหมด',
+            value: data.users.length,
+            caption: 'ผู้ใช้งานในระบบ',
+            icon: Users,
+            tone: 'default',
+            active: activeStatusFilter === '',
+            onClick: () => list.changeFilter(0, ''),
+          },
+          {
+            key: 'Active',
+            label: 'ใช้งานอยู่',
+            value: data.users.filter((u) => accountStatus(u) === 'Active').length,
+            caption: 'Active',
+            icon: CheckCircle2,
+            tone: 'live',
+            active: activeStatusFilter === 'Active',
+            onClick: () => list.changeFilter(0, activeStatusFilter === 'Active' ? '' : 'Active'),
+          },
+          {
+            key: 'Pending',
+            label: 'รอเปิดใช้งาน',
+            value: data.users.filter((u) => accountStatus(u) === 'Pending').length,
+            caption: 'Pending',
+            icon: Clock,
+            tone: 'warning',
+            active: activeStatusFilter === 'Pending',
+            onClick: () => list.changeFilter(0, activeStatusFilter === 'Pending' ? '' : 'Pending'),
+          },
+          {
+            key: 'Suspended',
+            label: 'ถูกระงับ',
+            value: data.users.filter((u) => accountStatus(u) === 'Suspended').length,
+            caption: 'Suspended',
+            icon: Ban,
+            tone: 'danger',
+            active: activeStatusFilter === 'Suspended',
+            onClick: () =>
+              list.changeFilter(0, activeStatusFilter === 'Suspended' ? '' : 'Suspended'),
+          },
+        ]}
+      />
+
+      <TableCard>
+        <TableToolbar
+          countText={
+            <span className="flex items-center gap-2.5">
+              <span>แสดง {list.total} รายการ</span>
+              {hasFilters && (
+                <button
+                  type="button"
+                  className="text-xs font-semibold text-accent-foreground underline underline-offset-4 hover:opacity-80"
+                  onClick={() => {
+                    list.changeSearch('');
+                    list.changeFilter(0, '');
+                    list.changeFilter(1, '');
+                  }}
+                >
+                  ล้างตัวกรอง
+                </button>
+              )}
+            </span>
+          }
         >
-          <ShieldPlus size={18} aria-hidden="true" />
-          แต่งตั้ง Event Admin
-        </Button>
-      </div>
-      <section className="vs-card vs-stack vs-sa-list-card">
-        <div className="vs-sa-filters">
-          <FormField label="ค้นหาบัญชี">
-            <Input
-              type="search"
-              placeholder="อีเมล, ชื่อผู้ใช้ หรือชื่อที่แสดง…"
-              maxLength={120}
-              value={list.search}
-              onChange={(event) => list.changeSearch(event.target.value)}
-            />
-          </FormField>
-          <Filter
-            label="สถานะบัญชี"
-            options={statuses.map((status) => [status, status] as const)}
+          <SearchField
+            label="ค้นหาบัญชี"
+            placeholder="ค้นหาบัญชี... (อีเมล, ชื่อผู้ใช้ หรือชื่อที่แสดง)"
+            value={list.search}
+            onChange={list.changeSearch}
+          />
+          <Select
+            aria-label="สถานะบัญชี"
+            className="w-auto min-w-[148px]"
             value={list.filters[0] ?? ''}
-            onChange={(value) => list.changeFilter(0, value)}
-          />
-          <Filter
-            label="ประเภทบัญชี"
-            options={[
-              ['platform', 'Super Admin'],
-              ['standard', 'บัญชีทั่วไป'],
-            ]}
+            onChange={(e) => list.changeFilter(0, e.target.value)}
+          >
+            <option value="">สถานะ: ทั้งหมด</option>
+            {statuses.map((status) => (
+              <option key={status} value={status}>
+                สถานะ: {status}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="ประเภทบัญชี"
+            className="w-auto min-w-[158px]"
             value={list.filters[1] ?? ''}
-            onChange={(value) => list.changeFilter(1, value)}
-          />
-        </div>
-        {hasFilters && (
-          <div className="vs-filter-bar">
-            <span className="vs-muted">แสดง {list.total} จาก {data.users.length} บัญชี</span>
-            <button
-              type="button"
-              className="vs-text-button"
-              onClick={() => {
-                list.changeSearch('');
-                list.changeFilter(0, '');
-                list.changeFilter(1, '');
-              }}
-            >
-              ล้างตัวกรอง
-            </button>
-          </div>
-        )}
+            onChange={(e) => list.changeFilter(1, e.target.value)}
+          >
+            <option value="">ประเภท: ทั้งหมด</option>
+            <option value="platform">ประเภท: Super Admin</option>
+            <option value="standard">ประเภท: บัญชีทั่วไป</option>
+          </Select>
+        </TableToolbar>
+
         {list.rows.length ? (
           <div className="vs-sa-records">
-            <div className="vs-sa-record vs-sa-columns" aria-hidden="true">
+            <div
+              className="vs-sa-record vs-sa-columns border-b border-border bg-muted/30 px-5 py-3 text-xs font-semibold text-muted-foreground"
+              aria-hidden="true"
+            >
               <span>บัญชีผู้ใช้</span>
               <span>งานกีฬา / บทบาท</span>
               <span>สถานะ</span>
-              <span>การดำเนินการ</span>
+              <span className="text-right">การดำเนินการ</span>
             </div>
-            <ul>
+            <ul className="divide-y divide-border">
               {list.rows.map((item) => {
                 const membership = item.memberships.find((member) => member.isActive);
                 const userState = accountStatus(item);
                 return (
-                  <li className="vs-sa-record" key={item.id}>
+                  <li
+                    className="vs-sa-record px-5 py-4 transition-colors hover:bg-muted/20"
+                    key={item.id}
+                  >
                     <div>
-                      <strong>{item.email}</strong>
-                      <small>
+                      <strong className="text-[0.94rem] font-semibold text-foreground">
+                        {item.email}
+                      </strong>
+                      <small className="text-xs text-muted-foreground">
                         {item.fullName} · {item.username}
                       </small>
                     </div>
                     <div>
-                      <span>
+                      <span className="text-sm text-foreground">
                         {data.events.find(({ id }) => id === membership?.eventId)?.name ??
                           (item.isSuperAdmin ? 'แพลตฟอร์ม' : 'ยังไม่มีสิทธิ์ในงาน')}
                       </span>
-                      {membership && <small>{roles[membership.role]}</small>}
+                      {membership && (
+                        <small className="text-xs text-muted-foreground">
+                          {roles[membership.role]}
+                        </small>
+                      )}
                     </div>
                     <div>
-                      <StatusChip status={statusTones[userState]}>{userState}</StatusChip>
+                      <StatusDotBadge status={statusTones[userState]}>{userState}</StatusDotBadge>
                     </div>
-                    <button
-                      type="button"
-                      className="vs-sa-link"
-                      aria-label={`จัดการ ${item.email}`}
-                      onClick={() => navigate('detail', item.id)}
-                    >
-                      จัดการ
-                    </button>
+                    <div className="vs-sa-row-actions sm:justify-end">
+                      <button
+                        type="button"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-accent/70 cursor-pointer"
+                        aria-label={`จัดการ ${item.email}`}
+                        onClick={() => navigate('detail', item.id)}
+                      >
+                        <Settings size={14} aria-hidden="true" />
+                        จัดการ
+                      </button>
+                    </div>
                   </li>
                 );
               })}
             </ul>
           </div>
         ) : (
-          <Empty>ไม่พบบัญชีตามตัวกรอง</Empty>
+          <div className="p-5">
+            <EmptyPanel
+              icon={Users}
+              title="ไม่พบบัญชีตามตัวกรอง"
+              description="ลองเปลี่ยนคำค้นหาหรือล้างตัวกรองสถานะเพื่อดูรายชื่อบัญชีทั้งหมด"
+            />
+          </div>
         )}
-        <Pagination {...list} />
-        <Notice kind="warning">
-          Event Admin จัดการสิทธิ์สมาชิกได้เฉพาะในงานของตน การระงับบัญชีระดับแพลตฟอร์มเป็นสิทธิ์ของ Super Admin
-        </Notice>
-      </section>
+
+        <TableFooter
+          page={list.page}
+          totalPages={list.totalPages}
+          totalItems={list.total}
+          onPrev={() => list.setPage(Math.max(1, list.page - 1))}
+          onNext={() => list.setPage(Math.min(list.totalPages, list.page + 1))}
+        />
+      </TableCard>
+
+      <Notice kind="warning">
+        Event Admin จัดการสิทธิ์สมาชิกได้เฉพาะในงานของตน การระงับบัญชีระดับแพลตฟอร์มเป็นสิทธิ์ของ Super Admin
+      </Notice>
     </PlatformLayout>
   );
 }

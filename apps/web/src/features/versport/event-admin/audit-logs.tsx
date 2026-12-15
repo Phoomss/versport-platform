@@ -1,16 +1,24 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
+import { History, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { tenantListAuditLogsApi } from '../../../lib/api-event-admin-extended';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
-import { Button, FormField, Input, Select, StatusChip } from '../primitives';
-import { dateLabel, Empty, ErrorNotice, Notice, timeLabel } from '../ui';
+import {
+  EmptyPanel,
+  SearchField,
+  StatusDotBadge,
+  TableCard,
+  TableFooter,
+  TableToolbar,
+} from '../control-ui';
+import { Button, Select } from '../primitives';
+import { dateLabel, ErrorNotice, Notice, timeLabel } from '../ui';
 
 const targetTables = [
-  ['', 'ทุกตารางข้อมูล'],
+  ['', 'หมวดตาราง: ทั้งหมด'],
   ['events', 'events (ตั้งค่างาน)'],
   ['sports', 'sports (ชนิดกีฬา)'],
   ['divisions', 'divisions (รุ่นการแข่งขัน)'],
@@ -51,65 +59,76 @@ export function TenantAuditLogs({
   const result = logsQuery.data;
 
   return (
-    <section className="vs-card vs-stack">
-      <div className="vs-sa-filters">
-        <FormField label="ค้นหา Action">
-          <Input
-            type="search"
-            placeholder="เช่น SCORE_SUBMITTED, MATCH_OFFICIALIZED…"
-            value={action}
-            onChange={(e) => {
-              setAction(e.target.value);
-              setPage(1);
-            }}
-          />
-        </FormField>
-        <FormField label="หมวดตารางข้อมูล">
-          <Select
-            value={targetTable}
-            onChange={(e) => {
-              setTargetTable(e.target.value);
-              setPage(1);
-            }}
-          >
-            {targetTables.map(([val, label]) => (
-              <option key={val || 'all'} value={val}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </FormField>
+    <TableCard>
+      <TableToolbar countText={result ? `แสดง ${result.pagination.total} รายการ` : undefined}>
+        <SearchField
+          label="ค้นหา Action"
+          placeholder="ค้นหา Action (เช่น SCORE_SUBMITTED, MATCH_OFFICIALIZED)..."
+          value={action}
+          onChange={(value) => {
+            setAction(value);
+            setPage(1);
+          }}
+        />
+        <Select
+          aria-label="หมวดตารางข้อมูล"
+          className="w-auto min-w-[185px]"
+          value={targetTable}
+          onChange={(e) => {
+            setTargetTable(e.target.value);
+            setPage(1);
+          }}
+        >
+          {targetTables.map(([val, label]) => (
+            <option key={val || 'all'} value={val}>
+              {label}
+            </option>
+          ))}
+        </Select>
         <Button onClick={() => void logsQuery.refetch()} disabled={logsQuery.isFetching}>
-          <RefreshCw size={16} aria-hidden="true" />
+          <RefreshCw size={15} aria-hidden="true" />
           รีเฟรช
         </Button>
-      </div>
+      </TableToolbar>
 
-      {logsQuery.isPending && <Notice>กำลังโหลดบันทึกเหตุการณ์…</Notice>}
-      {logsQuery.isError && <ErrorNotice error={logsQuery.error} />}
+      {logsQuery.isPending && (
+        <div className="p-5">
+          <Notice>กำลังโหลดบันทึกเหตุการณ์…</Notice>
+        </div>
+      )}
+      {logsQuery.isError && (
+        <div className="p-5">
+          <ErrorNotice error={logsQuery.error} />
+        </div>
+      )}
 
       {result && (
         <>
           {result.items.length ? (
-            <ul className="vs-audit-list">
+            <ul className="divide-y divide-border">
               {result.items.map((log) => (
-                <li key={log.id} className="vs-audit-item">
-                  <div className="vs-audit-head">
-                    <div className="vs-audit-title">
-                      <StatusChip status="finished">{log.action}</StatusChip>
-                      <strong>{log.targetTable}</strong>
+                <li
+                  key={log.id}
+                  className="grid gap-1.5 px-5 py-3.5 transition-colors hover:bg-muted/20"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusDotBadge status="finished">{log.action}</StatusDotBadge>
+                      <strong className="text-sm font-semibold text-foreground">
+                        {log.targetTable}
+                      </strong>
                     </div>
-                    <time className="vs-muted" dateTime={log.createdAt}>
+                    <time className="text-xs text-muted-foreground" dateTime={log.createdAt}>
                       {dateLabel(log.createdAt)} · {timeLabel(log.createdAt)} น.
                     </time>
                   </div>
-                  <p className="vs-muted">
+                  <p className="text-xs text-muted-foreground">
                     ผู้ดำเนินการ:{' '}
                     {log.actor
                       ? `${log.actor.fullName} (${log.actor.username})`
                       : log.userId ?? 'ระบบ'}
                   </p>
-                  {log.reason && <p>เหตุผล: {log.reason}</p>}
+                  {log.reason && <p className="text-sm text-foreground">เหตุผล: {log.reason}</p>}
                   {(log.oldValue !== null || log.newValue !== null) && (
                     <details className="vs-audit-details">
                       <summary>ดูรายละเอียดก่อน / หลัง</summary>
@@ -127,26 +146,24 @@ export function TenantAuditLogs({
               ))}
             </ul>
           ) : (
-            <Empty>ไม่พบบันทึกเหตุการณ์ตามตัวกรอง</Empty>
+            <div className="p-5">
+              <EmptyPanel
+                icon={History}
+                title="ไม่พบบันทึกเหตุการณ์ตามตัวกรอง"
+                description="ประวัติการสร้างและแก้ไขข้อมูลในงานกีฬานี้จะถูกบันทึกไว้ที่นี่อัตโนมัติ"
+              />
+            </div>
           )}
 
-          <nav className="vs-ea-pagination" aria-label="หน้าบันทึกเหตุการณ์งานกีฬา">
-            <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              ก่อนหน้า
-            </Button>
-            <span role="status">
-              หน้า {result.pagination.page} / {Math.max(1, result.pagination.totalPages)} ·{' '}
-              {result.pagination.total} รายการ
-            </span>
-            <Button
-              disabled={page >= Math.max(1, result.pagination.totalPages)}
-              onClick={() => setPage(page + 1)}
-            >
-              ถัดไป
-            </Button>
-          </nav>
+          <TableFooter
+            page={result.pagination.page}
+            totalPages={result.pagination.totalPages}
+            totalItems={result.pagination.total}
+            onPrev={() => setPage(page - 1)}
+            onNext={() => setPage(page + 1)}
+          />
         </>
       )}
-    </section>
+    </TableCard>
   );
 }

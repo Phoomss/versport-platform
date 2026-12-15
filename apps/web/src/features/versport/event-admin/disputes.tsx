@@ -12,8 +12,15 @@ import {
 } from '../../../lib/api-event-admin-extended';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
+import {
+  EmptyPanel,
+  StatusDotBadge,
+  TableCard,
+  TableFooter,
+  TableToolbar,
+} from '../control-ui';
 import { Button, Dialog, FormField, Select, StatusChip } from '../primitives';
-import { dateLabel, Empty, ErrorNotice, Notice, timeLabel } from '../ui';
+import { dateLabel, ErrorNotice, Notice, timeLabel } from '../ui';
 import { isReadonly } from './shell';
 
 const disputeStatusLabels: Record<DisputeItemDto['status'], string> = {
@@ -105,52 +112,63 @@ export function DisputesManagement({
     <div className="vs-stack">
       {feedback && <Notice kind="success">{feedback}</Notice>}
 
-      <section className="vs-card vs-stack">
-        <div className="vs-sa-filters">
-          <FormField label="กรองตามสถานะคำประท้วง">
-            <Select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value as '' | DisputeItemDto['status']);
-                setPage(1);
-              }}
-            >
-              <option value="">ทุกสถานะ</option>
-              {Object.entries(disputeStatusLabels).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-        </div>
+      <TableCard>
+        <TableToolbar countText={result ? `แสดง ${result.pagination.total} รายการ` : undefined}>
+          <Select
+            aria-label="กรองตามสถานะคำประท้วง"
+            className="w-auto min-w-[180px]"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value as '' | DisputeItemDto['status']);
+              setPage(1);
+            }}
+          >
+            <option value="">สถานะคำประท้วง: ทั้งหมด</option>
+            {Object.entries(disputeStatusLabels).map(([key, label]) => (
+              <option key={key} value={key}>
+                สถานะ: {label}
+              </option>
+            ))}
+          </Select>
+        </TableToolbar>
 
-        {listQuery.isPending && <Notice>กำลังโหลดรายการคำประท้วง…</Notice>}
-        {listQuery.isError && <ErrorNotice error={listQuery.error} />}
+        {listQuery.isPending && (
+          <div className="p-5">
+            <Notice>กำลังโหลดรายการคำประท้วง…</Notice>
+          </div>
+        )}
+        {listQuery.isError && (
+          <div className="p-5">
+            <ErrorNotice error={listQuery.error} />
+          </div>
+        )}
 
         {result && (
           <>
             {result.items.length ? (
-              <ul className="vs-audit-list">
+              <ul className="divide-y divide-border">
                 {result.items.map((item) => (
-                  <li key={item.id} className="vs-audit-item">
-                    <div className="vs-audit-head">
-                      <div className="vs-audit-title">
-                        <StatusChip status={disputeStatusTones[item.status]}>
+                  <li
+                    key={item.id}
+                    className="grid gap-2 px-5 py-4 transition-colors hover:bg-muted/20"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusDotBadge status={disputeStatusTones[item.status]}>
                           {disputeStatusLabels[item.status]}
-                        </StatusChip>
-                        <strong>
+                        </StatusDotBadge>
+                        <strong className="text-sm font-semibold text-foreground">
                           {item.teamName ??
                             data.teams.find((t) => t.id === item.teamId)?.name ??
                             item.teamId}
                         </strong>
                       </div>
-                      <time className="vs-muted" dateTime={item.submittedAt}>
+                      <time className="text-xs text-muted-foreground" dateTime={item.submittedAt}>
                         {dateLabel(item.submittedAt)} · {timeLabel(item.submittedAt)} น.
                       </time>
                     </div>
-                    <p>{item.reason}</p>
-                    <div className="vs-actions">
+                    <p className="text-sm text-foreground">{item.reason}</p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
                       <Button
                         onClick={() => {
                           setActiveId(item.id);
@@ -169,27 +187,25 @@ export function DisputesManagement({
                 ))}
               </ul>
             ) : (
-              <Empty>ไม่มีคำประท้วงผลการแข่งขันในงานนี้</Empty>
+              <div className="p-5">
+                <EmptyPanel
+                  icon={Scale}
+                  title="ไม่มีคำประท้วงผลการแข่งขันในงานนี้"
+                  description="เมื่อผู้จัดการทีมยื่นคำประท้วงผลการแข่งขัน รายการจะปรากฏที่นี่เพื่อพิจารณา"
+                />
+              </div>
             )}
 
-            <nav className="vs-ea-pagination" aria-label="หน้ารายการคำประท้วง">
-              <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                ก่อนหน้า
-              </Button>
-              <span role="status">
-                หน้า {result.pagination.page} / {Math.max(1, result.pagination.totalPages)} ·{' '}
-                {result.pagination.total} รายการ
-              </span>
-              <Button
-                disabled={page >= Math.max(1, result.pagination.totalPages)}
-                onClick={() => setPage(page + 1)}
-              >
-                ถัดไป
-              </Button>
-            </nav>
+            <TableFooter
+              page={result.pagination.page}
+              totalPages={result.pagination.totalPages}
+              totalItems={result.pagination.total}
+              onPrev={() => setPage(page - 1)}
+              onNext={() => setPage(page + 1)}
+            />
           </>
         )}
-      </section>
+      </TableCard>
 
       {activeId && (
         <Dialog title="รายละเอียดและพิจารณาคำประท้วง" onClose={() => setActiveId(null)}>

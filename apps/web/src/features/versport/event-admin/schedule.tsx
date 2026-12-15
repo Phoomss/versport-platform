@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
+import { CalendarDays, GitBranch, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuthMode } from '../auth/provider';
@@ -12,13 +13,20 @@ import {
   type MatchStatus,
   type VersportAdapter,
 } from '../contracts';
-import { Button, StatusChip } from '../primitives';
+import {
+  EmptyPanel,
+  SearchField,
+  StatusDotBadge,
+  TableCard,
+  TableFooter,
+  TableToolbar,
+} from '../control-ui';
+import { Button, Input, Select } from '../primitives';
 import { eventPath, type ScreenRoute } from '../routes';
 import { bangkokInput, SelectField } from '../setup-screens';
 import {
   Action,
   dateLabel,
-  Empty,
   ErrorNotice,
   Field,
   matchStatusLabels,
@@ -44,18 +52,31 @@ const participants = (data: EventData, match: Match) =>
   [match.homeId, match.awayId].map((id) => nameOf(data.teams, id) ?? 'รอคู่แข่งขัน').join(' — ');
 
 const initialFilters = { search: '', sport: '', division: '', venue: '', status: '', date: '' };
+const matchTone: Record<MatchStatus, 'neutral' | 'live' | 'finished' | 'warning' | 'danger'> = {
+  scheduled: 'neutral',
+  live: 'live',
+  finished: 'finished',
+  postponed: 'warning',
+  cancelled: 'danger',
+};
 
 function ScheduleList({
   data,
   open,
+  onDivisionFilterChange,
 }: {
   data: EventData;
   open: (match: Match | undefined, opener: HTMLButtonElement) => void;
+  onDivisionFilterChange?: (divisionId: string) => void;
 }) {
   const [filters, setFilters] = useState(initialFilters);
   const [page, setPage] = useState(1);
   function filter(next: Partial<typeof filters>) {
-    setFilters((current) => ({ ...current, ...next }));
+    setFilters((current) => {
+      const updated = { ...current, ...next };
+      if ('division' in next) onDivisionFilterChange?.(updated.division);
+      return updated;
+    });
     setPage(1);
   }
 
@@ -94,147 +115,139 @@ function ScheduleList({
 
   return (
     <div className="vs-stack vs-schedule">
-      {(!isReadonly(data.event) || data.divisions.length > 0) && (
-        <div className="vs-actions vs-schedule-actions">
-          {!isReadonly(data.event) && (
-            <Button primary onClick={(event) => open(undefined, event.currentTarget)}>
-              สร้างแมตช์
-            </Button>
-          )}
-          {data.divisions.length > 0 && (
-            <Action
-              href={eventPath(
-                data.event.slug,
-                `/manage/bracket${filters.division ? `/${encodeURIComponent(filters.division)}` : ''}`,
-              )}
-            >
-              เปิดสายแข่งขัน
-            </Action>
-          )}
-        </div>
-      )}
-      <section className="vs-card vs-form-grid vs-schedule-filters" aria-label="ตัวกรองตารางแข่งขัน">
-        <Field label="ค้นหาแมตช์">
-          <input
-            type="search"
+      <TableCard>
+        <TableToolbar countText={`${matches.length} แมตช์`}>
+          <SearchField
+            label="ค้นหาแมตช์"
+            placeholder="ค้นหารหัสแมตช์, รุ่น หรือชื่อทีม..."
             value={filters.search}
-            onChange={(event) => filter({ search: event.target.value })}
+            onChange={(value) => filter({ search: value })}
           />
-        </Field>
-        <FilterSelect
-          label="ชนิดกีฬา"
-          value={filters.sport}
-          options={data.sports.map(({ id, name }) => [id, name])}
-          onChange={(sport) => filter({ sport, division: '' })}
-        />
-        <FilterSelect
-          label="รุ่นการแข่งขัน"
-          value={filters.division}
-          options={divisionOptions.map(({ id, name }) => [id, name])}
-          onChange={(division) => filter({ division })}
-        />
-        <FilterSelect
-          label="สนามแข่งขัน"
-          value={filters.venue}
-          options={data.venues.map(({ id, name }) => [id, name])}
-          onChange={(venue) => filter({ venue })}
-        />
-        <FilterSelect
-          label="สถานะแมตช์"
-          value={filters.status}
-          options={statusOptions}
-          onChange={(status) => filter({ status })}
-        />
-        <Field label="วันแข่งขัน (เวลาไทย)">
-          <input
+          <Select
+            aria-label="ชนิดกีฬา"
+            value={filters.sport}
+            onChange={(event) => filter({ sport: event.target.value, division: '' })}
+            className="w-auto min-w-[130px]"
+          >
+            <option value="">ชนิดกีฬา: ทั้งหมด</option>
+            {data.sports.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="รุ่นการแข่งขัน"
+            value={filters.division}
+            onChange={(event) => filter({ division: event.target.value })}
+            className="w-auto min-w-[135px]"
+          >
+            <option value="">รุ่น: ทั้งหมด</option>
+            {divisionOptions.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="สนามแข่งขัน"
+            value={filters.venue}
+            onChange={(event) => filter({ venue: event.target.value })}
+            className="w-auto min-w-[130px]"
+          >
+            <option value="">สนาม: ทั้งหมด</option>
+            {data.venues.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="สถานะแมตช์"
+            value={filters.status}
+            onChange={(event) => filter({ status: event.target.value })}
+            className="w-auto min-w-[135px]"
+          >
+            <option value="">สถานะ: ทั้งหมด</option>
+            {statusOptions.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Input
             type="date"
+            aria-label="วันแข่งขัน (เวลาไทย)"
             value={filters.date}
             onChange={(event) => filter({ date: event.target.value })}
+            className="w-auto min-w-[155px]"
           />
-        </Field>
-      </section>
-      <p className="vs-muted" role="status">
-        {matches.length} แมตช์
-      </p>
-      {matches.length ? (
-        <ul className="vs-card vs-schedule-records" aria-label="รายการแมตช์">
-          {matches.slice((visiblePage - 1) * pageSize, visiblePage * pageSize).map((match) => (
-            <li className="vs-management-record vs-schedule-record" key={match.id}>
-              <div>
-                <strong>
-                  {match.id} · {participants(data, match)}
-                </strong>
-                <small>
-                  {nameOf(data.divisions, match.divisionId)} · {match.round} · แมตช์{' '}
-                  {scheduleNumbers(match).matchNumber}
-                </small>
-              </div>
-              <div>
-                {nameOf(data.venues, match.venueId) ?? 'ยังไม่ระบุสนาม'}
-                <small>
-                  {dateLabel(match.startsAt)} {match.startsAt && timeLabel(match.startsAt)}
-                </small>
-              </div>
-              <StatusChip
-                status={
-                  match.matchStatus === 'live' || match.matchStatus === 'finished'
-                    ? match.matchStatus
-                    : undefined
-                }
-              >
-                {matchStatusLabels[match.matchStatus]}
-              </StatusChip>
-              <Button
-                aria-label={`เปิดรายละเอียด ${match.id}`}
-                onClick={(event) => open(match, event.currentTarget)}
-              >
-                เปิดรายละเอียด
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Empty>{data.matches.length ? 'ไม่พบแมตช์ตามตัวกรอง' : 'ยังไม่มีการแข่งขัน'}</Empty>
-      )}
-      {pages > 1 && (
-        <nav className="vs-actions" aria-label="หน้ารายการแมตช์">
-          <Button disabled={visiblePage === 1} onClick={() => setPage(visiblePage - 1)}>
-            ก่อนหน้า
-          </Button>
-          <span>
-            หน้า {visiblePage} / {pages}
-          </span>
-          <Button disabled={visiblePage === pages} onClick={() => setPage(visiblePage + 1)}>
-            ถัดไป
-          </Button>
-        </nav>
-      )}
-    </div>
-  );
-}
+        </TableToolbar>
 
-function FilterSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: [string, string][];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Field label={label}>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="">ทั้งหมด</option>
-        {options.map(([id, name]) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </Field>
+        {matches.length ? (
+          <ul className="divide-y divide-border" aria-label="รายการแมตช์">
+            {matches.slice((visiblePage - 1) * pageSize, visiblePage * pageSize).map((match) => (
+              <li
+                className="vs-management-record vs-schedule-record grid grid-cols-1 gap-3 px-4 py-3.5 transition-colors hover:bg-muted/25 md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_auto_auto] md:items-center md:gap-4 md:px-5"
+                key={match.id}
+              >
+                <div className="min-w-0">
+                  <strong className="block text-sm font-semibold text-foreground">
+                    {match.id} · {participants(data, match)}
+                  </strong>
+                  <small className="mt-0.5 block text-xs text-muted-foreground">
+                    {nameOf(data.divisions, match.divisionId)} · {match.round} · แมตช์{' '}
+                    {scheduleNumbers(match).matchNumber}
+                  </small>
+                </div>
+                <div className="min-w-0 text-xs">
+                  <span className="block font-medium text-foreground">
+                    {nameOf(data.venues, match.venueId) ?? 'ยังไม่ระบุสนาม'}
+                  </span>
+                  <small className="block text-muted-foreground">
+                    {dateLabel(match.startsAt)} {match.startsAt && timeLabel(match.startsAt)}
+                  </small>
+                </div>
+                <div>
+                  <StatusDotBadge status={matchTone[match.matchStatus]}>
+                    {matchStatusLabels[match.matchStatus]}
+                  </StatusDotBadge>
+                </div>
+                <div className="flex md:justify-end">
+                  <Button
+                    aria-label={`เปิดรายละเอียด ${match.id}`}
+                    onClick={(event) => open(match, event.currentTarget)}
+                  >
+                    เปิดรายละเอียด
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="p-5">
+            <EmptyPanel
+              icon={CalendarDays}
+              title={data.matches.length ? 'ไม่พบแมตช์ตามตัวกรอง' : 'ยังไม่มีการแข่งขัน'}
+              description={
+                data.matches.length
+                  ? 'ลองเปลี่ยนตัวกรองชนิดกีฬา สนาม หรือวันแข่งขัน'
+                  : 'กดปุ่ม "สร้างแมตช์" หรือใช้เครื่องมือจัดตารางอัตโนมัติเพื่อเริ่มต้น'
+              }
+            />
+          </div>
+        )}
+
+        <TableFooter
+          page={visiblePage}
+          totalPages={pages}
+          totalItems={matches.length}
+          unit="แมตช์"
+          onPrev={() => setPage(visiblePage - 1)}
+          onNext={() => setPage(visiblePage + 1)}
+        />
+      </TableCard>
+    </div>
   );
 }
 
@@ -286,6 +299,7 @@ export function ScheduleManagement({
   const router = useRouter();
   const mode = useAuthMode();
   const [editor, setEditor] = useState<{ match?: Match; initial: Draft; draft: Draft }>();
+  const [filteredDivision, setFilteredDivision] = useState('');
   const [saved, setSaved] = useState(false);
   const [discard, setDiscard] = useState<{ href?: string }>();
   const [conflict, setConflict] = useState<ScheduleConflict>();
@@ -403,11 +417,42 @@ export function ScheduleManagement({
   const division = data.divisions.find(({ id }) => id === draft?.divisionId);
   const entries = eligibleScheduleEntries(data.entries, data.teams, draft?.divisionId ?? '');
 
+  const openMatch = (selected: Match | undefined, button: HTMLButtonElement) => {
+    opener.current = button;
+    const initial = formValues(data, selected);
+    setEditor({ match: selected, initial, draft: initial });
+    setSaved(false);
+  };
+
   return (
     <EventAdminShell
       route={route}
       event={data.event}
       heading="ตารางแข่งขัน"
+      subtitle="จัดการวัน เวลา สนาม และคู่แข่งขันของแต่ละแมตช์"
+      headerActions={
+        !editing && (!isReadonly(data.event) || data.divisions.length > 0) ? (
+          <>
+            {data.divisions.length > 0 && (
+              <Action
+                href={eventPath(
+                  data.event.slug,
+                  `/manage/bracket${filteredDivision ? `/${encodeURIComponent(filteredDivision)}` : ''}`,
+                )}
+              >
+                <GitBranch size={15} aria-hidden="true" />
+                เปิดสายแข่งขัน
+              </Action>
+            )}
+            {!isReadonly(data.event) && (
+              <Button primary onClick={(event) => openMatch(undefined, event.currentTarget)}>
+                <Plus size={16} aria-hidden="true" />
+                สร้างแมตช์
+              </Button>
+            )}
+          </>
+        ) : undefined
+      }
       onNavigate={(href) => {
         if (busy.current) return false;
         if (!dirty) return true;
@@ -423,12 +468,8 @@ export function ScheduleManagement({
       <div hidden={editing} ref={listTitle} tabIndex={-1}>
         <ScheduleList
           data={data}
-          open={(selected, button) => {
-            opener.current = button;
-            const initial = formValues(data, selected);
-            setEditor({ match: selected, initial, draft: initial });
-            setSaved(false);
-          }}
+          open={openMatch}
+          onDivisionFilterChange={setFilteredDivision}
         />
       </div>
       {draft && (

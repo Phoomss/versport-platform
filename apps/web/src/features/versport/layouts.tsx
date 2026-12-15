@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
+  ArrowLeft,
   ArrowLeftRight,
   Award,
   BarChart3,
@@ -18,12 +19,14 @@ import {
   Images,
   Layers,
   LayoutDashboard,
+  LogOut,
   MapPin,
   Medal,
   Menu,
   Newspaper,
   Palette,
   Scale,
+  Settings,
   Shield,
   ShieldCheck,
   Smartphone,
@@ -442,6 +445,49 @@ function buildBreadcrumbs(route: ScreenRoute, heading: string): { label: string;
   return items;
 }
 
+function sidebarInitials(name?: string, email?: string) {
+  const source = (name || email || 'U').trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase();
+  return source.slice(0, 2).toUpperCase() || 'U';
+}
+
+function SidebarProfileCard({
+  profile,
+  roleLabel,
+  onSelect,
+}: {
+  profile?: Session | null;
+  roleLabel: string;
+  onSelect?: () => void;
+}) {
+  if (!profile) return null;
+  return (
+    <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-border bg-background/70 px-2.5 py-2">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background"
+          aria-hidden="true"
+        >
+          {sidebarInitials(profile.name, profile.email)}
+        </span>
+        <div className="grid min-w-0 leading-tight">
+          <strong className="truncate text-xs font-semibold text-foreground">{profile.name}</strong>
+          <small className="truncate text-[0.7rem] text-muted-foreground">{roleLabel}</small>
+        </div>
+      </div>
+      <Link
+        href="/account"
+        onClick={onSelect}
+        aria-label="ตั้งค่าบัญชีผู้ใช้"
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      >
+        <Settings size={15} aria-hidden="true" />
+      </Link>
+    </div>
+  );
+}
+
 function SidebarEventSwitcher({
   currentSlug,
   isSuperAdmin,
@@ -464,15 +510,15 @@ function SidebarEventSwitcher({
   const value = currentSlug || '__platform__';
 
   return (
-    <div className="mb-3 grid gap-1.5 rounded-xl border border-border bg-background/80 p-2.5">
-      <span className="flex items-center gap-1.5 px-0.5 text-[0.7rem] font-bold uppercase tracking-wider text-muted-foreground">
+    <div className="mb-3 grid gap-1.5 rounded-xl border border-border bg-background/75 p-2.5">
+      <span className="flex items-center gap-1.5 px-0.5 text-[0.7rem] font-semibold text-muted-foreground">
         <ArrowLeftRight size={12} aria-hidden="true" />
         สลับขอบเขตงานกีฬา
       </span>
       <ShadcnSelect
         aria-label="เลือกงานกีฬาที่จะจัดการ"
         value={value}
-        className="min-h-[40px] rounded-lg bg-card px-2.5 py-1.5 text-xs font-semibold"
+        className="min-h-[38px] rounded-lg bg-card px-2.5 py-1.5 text-xs font-semibold"
         onChange={(event) => {
           const next = event.target.value;
           const targetHref =
@@ -489,6 +535,16 @@ function SidebarEventSwitcher({
           </option>
         ))}
       </ShadcnSelect>
+      {isSuperAdmin && currentSlug && (
+        <Link
+          href="/super-admin/events"
+          onClick={onSelect}
+          className="mt-0.5 inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+        >
+          <ArrowLeft size={13} aria-hidden="true" />
+          กลับสู่แพลตฟอร์มหลัก
+        </Link>
+      )}
     </div>
   );
 }
@@ -499,6 +555,8 @@ export function ManagementLayout({
   heading = route.title,
   headingRef,
   subtitle,
+  headingMeta,
+  headerActions,
   navigationAction,
   onNavigate,
   children,
@@ -508,6 +566,8 @@ export function ManagementLayout({
   heading?: string;
   headingRef?: Ref<HTMLHeadingElement>;
   subtitle?: string;
+  headingMeta?: ReactNode;
+  headerActions?: ReactNode;
   navigationAction?: ReactNode;
   onNavigate?: (href: string) => boolean;
   children: ReactNode;
@@ -566,7 +626,19 @@ export function ManagementLayout({
             ))}
           </div>
         ))}
-        {navigationAction && <div className="vs-nav-footer">{navigationAction}</div>}
+        <div className="vs-nav-footer">
+          <SidebarProfileCard
+            profile={profile}
+            roleLabel={isSuperAdmin ? 'แอดมินระบบ' : 'Event Admin'}
+            onSelect={onSelect}
+          />
+          {navigationAction && (
+            <div className="vs-nav-logout-wrap">
+              <LogOut size={15} aria-hidden="true" className="text-muted-foreground" />
+              {navigationAction}
+            </div>
+          )}
+        </div>
       </nav>
     );
   }
@@ -682,46 +754,51 @@ export function ManagementLayout({
           </div>
         </SheetContent>
       </Sheet>
-      <main id="main-content" className="vs-management-main vs-stack">
-        {platform ? (
-          <div className="vs-management-context">
-            <p>{title}</p>
-            <p className="vs-muted">
-              {mode === 'real' ? 'สิทธิ์ระดับส่วนกลาง' : 'บัญชีจำลอง · สิทธิ์ระดับส่วนกลาง'}
-            </p>
-          </div>
-        ) : (
-          <div className="vs-management-context">
-            <p>Event Admin / {title}</p>
-            <p className="vs-muted">
-              {mode === 'real' ? `ขอบเขตงาน ${slug}` : `ขอบเขตงาน ${slug} · ข้อมูลจำลอง`}
-            </p>
-          </div>
-        )}
-        {breadcrumbs.length > 0 && (
-          <nav className="vs-breadcrumb" aria-label="เส้นทางหน้าปัจจุบัน">
-            <ol>
-              {breadcrumbs.map((crumb, index) => (
-                <li key={`${crumb.label}-${index}`}>
-                  {index > 0 && <ChevronRight size={14} aria-hidden="true" />}
-                  {crumb.href ? (
-                    <Link href={crumb.href}>{crumb.label}</Link>
-                  ) : (
-                    <span aria-current="page">{crumb.label}</span>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </nav>
-        )}
-        <div className={platform ? 'vs-sa-heading' : 'vs-ea-heading'}>
-          <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
-            {heading}
-          </h1>
-          {subtitle && <p className="vs-muted">{subtitle}</p>}
+      <div className="vs-management-column">
+        <div className="vs-topbar">
+          <p className="vs-topbar-crumb">
+            {platform ? title : `Event Admin / ${title}`}
+          </p>
+          <span className="vs-topbar-pill">
+            {platform
+              ? mode === 'real'
+                ? 'สิทธิ์ระดับส่วนกลาง'
+                : 'บัญชีจำลอง · สิทธิ์ระดับส่วนกลาง'
+              : mode === 'real'
+                ? `ขอบเขตงาน: ${slug}`
+                : `ขอบเขตงาน: ${slug} · จำลอง`}
+          </span>
         </div>
-        {children}
-      </main>
+        <main id="main-content" className="vs-management-main vs-stack">
+          {breadcrumbs.length > 0 && (
+            <nav className="vs-breadcrumb" aria-label="เส้นทางหน้าปัจจุบัน">
+              <ol>
+                {breadcrumbs.map((crumb, index) => (
+                  <li key={`${crumb.label}-${index}`}>
+                    {index > 0 && <ChevronRight size={14} aria-hidden="true" />}
+                    {crumb.href ? (
+                      <Link href={crumb.href}>{crumb.label}</Link>
+                    ) : (
+                      <span aria-current="page">{crumb.label}</span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
+          <div className="vs-page-header">
+            <div className={platform ? 'vs-sa-heading' : 'vs-ea-heading'}>
+              <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+                {heading}
+              </h1>
+              {subtitle && <p className="vs-muted">{subtitle}</p>}
+              {headingMeta}
+            </div>
+            {headerActions && <div className="vs-page-header-actions">{headerActions}</div>}
+          </div>
+          {children}
+        </main>
+      </div>
       {!drawer && (
         <nav className="vs-management-bottom-nav" aria-label="เมนูลัดจัดการงาน">
           {quickNavItems.map(({ key, href, label, ariaLabel, icon: Icon }) => (
@@ -901,7 +978,19 @@ export function AccountControlLayout({
             ))}
           </div>
         ))}
-        {navigationAction && <div className="vs-nav-footer">{navigationAction}</div>}
+        <div className="vs-nav-footer">
+          <SidebarProfileCard
+            profile={profile}
+            roleLabel={isPlatformAdmin ? 'แอดมินระบบ' : primaryManage ? 'Event Admin' : 'ผู้ใช้งาน'}
+            onSelect={onSelect}
+          />
+          {navigationAction && (
+            <div className="vs-nav-logout-wrap">
+              <LogOut size={15} aria-hidden="true" className="text-muted-foreground" />
+              {navigationAction}
+            </div>
+          )}
+        </div>
       </nav>
     );
   }
@@ -972,47 +1061,51 @@ export function AccountControlLayout({
             </div>
           </SheetContent>
         </Sheet>
-        <main id="main-content" className="vs-management-main vs-stack">
-          <div className="vs-management-context">
-            <p>
+        <div className="vs-management-column">
+          <div className="vs-topbar">
+            <p className="vs-topbar-crumb">
               {isPlatformAdmin
                 ? 'Super Admin / แพลตฟอร์ม'
                 : primaryManage
                   ? `Event Admin / ${primaryManage.label}`
                   : 'บัญชีและพื้นที่ทำงาน'}
             </p>
-            <p className="vs-muted">
+            <span className="vs-topbar-pill">
               {isPlatformAdmin
                 ? mode === 'real'
                   ? 'สิทธิ์ระดับส่วนกลาง'
                   : 'บัญชีจำลอง · สิทธิ์ระดับส่วนกลาง'
                 : primaryManage
-                  ? `ขอบเขตงาน ${slug}`
+                  ? `ขอบเขตงาน: ${slug}`
                   : profile.email}
-            </p>
+            </span>
           </div>
-          {breadcrumbs.length > 0 && (
-            <nav className="vs-breadcrumb" aria-label="เส้นทางหน้าปัจจุบัน">
-              <ol>
-                {breadcrumbs.map((crumb, index) => (
-                  <li key={`${crumb.label}-${index}`}>
-                    {index > 0 && <ChevronRight size={14} aria-hidden="true" />}
-                    {crumb.href ? (
-                      <Link href={crumb.href}>{crumb.label}</Link>
-                    ) : (
-                      <span aria-current="page">{crumb.label}</span>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </nav>
-          )}
-          <div className={primaryManage ? 'vs-ea-heading' : 'vs-sa-heading'}>
-            <h1>{heading}</h1>
-            {subtitle && <p className="vs-muted">{subtitle}</p>}
-          </div>
-          {children}
-        </main>
+          <main id="main-content" className="vs-management-main vs-stack">
+            {breadcrumbs.length > 0 && (
+              <nav className="vs-breadcrumb" aria-label="เส้นทางหน้าปัจจุบัน">
+                <ol>
+                  {breadcrumbs.map((crumb, index) => (
+                    <li key={`${crumb.label}-${index}`}>
+                      {index > 0 && <ChevronRight size={14} aria-hidden="true" />}
+                      {crumb.href ? (
+                        <Link href={crumb.href}>{crumb.label}</Link>
+                      ) : (
+                        <span aria-current="page">{crumb.label}</span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            )}
+            <div className="vs-page-header">
+              <div className={primaryManage ? 'vs-ea-heading' : 'vs-sa-heading'}>
+                <h1>{heading}</h1>
+                {subtitle && <p className="vs-muted">{subtitle}</p>}
+              </div>
+            </div>
+            {children}
+          </main>
+        </div>
         {!drawer && (
           <nav className="vs-management-bottom-nav" aria-label="เมนูลัดจัดการงาน">
             {quickNavItems.map(({ key, href, label, ariaLabel, icon: Icon }) => (
