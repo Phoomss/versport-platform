@@ -393,7 +393,8 @@ export interface VersportAdapter extends MembersAdapter {
     slug: string,
     newsId: string | undefined,
     command: NewsCommand,
-    coverPreview?: string,
+    coverPreview?: string | null,
+    onProgress?: (id: string, coverUrl?: string) => void,
   ): Promise<void>;
   deleteNews(slug: string, newsId: string): Promise<void>;
   takeNewsReceipt(slug: string): NewsStatus | 'deleted' | undefined;

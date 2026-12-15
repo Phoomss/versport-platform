@@ -10,6 +10,7 @@ export interface ApiFetchOptions<T> extends Pick<
 > {
   method?: 'GET';
   audience?: 'anonymous' | 'protected';
+  page?: number;
 }
 
 const publicEventPrefix = '/public/e/';
@@ -41,11 +42,16 @@ export async function apiFetch<T>(
     throw new ApiError('configuration', (error as Error).message);
   }
 
-  const slug = path.slice(publicEventPrefix.length);
+  const [slug, section, article, extra] = path.slice(publicEventPrefix.length).split('/');
+  const newsList = section === 'news' && article === undefined;
   if (
     !path.startsWith(publicEventPrefix) ||
-    slug !== slug.trim() ||
-    !slugSchema.safeParse(slug).success
+    !slugSchema.safeParse(slug).success ||
+    (section !== undefined && section !== 'news' && section !== 'tickers') ||
+    (article !== undefined && (section !== 'news' || !slugSchema.safeParse(article).success)) ||
+    extra !== undefined ||
+    (options.page !== undefined &&
+      (!newsList || !Number.isSafeInteger(options.page) || options.page < 1))
   ) {
     throw new ApiError('configuration', 'Expected a public event API path');
   }
@@ -61,7 +67,8 @@ export async function apiFetch<T>(
       throw new ApiError('configuration', 'Header is unavailable to anonymous requests');
     }
   }
-  return sendApiRequest((init) => fetch(`${origin}/api/v1${publicEventPrefix}${slug}`, init), {
+  const query = options.page === undefined ? '' : `?page=${options.page}&limit=100`;
+  return sendApiRequest((init) => fetch(`${origin}/api/v1${path}${query}`, init), {
     method: 'GET',
     decode: options.decode,
     headers,

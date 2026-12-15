@@ -103,7 +103,7 @@ export function ImageField({
         />
         <div className="vs-theme-asset-row">
           <div className="vs-theme-asset-thumbnail">
-            {asset ? <img src={asset.src} alt="" /> : <ImageIcon size={23} aria-hidden="true" />}
+            {asset?.src ? <img src={asset.src} alt="" /> : <ImageIcon size={23} aria-hidden="true" />}
           </div>
           <div className="vs-theme-asset-details">
             <small className="vs-muted" title={asset?.name}>

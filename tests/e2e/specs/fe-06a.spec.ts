@@ -171,7 +171,7 @@ test('UX-EA-03 creates, edits, pins, schedules and then soft-deletes event news'
   await article(page, 'FE06A Bulletin', 'fe06a-bulletin', 'Brief notice');
   await page.getByRole('button', { name: 'บันทึก (จำลอง)' }).click();
   await expect(page).toHaveURL(/\/manage\/news$/);
-  await expect(page.getByText('บันทึกข่าวแล้ว · Draft (จำลอง)')).toBeVisible();
+  await expect(page.getByText('บันทึกข่าวแล้ว · ฉบับร่าง (จำลอง)')).toBeVisible();
   const pages = page.getByRole('navigation', { name: 'หน้ารายการข่าว' });
   await expect(pages.getByRole('status')).toContainText('หน้า 1 / 2');
   await pages.getByRole('button', { name: 'ถัดไป' }).click();
@@ -200,7 +200,7 @@ test('UX-EA-03 creates, edits, pins, schedules and then soft-deletes event news'
   await page.getByRole('button', { name: 'บันทึก (จำลอง)' }).click();
   await expect(page).toHaveURL(/\/manage\/news$/);
   const row = page.getByRole('listitem').filter({ hasText: 'FE06A Updated Bulletin' });
-  await expect(row).toContainText('Scheduled');
+  await expect(row).toContainText('ตั้งเวลา');
   await expect(row).toContainText('ปักหมุด');
 
   await open(page, event);

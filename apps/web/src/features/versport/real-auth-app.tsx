@@ -244,6 +244,9 @@ function RealEventAdminScreen({
   if (route.section === 'theme') {
     return <RealThemeScreen route={route} slug={slug} epoch={epoch} adapter={adapter} />;
   }
+  if (route.section === 'news') {
+    return <RealNewsScreen route={route} slug={slug} epoch={epoch} adapter={adapter} />;
+  }
   return (
     <RealManagementScreen
       route={route}
@@ -315,6 +318,29 @@ function RealThemeScreen({
   );
 }
 
+function RealNewsScreen({ route, slug, epoch, adapter }: {
+  route: ScreenRoute;
+  slug: string;
+  epoch: number;
+  adapter: RealEventAdminAdapter;
+}) {
+  const client = useQueryClient();
+  const key = ['versport', 'private', 'news', slug, epoch];
+  const result = useQuery({ queryKey: key, queryFn: () => adapter.newsWorkspace(slug) });
+  if (result.data) return <NewsManagement data={result.data} route={route} adapter={adapter} refresh={async () => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: key }),
+      client.invalidateQueries({ queryKey: ['versport', 'private', 'manage', slug] }),
+    ]);
+  }} />;
+  if (result.isPending) return <Loading />;
+  return <main id="main-content" className="vs-public vs-stack">
+    <h1>{route.title}</h1>
+    <ErrorNotice error={result.error} />
+    <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
+  </main>;
+}
+
 function RealManagementScreen({
   route,
   slug,
@@ -367,7 +393,6 @@ function RealManagementScreen({
   const data = result.data;
   const props = { route, data, adapter, refresh };
 
-  if (route.section === 'news') return <NewsManagement {...props} />;
   if (route.section === 'schedule') return <ScheduleManagement {...props} />;
 
   return (

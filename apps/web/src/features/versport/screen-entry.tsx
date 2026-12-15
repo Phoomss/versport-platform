@@ -19,8 +19,8 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
   if (DevelopmentScreen && mode === 'mock') {
     return <DevelopmentScreen route={route} />;
   }
-  if (mode === 'real' && route.audience === 'public' && route.section === 'home' && route.slug) {
-    return <RealPublicEvent key={route.slug} slug={route.slug} />;
+  if (mode === 'real' && route.audience === 'public' && ['home', 'news'].includes(route.section) && route.slug) {
+    return <RealPublicEvent key={`${route.slug}:${route.section}:${route.resourceId ?? ''}`} route={route} slug={route.slug} />;
   }
   if (
     RealAuthScreen &&

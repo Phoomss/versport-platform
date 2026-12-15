@@ -1309,7 +1309,7 @@ const adapter: VersportAdapter = {
       category: input.category,
       body: input.content,
       summary: current?.summary ?? '',
-      coverUrl: coverPreview,
+      coverUrl: coverPreview ?? undefined,
       status: input.status,
       publishedAt:
         input.publishedAt ?? (input.status === 'published' ? new Date().toISOString() : ''),

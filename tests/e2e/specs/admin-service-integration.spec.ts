@@ -810,6 +810,51 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
     await expect(ea.directory()).rejects.toBeInstanceOf(AdapterError);
   });
 
+  test('Event Admin resumes publishing the same draft after a failed cover upload', async () => {
+    const path = '/api/v1/e/versport-demo/news';
+    const coverUrl = 'http://localhost:9000/versport-public/cover.png';
+    const command = {
+      title: 'Competition notice', slug: 'competition-notice', category: 'announcement',
+      content: '**Update**', isPinned: true, status: 'scheduled' as const,
+      publishedAt: '2027-01-01T03:00:00.000Z',
+    };
+    const draft = { ...command, status: 'draft', publishedAt: null, id: newsId, eventId,
+      authorId: userId, coverImage: null, isTicker: false, tickerExpiresAt: null, createdAt: ts, updatedAt: ts };
+    let uploaded = false;
+    let created = 0;
+    const method = mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+      if (url === path && init.method === 'POST') {
+        created += 1;
+        expect(JSON.parse(String(init.body))).toMatchObject({ status: 'draft', publishedAt: null });
+        return Response.json(draft);
+      }
+      if (url === `${path}/${newsId}/cover` && init.method === 'POST') {
+        expect(init.body).toBeInstanceOf(FormData);
+        if (!uploaded) {
+          uploaded = true;
+          return apiErrorResponse('VALIDATION_FAILED', 422, 'Cover upload was rejected');
+        }
+        return Response.json({ ...draft, coverImage: coverUrl });
+      }
+      if (url === `${path}/${newsId}` && init.method === 'PATCH') {
+        const body = JSON.parse(String(init.body));
+        expect(body).toMatchObject({ status: 'scheduled', publishedAt: command.publishedAt });
+        expect(body).not.toHaveProperty('coverImage');
+        return Response.json({ ...draft, ...body, coverImage: coverUrl });
+      }
+      throw new Error(`Unexpected request ${init.method} ${url}`);
+    });
+    const adapter = createRealEventAdminAdapter((perform) => perform('synthetic-token'));
+    const cover = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+8jQAAAAASUVORK5CYII=';
+    let savedId: string | undefined;
+    await expect(adapter.saveNews('versport-demo', undefined, command, cover, (id) => { savedId = id; })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(savedId).toBe(newsId);
+    await adapter.saveNews('versport-demo', savedId, command, cover);
+    expect(created).toBe(1);
+    expect(method.mock.callCount()).toBe(4);
+    expect(adapter.takeNewsReceipt('versport-demo')).toBe('scheduled');
+  });
+
   test('Super Admin Set 1: updateUser, updateMembership, overview report, CSV export, and audit logs', async () => {
     const calls: string[] = [];
     mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {

@@ -61,7 +61,6 @@ import {
   type TenantMatchItemDto,
   type TenantMedalRowDto,
   type TenantMembershipItemDto,
-  type TenantNewsItemDto,
   type TenantPlacementItemDto,
   type TenantSportItemDto,
   type TenantTeamItemDto,
@@ -89,6 +88,7 @@ import {
   type SportEvent,
   type VersportAdapter,
 } from '../contracts';
+import { toNewsRecord } from '../news-record';
 import { eventFromThemeDto, themeAppearanceChanged, themeConfigPatch } from '../theme';
 import type { NewsStatus } from './contracts';
 import { ScheduleConflict, type ScheduleCollision } from './schedule-model';
@@ -121,24 +121,6 @@ function dataUrlToBlob(dataUrl: string, baseName: string): { blob: Blob; filenam
   return {
     blob: new Blob([bytes], { type: mime }),
     filename: `${baseName}.${ext}`,
-  };
-}
-
-function toNewsRecord(dto: TenantNewsItemDto): SetupRecords['news'] {
-  const firstLine = dto.content.split(/\r?\n/).find((line) => line.trim()) ?? '';
-  return {
-    id: dto.id,
-    name: dto.title,
-    slug: dto.slug,
-    category: dto.category,
-    summary: firstLine.slice(0, 160),
-    body: dto.content,
-    coverUrl: dto.coverImage ?? undefined,
-    status: dto.status,
-    publishedAt: dto.publishedAt ?? '',
-    pinned: dto.isPinned,
-    isTicker: dto.isTicker,
-    tickerExpiresAt: dto.tickerExpiresAt,
   };
 }
 
@@ -513,6 +495,7 @@ interface SlugCache {
 
 export type RealEventAdminAdapter = VersportAdapter & {
   themeSettings(slug: string): Promise<SportEvent>;
+  newsWorkspace(slug: string): Promise<Pick<ManagementData, 'event' | 'news'>>;
 };
 
 export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealEventAdminAdapter {
@@ -716,53 +699,66 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
       }
     },
 
-    async saveNews(slug, newsId, command, coverPreview): Promise<void> {
+    async newsWorkspace(slug) {
       try {
-        const isNewImage = isDataUrl(coverPreview);
-        const existingCover = !isNewImage ? (coverPreview || null) : undefined;
-        const saved = newsId
-          ? await request((token) =>
-              tenantUpdateNewsApi(token, slug, newsId, {
-                title: command.title,
-                slug: command.slug,
-                category: command.category,
-                content: command.content,
-                isPinned: command.isPinned,
-                ...(command.isTicker !== undefined ? { isTicker: command.isTicker } : {}),
-                ...(command.tickerExpiresAt !== undefined
-                  ? { tickerExpiresAt: command.tickerExpiresAt }
-                  : {}),
-                status: command.status,
-                publishedAt: command.publishedAt,
-                ...(existingCover !== undefined ? { coverImage: existingCover } : {}),
-              }),
-            )
-          : await request((token) =>
-              tenantCreateNewsApi(token, slug, {
-                title: command.title,
-                slug: command.slug,
-                category: command.category,
-                content: command.content,
-                isPinned: command.isPinned,
-                ...(command.isTicker !== undefined ? { isTicker: command.isTicker } : {}),
-                ...(command.tickerExpiresAt !== undefined
-                  ? { tickerExpiresAt: command.tickerExpiresAt }
-                  : {}),
-                status: command.status,
-                publishedAt: command.publishedAt,
-                ...(existingCover ? { coverImage: existingCover } : {}),
-              }),
-            );
-
-        if (isNewImage && coverPreview) {
-          const { blob, filename } = dataUrlToBlob(coverPreview, 'news-cover');
-          await request((token) =>
-            tenantUploadNewsCoverApi(token, slug, saved.id, blob, filename),
-          );
-        }
-        newsReceipts.set(slug, command.status);
+        const [event, items] = await Promise.all([
+          request((token) => tenantGetSettingsApi(token, slug)),
+          fetchAllPages(async (page) => {
+            const result = await request((token) => tenantListNewsApi(token, slug, { page, limit: 100 }));
+            return { items: result.items, totalPages: result.pagination.totalPages };
+          }),
+        ]);
+        return { event: eventFromThemeDto(event), news: items.map(toNewsRecord) };
       } catch (error) {
-        throw mapAdapterError(error, 'ไม่สามารถบันทึกข่าวสารได้');
+        throw mapAdapterError(error, 'ไม่สามารถโหลดรายการข่าวได้');
+      }
+    },
+
+    async saveNews(slug, newsId, command, coverPreview, onProgress): Promise<void> {
+      let savedId = newsId;
+      let coverUploaded = false;
+      try {
+        const pendingCover = isDataUrl(coverPreview) ? dataUrlToBlob(coverPreview, 'news-cover') : undefined;
+        const input = { ...command, ...(coverPreview === null ? { coverImage: null } : {}) };
+        const newDraft = !savedId && pendingCover;
+        if (!savedId) {
+          const saved = await request((token) => tenantCreateNewsApi(token, slug,
+            newDraft ? { ...input, status: 'draft', publishedAt: null } : input,
+          ));
+          savedId = saved.id;
+          if (newDraft) onProgress?.(savedId);
+        }
+
+        const id = savedId;
+        if (pendingCover) {
+          const saved = await request((token) =>
+            tenantUploadNewsCoverApi(token, slug, id, pendingCover.blob, pendingCover.filename),
+          );
+          coverUploaded = true;
+          onProgress?.(id, saved.coverImage ?? undefined);
+        }
+
+        if (newsId || (newDraft && (input.status !== 'draft' || input.publishedAt))) {
+          const saved = await request((token) => tenantUpdateNewsApi(token, slug, id, input));
+          newsReceipts.set(slug, saved.status);
+        } else {
+          newsReceipts.set(slug, command.status);
+        }
+      } catch (error) {
+        const mapped = mapAdapterError(error, 'ไม่สามารถบันทึกข่าวสารได้');
+        if (mapped.code === 'UNKNOWN_OUTCOME') throw mapped;
+        if (error instanceof ApiError && error.failure.backend?.code === 'CONFLICT_DUPLICATE') {
+          throw new AdapterError('CONFLICT', 'Slug นี้ถูกใช้งานแล้ว', ['slug']);
+        }
+        if (savedId && !newsId) {
+          throw new AdapterError(mapped.code, coverUploaded
+            ? 'สร้างฉบับร่างพร้อมภาพปกแล้ว แต่ยังบันทึกสถานะที่เลือกไม่ได้ กดบันทึกอีกครั้งเพื่อทำต่อ'
+            : 'สร้างฉบับร่างแล้ว แต่อัปโหลดภาพปกไม่สำเร็จ กดบันทึกอีกครั้งเพื่อทำต่อ', mapped.fields);
+        }
+        if (coverUploaded) {
+          throw new AdapterError(mapped.code, 'อัปโหลดภาพปกแล้ว แต่บันทึกข้อมูลข่าวไม่สำเร็จ กดบันทึกอีกครั้งเพื่อทำต่อ', mapped.fields);
+        }
+        throw mapped;
       }
     },
 

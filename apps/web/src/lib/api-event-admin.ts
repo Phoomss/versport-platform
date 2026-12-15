@@ -83,7 +83,7 @@ const uploadAssetResultSchema = z.object({
 // 2. News
 // ---------------------------------------------------------------------------
 
-const newsItemSchema = z.object({
+export const newsItemSchema = z.object({
   id: uuidSchema,
   eventId: uuidSchema,
   authorId: uuidSchema,
@@ -96,7 +96,7 @@ const newsItemSchema = z.object({
     .nullable()
     .optional(),
   title: z.string(),
-  slug: z.string(),
+  slug: slugSchema,
   category: z.string(),
   content: z.string(),
   coverImage: z.string().nullable(),
@@ -109,7 +109,7 @@ const newsItemSchema = z.object({
   updatedAt: z.string(),
 });
 
-const paginatedNewsSchema = z.object({
+export const paginatedNewsSchema = z.object({
   items: z.array(newsItemSchema),
   pagination: paginationMetaSchema,
 });
