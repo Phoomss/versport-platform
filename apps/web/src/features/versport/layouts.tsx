@@ -701,14 +701,14 @@ export function ManagementLayout({
             key: 'results',
             href: `${manage}/results`,
             label: 'ตรวจผล',
-            ariaLabel: 'เมนูลัด ตรวจรับรองผล',
+            ariaLabel: 'เมนูลัด ตรวจผล',
             icon: ClipboardCheck,
           },
           {
             key: 'sports',
             href: `${manage}/sports`,
             label: 'กีฬา',
-            ariaLabel: 'เมนูลัด ชนิดกีฬา',
+            ariaLabel: 'เมนูลัด กีฬา',
             icon: Medal,
           },
         ];
@@ -762,7 +762,7 @@ export function ManagementLayout({
         </SheetContent>
       </Sheet>
       <div className="vs-management-column">
-        <div className="vs-topbar">
+        <div className="vs-topbar" role="banner">
           <p className="vs-topbar-crumb">
             {platform ? title : `Event Admin / ${title}`}
           </p>
@@ -825,7 +825,7 @@ export function ManagementLayout({
           ))}
           <button
             type="button"
-            aria-label="เปิดเมนูทั้งหมด"
+            aria-label="เมนูทั้งหมด"
             onClick={() => setDrawer(true)}
           >
             <Menu size={19} aria-hidden="true" />
@@ -1084,7 +1084,7 @@ export function AccountControlLayout({
           </SheetContent>
         </Sheet>
         <div className="vs-management-column">
-          <div className="vs-topbar">
+          <div className="vs-topbar" role="banner">
             <p className="vs-topbar-crumb">
               {isPlatformAdmin
                 ? 'Super Admin / แพลตฟอร์ม'
@@ -1149,7 +1149,7 @@ export function AccountControlLayout({
             ))}
             <button
               type="button"
-              aria-label="เปิดเมนูทั้งหมด"
+              aria-label="เมนูทั้งหมด"
               onClick={() => setDrawer(true)}
             >
               <Menu size={19} aria-hidden="true" />

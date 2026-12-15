@@ -1,16 +1,11 @@
 'use client';
 
-import { FolderOpen, Plus } from 'lucide-react';
+import { FolderOpen, Plus, Trophy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useAuthMode } from './auth/provider';
-import {
-  EmptyPanel,
-  SearchField,
-  TableCard,
-  TableToolbar,
-} from './control-ui';
+import { EmptyPanel, SearchField, TableCard, TableToolbar } from './control-ui';
 import {
   AdapterError,
   type Entity,
@@ -244,6 +239,7 @@ function RecordEditor<K extends SetupKind>({
   const mode = useAuthMode();
   const [editing, setEditing] = useState(initial);
   const [confirm, setConfirm] = useState<SetupRecords[K]>();
+  const [sportFilter, setSportFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [feedback, setFeedback] = useState('');
   const [fieldSelections, setFieldSelections] = useState<FormRecord>({});
@@ -252,6 +248,7 @@ function RecordEditor<K extends SetupKind>({
   const createButton = useRef<HTMLButtonElement>(null);
   const editButtons = useRef(new Map<string, HTMLButtonElement>());
   const opener = useRef<string>();
+  const newRecordId = useRef(crypto.randomUUID());
   useEffect(() => {
     if (editing) {
       formHeading.current?.focus();
@@ -260,6 +257,15 @@ function RecordEditor<K extends SetupKind>({
       opener.current = undefined;
     }
   }, [editing]);
+  const filteredRows = rows.filter((record) => {
+    if (spec.kind !== 'sports' || !sportFilter) return true;
+    const sport = record as SetupRecords['sports'];
+    return sportFilter === 'active'
+      ? sport.active
+      : sportFilter === 'hidden'
+        ? !sport.active
+        : sport.sportCategory === sportFilter;
+  });
   const readingAsset = assetReads > 0;
   const previous: FormRecord =
     editing && editing !== 'new' ? { ...editing, ...spec.editValues?.(editing) } : {};
@@ -270,6 +276,7 @@ function RecordEditor<K extends SetupKind>({
   const fields = spec.fields.filter((field) => !field.visibleWhen || field.visibleWhen(values));
   function selectRecord(record?: SetupRecords[K] | 'new') {
     if (record) opener.current = record === 'new' ? 'new' : record.id;
+    newRecordId.current = crypto.randomUUID();
     setEditing(record);
     setFieldSelections({});
     setFeedback('');
@@ -280,7 +287,7 @@ function RecordEditor<K extends SetupKind>({
       const values: FormRecord = {
         ...spec.defaults,
         ...(spec.kind === 'sports' ? { quota: previous.quota } : {}),
-        id: editing && editing !== 'new' ? editing.id : crypto.randomUUID(),
+        id: editing && editing !== 'new' ? editing.id : newRecordId.current,
       };
       for (const field of fields) {
         if (field.immutable && previous.id) {
@@ -293,7 +300,11 @@ function RecordEditor<K extends SetupKind>({
         else if (field.type === 'pdf' || field.type === 'image') {
           values[field.name] =
             raw instanceof File && raw.name
-              ? await readDemoFile(raw, fileTypes[field.type])
+              ? await readDemoFile(
+                  raw,
+                  fileTypes[field.type],
+                  field.type === 'image' ? 2 * 1024 * 1024 : undefined,
+                )
               : (previous[field.name] ?? '');
           if (field.type === 'pdf')
             values.rulebookMetadata =
@@ -334,7 +345,7 @@ function RecordEditor<K extends SetupKind>({
     },
   });
   return (
-    <section className="vs-stack">
+    <section className={spec.kind === 'sports' ? 'vs-stack vs-sports-workspace' : 'vs-stack'}>
       {feedback && <Notice kind="success">{feedback}</Notice>}
       {editing ? (
         <form
@@ -350,6 +361,9 @@ function RecordEditor<K extends SetupKind>({
             {editing === 'new' ? 'เพิ่ม' : 'แก้ไข'}
             {spec.caption}
           </h2>
+          {spec.kind === 'sports' && (
+            <p className="vs-muted">กำหนดข้อมูลกีฬาและสนามหลัก จากนั้นเพิ่มรุ่นการแข่งขันจากรายการกีฬา</p>
+          )}
           <fieldset className="vs-form-grid" disabled={readOnly || save.isPending}>
             {fields.map((field) => {
               const raw = values[field.name];
@@ -444,7 +458,9 @@ function RecordEditor<K extends SetupKind>({
                       min={field.min}
                       max={field.max}
                       maxLength={field.maxLength}
-                      step={field.type === 'number' ? 'any' : undefined}
+                      step={
+                        field.type === 'number' ? (spec.kind === 'sports' ? 1 : 'any') : undefined
+                      }
                     />
                   )}
                 </Field>
@@ -471,9 +487,30 @@ function RecordEditor<K extends SetupKind>({
       ) : (
         <>
           <TableCard>
+            {spec.kind === 'sports' && (
+              <div className="vs-sports-filters" role="group" aria-label="กรองชนิดกีฬา">
+                {[
+                  ['', 'ทั้งหมด'],
+                  ['active', 'แสดงบนเว็บ'],
+                  ['hidden', 'ซ่อน'],
+                  ['team', 'ทีม'],
+                  ['individual', 'บุคคล'],
+                ].map(([value, title]) => (
+                  <button
+                    type="button"
+                    className="vs-button"
+                    key={value}
+                    aria-pressed={sportFilter === value}
+                    onClick={() => setSportFilter(value ?? '')}
+                  >
+                    {title}
+                  </button>
+                ))}
+              </div>
+            )}
             <TableToolbar
               countText={`แสดง ${
-                rows.filter((record) => {
+                filteredRows.filter((record) => {
                   const q = searchQuery.trim().toLowerCase();
                   if (!q) return true;
                   return (
@@ -512,12 +549,12 @@ function RecordEditor<K extends SetupKind>({
             {(() => {
               const q = searchQuery.trim().toLowerCase();
               const visibleRows = q
-                ? rows.filter(
+                ? filteredRows.filter(
                     (record) =>
                       record.name.toLowerCase().includes(q) ||
                       spec.summarize(record).toLowerCase().includes(q),
                   )
-                : rows;
+                : filteredRows;
 
               if (!visibleRows.length) {
                 return (
@@ -559,6 +596,9 @@ function RecordEditor<K extends SetupKind>({
                         </div>
                       )}
                       <div className="flex flex-wrap items-center gap-2">
+                        {spec.kind === 'sports' && (
+                          <Trophy size={22} className="vs-sport-row-icon" aria-hidden="true" />
+                        )}
                         {!openHref && (
                           <button
                             ref={(button) => {
@@ -566,7 +606,7 @@ function RecordEditor<K extends SetupKind>({
                               else editButtons.current.delete(record.id);
                             }}
                             type="button"
-                            className="inline-flex min-h-[38px] items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-accent/70 cursor-pointer"
+                            className="inline-flex min-h-[44px] items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-accent/70 cursor-pointer"
                             onClick={() => selectRecord(record)}
                           >
                             {readOnly ? 'ดูรายละเอียด' : 'เปิดรายละเอียด'}
@@ -579,13 +619,13 @@ function RecordEditor<K extends SetupKind>({
                           ) && (
                             <button
                               type="button"
-                              className="inline-flex min-h-[38px] items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground/80 transition-colors hover:border-[var(--danger-text)]/30 hover:bg-[var(--danger-surface)] hover:text-[var(--danger-text)] cursor-pointer"
+                              className="inline-flex min-h-[44px] items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground/80 transition-colors hover:border-[var(--danger-text)]/30 hover:bg-[var(--danger-surface)] hover:text-[var(--danger-text)] cursor-pointer"
                               onClick={() => {
                                 remove.reset();
                                 setConfirm(record);
                               }}
                             >
-                              นำออก
+                              {spec.kind === 'sports' ? 'นำกีฬาออก' : 'นำออก'}
                             </button>
                           )}
                       </div>
@@ -598,13 +638,23 @@ function RecordEditor<K extends SetupKind>({
         </>
       )}
       {confirm && (
-        <Modal title={`นำ ${confirm.name} ออกจากรายการ`} onClose={() => setConfirm(undefined)}>
-          <p>รายการนี้จะไม่แสดงในหน้าที่เกี่ยวข้อง</p>
+        <Modal
+          title={`นำ ${confirm.name} ออกจากรายการ`}
+          onClose={() => setConfirm(undefined)}
+          closeDisabled={remove.isPending}
+        >
+          <p>
+            {spec.kind === 'sports'
+              ? 'กีฬานี้และรุ่นการแข่งขันที่เกี่ยวข้องจะหายจากรายการสาธารณะ หากต้องการพักการแสดงผล ให้แก้ไขแล้วปิดแสดงชนิดกีฬา'
+              : 'รายการนี้จะไม่แสดงในหน้าที่เกี่ยวข้อง'}
+          </p>
           {remove.isError && <ErrorNotice error={remove.error} />}
           <button
             className="vs-button vs-primary"
             disabled={remove.isPending}
-            onClick={() => remove.mutate(confirm)}
+            onClick={() => {
+              if (!remove.isPending) remove.mutate(confirm);
+            }}
           >
             {mode === 'real' ? 'ยืนยันนำออก' : 'ยืนยันนำออก (จำลอง)'}
           </button>
@@ -645,15 +695,18 @@ export function SetupScreen({
           {...common}
           rows={data.sports}
           extra={(item) => (
-            <Action href={`${manage}/sports/${item.id}/divisions`}>รุ่นการแข่งขัน</Action>
+            <Action href={`${manage}/sports/${item.id}/divisions`}>
+              รุ่นการแข่งขัน ({data.divisions.filter((division) => division.sportId === item.id).length}
+              )
+            </Action>
           )}
           spec={{
             kind: 'sports',
             caption: 'ชนิดกีฬา',
             defaults: { active: true, sportCategory: 'team', defaultMatchDurationMin: 60 },
             fields: [
-              name('ชื่อกีฬา'),
-              slug,
+              label('name', 'ชื่อกีฬา', { maxLength: 255 }),
+              { ...slug, maxLength: 64 },
               ...(mode === 'real'
                 ? [
                     select('sportCategory', 'ประเภทกีฬา', [
@@ -668,7 +721,11 @@ export function SetupScreen({
                     }),
                   ]
                 : []),
-              label('description', 'รายละเอียด', { type: 'textarea' }),
+              label('description', 'รายละเอียด', {
+                type: 'textarea',
+                maxLength: 5000,
+                optional: true,
+              }),
               select('venueId', 'สนามหลัก', venueOptions, true),
               label('minAthletesPerTeam', 'ผู้เล่นขั้นต่ำต่อทีม', {
                 type: 'number',
@@ -682,32 +739,48 @@ export function SetupScreen({
                 max: 200,
                 optional: true,
               }),
-              label('contactInfo', 'ข้อมูลติดต่อผู้ประสานงาน', { optional: true }),
+              label('contactInfo', 'ข้อมูลติดต่อผู้ประสานงาน', { optional: true, maxLength: 255 }),
               label('ruleUrl', 'ระเบียบการแข่งขัน PDF', { type: 'pdf', optional: true }),
               label('imageUrl', 'ภาพชนิดกีฬา', { type: 'image', optional: true }),
               boolean('active', 'แสดงชนิดกีฬา'),
             ],
             summarize: (v) =>
               `${v.active ? 'เปิดใช้งาน' : 'ซ่อน'} · ${v.sportCategory === 'individual' ? 'บุคคล' : 'ทีม'} · ${lookup(data.venues, v.venueId)}`,
-            parse: (v, previous) => ({
-              ...named(v),
-              slug: textValue(v, 'slug'),
-              sportCategory:
-                (textValue(v, 'sportCategory') as SetupRecords['sports']['sportCategory']) ||
-                (previous.sportCategory as SetupRecords['sports']['sportCategory']) ||
-                'team',
-              description: textValue(v, 'description'),
-              venueId: textValue(v, 'venueId'),
-              quota: v.quota as number | undefined,
-              minAthletesPerTeam: v.minAthletesPerTeam as number | undefined,
-              maxAthletesPerTeam: v.maxAthletesPerTeam as number | undefined,
-              defaultMatchDurationMin: v.defaultMatchDurationMin as number | undefined,
-              contactInfo: textValue(v, 'contactInfo') || undefined,
-              ruleUrl: textValue(v, 'ruleUrl'),
-              rulebookMetadata: v.rulebookMetadata as SetupRecords['sports']['rulebookMetadata'],
-              imageUrl: textValue(v, 'imageUrl') || undefined,
-              active: !!v.active,
-            }),
+            parse: (v, previous) => {
+              const minimum = v.minAthletesPerTeam as number | undefined;
+              const maximum = v.maxAthletesPerTeam as number | undefined;
+              if (textValue(v, 'name').length < 2)
+                throw new AdapterError('VALIDATION', 'ชื่อกีฬาต้องมีอย่างน้อย 2 ตัวอักษร');
+              if (minimum !== undefined && maximum !== undefined && minimum > maximum)
+                throw new AdapterError('VALIDATION', 'ผู้เล่นสูงสุดต้องไม่น้อยกว่าผู้เล่นขั้นต่ำ');
+              for (const key of [
+                'minAthletesPerTeam',
+                'maxAthletesPerTeam',
+                'defaultMatchDurationMin',
+              ]) {
+                if (v[key] !== undefined && !Number.isInteger(v[key]))
+                  throw new AdapterError('VALIDATION', 'จำนวนผู้เล่นและระยะเวลาแมตช์ต้องเป็นจำนวนเต็ม');
+              }
+              return {
+                ...named(v),
+                slug: textValue(v, 'slug'),
+                sportCategory:
+                  (textValue(v, 'sportCategory') as SetupRecords['sports']['sportCategory']) ||
+                  (previous.sportCategory as SetupRecords['sports']['sportCategory']) ||
+                  'team',
+                description: textValue(v, 'description'),
+                venueId: textValue(v, 'venueId'),
+                quota: v.quota as number | undefined,
+                minAthletesPerTeam: v.minAthletesPerTeam as number | undefined,
+                maxAthletesPerTeam: v.maxAthletesPerTeam as number | undefined,
+                defaultMatchDurationMin: v.defaultMatchDurationMin as number | undefined,
+                contactInfo: textValue(v, 'contactInfo') || undefined,
+                ruleUrl: textValue(v, 'ruleUrl'),
+                rulebookMetadata: v.rulebookMetadata as SetupRecords['sports']['rulebookMetadata'],
+                imageUrl: textValue(v, 'imageUrl') || undefined,
+                active: !!v.active,
+              };
+            },
           }}
         />
       );

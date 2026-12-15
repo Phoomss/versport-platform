@@ -4,8 +4,14 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { Suspense, useState } from 'react';
 import { PublicLayout } from './layouts';
 import { Button, Skeleton } from './primitives';
-import { getPublicEventProfile, getPublicNews, getPublicTickers } from './public-event-api';
+import {
+  getPublicEventProfile,
+  getPublicNews,
+  getPublicTickers,
+  getPublicSports,
+} from './public-event-api';
 import { News } from './public-supporting/news';
+import { publicHttpsUrl, publicImageSource, PublicImage } from './public-supporting/components';
 import './public-supporting/screens.css';
 import { eventFromThemeDto } from './theme';
 import { eventPath, type ScreenRoute } from './routes';
@@ -28,6 +34,13 @@ function PublicEventProfile({ slug, route }: { slug: string; route: ScreenRoute 
     retry: false,
   });
   const event = result.data && eventFromThemeDto(result.data);
+  if (event && result.data && route.section === 'sports') {
+    return (
+      <PublicLayout event={event} selected="more" navigation={false}>
+        <PublicSportsSection slug={slug} eventId={result.data.id} sportSlug={route.resourceId} />
+      </PublicLayout>
+    );
+  }
   if (event && result.data && route.section === 'news') {
     return (
       <PublicLayout event={event} selected="more" navigation={false}>
@@ -54,6 +67,7 @@ function PublicEventProfile({ slug, route }: { slug: string; route: ScreenRoute 
               {dates.length > 0 && <p>{dates.join(' – ')}</p>}
             </section>
           )}
+          <Action href={eventPath(slug, '/sports')}>ชนิดกีฬาและรุ่นการแข่งขัน</Action>
           <Share path={eventPath(slug)} label="แชร์งานกีฬา / QR" />
           <Action href={eventPath(slug, '/news')}>ข่าวสารของงาน</Action>
         </div>
@@ -132,4 +146,76 @@ function PublicNewsSection({
     );
   }
   return <News data={{ event, news: result.data }} resourceId={article} real />;
+}
+
+function PublicSportsSection({
+  slug,
+  eventId,
+  sportSlug,
+}: {
+  slug: string;
+  eventId: string;
+  sportSlug?: string;
+}) {
+  const result = useQuery({
+    queryKey: ['versport', 'public', 'sports', slug, sportSlug],
+    queryFn: ({ signal }) => getPublicSports(slug, eventId, sportSlug, signal),
+    retry: false,
+  });
+  if (result.isPending) return <Skeleton />;
+  if (result.isError)
+    return (
+      <div className="vs-stack">
+        <Notice kind="error">
+          {'status' in result.error && result.error.status === 404
+            ? 'ไม่พบกีฬาที่เปิดแสดงผล'
+            : 'โหลดข้อมูลกีฬาไม่ได้'}
+        </Notice>
+        <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
+        <Action href={eventPath(slug, '/sports')}>กลับรายการกีฬา</Action>
+      </div>
+    );
+  return (
+    <div className="vs-stack">
+      <h1>{sportSlug ? result.data[0]?.name : 'ชนิดกีฬา'}</h1>
+      {!result.data.length && <p>ยังไม่มีชนิดกีฬาที่เปิดแสดงผล</p>}
+      {result.data.map((sport) => (
+        <article key={sport.id} className="vs-card vs-stack">
+          {!sportSlug ? (
+            <Action href={eventPath(slug, `/sports/${sport.slug}`)}>
+              {sport.name} · {sport.divisions?.length ?? 0} รุ่น
+            </Action>
+          ) : (
+            <>
+              <PublicImage key={sport.coverImage} className="vs-cover" src={publicImageSource(sport.coverImage ?? undefined)} />
+              {sport.description && <p className="whitespace-pre-wrap">{sport.description}</p>}
+              <h2>รุ่นการแข่งขัน</h2>
+              {sport.divisions?.length ? (
+                <ul>
+                  {sport.divisions.map((division) => (
+                    <li key={division.id}>{division.name}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>ยังไม่มีรุ่นการแข่งขัน</p>
+              )}
+              {sport.rulebookUrl && (publicHttpsUrl(sport.rulebookUrl) || /^http:\/\/(localhost|127\.0\.0\.1):9000\/versport-public\//i.test(sport.rulebookUrl)) && (
+                <a
+                  className="vs-button"
+                  href={sport.rulebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  เปิดระเบียบการแข่งขัน PDF
+                </a>
+              )}
+            </>
+          )}
+        </article>
+      ))}
+      <Action href={eventPath(slug, sportSlug ? '/sports' : '')}>
+        {sportSlug ? 'กลับรายการกีฬา' : 'กลับหน้างาน'}
+      </Action>
+    </div>
+  );
 }

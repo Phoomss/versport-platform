@@ -138,7 +138,7 @@ const divisionItemSchema = z.object({
   updatedAt: z.string(),
 });
 
-const sportItemSchema = z.object({
+export const sportItemSchema = z.object({
   id: uuidSchema,
   eventId: uuidSchema,
   name: z.string(),

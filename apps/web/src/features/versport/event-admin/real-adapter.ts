@@ -218,8 +218,8 @@ function reconstructScore(
   const awayDetail = scoreDetailV1Schema.safeParse(away.scoreDetail);
 
   if (scoreType === 'sets') {
-    const hPeriods = homeDetail.success ? homeDetail.data.periods ?? [] : [];
-    const aPeriods = awayDetail.success ? awayDetail.data.periods ?? [] : [];
+    const hPeriods = homeDetail.success ? (homeDetail.data.periods ?? []) : [];
+    const aPeriods = awayDetail.success ? (awayDetail.data.periods ?? []) : [];
     if (hPeriods.length > 0 && hPeriods.length === aPeriods.length) {
       return {
         score: {
@@ -289,7 +289,8 @@ function toMatchRecord(
   const reporter = dto.reportedBy ? membersByUserId.get(dto.reportedBy) : undefined;
   const verifier = dto.verifiedBy ? membersByUserId.get(dto.verifiedBy) : undefined;
   const roundLabel =
-    dto.stage || (dto.groupName ? `กลุ่ม ${dto.groupName} · รอบ ${dto.roundNumber}` : `รอบที่ ${dto.roundNumber}`);
+    dto.stage ||
+    (dto.groupName ? `กลุ่ม ${dto.groupName} · รอบ ${dto.roundNumber}` : `รอบที่ ${dto.roundNumber}`);
 
   return {
     id: dto.id,
@@ -499,6 +500,8 @@ export type RealEventAdminAdapter = VersportAdapter & {
 };
 
 export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealEventAdminAdapter {
+  const createdSports = new Map<string, { id: string; ruleUrl?: string; imageUrl?: string }>();
+
   const caches = new Map<string, SlugCache>();
   const newsReceipts = new Map<string, NewsStatus | 'deleted'>();
 
@@ -545,7 +548,9 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
         ] = await Promise.all([
           request((token) => tenantGetSettingsApi(token, slug)),
           fetchAllPages(async (page) => {
-            const res = await request((token) => tenantListNewsApi(token, slug, { page, limit: 100 }));
+            const res = await request((token) =>
+              tenantListNewsApi(token, slug, { page, limit: 100 }),
+            );
             return { items: res.items, totalPages: res.pagination.totalPages };
           }),
           fetchAllPages(async (page) => {
@@ -658,16 +663,27 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
           : undefined;
         const patch: Parameters<typeof tenantUpdateSettingsApi>[2] = {
           name: draft.title !== baseline.title ? draft.title : undefined,
-          institutionName: draft.institution !== baseline.institution ? draft.institution : undefined,
-          description: draft.description !== baseline.description ? draft.description ?? null : undefined,
+          institutionName:
+            draft.institution !== baseline.institution ? draft.institution : undefined,
+          description:
+            draft.description !== baseline.description ? (draft.description ?? null) : undefined,
           teamLabel: draft.teamLabel !== baseline.teamLabel ? draft.teamLabel : undefined,
-          isPublic: draft.visibility !== baseline.visibility ? draft.visibility === 'public' : undefined,
-          startDate: draft.startsAt !== baseline.startsAt ? draft.startsAt?.slice(0, 10) ?? null : undefined,
-          endDate: draft.endsAt !== baseline.endsAt ? draft.endsAt?.slice(0, 10) ?? null : undefined,
-          registrationOpenAt: draft.registrationOpenAt !== baseline.registrationOpenAt
-            ? draft.registrationOpenAt ?? null : undefined,
-          registrationCloseAt: draft.registrationCloseAt !== baseline.registrationCloseAt
-            ? draft.registrationCloseAt ?? null : undefined,
+          isPublic:
+            draft.visibility !== baseline.visibility ? draft.visibility === 'public' : undefined,
+          startDate:
+            draft.startsAt !== baseline.startsAt
+              ? (draft.startsAt?.slice(0, 10) ?? null)
+              : undefined,
+          endDate:
+            draft.endsAt !== baseline.endsAt ? (draft.endsAt?.slice(0, 10) ?? null) : undefined,
+          registrationOpenAt:
+            draft.registrationOpenAt !== baseline.registrationOpenAt
+              ? (draft.registrationOpenAt ?? null)
+              : undefined,
+          registrationCloseAt:
+            draft.registrationCloseAt !== baseline.registrationCloseAt
+              ? (draft.registrationCloseAt ?? null)
+              : undefined,
           themeConfig: config,
         };
         const assetFields = [
@@ -704,7 +720,9 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
         const [event, items] = await Promise.all([
           request((token) => tenantGetSettingsApi(token, slug)),
           fetchAllPages(async (page) => {
-            const result = await request((token) => tenantListNewsApi(token, slug, { page, limit: 100 }));
+            const result = await request((token) =>
+              tenantListNewsApi(token, slug, { page, limit: 100 }),
+            );
             return { items: result.items, totalPages: result.pagination.totalPages };
           }),
         ]);
@@ -718,13 +736,19 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
       let savedId = newsId;
       let coverUploaded = false;
       try {
-        const pendingCover = isDataUrl(coverPreview) ? dataUrlToBlob(coverPreview, 'news-cover') : undefined;
+        const pendingCover = isDataUrl(coverPreview)
+          ? dataUrlToBlob(coverPreview, 'news-cover')
+          : undefined;
         const input = { ...command, ...(coverPreview === null ? { coverImage: null } : {}) };
         const newDraft = !savedId && pendingCover;
         if (!savedId) {
-          const saved = await request((token) => tenantCreateNewsApi(token, slug,
-            newDraft ? { ...input, status: 'draft', publishedAt: null } : input,
-          ));
+          const saved = await request((token) =>
+            tenantCreateNewsApi(
+              token,
+              slug,
+              newDraft ? { ...input, status: 'draft', publishedAt: null } : input,
+            ),
+          );
           savedId = saved.id;
           if (newDraft) onProgress?.(savedId);
         }
@@ -751,12 +775,20 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
           throw new AdapterError('CONFLICT', 'Slug นี้ถูกใช้งานแล้ว', ['slug']);
         }
         if (savedId && !newsId) {
-          throw new AdapterError(mapped.code, coverUploaded
-            ? 'สร้างฉบับร่างพร้อมภาพปกแล้ว แต่ยังบันทึกสถานะที่เลือกไม่ได้ กดบันทึกอีกครั้งเพื่อทำต่อ'
-            : 'สร้างฉบับร่างแล้ว แต่อัปโหลดภาพปกไม่สำเร็จ กดบันทึกอีกครั้งเพื่อทำต่อ', mapped.fields);
+          throw new AdapterError(
+            mapped.code,
+            coverUploaded
+              ? 'สร้างฉบับร่างพร้อมภาพปกแล้ว แต่ยังบันทึกสถานะที่เลือกไม่ได้ กดบันทึกอีกครั้งเพื่อทำต่อ'
+              : 'สร้างฉบับร่างแล้ว แต่อัปโหลดภาพปกไม่สำเร็จ กดบันทึกอีกครั้งเพื่อทำต่อ',
+            mapped.fields,
+          );
         }
         if (coverUploaded) {
-          throw new AdapterError(mapped.code, 'อัปโหลดภาพปกแล้ว แต่บันทึกข้อมูลข่าวไม่สำเร็จ กดบันทึกอีกครั้งเพื่อทำต่อ', mapped.fields);
+          throw new AdapterError(
+            mapped.code,
+            'อัปโหลดภาพปกแล้ว แต่บันทึกข้อมูลข่าวไม่สำเร็จ กดบันทึกอีกครั้งเพื่อทำต่อ',
+            mapped.fields,
+          );
         }
         throw mapped;
       }
@@ -786,7 +818,9 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
         const cached = cacheFor(slug);
         if (kind === 'sports') {
           const sport = record as SetupRecords['sports'];
-          const exists = cached?.sportIds.has(sport.id) ?? false;
+          const progressKey = `${slug}:${sport.id}`;
+          const progress = createdSports.get(progressKey);
+          const exists = Boolean(progress || cached?.sportIds.has(sport.id));
           const payload = {
             name: sport.name,
             slug: sport.slug,
@@ -802,10 +836,14 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
             isActive: sport.active,
           };
           const saved = exists
-            ? await request((token) => tenantUpdateSportApi(token, slug, sport.id, payload))
+            ? await request((token) =>
+                tenantUpdateSportApi(token, slug, progress?.id ?? sport.id, payload),
+              )
             : await request((token) => tenantCreateSportApi(token, slug, payload));
 
-          if (isDataUrl(sport.ruleUrl)) {
+          const savedProgress = progress ?? { id: saved.id };
+          createdSports.set(progressKey, savedProgress);
+          if (isDataUrl(sport.ruleUrl) && savedProgress.ruleUrl !== sport.ruleUrl) {
             const { blob, filename } = dataUrlToBlob(
               sport.ruleUrl,
               sport.rulebookMetadata?.name?.replace(/\.pdf$/i, '') || 'rulebook',
@@ -813,12 +851,14 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
             await request((token) =>
               tenantUploadSportRulebookApi(token, slug, saved.id, blob, filename),
             );
+            savedProgress.ruleUrl = sport.ruleUrl;
           }
-          if (isDataUrl(sport.imageUrl)) {
+          if (isDataUrl(sport.imageUrl) && savedProgress.imageUrl !== sport.imageUrl) {
             const { blob, filename } = dataUrlToBlob(sport.imageUrl, 'sport-cover');
             await request((token) =>
               tenantUploadSportCoverApi(token, slug, saved.id, blob, filename),
             );
+            savedProgress.imageUrl = sport.imageUrl;
           }
           return;
         }
@@ -961,9 +1001,7 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
 
     async replacePlacements(slug, divisionId, placements): Promise<void> {
       try {
-        await request((token) =>
-          tenantReplacePlacementsApi(token, slug, divisionId, placements),
-        );
+        await request((token) => tenantReplacePlacementsApi(token, slug, divisionId, placements));
       } catch (error) {
         throw mapAdapterError(error, 'ไม่สามารถบันทึกอันดับรางวัลได้');
       }

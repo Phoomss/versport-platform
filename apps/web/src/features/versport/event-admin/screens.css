@@ -1021,3 +1021,33 @@
     flex: 1 1 9rem;
   }
 }
+.vs-sports-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.vs-sports-filters [aria-pressed='true'] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.vs-sports-workspace > form {
+  padding: clamp(1rem, 2vw, 1.75rem);
+  max-width: 960px;
+}
+
+.vs-sports-workspace > form .vs-form-grid {
+  gap: 1.1rem;
+  align-items: start;
+}
+
+.vs-sport-row-icon {
+  color: var(--muted-foreground);
+}
+
+.vs-sports-workspace .vs-management-record > .grid {
+  flex: 1 1 220px;
+}
