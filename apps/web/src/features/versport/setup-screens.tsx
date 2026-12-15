@@ -16,7 +16,7 @@ import {
   type VersportAdapter,
 } from './contracts';
 import { eventPath, type ScreenRoute } from './routes';
-import { validateDivision } from './division-config';
+import { validateDivision, divisionFormats, divisionScores } from './division-config';
 import { activeEntryLimit, entryStatuses, validateEntry, validateTeam } from './team-entry-config';
 import { Action, ErrorNotice, Field, Modal, Notice, RecordLink, Share } from './ui';
 import { ImageField, readDemoFile, validateDemoFile } from './event-admin/assets';
@@ -63,7 +63,6 @@ const label = (name: string, text: string, extra: Partial<FieldSpec> = {}): Fiel
   label: text,
   ...extra,
 });
-const name = (text: string) => label('name', text);
 const slug = label('slug', 'Slug', { pattern: slugPattern });
 const boolean = (key: string, title: string) => label(key, title, { type: 'checkbox' });
 const select = (key: string, title: string, options: Option[], optional = false) =>
@@ -242,12 +241,23 @@ function RecordEditor<K extends SetupKind>({
   const [sportFilter, setSportFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [divisionDirty, setDivisionDirty] = useState(false);
+  const [discardDivision, setDiscardDivision] = useState(false);
   const [fieldSelections, setFieldSelections] = useState<FormRecord>({});
   const [assetReads, setAssetReads] = useState(0);
   const formHeading = useRef<HTMLHeadingElement>(null);
   const createButton = useRef<HTMLButtonElement>(null);
   const editButtons = useRef(new Map<string, HTMLButtonElement>());
   const opener = useRef<string>();
+  useEffect(() => {
+    if (!divisionDirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [divisionDirty]);
   const newRecordId = useRef(crypto.randomUUID());
   useEffect(() => {
     if (editing) {
@@ -278,6 +288,7 @@ function RecordEditor<K extends SetupKind>({
     if (record) opener.current = record === 'new' ? 'new' : record.id;
     newRecordId.current = crypto.randomUUID();
     setEditing(record);
+    setDivisionDirty(false);
     setFieldSelections({});
     setFeedback('');
     save.reset();
@@ -328,6 +339,7 @@ function RecordEditor<K extends SetupKind>({
     },
     onSuccess: () => {
       setEditing(undefined);
+      setDivisionDirty(false);
       setFieldSelections({});
       setFeedback(mode === 'real' ? 'บันทึกข้อมูลเรียบร้อยแล้ว' : 'บันทึกในโหมดตัวอย่างแล้ว');
       if (afterSave) router.push(afterSave);
@@ -345,11 +357,18 @@ function RecordEditor<K extends SetupKind>({
     },
   });
   return (
-    <section className={spec.kind === 'sports' ? 'vs-stack vs-sports-workspace' : 'vs-stack'}>
+    <section
+      className={
+        ['sports', 'divisions'].includes(spec.kind) ? 'vs-stack vs-sports-workspace' : 'vs-stack'
+      }
+    >
       {feedback && <Notice kind="success">{feedback}</Notice>}
       {editing ? (
         <form
           className="vs-card vs-stack"
+          onChangeCapture={() => {
+            if (spec.kind === 'divisions') setDivisionDirty(true);
+          }}
           onSubmit={(event) => {
             event.preventDefault();
             if (readOnly || readingAsset || save.isPending) return;
@@ -361,12 +380,32 @@ function RecordEditor<K extends SetupKind>({
             {editing === 'new' ? 'เพิ่ม' : 'แก้ไข'}
             {spec.caption}
           </h2>
+          {spec.kind === 'divisions' && (
+            <p className="vs-muted">
+              เลือกรูปแบบและประเภทคะแนนเพื่อแสดงกติกาที่เกี่ยวข้อง ช่องกติกาที่เว้นว่างใช้ค่าเริ่มต้นของระบบ
+            </p>
+          )}
           {spec.kind === 'sports' && (
             <p className="vs-muted">กำหนดข้อมูลกีฬาและสนามหลัก จากนั้นเพิ่มรุ่นการแข่งขันจากรายการกีฬา</p>
           )}
           <fieldset className="vs-form-grid" disabled={readOnly || save.isPending}>
             {fields.map((field) => {
               const raw = values[field.name];
+              const sectionTitle =
+                spec.kind === 'divisions'
+                  ? (
+                      {
+                        name: 'ข้อมูลรุ่นและรูปแบบการแข่งขัน',
+                        win_points: 'คะแนนรอบพบกันหมดหรือรอบกลุ่ม',
+                        walkover_win_score: 'คะแนนกรณีไม่ลงแข่งขัน',
+                        best_of: 'กติกาเซตหรือเกม',
+                        time_direction: 'เกณฑ์ตัดสินเวลา',
+                        group_count: 'การเข้ารอบจากรอบกลุ่ม',
+                        criteria: 'ลำดับตัดสินเมื่อคะแนนเท่ากัน',
+                      } as Record<string, string>
+                    )[field.name]
+                  : undefined;
+
               if (field.type === 'venue-map')
                 return (
                   <VenueMapField
@@ -402,68 +441,83 @@ function RecordEditor<K extends SetupKind>({
                   </fieldset>
                 );
               return (
-                <Field key={field.name} label={field.label}>
-                  {field.type === 'image' ? (
-                    <input name={field.name} type="file" accept={fileTypes[field.type].join(',')} />
-                  ) : field.options ? (
-                    <select
-                      name={field.name}
-                      defaultValue={value}
-                      required={!field.optional}
-                      disabled={field.immutable && Boolean(previous.id)}
-                      onChange={
-                        field.controlsFields
-                          ? (event) => {
-                              const form = event.currentTarget.form;
-                              const currentValues = form
-                                ? Object.fromEntries(new FormData(form))
-                                : {};
-                              setFieldSelections((current) => ({
-                                ...current,
-                                ...currentValues,
-                              }));
-                            }
-                          : undefined
-                      }
-                    >
-                      <option value="">เลือก</option>
-                      {field.options.map(([id, title]) => (
-                        <option key={id} value={id}>
-                          {title}
-                        </option>
-                      ))}
-                    </select>
-                  ) : field.type === 'textarea' ? (
-                    <textarea
-                      name={field.name}
-                      defaultValue={value}
-                      required={!field.optional}
-                      rows={4}
-                    />
-                  ) : (
-                    <input
-                      name={field.name}
-                      type={field.type === 'date' ? 'datetime-local' : (field.type ?? 'text')}
-                      defaultValue={
-                        field.type === 'checkbox'
-                          ? undefined
-                          : field.type === 'date'
-                            ? bangkokInput(value)
-                            : value
-                      }
-                      defaultChecked={field.type === 'checkbox' ? Boolean(raw) : undefined}
-                      required={field.type !== 'checkbox' && !field.optional}
-                      pattern={field.pattern}
-                      placeholder={field.placeholder}
-                      min={field.min}
-                      max={field.max}
-                      maxLength={field.maxLength}
-                      step={
-                        field.type === 'number' ? (spec.kind === 'sports' ? 1 : 'any') : undefined
-                      }
-                    />
-                  )}
-                </Field>
+                <div
+                  key={field.name}
+                  className={sectionTitle ? 'vs-division-field-section' : undefined}
+                >
+                  {sectionTitle && <h3>{sectionTitle}</h3>}
+                  <Field label={field.label}>
+                    {field.type === 'image' ? (
+                      <input
+                        name={field.name}
+                        type="file"
+                        accept={fileTypes[field.type].join(',')}
+                      />
+                    ) : field.options ? (
+                      <select
+                        name={field.name}
+                        defaultValue={value}
+                        required={!field.optional}
+                        disabled={field.immutable && Boolean(previous.id)}
+                        onChange={
+                          field.controlsFields
+                            ? (event) => {
+                                const form = event.currentTarget.form;
+                                const currentValues = form
+                                  ? Object.fromEntries(new FormData(form))
+                                  : {};
+                                setFieldSelections((current) => ({
+                                  ...current,
+                                  ...currentValues,
+                                }));
+                              }
+                            : undefined
+                        }
+                      >
+                        <option value="">เลือก</option>
+                        {field.options.map(([id, title]) => (
+                          <option key={id} value={id}>
+                            {title}
+                          </option>
+                        ))}
+                      </select>
+                    ) : field.type === 'textarea' ? (
+                      <textarea
+                        name={field.name}
+                        defaultValue={value}
+                        required={!field.optional}
+                        rows={4}
+                      />
+                    ) : (
+                      <input
+                        name={field.name}
+                        type={field.type === 'date' ? 'datetime-local' : (field.type ?? 'text')}
+                        defaultValue={
+                          field.type === 'checkbox'
+                            ? undefined
+                            : field.type === 'date'
+                              ? bangkokInput(value)
+                              : value
+                        }
+                        defaultChecked={field.type === 'checkbox' ? Boolean(raw) : undefined}
+                        required={field.type !== 'checkbox' && !field.optional}
+                        pattern={field.pattern}
+                        placeholder={field.placeholder}
+                        min={field.min}
+                        max={field.max}
+                        maxLength={field.maxLength}
+                        step={
+                          field.type === 'number'
+                            ? spec.kind === 'sports' ||
+                              (spec.kind === 'divisions' && !field.name.startsWith('walkover_'))
+                              ? 1
+                              : 'any'
+                            : undefined
+                        }
+                      />
+                    )}
+                  </Field>
+                </div>
               );
             })}
           </fieldset>
@@ -478,7 +532,12 @@ function RecordEditor<K extends SetupKind>({
             {afterSave ? (
               <Action href={afterSave}>กลับรายการ</Action>
             ) : (
-              <button type="button" className="vs-button" onClick={() => selectRecord(undefined)}>
+              <button
+                type="button"
+                className="vs-button"
+                disabled={save.isPending}
+                onClick={() => (divisionDirty ? setDiscardDivision(true) : selectRecord(undefined))}
+              >
                 กลับรายการ
               </button>
             )}
@@ -637,6 +696,25 @@ function RecordEditor<K extends SetupKind>({
           </TableCard>
         </>
       )}
+      {discardDivision && (
+        <Modal title="ยังไม่ได้บันทึกรุ่นการแข่งขัน" onClose={() => setDiscardDivision(false)}>
+          <p>การแก้ไขที่ยังไม่บันทึกจะหายไปเมื่อกลับรายการ</p>
+          <div className="vs-actions">
+            <button className="vs-button" onClick={() => setDiscardDivision(false)}>
+              แก้ไขต่อ
+            </button>
+            <button
+              className="vs-button vs-primary"
+              onClick={() => {
+                setDiscardDivision(false);
+                selectRecord(undefined);
+              }}
+            >
+              ทิ้งการแก้ไข
+            </button>
+          </div>
+        </Modal>
+      )}
       {confirm && (
         <Modal
           title={`นำ ${confirm.name} ออกจากรายการ`}
@@ -660,6 +738,66 @@ function RecordEditor<K extends SetupKind>({
           </button>
         </Modal>
       )}
+    </section>
+  );
+}
+
+function DivisionDirectory({ data, manage }: { data: ManagementData; manage: string }) {
+  const [query, setQuery] = useState('');
+  const sports = data.sports.filter((sport) =>
+    sport.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  return (
+    <section className="vs-stack vs-division-directory">
+      <div className="vs-division-intro">
+        <div>
+          <h2>รุ่นการแข่งขันแยกตามกีฬา</h2>
+          <p className="vs-muted">เลือกกีฬาเพื่อเพิ่มรุ่น กำหนดรูปแบบการแข่งขัน และตั้งกติกาคะแนน</p>
+        </div>
+        <Action href={`${manage}/sports`}>จัดการชนิดกีฬา</Action>
+      </div>
+      <TableCard>
+        <TableToolbar countText={`${data.sports.length} กีฬา · ${data.divisions.length} รุ่นการแข่งขัน`}>
+          <SearchField label="ค้นหากีฬา" placeholder="ค้นหาชื่อกีฬา" value={query} onChange={setQuery} />
+        </TableToolbar>
+        {sports.length ? (
+          <div className="vs-division-sports-grid">
+            {sports.map((sport) => {
+              const divisions = data.divisions.filter((item) => item.sportId === sport.id);
+              return (
+                <article className="vs-division-sport-card" key={sport.id}>
+                  <div>
+                    <h3>{sport.name}</h3>
+                    <small className="vs-muted">
+                      {sport.sportCategory === 'individual' ? 'ประเภทบุคคล' : 'ประเภททีม'} ·{' '}
+                      {sport.active ? 'เปิดแสดงผล' : 'ซ่อนจากเว็บ'}
+                    </small>
+                  </div>
+                  <strong>{divisions.length} รุ่นการแข่งขัน</strong>
+                  <p className="vs-muted">
+                    {divisions.length
+                      ? divisions.map((item) => item.name).join(' · ')
+                      : 'เริ่มจากเพิ่มรุ่นแรกของกีฬานี้'}
+                  </p>
+                  <Action primary href={`${manage}/sports/${sport.id}/divisions`}>
+                    จัดการรุ่น {sport.name}
+                  </Action>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="p-5">
+            <EmptyPanel
+              icon={FolderOpen}
+              title={data.sports.length ? 'ไม่พบกีฬาตามคำค้นหา' : 'ยังไม่มีชนิดกีฬา'}
+              description={
+                data.sports.length ? 'ลองใช้ชื่อกีฬาอื่น' : 'เพิ่มชนิดกีฬาก่อน แล้วกลับมาสร้างรุ่นการแข่งขัน'
+              }
+            />
+          </div>
+        )}
+      </TableCard>
     </section>
   );
 }
@@ -785,34 +923,7 @@ export function SetupScreen({
         />
       );
     case 'divisions': {
-      if (!route.parentId)
-        return (
-          <TableCard className="p-5">
-            {data.sports.length ? (
-              <div className="vs-stack">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-base font-bold text-foreground">เลือกชนิดกีฬา</h2>
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {data.sports.length} ชนิดกีฬา
-                  </span>
-                </div>
-                {data.sports.map((sport) => (
-                  <RecordLink
-                    key={sport.id}
-                    href={`${manage}/sports/${sport.id}/divisions`}
-                    title={sport.name}
-                  />
-                ))}
-              </div>
-            ) : (
-              <EmptyPanel
-                icon={FolderOpen}
-                title="ยังไม่มีชนิดกีฬา"
-                description="เพิ่มชนิดกีฬาก่อนเพื่อจัดการรุ่นการแข่งขัน"
-              />
-            )}
-          </TableCard>
-        );
+      if (!route.parentId) return <DivisionDirectory data={data} manage={manage} />;
       const sport = data.sports.find((row) => row.id === route.parentId);
       if (!sport) return <Notice kind="error">ไม่พบชนิดกีฬา</Notice>;
       const groupStage = (v: FormRecord) => v.format === 'group_knockout';
@@ -829,8 +940,17 @@ export function SetupScreen({
       return (
         <div className="vs-stack vs-division-setup">
           <div className="vs-division-context">
-            <span>{sport.name}</span>
-            <Action href={`${manage}/sports`}>กลับชนิดกีฬา</Action>
+            <div className="vs-stack">
+              <strong>{sport.name}</strong>
+              <small className="vs-muted">
+                {data.divisions.filter((item) => item.sportId === sport.id).length} รุ่นการแข่งขัน ·
+                ตั้งค่ารูปแบบและกติกาของแต่ละรุ่น
+              </small>
+            </div>
+            <div className="vs-actions">
+              <Action href={`${manage}/divisions`}>เลือกกีฬาอื่น</Action>
+              <Action href={`${manage}/sports`}>กลับชนิดกีฬา</Action>
+            </div>
           </div>
           <RecordEditor
             key={sport.id}
@@ -846,8 +966,23 @@ export function SetupScreen({
                 allow_draw: row.scoringConfig?.allow_draw?.toString(),
                 criteria: row.tieBreakerRules?.criteria.join(', '),
               }),
+              formContent: () => (
+                <div className="vs-division-help vs-stack">
+                  <p>เกณฑ์เสมอเรียงจากซ้ายไปขวา เช่น points, head_to_head, goal_difference</p>
+                  <small className="vs-muted">
+                    points = คะแนนรวม · head_to_head = ผลพบกัน · goal_difference = ผลต่างประตู ·
+                    goals_for = ประตูได้ · set_ratio = อัตราส่วนเซต · point_ratio = อัตราส่วนแต้ม ·
+                    fair_play = แฟร์เพลย์ · coin_toss = จับสลาก
+                  </small>
+                  {mode === 'real' && (
+                    <small className="vs-muted">
+                      เมื่อแก้รุ่นเดิม ช่องกติกาที่ล้างจนว่างอาจยังใช้ค่าที่บันทึกไว้ ระบุค่าที่ต้องการก่อนบันทึก
+                    </small>
+                  )}
+                </div>
+              ),
               fields: [
-                name('ชื่อรุ่น'),
+                label('name', 'ชื่อรุ่น', { maxLength: 255, placeholder: 'เช่น ชาย รุ่นอายุไม่เกิน 18 ปี' }),
                 {
                   ...select('format', 'รูปแบบ', [
                     ['knockout', 'แพ้คัดออก'],
@@ -930,7 +1065,7 @@ export function SetupScreen({
                 }),
               ],
               summarize: (v) =>
-                `${v.format} · ${v.scoreType} · ${v.thirdPlace === 'shared' ? 'อันดับสามร่วม' : 'อันดับสามเดียว'}`,
+                `${divisionFormats[v.format]} · ${divisionScores[v.scoreType]} · ${v.thirdPlace === 'shared' ? 'อันดับสามร่วม' : 'อันดับสามเดียว'}`,
               parse: (v, previous) => {
                 const scoring = {
                   win_points: v.win_points,
@@ -961,7 +1096,6 @@ export function SetupScreen({
                   thirdPlace: v.thirdPlace,
                   scoringConfig: Object.keys(entered).length
                     ? {
-                        ...(previous.scoringConfig as SetupRecords['divisions']['scoringConfig']),
                         ...entered,
                         schema_version: 1,
                       }
@@ -971,12 +1105,14 @@ export function SetupScreen({
                   )
                     ? { ...qualification, schema_version: 1 }
                     : undefined,
-                  tieBreakerRules: criteria
-                    ? {
-                        schema_version: 1,
-                        criteria: criteria.split(',').map((value) => value.trim()),
-                      }
-                    : undefined,
+                  tieBreakerRules: !leagueStage(v)
+                    ? previous.tieBreakerRules
+                    : criteria
+                      ? {
+                          schema_version: 1,
+                          criteria: criteria.split(',').map((value) => value.trim()),
+                        }
+                      : previous.tieBreakerRules,
                 });
               },
             }}

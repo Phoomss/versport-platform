@@ -1799,3 +1799,9 @@ small {
   background: color-mix(in srgb, var(--muted) 32%, var(--card));
 }
 }
+.vs-public-division {
+  display: grid;
+  gap: 0.3rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}

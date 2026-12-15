@@ -175,7 +175,7 @@ test('Division creates, edits, validates conditional fields and confirms removal
   await criteria.fill('points, set_ratio');
   await save.click();
   const row = page.locator('.vs-management-record').filter({ hasText: divisionDraft.name });
-  await expect(row).toContainText('group_knockout · sets');
+  await expect(row).toContainText('รอบกลุ่มและแพ้คัดออก · เซต');
   await row.getByRole('button', { name: 'เปิดรายละเอียด' }).click();
   await expect(page.getByLabel('คะแนนต่อเซต')).toHaveValue('25');
   await expect(criteria).toHaveValue('points, set_ratio');
@@ -183,12 +183,13 @@ test('Division creates, edits, validates conditional fields and confirms removal
   await expect(page.getByLabel('คะแนนต่อเซต')).toHaveCount(0);
   await page.getByLabel('เกณฑ์ตัดสินตามเวลา').selectOption('lowest_wins');
   await save.click();
-  await expect(row).toContainText('group_knockout · time');
+  await expect(row).toContainText('รอบกลุ่มและแพ้คัดออก · เวลา');
   await add.click();
   await page.getByLabel('ชื่อรุ่น').fill(divisionDraft.name);
   await save.click();
   await expect(error).toContainText('ชื่อรุ่นนี้มีอยู่ในกีฬานี้แล้ว');
   await page.getByRole('button', { name: 'กลับรายการ' }).click();
+  await page.getByRole('button', { name: 'ทิ้งการแก้ไข' }).click();
   await row.getByRole('button', { name: 'นำออก' }).click();
   await expect(row).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'ยืนยันนำออก (จำลอง)' }).click();
@@ -351,6 +352,7 @@ test('Division list and conditional editor pass keyboard and axe checks and arch
       fullPage: true,
     });
     await page.getByRole('button', { name: 'กลับรายการ' }).click();
+    await page.getByRole('button', { name: 'ทิ้งการแก้ไข' }).click();
   }
   await openSports(page, divisionPath.replace(slug, archive));
   await expect(page.getByText('พื้นที่นี้เปิดให้อ่านอย่างเดียว')).toBeVisible();

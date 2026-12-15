@@ -11,6 +11,7 @@ import {
   getPublicSports,
 } from './public-event-api';
 import { News } from './public-supporting/news';
+import { divisionFormats, divisionScores } from './division-config';
 import { publicHttpsUrl, publicImageSource, PublicImage } from './public-supporting/components';
 import './public-supporting/screens.css';
 import { eventFromThemeDto } from './theme';
@@ -193,7 +194,10 @@ function PublicSportsSection({
               {sport.divisions?.length ? (
                 <ul>
                   {sport.divisions.map((division) => (
-                    <li key={division.id}>{division.name}</li>
+                    <li key={division.id} className="vs-public-division">
+                      <strong>{division.name}</strong>
+                      <span>{divisionFormats[division.format]} · {divisionScores[division.scoreType]} · {division.thirdPlaceRule === 'shared' ? 'อันดับสามร่วม' : 'ชิงอันดับสาม'}</span>
+                    </li>
                   ))}
                 </ul>
               ) : (

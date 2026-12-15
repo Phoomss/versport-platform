@@ -31,3 +31,12 @@ export function validateDivision(record: unknown) {
   }
   return result.data;
 }
+
+export const divisionFormats = {
+  knockout: 'แพ้คัดออก',
+  round_robin: 'พบกันหมด',
+  group_knockout: 'รอบกลุ่มและแพ้คัดออก',
+  ranking: 'จัดอันดับคะแนน/เวลา',
+  esports: 'อีสปอร์ต',
+};
+export const divisionScores = { points: 'แต้ม', sets: 'เซต', time: 'เวลา', esports: 'อีสปอร์ต' };
