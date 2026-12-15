@@ -15,6 +15,7 @@ import type { SessionStore } from './session';
 const AuthContext = createContext<{
   adapter: AuthAdapter;
   session: SessionStore;
+  mode: 'mock' | 'real';
   invalidate: () => void;
   logout: (all: boolean) => Promise<void>;
 } | null>(null);
@@ -22,14 +23,19 @@ const AuthContext = createContext<{
 export function AuthProvider({
   adapter,
   session,
+  mode = 'mock',
   children,
 }: {
   adapter: AuthAdapter;
   session: SessionStore;
+  mode?: 'mock' | 'real';
   children: ReactNode;
 }) {
   const channel = useRef<BroadcastChannel>();
   const client = useQueryClient();
+  useEffect(() => {
+    void session.bootstrap();
+  }, [session]);
   useEffect(() => {
     let { epoch, status } = session.getSnapshot();
     const stop = session.subscribe(() => {
@@ -80,6 +86,7 @@ export function AuthProvider({
       value={{
         adapter,
         session,
+        mode,
         invalidate() {
           session.invalidate();
           channel.current?.postMessage('invalidate');
@@ -94,6 +101,10 @@ export function AuthProvider({
       {children}
     </AuthContext.Provider>
   );
+}
+
+export function useAuthMode(): 'mock' | 'real' {
+  return useContext(AuthContext)?.mode ?? 'mock';
 }
 
 export function useAuth() {

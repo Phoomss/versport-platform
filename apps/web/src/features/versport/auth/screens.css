@@ -80,8 +80,37 @@
   box-shadow: none;
 }
 
-.vs-auth-profile h2 {
+.vs-auth-profile h2,
+.vs-auth-section h2 {
   font-size: var(--type-heading-size);
+}
+
+.vs-auth-actions {
+  display: grid;
+  gap: var(--spacing-8);
+}
+
+.vs-auth-qr {
+  display: flex;
+  justify-content: center;
+  padding: var(--spacing-12);
+  background: #ffffff;
+  border-radius: var(--radius-8);
+  border: 1px solid var(--border);
+}
+
+.vs-auth-secret {
+  display: grid;
+  gap: var(--spacing-4);
+  padding: var(--spacing-8) var(--spacing-12);
+  border-radius: var(--radius-8);
+  background: var(--muted);
+}
+
+.vs-auth-secret code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9rem;
+  word-break: break-all;
 }
 
 .vs-auth-footer {

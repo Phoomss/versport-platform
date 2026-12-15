@@ -2,6 +2,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { notFound } from 'next/navigation';
 import { apiTransportMode } from '../../../transport-config.mjs';
+import { RealAuthScreen } from './real-auth-entry';
 import { RealPublicEvent } from './real-public-entry';
 import { resolveScreen } from './routes';
 
@@ -18,6 +19,9 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
   if (mode === 'real' && route.audience === 'public' && route.slug) {
     return <RealPublicEvent key={route.slug} route={{ ...route, slug: route.slug }} />;
   }
+  if (mode === 'real' && route.audience === 'auth') {
+    return <RealAuthScreen route={route} />;
+  }
   const realDirectory = mode === 'real' && route.id === 'UX-PUB-01';
   return (
     <main id="main-content" className="vs-public vs-stack">
@@ -32,6 +36,16 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
           ? 'รายการงานกีฬายังไม่เปิดให้บริการ กรุณาเปิดลิงก์ของงานกีฬาโดยตรง'
           : 'ส่วนนี้ยังไม่เปิดใช้งาน'}
       </div>
+      {mode === 'real' && (
+        <Link className="vs-button vs-primary" href="/login">
+          เข้าสู่ระบบ
+        </Link>
+      )}
+      {mode === 'real' && route.audience !== 'public' && (
+        <Link className="vs-button" href="/workspace">
+          เลือกพื้นที่ทำงาน
+        </Link>
+      )}
       {!realDirectory && route.section !== 'directory' && (
         <Link className="vs-button" href="/">
           กลับหน้าแรก

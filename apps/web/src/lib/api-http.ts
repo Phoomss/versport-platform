@@ -34,6 +34,7 @@ export class ApiError extends Error {
 
 export interface ApiRequestOptions<T, TBody = never> {
   method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  credentials?: 'omit' | 'same-origin';
   headers?: HeadersInit;
   signal?: AbortSignal;
   timeoutMs?: number;
@@ -130,7 +131,7 @@ export async function sendApiRequest<T, TBody>(
       headers,
       body,
       signal: controller.signal,
-      credentials: 'omit',
+      credentials: options.credentials ?? 'omit',
       cache: 'no-store',
       redirect: 'error',
     });
@@ -145,7 +146,7 @@ export async function sendApiRequest<T, TBody>(
         status,
         backend: json ? decodeBackendError(responseText) : undefined,
         retryAfterMs:
-          status === 429 || status === 503
+          status === 423 || status === 429 || status === 503
             ? retryAfterMs(response.headers.get('Retry-After'))
             : undefined,
         uncertainMutation: mutation && (status === 408 || status >= 500),
