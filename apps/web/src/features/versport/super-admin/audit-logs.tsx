@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { History, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
@@ -138,9 +139,12 @@ export function PlatformAuditLogsWorkspace({
                           {log.targetTable}
                         </strong>
                         {log.eventId && (
-                          <span className="text-xs text-muted-foreground">
+                          <Link
+                            href={`/super-admin/events/${encodeURIComponent(log.eventId)}`}
+                            className="text-xs font-medium text-accent-foreground hover:underline"
+                          >
                             · {eventNameById.get(log.eventId) ?? log.eventId}
-                          </span>
+                          </Link>
                         )}
                       </div>
                       <time className="text-xs text-muted-foreground" dateTime={log.createdAt}>

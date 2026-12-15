@@ -1,18 +1,19 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import { Download, FileDown, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react';
+import { BarChart3, Download, FileDown, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   tenantGetExportStatusApi,
   tenantRequestExportApi,
   type ExportJobResponseDto,
 } from '../../../lib/api-event-admin-extended';
+import { useAuth } from '../auth/provider';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
 import { EmptyPanel, StatusDotBadge, TableCard } from '../control-ui';
 import { Button, FormField, Select } from '../primitives';
-import { dateLabel, ErrorNotice, Notice, timeLabel } from '../ui';
+import { Action, dateLabel, ErrorNotice, Notice, timeLabel } from '../ui';
 
 const statusLabels: Record<ExportJobResponseDto['status'], string> = {
   queued: 'อยู่ในคิว',
@@ -36,6 +37,7 @@ export function OfficialExports({
   data: ManagementData;
   request: AuthorizedRequestFn;
 }) {
+  const { profile } = useAuth();
   const slug = data.event.slug;
   const [format, setFormat] = useState<'xlsx' | 'pdf'>('xlsx');
   const [sportId, setSportId] = useState('');
@@ -77,12 +79,22 @@ export function OfficialExports({
     <div className="vs-stack">
       <TableCard className="p-5">
         <div className="vs-stack">
-          <div>
-            <h2 className="text-base font-bold text-foreground">สร้างรายงานทางการ (Official Export)</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              ระบบจะสร้างไฟล์ผ่าน Worker แบบเบื้องหลัง หากยังมีแมตช์ที่ยังไม่เป็นทางการ ระบบจะติดลายน้ำ
-              DRAFT ให้อัตโนมัติ
-            </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-foreground">
+                สร้างรายงานทางการ (Official Export)
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                ระบบจะสร้างไฟล์ผ่าน Worker แบบเบื้องหลัง หากยังมีแมตช์ที่ยังไม่เป็นทางการ
+                ระบบจะติดลายน้ำ DRAFT ให้อัตโนมัติ
+              </p>
+            </div>
+            {profile?.isSuperAdmin && (
+              <Action href="/super-admin/reports">
+                <BarChart3 size={15} aria-hidden="true" />
+                รายงานรวมแพลตฟอร์ม
+              </Action>
+            )}
           </div>
           {requestMutation.isError && <ErrorNotice error={requestMutation.error} />}
           <div className="vs-form-grid vs-ea-form-grid">

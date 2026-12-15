@@ -817,15 +817,61 @@ export async function adminExportPlatformReportApi(
     cache: 'no-store',
   });
   if (!response.ok) {
-    throw new ApiError('http', `Export failed (HTTP ${response.status})`, {
+    let backend:
+      | {
+          code: string;
+          message: string;
+          details: Array<{ field: string; message: string }>;
+          request_id: string;
+          timestamp: string;
+        }
+      | undefined;
+    try {
+      const parsed = (await response.json()) as {
+        error?: {
+          code?: string;
+          message?: string;
+          details?: Array<{ field?: string; message?: string }>;
+          request_id?: string;
+          timestamp?: string;
+        };
+        code?: string;
+        message?: string;
+      };
+      const errObj = parsed?.error ?? parsed;
+      if (errObj && typeof errObj === 'object' && typeof errObj.message === 'string') {
+        backend = {
+          code: typeof errObj.code === 'string' ? errObj.code : 'HTTP_ERROR',
+          message: errObj.message,
+          details: Array.isArray(parsed?.error?.details)
+            ? parsed.error.details
+                .filter(
+                  (d): d is { field: string; message: string } =>
+                    typeof d?.field === 'string' && typeof d?.message === 'string',
+                )
+            : [],
+          request_id: typeof parsed?.error?.request_id === 'string' ? parsed.error.request_id : '',
+          timestamp:
+            typeof parsed?.error?.timestamp === 'string'
+              ? parsed.error.timestamp
+              : new Date().toISOString(),
+        };
+      }
+    } catch {
+      // Ignore non-JSON error payloads
+    }
+    throw new ApiError('http', backend?.message || `Export failed (HTTP ${response.status})`, {
       status: response.status,
+      backend,
     });
   }
   const blob = await response.blob();
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const match = disposition.match(/filename="?([^";\n]+)"?/i);
   const datePart = new Date().toISOString().slice(0, 10);
   return {
     blob,
-    filename: `versport-platform-report-${datePart}.${input.format}`,
+    filename: match?.[1] || `versport-platform-report-${datePart}.${input.format}`,
   };
 }
 
