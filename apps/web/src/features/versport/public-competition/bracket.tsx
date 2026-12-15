@@ -2,7 +2,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import type { BracketSlot, EventData, Match } from '../contracts';
+import type { BracketSlot } from '../contracts';
+import type { CompetitionData, CompetitionMatch } from './view-data';
 import { Button } from '../primitives';
 import { eventPath, type ScreenRoute } from '../routes';
 import { Action, Empty, matchStatusLabels, Notice, resultStatusLabels } from '../ui';
@@ -15,7 +16,7 @@ function BracketCard({
   onSelect,
 }: {
   slot: BracketSlot;
-  match: Match;
+  match: CompetitionMatch;
   slug: string;
   onSelect?: (id: string, button: HTMLButtonElement) => void;
 }) {
@@ -72,11 +73,13 @@ function BracketCard({
   );
 }
 
-export function groupBracketRounds(data: EventData, divisionId: string | undefined) {
+export function groupBracketRounds<T extends CompetitionMatch>(
+  data: { matches: T[]; bracket: BracketSlot[] }, divisionId: string | undefined,
+) {
   const matches = new Map(
     data.matches.filter((item) => item.divisionId === divisionId).map((item) => [item.id, item]),
   );
-  const rounds = new Map<string, { slot: BracketSlot; match: Match }[]>();
+  const rounds = new Map<string, { slot: BracketSlot; match: T }[]>();
   for (const slot of data.bracket) {
     const match = matches.get(slot.matchId);
     if (!match) continue;
@@ -93,13 +96,18 @@ export function BracketBoard({
   list = false,
   selectedRound = '',
   onSelect,
+  published,
 }: {
   rounds: ReturnType<typeof groupBracketRounds>;
   slug: string;
   list?: boolean;
   selectedRound?: string;
   onSelect?: (id: string, button: HTMLButtonElement) => void;
+  published?: boolean;
 }) {
+  const matchNumbers = new Map([...rounds.values()].flatMap((records) =>
+    records.map(({ match }) => [match.id, match.matchNumber] as const),
+  ));
   return (
     <div
       className={`vs-card vs-bracket-board ${rounds.size > 3 ? 'vs-bracket-board-extended' : ''} ${list ? 'vs-bracket-list' : ''}`}
@@ -115,6 +123,16 @@ export function BracketBoard({
                 {records.map(({ slot, match }) => (
                   <li key={slot.matchId}>
                     <BracketCard slot={slot} match={match} slug={slug} onSelect={onSelect} />
+                    {published && slot.nextMatchId && (
+                      <Link href={eventPath(slug, `/matches/${slot.nextMatchId}`)}>
+                        ผู้ชนะ → แมตช์ {matchNumbers.get(slot.nextMatchId)}
+                      </Link>
+                    )}
+                    {published && slot.loserNextMatchId && (
+                      <Link href={eventPath(slug, `/matches/${slot.loserNextMatchId}`)}>
+                        ผู้แพ้ → แมตช์ {matchNumbers.get(slot.loserNextMatchId)}
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ol>
@@ -126,7 +144,7 @@ export function BracketBoard({
   );
 }
 
-export function Bracket({ route, data }: { route: ScreenRoute; data: EventData }) {
+export function Bracket({ route, data }: { route: ScreenRoute; data: CompetitionData }) {
   const router = useRouter();
   const [list, setList] = useState(false);
   const [selectedRound, setSelectedRound] = useState('');
@@ -187,7 +205,7 @@ export function Bracket({ route, data }: { route: ScreenRoute; data: EventData }
             <>
               {extended && roundFilter}
               {extended && viewToggle}
-              <BracketBoard rounds={rounds} slug={slug} list={list} selectedRound={selectedRound} />
+              <BracketBoard rounds={rounds} slug={slug} list={list} selectedRound={selectedRound} published={data.published} />
               {!extended && viewToggle}
             </>
           ) : (

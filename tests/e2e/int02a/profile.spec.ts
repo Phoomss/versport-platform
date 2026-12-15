@@ -262,7 +262,7 @@ test('isolates event data and theme when a prior slug responds after navigation'
   );
 });
 
-test('directory and deferred sections never read other API resources', async ({ page }) => {
+test('directory and protected sections never read public competition resources', async ({ page }) => {
   const apiPaths: string[] = [];
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
@@ -273,8 +273,8 @@ test('directory and deferred sections never read other API resources', async ({ 
   await page.goto('/');
   await expect(page.getByRole('status')).toContainText('รายการงานกีฬายังไม่เปิดให้บริการ');
   expect(apiPaths).toEqual([]);
-  await page.goto(`${home}/schedule`);
-  await expect(page.getByRole('status')).toHaveText('ส่วนนี้ยังไม่เปิดให้บริการในโหมดข้อมูลจริง');
+  await page.goto(`${home}/about`);
+  await expect(page.getByRole('heading', { name: 'เกี่ยวกับผู้พัฒนา' })).toBeVisible();
   expect(apiPaths.length).toBeGreaterThan(0);
   expect([...new Set(apiPaths)]).toEqual([`/api/v1/public/e/${slug}`]);
   const priorRequests = [...apiPaths];

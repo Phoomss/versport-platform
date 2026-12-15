@@ -9,11 +9,18 @@ import { Notice } from '../ui';
 export function usePublicContent<T>(
   key: readonly (string | number)[],
   load: (signal: AbortSignal) => Promise<T>,
+  manualRefresh = false,
 ) {
   return useQuery({
     queryKey: ['versport', 'public-content', ...key],
     queryFn: ({ signal }) => load(signal),
     retry: false,
+    ...(manualRefresh && {
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      retryOnMount: false,
+      staleTime: 30_000,
+    }),
     networkMode: 'always',
   });
 }
@@ -38,7 +45,11 @@ export function ContentResult<T>({
     }
     return (
       <>
-        <Notice kind="error">โหลดข้อมูลไม่สำเร็จ</Notice>
+        <Notice kind="error">
+          {query.error instanceof ApiError && query.error.kind === 'invalid-response'
+            ? 'โหลดข้อมูลไม่สำเร็จ · ข้อมูลที่ได้รับไม่ถูกต้อง'
+            : 'โหลดข้อมูลไม่สำเร็จ'}
+        </Notice>
         <Button onClick={() => void query.refetch()}>ลองอีกครั้ง</Button>
       </>
     );

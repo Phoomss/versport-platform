@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import type { EventData, Match } from '../contracts';
+import type { CompetitionData, CompetitionMatch } from './view-data';
 import { Button, FormField, Input } from '../primitives';
 import { eventPath, type ScreenRoute } from '../routes';
 import { Action, dateLabel, Empty, MatchCard, matchStatusLabels, resultStatusLabels } from '../ui';
@@ -41,7 +41,7 @@ function daysAround(value: string) {
   );
 }
 
-export function CompetitionList({ route, data }: { route: ScreenRoute; data: EventData }) {
+export function CompetitionList({ route, data }: { route: ScreenRoute; data: CompetitionData }) {
   const results = route.section === 'results';
   const { params, setFilters, clear } = useFilters();
   const panel = useId();
@@ -112,7 +112,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
     );
     closeFilters();
   }
-  function cards(matches: Match[]) {
+  function cards(matches: CompetitionMatch[]) {
     return matches.map((match) => {
       const url = new URL(
         withFilters(path(`/matches/${match.id}`), params),
@@ -126,6 +126,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
           data={data}
           href={url.pathname + url.search}
           featured
+          published={data.published}
         />
       );
     });
@@ -220,7 +221,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
                   <FilterSelect name="sport" options={sports} all="ทั้งหมด" defaultValue={sport} />
                 </FormField>
               )}
-              {results && (
+              {(results || data.published) && (
                 <FormField label="รุ่นการแข่งขัน">
                   <FilterSelect
                     name="division"
@@ -323,7 +324,9 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
                 <Button onClick={clear}>ล้างตัวกรอง</Button>
               )}
               <div className="vs-actions">
-                {bracket && <Action href={path(`/bracket/${bracket}`)}>สายแข่งขัน</Action>}
+                {(bracket || data.published) && (
+                  <Action href={path(bracket ? `/bracket/${bracket}` : '/bracket')}>สายแข่งขัน</Action>
+                )}
                 <Action href={path('/medals')}>ตารางเหรียญ</Action>
               </div>
               <Button
@@ -347,7 +350,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
   );
 }
 
-function firstBracket(data: EventData, division?: string) {
+function firstBracket(data: CompetitionData, division?: string) {
   const selectable = new Set(data.bracket.map((slot) => slot.matchId));
   const match =
     data.matches.find((item) => item.divisionId === division && selectable.has(item.id)) ??

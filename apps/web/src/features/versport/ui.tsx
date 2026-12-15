@@ -173,9 +173,10 @@ export function MatchCard({
   featured = false,
   scoreOnly = false,
   scorekeeper = false,
+  published = false,
 }: {
   match: Pick<Match, 'id' | 'divisionId' | 'homeId' | 'awayId' | 'venueId' | 'round' |
-    'startsAt' | 'matchStatus' | 'resultStatus' | 'scoreDisplay' | 'matchNumber'> & Partial<Pick<Match, 'locked'>>;
+    'startsAt' | 'matchStatus' | 'resultStatus' | 'scoreDisplay' | 'matchNumber'> & Partial<Pick<Match, 'locked' | 'isBye'>>;
   data: {
     teams: Pick<EventData['teams'][number], 'id' | 'name'>[];
     divisions: Pick<EventData['divisions'][number], 'id' | 'sportId'>[];
@@ -187,11 +188,13 @@ export function MatchCard({
   featured?: boolean;
   scoreOnly?: boolean;
   scorekeeper?: boolean;
+  published?: boolean;
 }) {
   const division = data.divisions.find((row) => row.id === match.divisionId);
   const sport = data.sports.find((row) => row.id === division?.sportId);
   const team = (id: string) =>
-    data.teams.find((row) => row.id === id)?.name ?? data.opponentNames?.[id] ?? 'รอคู่แข่งขัน';
+    data.teams.find((row) => row.id === id)?.name ?? data.opponentNames?.[id] ??
+    (published && !id && match.isBye ? 'บาย' : 'รอคู่แข่งขัน');
   const venue = data.venues.find((row) => row.id === match.venueId)?.name ?? 'รอยืนยันสนาม';
   if (scorekeeper) {
     return (
@@ -246,7 +249,8 @@ export function MatchCard({
         match.matchStatus === 'finished' ||
         match.resultStatus !== 'pending') && (
         <StatusChip status={match.resultStatus === 'official' ? 'verified' : 'provisional'}>
-          {match.resultStatus === 'official' ? 'ผลทางการ' : 'ผลไม่เป็นทางการ'}
+          {published ? resultStatusLabels[match.resultStatus] :
+            match.resultStatus === 'official' ? 'ผลทางการ' : 'ผลไม่เป็นทางการ'}
         </StatusChip>
       )}
       {href && (

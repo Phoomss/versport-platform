@@ -13,6 +13,7 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
   const route = resolveScreen(parts);
   if (!route) notFound();
   const mode = apiTransportMode(process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT, process.env.NODE_ENV);
+  if (route.section === 'bracket' && route.audience === 'public' && !route.resourceId && mode !== 'real') notFound();
   if (DevelopmentScreen && mode === 'mock') {
     return <DevelopmentScreen route={route} />;
   }

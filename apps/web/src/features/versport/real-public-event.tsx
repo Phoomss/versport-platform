@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { ApiError } from '../../lib/api-client';
 import { PublicLayout } from './layouts';
 import { Button } from './primitives';
@@ -13,6 +14,13 @@ import { HomepageAnnouncements, PublishedNews } from './public-supporting/publis
 import './public-supporting/screens.css';
 import { eventPath, publicMore, type ScreenRoute } from './routes';
 import { Action, Brand, Hero, Notice, Share } from './ui';
+
+const PublishedCompetition = dynamic(() => import('./public-competition/published-views').then(
+  (module) => module.PublishedCompetition,
+));
+const PublishedMatchPreview = dynamic(() => import('./public-competition/published-views').then(
+  (module) => module.PublishedMatchPreview,
+));
 
 const calendarDate = new Intl.DateTimeFormat('th-TH-u-ca-buddhist', {
   dateStyle: 'long',
@@ -84,7 +92,7 @@ function PublishedHome({ event }: { event: PublishedEvent }) {
       </div>
       <EventDetails event={event} />
       <HomepageAnnouncements event={event} />
-      <Notice>ตารางและผลการแข่งขันยังไม่เปิดให้บริการในโหมดข้อมูลจริง</Notice>
+      <PublishedMatchPreview event={event} />
       <Share path={eventPath(event.slug)} label="แชร์งานกีฬา / QR" />
     </div>
   );
@@ -94,6 +102,9 @@ type EventRoute = ScreenRoute & { slug: string };
 
 function PublishedContent({ route, event }: { route: EventRoute; event: PublishedEvent }) {
   if (route.section === 'home') return <PublishedHome event={event} />;
+  if (['schedule', 'matches', 'results', 'bracket', 'medals'].includes(route.section)) {
+    return <PublishedCompetition event={event} route={route} />;
+  }
   if (route.section === 'news') {
     return (
       <div className="vs-supporting">
@@ -118,9 +129,7 @@ function PublishedContent({ route, event }: { route: EventRoute; event: Publishe
         <>
           <h1>{route.title}</h1>
           {route.section === 'more' ? (
-            publicMore
-              .filter(([key]) => key !== 'bracket')
-              .map(([key, label]) => (
+            publicMore.map(([key, label]) => (
                 <Action key={key} href={eventPath(event.slug, `/${key}`)}>
                   {label}
                 </Action>

@@ -14,7 +14,17 @@ export interface ApiFetchOptions<T> extends Pick<
 
 const publicEventPrefix = '/public/e/';
 const anonymousHeaders = new Set(['accept', 'accept-language', 'x-request-id']);
-const publicCollections = ['news', 'tickers', 'sports', 'teams', 'venues'];
+const publicCollections = ['news', 'tickers', 'sports', 'teams', 'venues', 'matches', 'medals'];
+const matchFilterIds = new Set(['sportId', 'divisionId', 'teamId', 'venueId']);
+const matchStatuses = new Set(['scheduled', 'live', 'finished', 'postponed', 'cancelled']);
+
+function validMatchFilter(key: string, value: string) {
+  if (matchFilterIds.has(key)) return uuidSchema.safeParse(value).success;
+  if (key === 'status') return matchStatuses.has(value);
+  if (key !== 'date' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 
 function hasControlCharacter(value: string) {
   return [...value].some((character) => {
@@ -42,10 +52,14 @@ function allowedPublicPath(path: string) {
   const [slug, resource, id, child, extra] = pathname.split('/');
   if (!slugSchema.safeParse(slug).success || extra !== undefined) return false;
   if (query !== undefined) {
-    if (resource !== 'news' || id !== undefined || !query) return false;
+    if ((resource !== 'news' && resource !== 'matches') || id !== undefined || !query) return false;
     const params = new URLSearchParams(query);
     for (const [key, value] of params) {
       if (params.getAll(key).length !== 1) return false;
+      if (resource === 'matches') {
+        if (!validMatchFilter(key, value)) return false;
+        continue;
+      }
       if (key === 'category' && newsCategory(value) === value && value) continue;
       if (
         (key === 'page' || key === 'limit') &&
@@ -59,7 +73,8 @@ function allowedPublicPath(path: string) {
     return params.size > 0;
   }
   if (child !== undefined)
-    return resource === 'divisions' && uuidSchema.safeParse(id).success && child === 'entries';
+    return resource === 'divisions' && uuidSchema.safeParse(id).success &&
+      ['entries', 'bracket', 'standings', 'placements'].includes(child);
   if (id !== undefined)
     return (resource === 'news' || resource === 'sports') && slugSchema.safeParse(id).success;
   return resource === undefined || publicCollections.includes(resource);

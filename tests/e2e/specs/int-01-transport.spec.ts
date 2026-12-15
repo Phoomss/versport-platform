@@ -341,7 +341,12 @@ test.describe('INT-01 transport selection', () => {
     for (const target of [
       '/public/e/versport-demo/teams/01937a3e-1234-7a2b-8a5c-123456789abc',
       '/public/e/versport-demo/venues/qr/private-token',
-      '/public/e/versport-demo/matches',
+      '/public/e/versport-demo/matches/01937a3e-1234-7a2b-8a5c-123456789abc',
+      '/public/e/versport-demo/matches?page=1',
+      '/public/e/versport-demo/matches?status=official',
+      '/public/e/versport-demo/matches?date=2026-02-30',
+      '/public/e/versport-demo/matches?teamId=invalid',
+      '/public/e/versport-demo/matches?status=finished&status=live',
       '/public/e/versport-demo/news?page=1&page=2',
       '/public/e/versport-demo/news?status=draft',
       '/public/e/versport-demo/divisions/invalid/entries',

@@ -1,12 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import type { EventData } from '../contracts';
+import type { CompetitionData } from './view-data';
 import { eventPath, type ScreenRoute } from '../routes';
 import { Action, dateLabel, MatchCard, Notice, resultStatusLabels, Share, timeLabel } from '../ui';
 import { Heading, withFilters } from './controls';
 
-export function MatchDetail({ route, data }: { route: ScreenRoute; data: EventData }) {
+export function MatchDetail({ route, data }: { route: ScreenRoute; data: CompetitionData }) {
   const params = useSearchParams();
   const match = data.matches.find((item) => item.id === route.resourceId);
   const path = (tail: string) => eventPath(data.event.slug, tail);
@@ -23,13 +23,15 @@ export function MatchDetail({ route, data }: { route: ScreenRoute; data: EventDa
   const division = data.divisions.find((item) => item.id === match.divisionId);
   const sport = data.sports.find((item) => item.id === division?.sportId);
   const venue = data.venues.find((item) => item.id === match.venueId);
-  const bracket = data.bracket.some((row) => row.matchId === match.id);
+  const bracket = data.bracket.some((row) => row.matchId === match.id) ||
+    (data.published && division && ['knockout', 'round_robin', 'group_knockout'].includes(division.format));
   return (
     <section className="vs-competition">
       <Heading title={route.title}>
         {[sport?.name, match.round, match.id].filter(Boolean).join(' · ')}
       </Heading>
-      <MatchCard match={match} data={data} featured scoreOnly />
+      <MatchCard match={match} data={data} featured scoreOnly published={data.published} />
+      {match.unsupportedParticipants && <Notice>ยังไม่รองรับการแสดงผู้เข้าร่วมในรูปแบบนี้</Notice>}
       <section className="vs-card vs-match-information">
         <h2>ข้อมูลการแข่งขัน</h2>
         <p>

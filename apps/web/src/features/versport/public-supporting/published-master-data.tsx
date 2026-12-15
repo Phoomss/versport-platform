@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import dynamic from 'next/dynamic';
+import type { MatchPreviewScope } from '../public-competition/published-views';
 import type { PublishedEvent } from '../public-event-profile';
 import { Heading } from '../public-competition/controls';
 import { Button } from '../primitives';
@@ -23,6 +25,21 @@ import {
 } from './content-api';
 import { ContentResult, usePublicContent } from './content-query';
 import { PublishedRichText } from './published-rich-text';
+
+const MatchPreview = dynamic(() => import('../public-competition/published-views').then(
+  (module) => module.PublishedMatchPreview,
+));
+
+function RelatedMatches({ event, filter }: { event: PublishedEvent; filter: MatchPreviewScope }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  return <div>
+    <Button aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      {open ? 'ซ่อนรายการแข่งขัน' : 'ดูรายการแข่งขัน'}
+    </Button>
+    <div id={id}>{open && <MatchPreview event={event} filter={filter} />}</div>
+  </div>;
+}
 
 const formats = {
   knockout: 'แพ้คัดออก',
@@ -75,6 +92,8 @@ function Division({
       <p>
         {name} · {formats[format]}
       </p>
+      <Action href={eventPath(event.slug, `/schedule?division=${id}`)}>ตารางการแข่งขัน {name}</Action>
+      <Action href={eventPath(event.slug, `/bracket/${id}`)}>สายแข่งขันและอันดับ {name}</Action>
       <Button aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
         {expanded ? 'ซ่อน' : 'ดู'}ทีมที่ลงทะเบียน {name}
       </Button>
@@ -173,6 +192,7 @@ function SportDetail({ event, slug }: { event: PublishedEvent; slug: string }) {
                 </p>
               )}
             </section>
+            <RelatedMatches key={sport.id} event={event} filter={['sportId', sport.id]} />
             <Action href={base}>กลับรายการกีฬา</Action>
           </>
         );
@@ -254,6 +274,12 @@ function PublishedTeams({ event, resourceId }: { event: PublishedEvent; resource
                 </p>
               )}
             </section>
+            <div className="vs-actions">
+              <Action href={eventPath(event.slug, `/schedule?team=${team.id}`)}>ตารางการแข่งขันของทีม</Action>
+              <Action href={eventPath(event.slug, `/results?team=${team.id}`)}>ผลการแข่งขันของทีม</Action>
+              <Action href={eventPath(event.slug, `/medals?team=${team.id}`)}>เหรียญของทีม</Action>
+            </div>
+            <RelatedMatches key={team.id} event={event} filter={['teamId', team.id]} />
             <Action href={base}>กลับรายการทีม</Action>
           </>
         );
@@ -327,6 +353,8 @@ function PublishedVenues({ event, resourceId }: { event: PublishedEvent; resourc
               {venue.locationNote && <p>{venue.locationNote}</p>}
             </section>
             <Share path={itemPath(base, venue.id)} label="แชร์ลิงก์ / QR สนาม" />
+            <Action href={eventPath(event.slug, `/schedule?venue=${venue.id}`)}>ตารางการแข่งขันที่สนามนี้</Action>
+            <RelatedMatches key={venue.id} event={event} filter={['venueId', venue.id]} />
             <Action href={base}>กลับรายการสนาม</Action>
           </>
         );
