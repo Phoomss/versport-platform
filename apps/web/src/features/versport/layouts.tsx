@@ -791,8 +791,12 @@ export function ManagementLayout({
               <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
                 {heading}
               </h1>
-              {subtitle && <p className="vs-muted">{subtitle}</p>}
-              {headingMeta}
+              {(subtitle || headingMeta) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {subtitle && <p className="vs-muted">{subtitle}</p>}
+                  {headingMeta}
+                </div>
+              )}
             </div>
             {headerActions && <div className="vs-page-header-actions">{headerActions}</div>}
           </div>

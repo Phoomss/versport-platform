@@ -43,7 +43,9 @@ export function StatStrip({
       ? 'grid-cols-2'
       : items.length === 3
         ? 'grid-cols-1 sm:grid-cols-3'
-        : 'grid-cols-2 lg:grid-cols-4';
+        : items.length === 5
+          ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+          : 'grid-cols-2 lg:grid-cols-4';
 
   return (
     <div
@@ -237,6 +239,7 @@ export function TableFooter({
   onPrev,
   onNext,
   unit = 'รายการ',
+  ariaLabel = 'หน้ารายการ',
 }: {
   page: number;
   totalPages: number;
@@ -244,12 +247,16 @@ export function TableFooter({
   onPrev: () => void;
   onNext: () => void;
   unit?: string;
+  ariaLabel?: string;
 }) {
   const safeTotalPages = Math.max(1, totalPages);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/15 px-4 py-3 sm:px-5">
-      <span className="text-xs font-medium text-muted-foreground">
-        หน้า {page} จาก {safeTotalPages} · {totalItems} {unit}
+    <nav
+      aria-label={ariaLabel}
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/15 px-4 py-3 sm:px-5"
+    >
+      <span role="status" className="text-xs font-medium text-muted-foreground">
+        หน้า {page} / {safeTotalPages} · {totalItems} {unit}
       </span>
       <div className="flex items-center gap-2">
         <Button
@@ -267,7 +274,7 @@ export function TableFooter({
           ถัดไป
         </Button>
       </div>
-    </div>
+    </nav>
   );
 }
 

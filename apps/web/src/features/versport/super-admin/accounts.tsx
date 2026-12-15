@@ -1,6 +1,19 @@
 'use client';
 
-import { Ban, CheckCircle2, Clock, Settings, ShieldPlus, UserPlus, Users } from 'lucide-react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import {
+  ArrowLeft,
+  Ban,
+  CheckCircle2,
+  Clock,
+  Settings,
+  ShieldAlert,
+  ShieldPlus,
+  Trophy,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useAuthMode } from '../auth/provider';
 import {
@@ -12,9 +25,9 @@ import {
   TableFooter,
   TableToolbar,
 } from '../control-ui';
-import { Button, Dialog, FormField, Input, Select, StatusChip } from '../primitives';
-import { Empty, ErrorNotice, Notice } from '../ui';
-import type { ScreenRoute } from '../routes';
+import { Button, Dialog, FormField, Input, Select } from '../primitives';
+import { ErrorNotice, Notice } from '../ui';
+import { eventPath as tenantEventPath, type ScreenRoute } from '../routes';
 import {
   ConfirmChange,
   formText,
@@ -54,7 +67,11 @@ export function AccountWorkspace({
   refresh,
 }: AccountProps & { route: ScreenRoute }) {
   const mode = useAuthMode();
-  const [view, setView] = useState<'list' | 'create' | 'detail' | 'assign'>('list');
+  const searchParams = useSearchParams();
+  const preselectedEventId = searchParams.get('assignEvent') ?? '';
+  const [view, setView] = useState<'list' | 'create' | 'detail' | 'assign'>(() =>
+    preselectedEventId ? 'assign' : 'list',
+  );
   const [selected, setSelected] = useState<string>();
   const [feedback, setFeedback] = useState('');
   const user = data.users.find(({ id }) => id === selected);
@@ -75,7 +92,17 @@ export function AccountWorkspace({
 
   if (view === 'create')
     return (
-      <PlatformLayout route={route} heading="สร้างบัญชีผู้ใช้" subtitle="ส่งคำขอเปิดใช้งานแบบใช้ครั้งเดียว">
+      <PlatformLayout
+        route={route}
+        heading="สร้างบัญชีผู้ใช้"
+        subtitle="สร้างบัญชีใหม่หรือส่งคำขอเปิดใช้งานแบบใช้ครั้งเดียว"
+        headerActions={
+          <Button onClick={() => navigate('list')}>
+            <ArrowLeft size={15} aria-hidden="true" />
+            กลับรายการบัญชี
+          </Button>
+        }
+      >
         <CreateAccount
           adapter={adapter}
           refresh={refresh}
@@ -96,12 +123,23 @@ export function AccountWorkspace({
     );
   if (view === 'assign')
     return (
-      <PlatformLayout route={route} heading="แต่งตั้ง Event Admin" subtitle="มอบสิทธิ์เฉพาะงานที่เลือก">
+      <PlatformLayout
+        route={route}
+        heading="แต่งตั้ง Event Admin"
+        subtitle="มอบสิทธิ์ผู้ดูแลงานกีฬาเฉพาะงานที่เลือก"
+        headerActions={
+          <Button onClick={() => navigate(user ? 'detail' : 'list', user?.id)}>
+            <ArrowLeft size={15} aria-hidden="true" />
+            กลับรายการบัญชี
+          </Button>
+        }
+      >
         <AssignAdmin
           data={data}
           adapter={adapter}
           refresh={refresh}
           selected={selected}
+          initialEventId={preselectedEventId}
           onCancel={() => navigate(user ? 'detail' : 'list', user?.id)}
           onAssigned={(id) => navigate('detail', id, 'แต่งตั้ง Event Admin แล้ว')}
         />
@@ -113,6 +151,17 @@ export function AccountWorkspace({
         route={route}
         heading="จัดการบัญชี"
         subtitle={`${user.email} · ${accountStatus(user)}`}
+        headingMeta={
+          <StatusDotBadge status={statusTones[accountStatus(user)]}>
+            {accountStatus(user)}
+          </StatusDotBadge>
+        }
+        headerActions={
+          <Button onClick={() => navigate('list')}>
+            <ArrowLeft size={15} aria-hidden="true" />
+            กลับรายการบัญชี
+          </Button>
+        }
       >
         <AccountDetail
           key={user.id}
@@ -365,74 +414,78 @@ function CreateAccount({
     );
   }
   return (
-    <form className="vs-card vs-stack" onSubmit={submit} noValidate>
-      {submission.error && <ErrorNotice error={submission.error} />}
-      <fieldset className="vs-sa-fieldset vs-stack" disabled={submission.pending}>
-        <div className="vs-form-grid vs-sa-form-grid">
-          <FormField
-            label="อีเมลบัญชี"
-            error={submission.error?.field === 'email' ? submission.error.message : undefined}
-          >
-            <Input name="email" type="email" autoComplete="off" required maxLength={254} />
-          </FormField>
-          <FormField
-            label="ชื่อที่แสดง"
-            error={submission.error?.field === 'fullName' ? submission.error.message : undefined}
-          >
-            <Input name="fullName" required maxLength={255} />
-          </FormField>
-          <FormField
-            label="ชื่อผู้ใช้"
-            error={submission.error?.field === 'username' ? submission.error.message : undefined}
-          >
-            <Input
-              name="username"
-              required
-              maxLength={64}
-              autoCapitalize="none"
-              spellCheck={false}
-            />
-          </FormField>
-          {mode === 'real' && (
-            <>
-              <FormField label="ประเภทบัญชี">
-                <Select name="isSuperAdmin" defaultValue="false">
-                  <option value="false">บัญชีทั่วไป</option>
-                  <option value="true">Super Admin</option>
-                </Select>
-              </FormField>
-              <FormField
-                label="รหัสผ่านเริ่มต้น (ไม่บังคับ)"
-                error={submission.error?.field === 'password' ? submission.error.message : undefined}
-              >
-                <Input
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder="เว้นว่างเพื่อส่งอีเมลเปิดใช้งาน"
-                  maxLength={128}
-                />
-              </FormField>
-            </>
-          )}
-        </div>
-        <Notice kind="warning">
-          {mode === 'real'
-            ? 'หากเว้นว่างรหัสผ่านเริ่มต้น ระบบจะส่งคำขอเปิดใช้งานแบบใช้ครั้งเดียวภายใน 24 ชั่วโมงไปยังอีเมลที่ระบุ'
-            : 'คำขอเปิดใช้งานใช้ได้ครั้งเดียวภายใน 24 ชั่วโมง การส่งอีเมลในรุ่นนี้เป็นการจำลอง'}
-        </Notice>
-        <div className="vs-actions vs-sa-actions">
-          <Button primary type="submit">
-            {submission.pending
-              ? 'กำลังบันทึก…'
-              : mode === 'real'
-                ? 'สร้างบัญชี'
-                : 'สร้างบัญชี (จำลอง)'}
-          </Button>
-          <Button onClick={onCancel}>ยกเลิก</Button>
-        </div>
-      </fieldset>
-    </form>
+    <TableCard className="p-5">
+      <form className="vs-stack" onSubmit={submit} noValidate>
+        {submission.error && <ErrorNotice error={submission.error} />}
+        <fieldset className="vs-sa-fieldset vs-stack" disabled={submission.pending}>
+          <div className="vs-form-grid vs-sa-form-grid">
+            <FormField
+              label="อีเมลบัญชี"
+              error={submission.error?.field === 'email' ? submission.error.message : undefined}
+            >
+              <Input name="email" type="email" autoComplete="off" required maxLength={254} />
+            </FormField>
+            <FormField
+              label="ชื่อที่แสดง"
+              error={submission.error?.field === 'fullName' ? submission.error.message : undefined}
+            >
+              <Input name="fullName" required maxLength={255} />
+            </FormField>
+            <FormField
+              label="ชื่อผู้ใช้"
+              error={submission.error?.field === 'username' ? submission.error.message : undefined}
+            >
+              <Input
+                name="username"
+                required
+                maxLength={64}
+                autoCapitalize="none"
+                spellCheck={false}
+              />
+            </FormField>
+            {mode === 'real' && (
+              <>
+                <FormField label="ประเภทบัญชี">
+                  <Select name="isSuperAdmin" defaultValue="false">
+                    <option value="false">บัญชีทั่วไป</option>
+                    <option value="true">Super Admin</option>
+                  </Select>
+                </FormField>
+                <FormField
+                  label="รหัสผ่านเริ่มต้น (ไม่บังคับ)"
+                  error={
+                    submission.error?.field === 'password' ? submission.error.message : undefined
+                  }
+                >
+                  <Input
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="เว้นว่างเพื่อส่งอีเมลเปิดใช้งาน"
+                    maxLength={128}
+                  />
+                </FormField>
+              </>
+            )}
+          </div>
+          <Notice kind="warning">
+            {mode === 'real'
+              ? 'หากเว้นว่างรหัสผ่านเริ่มต้น ระบบจะส่งคำขอเปิดใช้งานแบบใช้ครั้งเดียวภายใน 24 ชั่วโมงไปยังอีเมลที่ระบุ'
+              : 'คำขอเปิดใช้งานใช้ได้ครั้งเดียวภายใน 24 ชั่วโมง การส่งอีเมลในรุ่นนี้เป็นการจำลอง'}
+          </Notice>
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
+            <Button onClick={onCancel}>ยกเลิก</Button>
+            <Button primary type="submit" className="vs-btn-dark">
+              {submission.pending
+                ? 'กำลังบันทึก…'
+                : mode === 'real'
+                  ? 'สร้างบัญชี'
+                  : 'สร้างบัญชี (จำลอง)'}
+            </Button>
+          </div>
+        </fieldset>
+      </form>
+    </TableCard>
   );
 }
 
@@ -441,15 +494,19 @@ function AssignAdmin({
   adapter,
   refresh,
   selected,
+  initialEventId,
   onCancel,
   onAssigned,
 }: AccountProps & {
   selected?: string;
+  initialEventId?: string;
   onCancel: () => void;
   onAssigned: (id: string) => void;
 }) {
   const submission = usePlatformSubmission();
   const events = data.events.filter(({ status }) => status !== 'archived');
+  const defaultEventId =
+    initialEventId && events.some((e) => e.id === initialEventId) ? initialEventId : '';
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -464,48 +521,56 @@ function AssignAdmin({
     );
   }
   return (
-    <form className="vs-card vs-stack" onSubmit={submit}>
-      {submission.error && <ErrorNotice error={submission.error} />}
-      <fieldset className="vs-sa-fieldset vs-stack" disabled={submission.pending}>
-        <div className="vs-form-grid vs-sa-form-grid">
-          <FormField label="บัญชีผู้ใช้">
-            <Select name="userId" required defaultValue={selected ?? ''}>
-              <option value="" disabled>
-                เลือกบัญชี
-              </option>
-              {data.users.map((user) => (
-                <option key={user.id} value={user.id}>
-                  {user.email}
+    <TableCard className="p-5">
+      <form className="vs-stack" onSubmit={submit}>
+        {submission.error && <ErrorNotice error={submission.error} />}
+        <fieldset className="vs-sa-fieldset vs-stack" disabled={submission.pending}>
+          <div className="vs-form-grid vs-sa-form-grid">
+            <FormField label="บัญชีผู้ใช้">
+              <Select name="userId" required defaultValue={selected ?? ''}>
+                <option value="" disabled>
+                  เลือกบัญชี
                 </option>
-              ))}
-            </Select>
-          </FormField>
-          <FormField
-            label="งานกีฬา"
-            error={submission.error?.field === 'eventId' ? submission.error.message : undefined}
-          >
-            <Select name="eventId" required defaultValue="">
-              <option value="" disabled>
-                เลือกงาน
-              </option>
-              {events.map((event) => (
-                <option key={event.id} value={event.id}>
-                  {event.name}
+                {data.users.map((user) => (
+                  <option key={user.id} value={user.id}>
+                    {user.email}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+            <FormField
+              label="งานกีฬา"
+              error={submission.error?.field === 'eventId' ? submission.error.message : undefined}
+            >
+              <Select name="eventId" required defaultValue={defaultEventId}>
+                <option value="" disabled>
+                  เลือกงาน
                 </option>
-              ))}
-            </Select>
-          </FormField>
-        </div>
-        <p>บทบาท: Event Admin</p>
-        {!events.length && <Empty>ยังไม่มีงานที่เปิดให้แต่งตั้งผู้ดูแล</Empty>}
-        <div className="vs-actions vs-sa-actions">
-          <Button primary type="submit" disabled={!events.length}>
-            {submission.pending ? 'กำลังบันทึก…' : 'ยืนยันการแต่งตั้ง'}
-          </Button>
-          <Button onClick={onCancel}>ยกเลิก</Button>
-        </div>
-      </fieldset>
-    </form>
+                {events.map((event) => (
+                  <option key={event.id} value={event.id}>
+                    {event.name}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          </div>
+          <p className="text-xs font-medium text-muted-foreground">บทบาท: Event Admin</p>
+          {!events.length && (
+            <EmptyPanel
+              icon={Trophy}
+              title="ยังไม่มีงานที่เปิดให้แต่งตั้งผู้ดูแล"
+              description="สร้างงานกีฬาใหม่ก่อนเพื่อแต่งตั้ง Event Admin"
+            />
+          )}
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
+            <Button onClick={onCancel}>ยกเลิก</Button>
+            <Button primary type="submit" disabled={!events.length} className="vs-btn-dark">
+              {submission.pending ? 'กำลังบันทึก…' : 'ยืนยันการแต่งตั้ง'}
+            </Button>
+          </div>
+        </fieldset>
+      </form>
+    </TableCard>
   );
 }
 
@@ -544,7 +609,7 @@ function AccountDetail({
   const nextAction = user.isActive ? 'ระงับบัญชี' : 'เปิดใช้งานบัญชีอีกครั้ง';
   const canAssign = data.events.some(({ status }) => status !== 'archived');
   return (
-    <section className="vs-card vs-stack">
+    <div className="vs-stack">
       {feedback && <Notice kind="success">{feedback}</Notice>}
       {status === 'Pending' && (
         <Notice kind="warning">รอเปิดใช้งาน · คำขอใช้ได้ครั้งเดียวภายใน 24 ชั่วโมง</Notice>
@@ -552,86 +617,175 @@ function AccountDetail({
       {user.isLocked && (
         <Notice kind="warning">บัญชีนี้ถูกล็อกชั่วคราวจากการกรอกรหัสผ่านผิดหลายครั้ง</Notice>
       )}
-      <dl className="vs-sa-details">
-        <div>
-          <dt>ชื่อผู้ใช้</dt>
-          <dd>{user.username}</dd>
-        </div>
-        <div>
-          <dt>ชื่อที่แสดง</dt>
-          <dd>{user.fullName}</dd>
-        </div>
-        <div>
-          <dt>สถานะระดับแพลตฟอร์ม</dt>
-          <dd>
-            <StatusChip status={statusTones[status]}>{status}</StatusChip>
-          </dd>
-        </div>
-        {mode === 'real' && (
-          <div>
-            <dt>การยืนยันตัวตนสองชั้น (MFA)</dt>
-            <dd>{user.mfaEnabled ? 'เปิดใช้งานแล้ว' : 'ยังไม่เปิดใช้งาน'}</dd>
-          </div>
-        )}
-      </dl>
-      <h2>สิทธิ์สมาชิกงานกีฬา</h2>
-      {user.memberships.length ? (
-        <ul className="vs-sa-memberships">
-          {user.memberships.map((member) => (
-            <li key={member.membershipId}>
-              <span>
-                {data.events.find(({ id }) => id === member.eventId)?.name} · {roles[member.role]}
-              </span>
-              <div className="vs-actions">
-                <StatusChip status={member.isActive ? 'live' : 'neutral'}>
-                  {member.isActive ? 'สมาชิกเปิดใช้งาน' : 'สมาชิกปิดใช้งาน'}
-                </StatusChip>
-                {mode === 'real' && adapter.updateMembership && (
-                  <Button onClick={() => setEditingMember(member)}>แก้ไขสิทธิ์</Button>
-                )}
-                {mode === 'real' && member.isActive && adapter.deactivateMembership && (
-                  <Button onClick={() => setRemoveMember(member)}>ปิดสิทธิ์</Button>
-                )}
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="vs-stack">
+          <TableCard className="p-5">
+            <h2 className="mb-3.5 text-base font-bold text-foreground">ข้อมูลบัญชีผู้ใช้</h2>
+            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
+                <dt className="text-xs font-medium text-muted-foreground">ชื่อผู้ใช้</dt>
+                <dd className="mt-1 font-mono text-sm font-semibold text-foreground">
+                  {user.username}
+                </dd>
               </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Empty>ยังไม่มีสิทธิ์สมาชิกในงานกีฬา</Empty>
-      )}
-      <Notice kind="warning">
-        การระงับบัญชีมีผลต่อการเข้าสู่ระบบและการเข้าถึงทุกงาน สถานะสิทธิ์สมาชิกแต่ละงานยังคงเดิม
-      </Notice>
-      <div className="vs-actions vs-sa-actions">
-        {status === 'Pending' ? (
-          mode === 'real' && adapter.resendActivation ? (
-            <Button onClick={() => setConfirm('resend-activation')}>ส่งอีเมลเปิดใช้งานอีกครั้ง</Button>
-          ) : (
-            <Button onClick={() => setConfirm('activation')}>จำลองการใช้คำขอเปิดใช้งาน</Button>
-          )
-        ) : (
-          !user.isSuperAdmin && (
-            <Button onClick={() => setConfirm(user.isActive ? 'suspend' : 'reactivate')}>
-              {nextAction}
+              <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
+                <dt className="text-xs font-medium text-muted-foreground">ชื่อที่แสดง</dt>
+                <dd className="mt-1 text-sm font-semibold text-foreground">{user.fullName}</dd>
+              </div>
+              <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
+                <dt className="text-xs font-medium text-muted-foreground">สถานะระดับแพลตฟอร์ม</dt>
+                <dd className="mt-1">
+                  <StatusDotBadge status={statusTones[status]}>{status}</StatusDotBadge>
+                </dd>
+              </div>
+              {mode === 'real' && (
+                <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
+                  <dt className="text-xs font-medium text-muted-foreground">
+                    การยืนยันตัวตนสองชั้น (MFA)
+                  </dt>
+                  <dd className="mt-1 text-sm font-semibold text-foreground">
+                    {user.mfaEnabled ? 'เปิดใช้งานแล้ว' : 'ยังไม่เปิดใช้งาน'}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </TableCard>
+
+          <TableCard className="p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-foreground">สิทธิ์สมาชิกงานกีฬา</h2>
+              <Button onClick={onAssign} disabled={!canAssign}>
+                <ShieldPlus size={15} aria-hidden="true" />
+                แต่งตั้ง Event Admin
+              </Button>
+            </div>
+            {user.memberships.length ? (
+              <ul className="divide-y divide-border rounded-xl border border-border">
+                {user.memberships.map((member) => {
+                  const targetEvent = data.events.find(({ id }) => id === member.eventId);
+                  return (
+                    <li
+                      key={member.membershipId}
+                      className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        {targetEvent ? (
+                          <Link
+                            href={`/super-admin/events/${encodeURIComponent(targetEvent.id)}`}
+                            className="block truncate text-sm font-semibold text-foreground hover:text-accent-foreground hover:underline"
+                          >
+                            {targetEvent.name}
+                          </Link>
+                        ) : (
+                          <strong className="block truncate text-sm font-semibold text-foreground">
+                            {member.eventId}
+                          </strong>
+                        )}
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <span>{roles[member.role]}</span>
+                          <StatusDotBadge status={member.isActive ? 'live' : 'neutral'}>
+                            {member.isActive ? 'สมาชิกเปิดใช้งาน' : 'สมาชิกปิดใช้งาน'}
+                          </StatusDotBadge>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {mode === 'real' && targetEvent && (
+                          <Link
+                            href={tenantEventPath(targetEvent.slug, '/manage')}
+                            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50"
+                          >
+                            <Settings size={13} aria-hidden="true" />
+                            จัดการงาน
+                          </Link>
+                        )}
+                        {mode === 'real' && adapter.updateMembership && (
+                          <Button onClick={() => setEditingMember(member)}>แก้ไขสิทธิ์</Button>
+                        )}
+                        {mode === 'real' && member.isActive && adapter.deactivateMembership && (
+                          <Button onClick={() => setRemoveMember(member)}>ปิดสิทธิ์</Button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <EmptyPanel
+                icon={Trophy}
+                title="ยังไม่มีสิทธิ์สมาชิกในงานกีฬา"
+                description="สามารถแต่งตั้งบัญชีนี้เป็น Event Admin ให้กับงานกีฬาได้จากปุ่มด้านบน"
+              />
+            )}
+          </TableCard>
+        </div>
+
+        <TableCard className="p-5">
+          <div className="mb-3 flex items-center gap-2">
+            <ShieldAlert size={16} className="text-accent-foreground" aria-hidden="true" />
+            <h2 className="text-base font-bold text-foreground">การจัดการบัญชีและความปลอดภัย</h2>
+          </div>
+          <Notice kind="warning">
+            การระงับบัญชีมีผลต่อการเข้าสู่ระบบและการเข้าถึงทุกงาน สถานะสิทธิ์สมาชิกแต่ละงานยังคงเดิม
+          </Notice>
+          <div className="mt-4 flex flex-col gap-2.5">
+            {mode === 'real' && adapter.updateUser && (
+              <Button onClick={() => setEditingUser(true)} className="w-full justify-center">
+                แก้ไขข้อมูลบัญชี
+              </Button>
+            )}
+            {status === 'Pending' ? (
+              mode === 'real' && adapter.resendActivation ? (
+                <Button
+                  onClick={() => setConfirm('resend-activation')}
+                  className="w-full justify-center"
+                >
+                  ส่งอีเมลเปิดใช้งานอีกครั้ง
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => setConfirm('activation')}
+                  className="w-full justify-center"
+                >
+                  จำลองการใช้คำขอเปิดใช้งาน
+                </Button>
+              )
+            ) : (
+              !user.isSuperAdmin && (
+                <Button
+                  onClick={() => setConfirm(user.isActive ? 'suspend' : 'reactivate')}
+                  className="w-full justify-center"
+                >
+                  {nextAction}
+                </Button>
+              )
+            )}
+            {mode === 'real' && user.isLocked && adapter.unlockUser && (
+              <Button onClick={() => setConfirm('unlock')} className="w-full justify-center">
+                ปลดล็อกบัญชี
+              </Button>
+            )}
+            {mode === 'real' && user.isActive && adapter.sendPasswordReset && (
+              <Button
+                onClick={() => setConfirm('reset-password')}
+                className="w-full justify-center"
+              >
+                ส่งลิงก์รีเซ็ตรหัสผ่าน
+              </Button>
+            )}
+            {mode === 'real' && user.isActive && adapter.revokeSessions && (
+              <Button
+                onClick={() => setConfirm('revoke-sessions')}
+                className="w-full justify-center"
+              >
+                เพิกถอนทุกเซสชัน
+              </Button>
+            )}
+            <Button onClick={onBack} className="w-full justify-center">
+              กลับรายการบัญชี
             </Button>
-          )
-        )}
-        {mode === 'real' && adapter.updateUser && (
-          <Button onClick={() => setEditingUser(true)}>แก้ไขข้อมูลบัญชี</Button>
-        )}
-        {mode === 'real' && user.isLocked && adapter.unlockUser && (
-          <Button onClick={() => setConfirm('unlock')}>ปลดล็อกบัญชี</Button>
-        )}
-        {mode === 'real' && user.isActive && adapter.sendPasswordReset && (
-          <Button onClick={() => setConfirm('reset-password')}>ส่งลิงก์รีเซ็ตรหัสผ่าน</Button>
-        )}
-        {mode === 'real' && user.isActive && adapter.revokeSessions && (
-          <Button onClick={() => setConfirm('revoke-sessions')}>เพิกถอนทุกเซสชัน</Button>
-        )}
-        <Button onClick={onAssign} disabled={!canAssign}>
-          แต่งตั้ง Event Admin
-        </Button>
-        <Button onClick={onBack}>กลับรายการบัญชี</Button>
+          </div>
+        </TableCard>
       </div>
       {(confirm === 'suspend' || confirm === 'reactivate') && (
         <ConfirmChange
@@ -884,6 +1038,6 @@ function AccountDetail({
           </form>
         </Dialog>
       )}
-    </section>
+    </div>
   );
 }
