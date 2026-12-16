@@ -1,5 +1,7 @@
 'use client';
 
+import { Input } from '../primitives';
+
 import { ExternalLink, ShieldCheck, UserPlus, Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -137,14 +139,19 @@ export function MembersManagement({ data, adapter, refresh, readOnly }: Props) {
                     <StatusDotBadge status="finished">{memberRoles[member.role]}</StatusDotBadge>
                   </div>
                   <small className="text-xs text-muted-foreground">
-                    {member.email}
+                    <span>{member.email}</span>
                     {member.teamId
                       ? ` · ${data.teams.find(({ id }) => id === member.teamId)?.name ?? ''}`
                       : ''}
-                    {member.role === 'scorekeeper' ? ` · กีฬา ${member.sportIds.length} รายการ` : ''}
+                    {member.role === 'scorekeeper' && (
+                      <>
+                        {' · '}
+                        <span>กีฬา {member.sportIds.length} รายการ</span>
+                      </>
+                    )}
                   </small>
                   {member.accountActive === false && (
-                    <small className="text-xs text-[#b45309]">
+                    <small className="text-xs text-[var(--color-status-warning-fg)]">
                       {member.invited
                         ? mode === 'real'
                           ? 'รอผู้ใช้เปิดใช้งานบัญชี'
@@ -322,7 +329,7 @@ function MemberDialog({
             </select>
           </Field>
           <Field label={lookupBy === 'email' ? 'อีเมลที่ตรงกัน' : 'ชื่อผู้ใช้ที่ตรงกัน'}>
-            <input
+            <Input
               key={lookupBy}
               name="identifier"
               type={lookupBy === 'email' ? 'email' : 'text'}
@@ -357,13 +364,13 @@ function MemberDialog({
           {panel.kind === 'invite' && (
             <>
               <Field label="ชื่อผู้ใช้ใหม่">
-                <input name="username" required minLength={3} maxLength={64} />
+                <Input name="username" required minLength={3} maxLength={64} />
               </Field>
               <Field label="อีเมลใหม่">
-                <input name="email" required type="email" maxLength={255} />
+                <Input name="email" required type="email" maxLength={255} />
               </Field>
               <Field label="ชื่อสมาชิก">
-                <input name="fullName" required maxLength={255} />
+                <Input name="fullName" required maxLength={255} />
               </Field>
               <p className="vs-muted">
                 {mode === 'real'
@@ -426,8 +433,11 @@ function MemberDialog({
                     ({ id }) => assignmentMode === 'replace' || !panel.member.sportIds.includes(id),
                   )
                   .map(({ id, name }) => (
-                    <label key={id} className="vs-member-option">
-                      <input
+                    <label
+                      key={id}
+                      className="vs-member-option flex min-h-[44px] cursor-pointer items-center gap-2"
+                    >
+                      <Input
                         type="checkbox"
                         name="sports"
                         value={id}
@@ -440,7 +450,7 @@ function MemberDialog({
               {panel.member.sportIds.map((id) => {
                 const label = data.sports.find((sport) => sport.id === id)?.name ?? 'กีฬาที่นำออกแล้ว';
                 return (
-                  <div className="vs-member-actions" key={id}>
+                  <div className="vs-member-actions flex flex-wrap items-center gap-2.5" key={id}>
                     <span>{label}</span>
                     <Button
                       aria-label={`ถอนสิทธิ์กีฬา ${label}`}

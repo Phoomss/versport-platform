@@ -81,7 +81,7 @@ export function NewsManagement(props: Props) {
     ) : (
       <EventAdminShell route={route} event={data.event}>
         <Empty>ไม่พบข่าวในงานนี้</Empty>
-        <div className="vs-actions vs-ea-actions">
+        <div className="vs-actions vs-ea-actions [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
           <Action href={base}>กลับรายการข่าว</Action>
         </div>
       </EventAdminShell>
@@ -495,7 +495,7 @@ function Editor({
       }}
     >
       {readOnly && !article ? (
-        <div className="vs-actions vs-ea-actions">
+        <div className="vs-actions vs-ea-actions [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
           <Action href={base}>กลับรายการข่าว</Action>
         </div>
       ) : (
@@ -512,7 +512,10 @@ function Editor({
             ) : (
               error && <Notice kind="error">{error}</Notice>
             )}
-            <fieldset className="grid min-w-0 content-start gap-3 border-0 p-0" disabled={readOnly || mutation.isPending}>
+            <fieldset
+              className="grid min-w-0 content-start gap-3 border-0 p-0"
+              disabled={readOnly || mutation.isPending}
+            >
               <div className="vs-news-compose grid items-start gap-4 min-[1050px]:grid-cols-[minmax(0,1.8fr)_minmax(265px,1fr)]">
                 <Card asChild>
                   <section
@@ -695,7 +698,7 @@ function Editor({
               </div>
             </fieldset>
             {!mutation.isPending && (
-              <div className="vs-actions vs-ea-actions">
+              <div className="vs-actions vs-ea-actions [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
                 {readOnly && article && (
                   <Button
                     onClick={() => {

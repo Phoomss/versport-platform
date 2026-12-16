@@ -1,5 +1,8 @@
 'use client';
 
+import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
+import { Card } from '@/components/ui/card';
+
 import { useMutation } from '@tanstack/react-query';
 import { CalendarDays, GitBranch, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -305,6 +308,7 @@ export function ScheduleManagement({
   const [conflict, setConflict] = useState<ScheduleConflict>();
   const [overrideReason, setOverrideReason] = useState('');
   const opener = useRef<HTMLButtonElement>();
+  const createButton = useRef<HTMLButtonElement>(null);
   const editorTitle = useRef<HTMLHeadingElement>(null);
   const listTitle = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef(false);
@@ -325,6 +329,7 @@ export function ScheduleManagement({
     else if (restoreFocus.current) {
       restoreFocus.current = false;
       if (opener.current?.isConnected) opener.current.focus();
+      else if (createButton.current) createButton.current.focus();
       else listTitle.current?.focus();
     }
   }, [editing]);
@@ -445,7 +450,11 @@ export function ScheduleManagement({
               </Action>
             )}
             {!isReadonly(data.event) && (
-              <Button primary onClick={(event) => openMatch(undefined, event.currentTarget)}>
+              <Button
+                ref={createButton}
+                primary
+                onClick={(event) => openMatch(undefined, event.currentTarget)}
+              >
                 <Plus size={16} aria-hidden="true" />
                 สร้างแมตช์
               </Button>
@@ -466,164 +475,162 @@ export function ScheduleManagement({
         </Notice>
       )}
       <div hidden={editing} ref={listTitle} tabIndex={-1}>
-        <ScheduleList
-          data={data}
-          open={openMatch}
-          onDivisionFilterChange={setFilteredDivision}
-        />
+        <ScheduleList data={data} open={openMatch} onDivisionFilterChange={setFilteredDivision} />
       </div>
       {draft && (
-        <form className="vs-card vs-stack vs-schedule" onSubmit={submit}>
-          <h2 ref={editorTitle} tabIndex={-1}>
-            {match ? `รายละเอียดแมตช์ ${match.id}` : 'สร้างแมตช์'}
-          </h2>
-          {match && <p className="vs-muted">{participants(data, match)}</p>}
-          {readOnly && <Notice kind="warning">แมตช์นี้เปิดให้อ่านอย่างเดียว</Notice>}
-          {save.isError && !conflict && <ErrorNotice error={save.error} />}
-          <fieldset
-            disabled={readOnly || save.isPending}
-            className="vs-ea-fieldset vs-form-grid vs-ea-form-grid"
-          >
-            {match ? (
-              <>
-                <Field label="ชนิดกีฬา">
-                  <input readOnly value={nameOf(data.sports, draft.sportId) ?? ''} />
+        <Card asChild className="p-4 sm:p-6">
+          <form className="vs-card vs-stack vs-schedule" onSubmit={submit}>
+            <h2 ref={editorTitle} tabIndex={-1}>
+              {match ? `รายละเอียดแมตช์ ${match.id}` : 'สร้างแมตช์'}
+            </h2>
+            {match && <p className="vs-muted">{participants(data, match)}</p>}
+            {readOnly && <Notice kind="warning">แมตช์นี้เปิดให้อ่านอย่างเดียว</Notice>}
+            {save.isError && !conflict && <ErrorNotice error={save.error} />}
+            <fieldset
+              disabled={readOnly || save.isPending}
+              className="vs-ea-fieldset m-0 min-w-0 border-0 p-0 vs-form-grid vs-ea-form-grid grid !grid-cols-1 min-[601px]:!grid-cols-2"
+            >
+              {match ? (
+                <>
+                  <Field label="ชนิดกีฬา">
+                    <Input readOnly value={nameOf(data.sports, draft.sportId) ?? ''} />
+                  </Field>
+                  <Field label="รุ่นการแข่งขัน">
+                    <Input readOnly value={division?.name ?? ''} />
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <SelectField
+                    label="ชนิดกีฬา"
+                    value={draft.sportId}
+                    options={data.sports
+                      .filter(({ active }) => active)
+                      .map(({ id, name }) => [id, name])}
+                    onChange={(sportId) => change({ sportId, divisionId: '', home: '', away: '' })}
+                  />
+                  <SelectField
+                    label="รุ่นการแข่งขัน"
+                    value={draft.divisionId}
+                    options={data.divisions
+                      .filter(({ sportId }) => sportId === draft.sportId)
+                      .map(({ id, name }) => [id, name])}
+                    onChange={(divisionId) => change({ divisionId, home: '', away: '' })}
+                  />
+                </>
+              )}
+              {(['home', 'away'] as const).map((side) => (
+                <Field key={side} label={side === 'home' ? 'ทีมเหย้า' : 'ทีมเยือน'}>
+                  <select
+                    value={draft[side]}
+                    onChange={(event) => change({ [side]: event.target.value })}
+                    disabled={!division}
+                  >
+                    <option value="">รอคู่แข่งขัน</option>
+                    {editor?.initial[side] === legacyEntry && (
+                      <option value={legacyEntry}>
+                        {nameOf(
+                          data.teams,
+                          side === 'home' ? (match?.homeId ?? '') : (match?.awayId ?? ''),
+                        )}{' '}
+                        (คู่แข่งขันเดิม)
+                      </option>
+                    )}
+                    {entries.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.name}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
-                <Field label="รุ่นการแข่งขัน">
-                  <input readOnly value={division?.name ?? ''} />
-                </Field>
-              </>
-            ) : (
-              <>
-                <SelectField
-                  label="ชนิดกีฬา"
-                  value={draft.sportId}
-                  options={data.sports
-                    .filter(({ active }) => active)
-                    .map(({ id, name }) => [id, name])}
-                  onChange={(sportId) => change({ sportId, divisionId: '', home: '', away: '' })}
+              ))}
+              <SelectField
+                label="สนามแข่งขัน"
+                optional
+                value={draft.venueId}
+                options={data.venues.map(({ id, name }) => [id, name])}
+                onChange={(venueId) => change({ venueId })}
+              />
+              <Field label="วัน / เวลาเริ่ม (เวลาไทย)">
+                <Input
+                  type="datetime-local"
+                  value={draft.startAt}
+                  onChange={(event) => change({ startAt: event.target.value })}
                 />
-                <SelectField
-                  label="รุ่นการแข่งขัน"
-                  value={draft.divisionId}
-                  options={data.divisions
-                    .filter(({ sportId }) => sportId === draft.sportId)
-                    .map(({ id, name }) => [id, name])}
-                  onChange={(divisionId) => change({ divisionId, home: '', away: '' })}
+              </Field>
+              <Field label="ระยะเวลา (นาที)">
+                <Input
+                  type="number"
+                  min={5}
+                  max={480}
+                  required
+                  value={draft.durationMinutes}
+                  onChange={(event) => change({ durationMinutes: event.target.value })}
                 />
-              </>
-            )}
-            {(['home', 'away'] as const).map((side) => (
-              <Field key={side} label={side === 'home' ? 'ทีมเหย้า' : 'ทีมเยือน'}>
+              </Field>
+              <Field label="รอบการแข่งขัน">
+                <Input
+                  type="number"
+                  min={1}
+                  max={100}
+                  required
+                  value={draft.roundNumber}
+                  onChange={(event) => change({ roundNumber: event.target.value })}
+                />
+              </Field>
+              <Field label="เลขแมตช์">
+                <Input
+                  type="number"
+                  min={1}
+                  max={1000}
+                  required
+                  value={draft.matchNumber}
+                  onChange={(event) => change({ matchNumber: event.target.value })}
+                />
+              </Field>
+              <Field label="สถานะแมตช์">
                 <select
-                  value={draft[side]}
-                  onChange={(event) => change({ [side]: event.target.value })}
-                  disabled={!division}
+                  value={draft.status}
+                  onChange={(event) => change({ status: event.target.value as MatchStatus })}
                 >
-                  <option value="">รอคู่แข่งขัน</option>
-                  {editor?.initial[side] === legacyEntry && (
-                    <option value={legacyEntry}>
-                      {nameOf(
-                        data.teams,
-                        side === 'home' ? (match?.homeId ?? '') : (match?.awayId ?? ''),
-                      )}{' '}
-                      (คู่แข่งขันเดิม)
-                    </option>
-                  )}
-                  {entries.map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {entry.name}
-                    </option>
-                  ))}
+                  {statusOptions
+                    .filter(
+                      ([status]) =>
+                        status === draft.status ||
+                        editableMatchStatuses.some((editable) => editable === status),
+                    )
+                    .map(([status, label]) => (
+                      <option key={status} value={status}>
+                        {label}
+                      </option>
+                    ))}
                 </select>
               </Field>
-            ))}
-            <SelectField
-              label="สนามแข่งขัน"
-              optional
-              value={draft.venueId}
-              options={data.venues.map(({ id, name }) => [id, name])}
-              onChange={(venueId) => change({ venueId })}
-            />
-            <Field label="วัน / เวลาเริ่ม (เวลาไทย)">
-              <input
-                type="datetime-local"
-                value={draft.startAt}
-                onChange={(event) => change({ startAt: event.target.value })}
-              />
-            </Field>
-            <Field label="ระยะเวลา (นาที)">
-              <input
-                type="number"
-                min={5}
-                max={480}
-                required
-                value={draft.durationMinutes}
-                onChange={(event) => change({ durationMinutes: event.target.value })}
-              />
-            </Field>
-            <Field label="รอบการแข่งขัน">
-              <input
-                type="number"
-                min={1}
-                max={100}
-                required
-                value={draft.roundNumber}
-                onChange={(event) => change({ roundNumber: event.target.value })}
-              />
-            </Field>
-            <Field label="เลขแมตช์">
-              <input
-                type="number"
-                min={1}
-                max={1000}
-                required
-                value={draft.matchNumber}
-                onChange={(event) => change({ matchNumber: event.target.value })}
-              />
-            </Field>
-            <Field label="สถานะแมตช์">
-              <select
-                value={draft.status}
-                onChange={(event) => change({ status: event.target.value as MatchStatus })}
-              >
-                {statusOptions
-                  .filter(
-                    ([status]) =>
-                      status === draft.status ||
-                      editableMatchStatuses.some((editable) => editable === status),
-                  )
-                  .map(([status, label]) => (
-                    <option key={status} value={status}>
-                      {label}
-                    </option>
-                  ))}
-              </select>
-            </Field>
-          </fieldset>
-          {startPreview && (
-            <p className="vs-muted">
-              {dateLabel(startPreview, 'long')} · {timeLabel(startPreview)}
-            </p>
-          )}
-          <div className="vs-actions vs-schedule-actions">
-            {!readOnly && (
-              <Button type="submit" primary disabled={save.isPending || !dirty}>
-                {save.isPending
-                  ? 'กำลังบันทึก'
-                  : mode === 'real'
-                    ? 'ตรวจและบันทึก'
-                    : 'ตรวจและบันทึก (จำลอง)'}
-              </Button>
+            </fieldset>
+            {startPreview && (
+              <p className="vs-muted">
+                {dateLabel(startPreview, 'long')} · {timeLabel(startPreview)}
+              </p>
             )}
-            <Button
-              disabled={save.isPending}
-              onClick={() => (dirty ? setDiscard({}) : closeEditor())}
-            >
-              กลับตาราง
-            </Button>
-          </div>
-        </form>
+            <div className="vs-actions vs-schedule-actions [&>a]:w-full [&>a]:flex-[1_1_100%] [&>button]:w-full [&>button]:flex-[1_1_100%] min-[761px]:[&>a]:w-auto min-[761px]:[&>a]:flex-[0_1_15rem] min-[761px]:[&>button]:w-auto min-[761px]:[&>button]:flex-[0_1_15rem]">
+              {!readOnly && (
+                <Button type="submit" primary disabled={save.isPending || !dirty}>
+                  {save.isPending
+                    ? 'กำลังบันทึก'
+                    : mode === 'real'
+                      ? 'ตรวจและบันทึก'
+                      : 'ตรวจและบันทึก (จำลอง)'}
+                </Button>
+              )}
+              <Button
+                disabled={save.isPending}
+                onClick={() => (dirty ? setDiscard({}) : closeEditor())}
+              >
+                กลับตาราง
+              </Button>
+            </div>
+          </form>
+        </Card>
       )}
       {discard && (
         <Modal title="ละทิ้งการเปลี่ยนแปลงหรือไม่" onClose={() => setDiscard(undefined)}>
@@ -654,7 +661,7 @@ export function ScheduleManagement({
           {mode === 'real' && editor && (
             <div className="vs-stack">
               <Field label="เหตุผลหากต้องการบันทึกแบบบังคับ (Override Conflict)">
-                <textarea
+                <Textarea
                   rows={2}
                   minLength={3}
                   maxLength={1000}

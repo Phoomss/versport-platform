@@ -146,7 +146,7 @@ export function ImageField({
     );
   }
   return (
-    <div className="vs-stack vs-ea-asset">
+    <div className="vs-stack vs-ea-asset min-w-0 [&_input[type=file]]:text-sm">
       <FormField label={label} error={error || undefined}>
         <Input
           type="file"
@@ -162,7 +162,7 @@ export function ImageField({
       )}
       {reading && <p role="status">กำลังอ่านไฟล์…</p>}
       {asset && (
-        <div className="vs-ea-asset-current">
+        <div className="vs-ea-asset-current flex flex-wrap items-center gap-x-2.5 gap-y-1.5 [&>img]:h-11 [&>img]:w-11 [&>img]:rounded-md [&>img]:border [&>img]:border-border [&>img]:object-contain">
           <img src={asset.src} alt="" width={44} height={44} />
           <span>{asset.name}</span>
           <Button

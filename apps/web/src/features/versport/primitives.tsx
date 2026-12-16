@@ -234,8 +234,8 @@ export function Dialog({
             document.activeElement instanceof HTMLElement ? document.activeElement : null;
         }}
         onCloseAutoFocus={(event) => {
+          event.preventDefault();
           if (returnFocus.current?.isConnected) {
-            event.preventDefault();
             returnFocus.current.focus();
           }
         }}

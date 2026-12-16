@@ -1249,7 +1249,7 @@ export function SetupScreen({
     }
     case 'venues':
       return (
-        <div className="vs-venue-setup">
+        <div className="vs-venue-setup md:[&_.vs-form-grid]:max-w-[42rem] md:[&_.vs-form-grid]:grid-cols-2">
           <RecordEditor
             {...common}
             rows={data.venues}

@@ -1,5 +1,8 @@
 'use client';
 
+import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
+import { Card } from '@/components/ui/card';
+
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Award, Ban, Download, ExternalLink } from 'lucide-react';
 import { useState } from 'react';
@@ -12,13 +15,7 @@ import {
 } from '../../../lib/api-event-admin-extended';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
-import {
-  EmptyPanel,
-  StatusDotBadge,
-  TableCard,
-  TableFooter,
-  TableToolbar,
-} from '../control-ui';
+import { EmptyPanel, StatusDotBadge, TableCard, TableFooter, TableToolbar } from '../control-ui';
 import { Button, Dialog, FormField, Select } from '../primitives';
 import { dateLabel, ErrorNotice, Notice } from '../ui';
 import { isReadonly } from './shell';
@@ -100,36 +97,38 @@ export function CertificatesManagement({
       {downloadMutation.isError && <ErrorNotice error={downloadMutation.error} />}
 
       {!readOnly && (
-        <section className="vs-card vs-stack">
-          <h2>ออกเกียรติบัตรอิเล็กทรอนิกส์ (E-Certificate)</h2>
-          <p className="vs-muted">
-            ออกเกียรติบัตร PDF ฝังรหัสตรวจสอบย้อนกลับสำหรับทุกรายการที่ประกาศอันดับอย่างเป็นทางการแล้ว
-          </p>
-          <div className="vs-sa-filters">
-            <FormField label="เลือกรุ่นการแข่งขัน">
-              <Select
-                value={issueDivisionId}
-                onChange={(e) => setIssueDivisionId(e.target.value)}
-                disabled={!data.divisions.length}
+        <Card asChild className="p-4 sm:p-6">
+          <section className="vs-card vs-stack">
+            <h2>ออกเกียรติบัตรอิเล็กทรอนิกส์ (E-Certificate)</h2>
+            <p className="vs-muted">
+              ออกเกียรติบัตร PDF ฝังรหัสตรวจสอบย้อนกลับสำหรับทุกรายการที่ประกาศอันดับอย่างเป็นทางการแล้ว
+            </p>
+            <div className="vs-sa-filters">
+              <FormField label="เลือกรุ่นการแข่งขัน">
+                <Select
+                  value={issueDivisionId}
+                  onChange={(e) => setIssueDivisionId(e.target.value)}
+                  disabled={!data.divisions.length}
+                >
+                  {!data.divisions.length && <option value="">ยังไม่มีรุ่นการแข่งขัน</option>}
+                  {data.divisions.map((div) => (
+                    <option key={div.id} value={div.id}>
+                      {data.sports.find((s) => s.id === div.sportId)?.name} · {div.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <Button
+                primary
+                disabled={!issueDivisionId || issueMutation.isPending}
+                onClick={() => issueMutation.mutate()}
               >
-                {!data.divisions.length && <option value="">ยังไม่มีรุ่นการแข่งขัน</option>}
-                {data.divisions.map((div) => (
-                  <option key={div.id} value={div.id}>
-                    {data.sports.find((s) => s.id === div.sportId)?.name} · {div.name}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-            <Button
-              primary
-              disabled={!issueDivisionId || issueMutation.isPending}
-              onClick={() => issueMutation.mutate()}
-            >
-              <Award size={17} aria-hidden="true" />
-              {issueMutation.isPending ? 'กำลังออกเกียรติบัตร…' : 'ออกเกียรติบัตรทั้งรุ่น'}
-            </Button>
-          </div>
-        </section>
+                <Award size={17} aria-hidden="true" />
+                {issueMutation.isPending ? 'กำลังออกเกียรติบัตร…' : 'ออกเกียรติบัตรทั้งรุ่น'}
+              </Button>
+            </div>
+          </section>
+        </Card>
       )}
 
       <TableCard>
@@ -287,7 +286,7 @@ export function CertificatesManagement({
             </p>
             {revokeMutation.isError && <ErrorNotice error={revokeMutation.error} />}
             <FormField label="เหตุผลในการเพิกถอน (บังคับอย่างน้อย 5 ตัวอักษร)">
-              <textarea
+              <Textarea
                 rows={3}
                 required
                 minLength={5}

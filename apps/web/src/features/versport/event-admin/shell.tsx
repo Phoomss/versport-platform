@@ -1,4 +1,6 @@
-﻿'use client';
+'use client';
+
+import { ShadcnButton } from '@/components/ui/button';
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
@@ -40,7 +42,10 @@ export function EventAdminShell({
     headingRef.current?.focus({ preventScroll: true });
   }, [route.section, route.resourceId, route.mode]);
   return (
-    <ThemeScope className="vs-ea-shell" theme={{ preset: 'Athletic', mode: 'light' }}>
+    <ThemeScope
+      className="vs-ea-shell min-h-dvh bg-background text-foreground [overflow-wrap:anywhere]"
+      theme={{ preset: 'Athletic', mode: 'light' }}
+    >
       <ManagementLayout
         route={route}
         title={event.title}
@@ -51,7 +56,8 @@ export function EventAdminShell({
         headerActions={headerActions}
         onNavigate={onNavigate}
         navigationAction={
-          <button
+          <ShadcnButton
+            variant="ghost"
             type="button"
             onClick={() => {
               void logout(false).then(
@@ -61,7 +67,7 @@ export function EventAdminShell({
             }}
           >
             {mode === 'real' ? 'ออกจากระบบ' : 'ออกจากระบบ (จำลอง)'}
-          </button>
+          </ShadcnButton>
         }
       >
         {isReadonly(event) && <Notice kind="warning">พื้นที่นี้เปิดให้อ่านอย่างเดียว</Notice>}

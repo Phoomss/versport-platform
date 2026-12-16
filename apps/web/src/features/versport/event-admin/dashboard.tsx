@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import Link from 'next/link';
 import {
@@ -105,8 +105,7 @@ export function Dashboard({
     (match) => match.matchStatus !== 'cancelled' && sameDay(match.startsAt, now),
   );
   const pending = data.matches.filter((match) => match.resultStatus === 'submitted');
-  const teamName = (id: string) =>
-    data.teams.find((team) => team.id === id)?.name ?? 'รอคู่แข่งขัน';
+  const teamName = (id: string) => data.teams.find((team) => team.id === id)?.name ?? 'รอคู่แข่งขัน';
 
   const setupSteps = [
     {
@@ -147,12 +146,32 @@ export function Dashboard({
   const quickShortcuts = [
     { label: 'จัดการข้อมูลกีฬา', hint: 'ชนิดกีฬาและรุ่น', href: `${manage}/sports`, icon: Trophy },
     { label: 'จัดการทีมแข่งขัน', hint: 'ทีมและผู้สมัคร', href: `${manage}/teams`, icon: Users },
-    { label: 'จัดตารางการแข่งขัน', hint: 'วัน เวลา และสนาม', href: `${manage}/schedule`, icon: CalendarDays },
+    {
+      label: 'จัดตารางการแข่งขัน',
+      hint: 'วัน เวลา และสนาม',
+      href: `${manage}/schedule`,
+      icon: CalendarDays,
+    },
     { label: 'สร้างสายการแข่งขัน', hint: 'สายแข่งและจับคู่', href: `${manage}/bracket`, icon: GitBranch },
-    { label: 'ตรวจรับรองผลการแข่งขัน', hint: 'อนุมัติผลคะแนน', href: `${manage}/results`, icon: ClipboardCheck },
+    {
+      label: 'ตรวจรับรองผลการแข่งขัน',
+      hint: 'อนุมัติผลคะแนน',
+      href: `${manage}/results`,
+      icon: ClipboardCheck,
+    },
     { label: 'ประกาศข่าวสาร', hint: 'จัดการข่าวและประกาศ', href: `${manage}/news`, icon: Megaphone },
-    { label: 'อันดับและเหรียญรางวัล', hint: `บันทึกแล้ว ${new Set(data.placements.map((p) => p.divisionId)).size} รุ่น`, href: `${manage}/placements`, icon: Award },
-    { label: 'สมาชิกและสิทธิ์', hint: 'เจ้าหน้าที่และผู้บันทึกคะแนน', href: `${manage}/members`, icon: ShieldCheck },
+    {
+      label: 'อันดับและเหรียญรางวัล',
+      hint: `บันทึกแล้ว ${new Set(data.placements.map((p) => p.divisionId)).size} รุ่น`,
+      href: `${manage}/placements`,
+      icon: Award,
+    },
+    {
+      label: 'สมาชิกและสิทธิ์',
+      hint: 'เจ้าหน้าที่และผู้บันทึกคะแนน',
+      href: `${manage}/members`,
+      icon: ShieldCheck,
+    },
   ] as const;
 
   const advancedShortcuts = [
@@ -226,7 +245,7 @@ export function Dashboard({
             <CardHeader className="pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle>เตรียมความพร้อมของงาน</CardTitle>
-                <span className="text-xs font-semibold text-[#166534]">
+                <span className="text-xs font-semibold text-[var(--color-status-live-fg)]">
                   พร้อมแล้ว {readyCount} จาก {setupSteps.length} ขั้นตอน ({readyPct}%)
                 </span>
               </div>
@@ -235,7 +254,7 @@ export function Dashboard({
                 aria-hidden="true"
               >
                 <div
-                  className="h-full rounded-full bg-[#84cc16] transition-all duration-300"
+                  className="h-full rounded-full bg-accent-foreground transition-all duration-300"
                   style={{ width: `${readyPct}%` }}
                 />
               </div>
@@ -245,18 +264,21 @@ export function Dashboard({
                 {setupSteps.map(({ label, description, complete, href }) => (
                   <li key={label}>
                     <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-muted/25 sm:px-6">
-                      <Link href={href} className="flex min-w-0 flex-1 items-start gap-3">
+                      <Link
+                        href={href}
+                        className="flex min-h-[44px] min-w-0 flex-1 items-start gap-3"
+                      >
                         {complete ? (
                           <CheckCircle2
                             size={20}
                             aria-hidden="true"
-                            className="mt-0.5 shrink-0 text-[#65a30d]"
+                            className="mt-0.5 shrink-0 text-[var(--color-status-live-fg)]"
                           />
                         ) : (
                           <AlertCircle
                             size={20}
                             aria-hidden="true"
-                            className="mt-0.5 shrink-0 text-[#d97706]"
+                            className="mt-0.5 shrink-0 text-[var(--color-status-warning-fg)]"
                           />
                         )}
                         <div className="grid min-w-0 gap-0.5">
@@ -274,7 +296,7 @@ export function Dashboard({
                       {!complete ? (
                         <Link
                           href={href}
-                          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-accent/70"
+                          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-accent/70"
                         >
                           ตั้งค่า
                           <ArrowRight size={14} aria-hidden="true" />
@@ -283,7 +305,7 @@ export function Dashboard({
                         <Link
                           href={href}
                           aria-label={`จัดการ ${label}`}
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
                         >
                           <ChevronRight size={16} aria-hidden="true" />
                         </Link>
@@ -321,7 +343,11 @@ export function Dashboard({
                         </div>
                         <span className="inline-flex items-center gap-2">
                           <StatusDotBadge status="submitted">รอตรวจผล</StatusDotBadge>
-                          <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
+                          <ChevronRight
+                            size={16}
+                            aria-hidden="true"
+                            className="text-muted-foreground"
+                          />
                         </span>
                       </Link>
                     </li>

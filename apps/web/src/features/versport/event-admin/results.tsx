@@ -1,5 +1,9 @@
 'use client';
 
+import { Input } from '../primitives';
+import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
+import { Card } from '@/components/ui/card';
+
 import { useMutation } from '@tanstack/react-query';
 import { ClipboardCheck } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
@@ -72,7 +76,10 @@ const realResultMessage = {
   exception: 'บันทึกข้อยกเว้นแล้ว',
 };
 const pageSize = 8;
-const matchTone: Record<Match['matchStatus'], 'neutral' | 'live' | 'finished' | 'warning' | 'danger'> = {
+const matchTone: Record<
+  Match['matchStatus'],
+  'neutral' | 'live' | 'finished' | 'warning' | 'danger'
+> = {
   scheduled: 'neutral',
   live: 'live',
   finished: 'finished',
@@ -210,7 +217,10 @@ function ResultQueue({ data }: { data: EventData }) {
                     {resultStatusLabels[match.resultStatus]}
                   </StatusDotBadge>
                   <Action
-                    href={eventPath(data.event.slug, `/manage/results/${encodeURIComponent(match.id)}`)}
+                    href={eventPath(
+                      data.event.slug,
+                      `/manage/results/${encodeURIComponent(match.id)}`,
+                    )}
                   >
                     เปิดรายละเอียด {match.id}
                   </Action>
@@ -340,81 +350,83 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
       {success && <Notice kind="success">{success}</Notice>}
       {save.isPending && <Notice>กำลังบันทึกผลการแข่งขัน</Notice>}
       <MatchCard match={match} data={data} scoreOnly />
-      <section className="vs-card vs-stack">
-        <h2>สถานะผลการแข่งขัน</h2>
-        <p>{matchName(data, match)}</p>
-        <p>
-          แมตช์: {matchStatusLabels[match.matchStatus]} · ผล:{' '}
-          {resultStatusLabels[match.resultStatus]} · Version {match.version}
-        </p>
-        {match.reportedBy && <p>ผู้ส่งผล: {match.reportedBy}</p>}
-        {match.verifiedBy && <p>ผู้ตรวจรับรอง: {match.verifiedBy}</p>}
-        {match.selfVerified && (
-          <Notice>
-            {mode === 'real'
-              ? 'ผู้ดูแลงานส่งผลและตรวจรับรองด้วยบัญชีเดียวกัน'
-              : 'ผู้ดูแลงานส่งผลและตรวจรับรองด้วยบัญชีเดียวกัน (จำลอง)'}
-          </Notice>
-        )}
-        {match.resultStatus === 'official' && <Notice kind="success">ผลอย่างเป็นทางการ</Notice>}
-        {resultProtected(match) && (
-          <Notice kind="warning">ผลนี้เปิดให้อ่านอย่างเดียวสำหรับการแก้ไขปกติ</Notice>
-        )}
-        {division && resultParticipants(match).length !== 2 && !resultProtected(match) && (
-          <Notice>บันทึกคะแนนได้เมื่อมีคู่แข่งขันที่รองรับครบสองช่อง</Notice>
-        )}
-        {!confirmation && !exception && error}
-        <div className="vs-actions vs-result-actions">
-          {!readonly && match.resultStatus === 'submitted' && !resultProtected(match) && (
-            <Button
-              primary
-              disabled={save.isPending || needsReload}
-              onClick={() => {
-                save.reset();
-                setNote('');
-                setConfirmation({ operation: 'verify', version: match.version });
-              }}
-            >
-              ตรวจรับรองผล
-            </Button>
+      <Card asChild className="p-4 sm:p-6">
+        <section className="vs-card vs-stack">
+          <h2>สถานะผลการแข่งขัน</h2>
+          <p>{matchName(data, match)}</p>
+          <p>
+            แมตช์: {matchStatusLabels[match.matchStatus]} · ผล:{' '}
+            {resultStatusLabels[match.resultStatus]} · Version {match.version}
+          </p>
+          {match.reportedBy && <p>ผู้ส่งผล: {match.reportedBy}</p>}
+          {match.verifiedBy && <p>ผู้ตรวจรับรอง: {match.verifiedBy}</p>}
+          {match.selfVerified && (
+            <Notice>
+              {mode === 'real'
+                ? 'ผู้ดูแลงานส่งผลและตรวจรับรองด้วยบัญชีเดียวกัน'
+                : 'ผู้ดูแลงานส่งผลและตรวจรับรองด้วยบัญชีเดียวกัน (จำลอง)'}
+            </Notice>
           )}
-          {!readonly && match.resultStatus === 'verified' && (
-            <Button
-              primary
-              disabled={save.isPending || needsReload}
-              onClick={() => {
-                save.reset();
-                setNote('');
-                setConfirmation({ operation: 'officialize', version: match.version });
-              }}
-            >
-              ประกาศผลอย่างเป็นทางการ
-            </Button>
+          {match.resultStatus === 'official' && <Notice kind="success">ผลอย่างเป็นทางการ</Notice>}
+          {resultProtected(match) && (
+            <Notice kind="warning">ผลนี้เปิดให้อ่านอย่างเดียวสำหรับการแก้ไขปกติ</Notice>
           )}
-          {!readonly && !resultProtected(match) && match.matchStatus !== 'cancelled' && (
-            <Button
-              disabled={save.isPending || needsReload}
-              onClick={() => {
-                save.reset();
-                setException(true);
-              }}
-            >
-              บันทึกข้อยกเว้น
-            </Button>
+          {division && resultParticipants(match).length !== 2 && !resultProtected(match) && (
+            <Notice>บันทึกคะแนนได้เมื่อมีคู่แข่งขันที่รองรับครบสองช่อง</Notice>
           )}
-          <Action href={eventPath(slug, `/matches/${encodeURIComponent(match.id)}`)}>
-            ดูผลสาธารณะ
-          </Action>
-          {match.bracketConfigured && ['verified', 'official'].includes(match.resultStatus) && (
-            <Action
-              href={eventPath(slug, `/manage/bracket/${encodeURIComponent(match.divisionId)}`)}
-            >
-              ดูสายการแข่งขัน
+          {!confirmation && !exception && error}
+          <div className="vs-actions vs-result-actions [&>a]:flex-[1_1_100%] [&>button]:flex-[1_1_100%] min-[761px]:[&>a]:flex-[0_1_15rem] min-[761px]:[&>button]:flex-[0_1_15rem]">
+            {!readonly && match.resultStatus === 'submitted' && !resultProtected(match) && (
+              <Button
+                primary
+                disabled={save.isPending || needsReload}
+                onClick={() => {
+                  save.reset();
+                  setNote('');
+                  setConfirmation({ operation: 'verify', version: match.version });
+                }}
+              >
+                ตรวจรับรองผล
+              </Button>
+            )}
+            {!readonly && match.resultStatus === 'verified' && (
+              <Button
+                primary
+                disabled={save.isPending || needsReload}
+                onClick={() => {
+                  save.reset();
+                  setNote('');
+                  setConfirmation({ operation: 'officialize', version: match.version });
+                }}
+              >
+                ประกาศผลอย่างเป็นทางการ
+              </Button>
+            )}
+            {!readonly && !resultProtected(match) && match.matchStatus !== 'cancelled' && (
+              <Button
+                disabled={save.isPending || needsReload}
+                onClick={() => {
+                  save.reset();
+                  setException(true);
+                }}
+              >
+                บันทึกข้อยกเว้น
+              </Button>
+            )}
+            <Action href={eventPath(slug, `/matches/${encodeURIComponent(match.id)}`)}>
+              ดูผลสาธารณะ
             </Action>
-          )}
-          <Action href={eventPath(slug, '/manage/results')}>กลับรายการผลการแข่งขัน</Action>
-        </div>
-      </section>
+            {match.bracketConfigured && ['verified', 'official'].includes(match.resultStatus) && (
+              <Action
+                href={eventPath(slug, `/manage/bracket/${encodeURIComponent(match.divisionId)}`)}
+              >
+                ดูสายการแข่งขัน
+              </Action>
+            )}
+            <Action href={eventPath(slug, '/manage/results')}>กลับรายการผลการแข่งขัน</Action>
+          </div>
+        </section>
+      </Card>
       {!readonly && division && canEnterScore(match) && (
         <ResultScoreForm
           key={match.version}
@@ -446,40 +458,41 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
           />
         )}
       {mode === 'real' && match.obsOverlayToken && (
-        <section className="vs-card vs-stack" aria-label="OBS Overlay">
-          <h2>ลิงก์ถ่ายทอดสด OBS Overlay</h2>
-          <p className="vs-muted">
-            ใช้ URL ด้านล่างเป็น Browser Source ใน OBS Studio เพื่อแสดงสกอร์แบบเรียลไทม์
-          </p>
-          <code className="vs-code-pill">
-            {typeof window !== 'undefined'
-              ? `${window.location.origin}/obs/overlay/${match.obsOverlayToken}`
-              : `/obs/overlay/${match.obsOverlayToken}`}
-          </code>
-          <div className="vs-actions">
-            <Button
-              onClick={() => {
-                const url = `${window.location.origin}/obs/overlay/${match.obsOverlayToken}`;
-                void navigator.clipboard?.writeText(url);
-                setSuccess('คัดลอกลิงก์ OBS Overlay แล้ว');
-              }}
-            >
-              คัดลอกลิงก์ OBS
-            </Button>
-            {!readonly && adapter.rotateMatchObsToken && (
+        <Card asChild className="p-4 sm:p-6">
+          <section className="vs-card vs-stack" aria-label="OBS Overlay">
+            <h2>ลิงก์ถ่ายทอดสด OBS Overlay</h2>
+            <p className="vs-muted">
+              ใช้ URL ด้านล่างเป็น Browser Source ใน OBS Studio เพื่อแสดงสกอร์แบบเรียลไทม์
+            </p>
+            <code className="vs-code-pill">
+              {typeof window !== 'undefined'
+                ? `${window.location.origin}/obs/overlay/${match.obsOverlayToken}`
+                : `/obs/overlay/${match.obsOverlayToken}`}
+            </code>
+            <div className="vs-actions">
               <Button
                 onClick={() => {
-                  void adapter
-                    .rotateMatchObsToken!(slug, match.id)
-                    .then(() => refresh())
-                    .then(() => setSuccess('หมุนโทเคน OBS Overlay ใหม่แล้ว ลิงก์เดิมถูกยกเลิก'));
+                  const url = `${window.location.origin}/obs/overlay/${match.obsOverlayToken}`;
+                  void navigator.clipboard?.writeText(url);
+                  setSuccess('คัดลอกลิงก์ OBS Overlay แล้ว');
                 }}
               >
-                หมุนโทเคน OBS ใหม่
+                คัดลอกลิงก์ OBS
               </Button>
-            )}
-          </div>
-        </section>
+              {!readonly && adapter.rotateMatchObsToken && (
+                <Button
+                  onClick={() => {
+                    void adapter.rotateMatchObsToken!(slug, match.id)
+                      .then(() => refresh())
+                      .then(() => setSuccess('หมุนโทเคน OBS Overlay ใหม่แล้ว ลิงก์เดิมถูกยกเลิก'));
+                  }}
+                >
+                  หมุนโทเคน OBS ใหม่
+                </Button>
+              )}
+            </div>
+          </section>
+        </Card>
       )}
       {confirmation && (
         <Modal
@@ -501,7 +514,7 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
             )}
           {error}
           <Field label="หมายเหตุ">
-            <textarea
+            <Textarea
               value={note}
               maxLength={1000}
               disabled={save.isPending}
@@ -566,25 +579,27 @@ function ResultScoreForm({
     });
   }
   return (
-    <form className="vs-card vs-stack" onSubmit={onSubmit}>
-      <h2>กรอกผลการแข่งขัน</h2>
-      <fieldset className="vs-ea-fieldset vs-stack" disabled={disabled}>
-        <ScoreInputs
-          draft={draft}
-          setDraft={setDraft}
-          names={[teamName(data, match.homeId), teamName(data, match.awayId)]}
-          maxSets={maxSets}
-        />
-        <div className="vs-actions vs-result-actions">
-          <Button type="submit" value="score">
-            บันทึกคะแนนชั่วคราว
-          </Button>
-          <Button primary type="submit" value="submit">
-            {mode === 'real' ? 'ส่งผลจบแมตช์' : 'ส่งผลจบแมตช์ (จำลอง)'}
-          </Button>
-        </div>
-      </fieldset>
-    </form>
+    <Card asChild className="p-4 sm:p-6">
+      <form className="vs-card vs-stack" onSubmit={onSubmit}>
+        <h2>กรอกผลการแข่งขัน</h2>
+        <fieldset className="vs-ea-fieldset m-0 min-w-0 border-0 p-0 vs-stack" disabled={disabled}>
+          <ScoreInputs
+            draft={draft}
+            setDraft={setDraft}
+            names={[teamName(data, match.homeId), teamName(data, match.awayId)]}
+            maxSets={maxSets}
+          />
+          <div className="vs-actions vs-result-actions [&>a]:flex-[1_1_100%] [&>button]:flex-[1_1_100%] min-[761px]:[&>a]:flex-[0_1_15rem] min-[761px]:[&>button]:flex-[0_1_15rem]">
+            <Button type="submit" value="score">
+              บันทึกคะแนนชั่วคราว
+            </Button>
+            <Button primary type="submit" value="submit">
+              {mode === 'real' ? 'ส่งผลจบแมตช์' : 'ส่งผลจบแมตช์ (จำลอง)'}
+            </Button>
+          </div>
+        </fieldset>
+      </form>
+    </Card>
   );
 }
 
@@ -629,7 +644,7 @@ function ExceptionFields({
   }
   return (
     <form className="vs-stack" onSubmit={onSubmit}>
-      <fieldset className="vs-ea-fieldset vs-stack" disabled={disabled}>
+      <fieldset className="vs-ea-fieldset m-0 min-w-0 border-0 p-0 vs-stack" disabled={disabled}>
         <Field label="ประเภทข้อยกเว้น">
           <select
             value={kind}
@@ -662,7 +677,7 @@ function ExceptionFields({
         {kind === 'postponed' && (
           <>
             <Field label="วันและเวลาใหม่ (เวลาไทย)">
-              <input
+              <Input
                 type="datetime-local"
                 name="when"
                 defaultValue={match.matchStatus === 'postponed' ? bangkokInput(match.startsAt) : ''}
@@ -681,7 +696,7 @@ function ExceptionFields({
           </>
         )}
         <Field label="เหตุผล">
-          <textarea name="reason" required minLength={3} maxLength={1000} />
+          <Textarea name="reason" required minLength={3} maxLength={1000} />
         </Field>
         <Button primary type="submit">
           {mode === 'real' ? 'ยืนยันข้อยกเว้น' : 'ยืนยันข้อยกเว้น (จำลอง)'}
@@ -786,7 +801,7 @@ function UnlockResult({
             <p>ไม่มีอันดับที่ได้รับผลกระทบ</p>
           )}
           <Field label="เหตุผลในการปลดล็อก">
-            <textarea
+            <Textarea
               readOnly={step === 2}
               required
               minLength={5}

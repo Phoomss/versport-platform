@@ -92,7 +92,11 @@ export function NewsContent({
   }, [body, draft, serviceHtml]);
 
   if (serviceHtml && rich?.source === body)
-    return <div className="vs-news-content">{rich.nodes}</div>;
+    return (
+      <div className="vs-news-content [&_ul]:list-disc [&_ul]:ps-6 [&_a]:text-accent-foreground [&_a]:underline">
+        {rich.nodes}
+      </div>
+    );
   const blocks: { list: boolean; lines: string[] }[] = [];
   for (const line of body.split(/\r?\n/)) {
     const list = line.startsWith('- ');
@@ -101,7 +105,7 @@ export function NewsContent({
     else blocks.push({ list, lines: [list ? line.slice(2) : line] });
   }
   return (
-    <div className="vs-news-content">
+    <div className="vs-news-content [&_ul]:list-disc [&_ul]:ps-6 [&_a]:text-accent-foreground [&_a]:underline">
       {blocks.map(({ list, lines }, index) =>
         list ? (
           <ul key={index}>

@@ -28,7 +28,6 @@ import { EventAdminShell } from './event-admin/shell';
 import { ScorekeeperLayout } from './layouts';
 import { Button, Skeleton } from './primitives';
 import { Action, Brand, ErrorNotice } from './ui';
-import './event-admin/screens.css';
 
 type CompetitionRoute = ScreenRoute & { audience: Exclude<ScreenRoute['audience'], 'super-admin'> };
 
@@ -40,7 +39,10 @@ async function loadScreen(route: CompetitionRoute, transport: VersportAdapter, t
     case 'manage':
       return { kind: 'manage', data: await transport.management(slug) } as const;
     case 'scorekeeper':
-      return { kind: 'scorekeeper', data: await transport.assigned(slug, route.resourceId) } as const;
+      return {
+        kind: 'scorekeeper',
+        data: await transport.assigned(slug, route.resourceId),
+      } as const;
     case 'team-manager':
       return { kind: 'team-manager', data: await transport.ownTeam(slug, teamId) } as const;
     case 'public':
@@ -150,7 +152,7 @@ function ScreenData({
 }) {
   const client = useQueryClient();
   const params = useSearchParams();
-  const teamId = route.audience === 'team-manager' ? params.get('team') ?? undefined : undefined;
+  const teamId = route.audience === 'team-manager' ? (params.get('team') ?? undefined) : undefined;
   const scoreDetail = route.audience === 'scorekeeper' && route.section === 'score';
   const key = [
     'versport',
@@ -181,7 +183,9 @@ function ScreenData({
         </header>
         <h1>{route.title}</h1>
         <ErrorNotice error={result.error} />
-        {(route.audience === 'manage' || route.audience === 'scorekeeper' || route.audience === 'team-manager') && (
+        {(route.audience === 'manage' ||
+          route.audience === 'scorekeeper' ||
+          route.audience === 'team-manager') && (
           <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
         )}
         {route.audience === 'team-manager' && teamId !== undefined && (
@@ -201,7 +205,8 @@ function ScreenData({
   if (screen.kind === 'auth') return <AuthScreen route={route} />;
   if (screen.kind === 'directory') return <Directory events={screen.data} />;
   if (screen.kind === 'public') return <PublicEvent route={route} data={screen.data} />;
-  if (screen.kind === 'team-manager') return <TeamWorkspace key={teamId ?? ''} data={screen.data} />;
+  if (screen.kind === 'team-manager')
+    return <TeamWorkspace key={teamId ?? ''} data={screen.data} />;
   const data = screen.data;
   const props = { route, data, adapter, refresh };
   if (screen.kind === 'scorekeeper' && scoreDetail) {
@@ -239,9 +244,9 @@ function ScreenData({
           ? 'ภาพรวมงานกีฬา'
           : route.section === 'placements'
             ? 'จัดการอันดับและรางวัล'
-          : route.section === 'results' && route.resourceId
-            ? `ตรวจผลการแข่งขัน ${route.resourceId}`
-            : undefined
+            : route.section === 'results' && route.resourceId
+              ? `ตรวจผลการแข่งขัน ${route.resourceId}`
+              : undefined
       }
     >
       {route.section === 'overview' ? (

@@ -1,5 +1,8 @@
 'use client';
 
+import { Input } from '../primitives';
+import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
+
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Download, Scale, Upload } from 'lucide-react';
 import { useState } from 'react';
@@ -12,13 +15,7 @@ import {
 } from '../../../lib/api-event-admin-extended';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
-import {
-  EmptyPanel,
-  StatusDotBadge,
-  TableCard,
-  TableFooter,
-  TableToolbar,
-} from '../control-ui';
+import { EmptyPanel, StatusDotBadge, TableCard, TableFooter, TableToolbar } from '../control-ui';
 import { Button, Dialog, FormField, Select, StatusChip } from '../primitives';
 import { dateLabel, ErrorNotice, Notice, timeLabel } from '../ui';
 import { isReadonly } from './shell';
@@ -172,9 +169,7 @@ export function DisputesManagement({
                       <Button
                         onClick={() => {
                           setActiveId(item.id);
-                          setDecisionStatus(
-                            item.status === 'open' ? 'under_review' : 'upheld',
-                          );
+                          setDecisionStatus(item.status === 'open' ? 'under_review' : 'upheld');
                           setDecisionNote(item.decisionNote ?? '');
                           reviewMutation.reset();
                         }}
@@ -251,81 +246,80 @@ export function DisputesManagement({
                 <p className="vs-muted">ยังไม่มีไฟล์หลักฐานแนบ</p>
               )}
 
-              {!readOnly &&
-                (detail.status === 'open' || detail.status === 'under_review') && (
-                  <>
-                    <FormField label="แนบไฟล์หลักฐานเพิ่มเติม">
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,application/pdf"
-                        disabled={uploadMutation.isPending}
-                        onChange={(e) => {
-                          const file = e.currentTarget.files?.[0];
-                          if (file) uploadMutation.mutate(file);
-                          e.currentTarget.value = '';
-                        }}
-                      />
-                    </FormField>
-                    {uploadMutation.isPending && (
-                      <Notice>
-                        <Upload size={15} aria-hidden="true" /> กำลังอัปโหลดไฟล์…
-                      </Notice>
-                    )}
-
-                    <form
-                      className="vs-stack"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (needsNote && decisionNote.trim().length < 5) return;
-                        reviewMutation.mutate();
+              {!readOnly && (detail.status === 'open' || detail.status === 'under_review') && (
+                <>
+                  <FormField label="แนบไฟล์หลักฐานเพิ่มเติม">
+                    <Input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,application/pdf"
+                      disabled={uploadMutation.isPending}
+                      onChange={(e) => {
+                        const file = e.currentTarget.files?.[0];
+                        if (file) uploadMutation.mutate(file);
+                        e.currentTarget.value = '';
                       }}
-                    >
-                      {reviewMutation.isError && <ErrorNotice error={reviewMutation.error} />}
-                      <FormField label="ผลการพิจารณา">
-                        <Select
-                          value={decisionStatus}
-                          onChange={(e) =>
-                            setDecisionStatus(
-                              e.target.value as 'under_review' | 'upheld' | 'dismissed',
-                            )
-                          }
-                        >
-                          <option value="under_review">รับเรื่องไว้พิจารณา (Under Review)</option>
-                          <option value="upheld">เห็นชอบตามคำประท้วง (Upheld)</option>
-                          <option value="dismissed">ยกคำร้อง (Dismissed)</option>
-                        </Select>
-                      </FormField>
-                      <FormField
-                        label={
-                          needsNote
-                            ? 'หมายเหตุคำตัดสิน (บังคับอย่างน้อย 5 ตัวอักษร)'
-                            : 'หมายเหตุเพิ่มเติม (ไม่บังคับ)'
+                    />
+                  </FormField>
+                  {uploadMutation.isPending && (
+                    <Notice>
+                      <Upload size={15} aria-hidden="true" /> กำลังอัปโหลดไฟล์…
+                    </Notice>
+                  )}
+
+                  <form
+                    className="vs-stack"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (needsNote && decisionNote.trim().length < 5) return;
+                      reviewMutation.mutate();
+                    }}
+                  >
+                    {reviewMutation.isError && <ErrorNotice error={reviewMutation.error} />}
+                    <FormField label="ผลการพิจารณา">
+                      <Select
+                        value={decisionStatus}
+                        onChange={(e) =>
+                          setDecisionStatus(
+                            e.target.value as 'under_review' | 'upheld' | 'dismissed',
+                          )
                         }
                       >
-                        <textarea
-                          rows={3}
-                          required={needsNote}
-                          minLength={needsNote ? 5 : undefined}
-                          maxLength={2000}
-                          value={decisionNote}
-                          onChange={(e) => setDecisionNote(e.target.value)}
-                        />
-                      </FormField>
-                      <div className="vs-actions">
-                        <Button
-                          primary
-                          type="submit"
-                          disabled={
-                            reviewMutation.isPending || (needsNote && decisionNote.trim().length < 5)
-                          }
-                        >
-                          {reviewMutation.isPending ? 'กำลังบันทึก…' : 'บันทึกคำพิจารณา'}
-                        </Button>
-                        <Button onClick={() => setActiveId(null)}>ปิด</Button>
-                      </div>
-                    </form>
-                  </>
-                )}
+                        <option value="under_review">รับเรื่องไว้พิจารณา (Under Review)</option>
+                        <option value="upheld">เห็นชอบตามคำประท้วง (Upheld)</option>
+                        <option value="dismissed">ยกคำร้อง (Dismissed)</option>
+                      </Select>
+                    </FormField>
+                    <FormField
+                      label={
+                        needsNote
+                          ? 'หมายเหตุคำตัดสิน (บังคับอย่างน้อย 5 ตัวอักษร)'
+                          : 'หมายเหตุเพิ่มเติม (ไม่บังคับ)'
+                      }
+                    >
+                      <Textarea
+                        rows={3}
+                        required={needsNote}
+                        minLength={needsNote ? 5 : undefined}
+                        maxLength={2000}
+                        value={decisionNote}
+                        onChange={(e) => setDecisionNote(e.target.value)}
+                      />
+                    </FormField>
+                    <div className="vs-actions">
+                      <Button
+                        primary
+                        type="submit"
+                        disabled={
+                          reviewMutation.isPending || (needsNote && decisionNote.trim().length < 5)
+                        }
+                      >
+                        {reviewMutation.isPending ? 'กำลังบันทึก…' : 'บันทึกคำพิจารณา'}
+                      </Button>
+                      <Button onClick={() => setActiveId(null)}>ปิด</Button>
+                    </div>
+                  </form>
+                </>
+              )}
 
               {detail.decisionNote &&
                 (detail.status === 'upheld' || detail.status === 'dismissed') && (

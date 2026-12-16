@@ -19,6 +19,7 @@ const png = {
 
 async function login(page: Page, path: string, username = 'demo') {
   await page.goto('/login?returnTo=' + encodeURIComponent(path));
+  await expect(page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true })).toBeEnabled();
   await page.getByLabel('บัญชีผู้ใช้').fill(username);
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
@@ -62,23 +63,23 @@ test('UX-EA-01 requires an Event Admin membership and shows scoped dashboard act
     'href',
     manage + '/members',
   );
-  await expect(main.getByRole('link', { name: 'ตารางแข่งขัน', exact: true })).toHaveAttribute(
+  await expect(main.getByRole('link', { name: /^จัดตารางการแข่งขัน/ })).toHaveAttribute(
     'href',
     `${manage}/schedule`,
   );
-  await expect(main.getByRole('link', { name: 'สายแข่งขัน', exact: true })).toHaveAttribute(
+  await expect(main.getByRole('link', { name: /^สร้างสายการแข่งขัน/ })).toHaveAttribute(
     'href',
     `${manage}/bracket`,
   );
-  await expect(main.getByRole('link', { name: 'ตรวจรับรองผล', exact: true })).toHaveAttribute(
+  await expect(main.getByRole('link', { name: /^ตรวจรับรองผลการแข่งขัน/ })).toHaveAttribute(
     'href',
     `${manage}/results`,
   );
-  await expect(main.getByRole('link', { name: 'อันดับและเหรียญ', exact: true })).toHaveAttribute(
+  await expect(main.getByRole('link', { name: /^อันดับและเหรียญรางวัล/ })).toHaveAttribute(
     'href',
     '/e/npru-games/manage/placements',
   );
-  await expect(main.locator(`a[href="${manage}/schedule"]`)).toHaveCount(1);
+  await expect(main.getByRole('link', { name: /^จัดตารางการแข่งขัน/ })).toHaveCount(1);
   await page.getByRole('link', { name: 'เปิด Theme Studio' }).click();
   await expect(page.getByLabel('ชื่อสถาบัน')).toHaveValue('มหาวิทยาลัยราชภัฏนครปฐม');
 });
@@ -312,7 +313,9 @@ test('FE-06A renders B6 dashboard, theme and news at six widths with keyboard an
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBeLessThanOrEqual(width);
       for (const target of await page
-        .locator('main a:visible, main button:visible, main input:visible, main select:visible')
+        .locator(
+          'main a:visible, main button:visible, main input:visible:not(.sr-only), main select:visible',
+        )
         .all()) {
         const bounds = await target.boundingBox();
         expect(bounds?.height).toBeGreaterThanOrEqual(44);

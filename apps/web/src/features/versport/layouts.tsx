@@ -738,11 +738,17 @@ export function ManagementLayout({
       className={
         platform
           ? 'vs-management vs-management-platform !grid !min-h-dvh !grid-cols-[248px_minmax(0,1fr)] max-[900px]:!block'
-          : 'vs-management vs-management-event'
+          : 'vs-management vs-management-event !grid !grid-cols-[248px_minmax(0,1fr)] max-[900px]:!block'
       }
       onClickCapture={intercept}
     >
-      <aside className={platform ? 'vs-sidebar !px-5 !py-6 max-[900px]:!hidden' : 'vs-sidebar'}>
+      <aside
+        className={
+          platform
+            ? 'vs-sidebar !px-5 !py-6 max-[900px]:!hidden'
+            : 'vs-sidebar !p-5 max-[900px]:!hidden'
+        }
+      >
         <div className="vs-sidebar-brand">
           <Brand />
           <div className="vs-sidebar-context">
@@ -814,7 +820,7 @@ export function ManagementLayout({
           className={
             platform
               ? 'vs-management-main grid w-full !max-w-[1220px] content-start gap-5 !px-[clamp(1rem,2.5vw,2.25rem)] pb-12 pt-6 max-[900px]:!px-[clamp(1rem,7vw,2rem)]'
-              : 'vs-management-main vs-stack'
+              : 'vs-management-main vs-stack !max-w-none !px-[clamp(1rem,2.25vw,2rem)] !pt-6 gap-4 min-[901px]:!pb-12 max-[900px]:!px-[clamp(1rem,7vw,2rem)] [&>.vs-card]:max-w-[1060px] [&>.vs-card]:!p-4 min-[601px]:[&>.vs-card]:!p-6'
           }
         >
           {breadcrumbs.length > 0 && (
@@ -824,7 +830,9 @@ export function ManagementLayout({
                   <li key={`${crumb.label}-${index}`}>
                     {index > 0 && <ChevronRight size={14} aria-hidden="true" />}
                     {crumb.href ? (
-                      <Link href={crumb.href}>{crumb.label}</Link>
+                      <Link href={crumb.href} className="min-w-[44px]">
+                        {crumb.label}
+                      </Link>
                     ) : (
                       <span aria-current="page">{crumb.label}</span>
                     )}
@@ -838,7 +846,7 @@ export function ManagementLayout({
               className={
                 platform
                   ? 'vs-sa-heading grid gap-1 [overflow-wrap:anywhere] [&>h1]:text-[1.7rem] [&>h1]:font-semibold min-[901px]:[&>h1]:text-[2rem]'
-                  : 'vs-ea-heading'
+                  : 'vs-ea-heading [overflow-wrap:anywhere] [&>h1]:text-[1.7rem] [&>h1]:font-semibold min-[601px]:[&>h1]:text-[2rem]'
               }
             >
               <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
@@ -1066,12 +1074,16 @@ export function AccountControlLayout({
       <div
         className={
           primaryManage
-            ? 'vs-management vs-management-event'
+            ? 'vs-management vs-management-event !grid !grid-cols-[248px_minmax(0,1fr)] max-[900px]:!block'
             : 'vs-management vs-management-platform !grid !min-h-dvh !grid-cols-[248px_minmax(0,1fr)] max-[900px]:!block'
         }
       >
         <aside
-          className={primaryManage ? 'vs-sidebar' : 'vs-sidebar !px-5 !py-6 max-[900px]:!hidden'}
+          className={
+            primaryManage
+              ? 'vs-sidebar !p-5 max-[900px]:!hidden'
+              : 'vs-sidebar !px-5 !py-6 max-[900px]:!hidden'
+          }
         >
           <div className="vs-sidebar-brand">
             <Brand />
@@ -1163,7 +1175,7 @@ export function AccountControlLayout({
             id="main-content"
             className={
               primaryManage
-                ? 'vs-management-main vs-stack'
+                ? 'vs-management-main vs-stack !max-w-none !px-[clamp(1rem,2.25vw,2rem)] !pt-6 gap-4 min-[901px]:!pb-12 max-[900px]:!px-[clamp(1rem,7vw,2rem)] [&>.vs-card]:max-w-[1060px] [&>.vs-card]:!p-4 min-[601px]:[&>.vs-card]:!p-6'
                 : 'vs-management-main grid w-full !max-w-[1220px] content-start gap-5 !px-[clamp(1rem,2.5vw,2.25rem)] pb-12 pt-6 max-[900px]:!px-[clamp(1rem,7vw,2rem)]'
             }
           >
@@ -1174,7 +1186,9 @@ export function AccountControlLayout({
                     <li key={`${crumb.label}-${index}`}>
                       {index > 0 && <ChevronRight size={14} aria-hidden="true" />}
                       {crumb.href ? (
-                        <Link href={crumb.href}>{crumb.label}</Link>
+                        <Link href={crumb.href} className="min-w-[44px]">
+                          {crumb.label}
+                        </Link>
                       ) : (
                         <span aria-current="page">{crumb.label}</span>
                       )}
@@ -1187,7 +1201,7 @@ export function AccountControlLayout({
               <div
                 className={
                   primaryManage
-                    ? 'vs-ea-heading'
+                    ? 'vs-ea-heading [overflow-wrap:anywhere] [&>h1]:text-[1.7rem] [&>h1]:font-semibold min-[601px]:[&>h1]:text-[2rem]'
                     : 'vs-sa-heading grid gap-1 [overflow-wrap:anywhere] [&>h1]:text-[1.7rem] [&>h1]:font-semibold min-[901px]:[&>h1]:text-[2rem]'
                 }
               >

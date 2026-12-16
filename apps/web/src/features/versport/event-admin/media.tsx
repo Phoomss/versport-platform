@@ -90,9 +90,9 @@ export function MediaGalleryManagement({
               </p>
             </div>
             {uploadMutation.isError && <ErrorNotice error={uploadMutation.error} />}
-            <div className="vs-form-grid vs-ea-form-grid">
+            <div className="vs-form-grid vs-ea-form-grid grid !grid-cols-1 min-[601px]:!grid-cols-2">
               <FormField label="เลือกไฟล์รูปภาพ (PNG / JPEG / WebP)">
-                <input
+                <Input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   required
@@ -128,7 +128,7 @@ export function MediaGalleryManagement({
                 </Select>
               </FormField>
             </div>
-            <div className="vs-actions vs-ea-actions">
+            <div className="vs-actions vs-ea-actions [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
               <Button primary type="submit" disabled={!selectedFile || uploadMutation.isPending}>
                 <Upload size={16} aria-hidden="true" />
                 {uploadMutation.isPending ? 'กำลังอัปโหลด…' : 'อัปโหลดภาพ'}
@@ -169,9 +169,7 @@ export function MediaGalleryManagement({
                       </strong>
                       <small className="text-xs text-muted-foreground">
                         {dateLabel(item.createdAt)}
-                        {item.fileSizeBytes
-                          ? ` · ${Math.ceil(item.fileSizeBytes / 1024)} KB`
-                          : ''}
+                        {item.fileSizeBytes ? ` · ${Math.ceil(item.fileSizeBytes / 1024)} KB` : ''}
                       </small>
                       {!readOnly && (
                         <Button

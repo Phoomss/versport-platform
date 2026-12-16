@@ -1,5 +1,7 @@
 'use client';
 
+import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
+
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CheckCheck, CheckCircle2, IdCard, QrCode, UserPlus, XCircle } from 'lucide-react';
 import QRCode from 'qrcode';
@@ -41,7 +43,9 @@ function EidQrPreview({ card, onClose }: { card: AthleteEidCardDto; onClose: () 
           <strong>{card.fullName}</strong> · {card.studentCode}
         </p>
         <p className="vs-muted">ทีม: {card.teamName}</p>
-        {qrUrl && <img src={qrUrl} alt="QR Digital E-ID" className="vs-qr" width={220} height={220} />}
+        {qrUrl && (
+          <img src={qrUrl} alt="QR Digital E-ID" className="vs-qr" width={220} height={220} />
+        )}
         <FormField label="E-ID Signed Token (สำหรับใช้ทดสอบเช็กชื่อ)">
           <Input readOnly value={card.eIdQrToken} />
         </FormField>
@@ -176,7 +180,7 @@ export function AthletesManagement({
       {anyError && <ErrorNotice error={anyError} />}
 
       {!readOnly && (
-        <div className="vs-actions vs-ea-actions">
+        <div className="vs-actions vs-ea-actions [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
           <Button
             primary
             disabled={!data.teams.length}
@@ -265,7 +269,7 @@ export function AthletesManagement({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         {!readOnly && !athlete.isVerified && (
-                          <input
+                          <Input
                             type="checkbox"
                             aria-label={`เลือก ${athlete.fullName}`}
                             checked={selectedIds.includes(athlete.id)}
@@ -367,7 +371,7 @@ export function AthletesManagement({
           >
             {rejectMutation.isError && <ErrorNotice error={rejectMutation.error} />}
             <FormField label="เหตุผลในการปฏิเสธ (อย่างน้อย 3 ตัวอักษร)">
-              <textarea
+              <Textarea
                 rows={3}
                 required
                 minLength={3}
@@ -404,9 +408,7 @@ export function AthletesManagement({
               createMutation.mutate({
                 teamId: String(form.get('teamId') ?? ''),
                 identifierType: String(form.get('identifierType') ?? 'student_code') as
-                  | 'student_code'
-                  | 'national_id_last4'
-                  | 'employee_code',
+                  'student_code' | 'national_id_last4' | 'employee_code',
                 studentCode: String(form.get('studentCode') ?? ''),
                 fullName: String(form.get('fullName') ?? ''),
               });

@@ -1,12 +1,28 @@
 #!/usr/bin/env node
 /**
- * Idempotent MinIO bucket initializer for Docker Compose.
+ * Idempotent MinIO bucket initializer.
  * Waits for MinIO readiness, ensures public & private buckets exist,
  * and configures public-read policy on the public bucket.
+ *
+ * Runs both inside the api Docker image (mounted at /app/infra/minio) and on
+ * the host for local dev (`pnpm infra:init`). In both cases @aws-sdk/client-s3
+ * is resolved from apps/api relative to this file.
  */
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const require = createRequire('/app/apps/api/package.json');
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+// Load root .env when present (host dev). Existing env vars are never overridden,
+// so Docker Compose `environment:` values still take precedence.
+const envFile = resolve(repoRoot, '.env');
+if (existsSync(envFile) && typeof process.loadEnvFile === 'function') {
+  process.loadEnvFile(envFile);
+}
+
+const require = createRequire(resolve(repoRoot, 'apps', 'api', 'package.json'));
 const {
   CreateBucketCommand,
   HeadBucketCommand,

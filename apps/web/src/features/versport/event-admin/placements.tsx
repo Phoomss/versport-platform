@@ -48,7 +48,7 @@ export function ManagePlacements({
       <TableCard className="p-5">
         <div className="vs-stack" aria-label="เลือกรุ่นสำหรับจัดอันดับ">
           {sport ? (
-            <div className="vs-form-grid vs-ea-form-grid">
+            <div className="vs-form-grid vs-ea-form-grid grid !grid-cols-1 min-[601px]:!grid-cols-2">
               <FormField label="ชนิดกีฬา">
                 <Select
                   value={sport.id}
@@ -231,7 +231,10 @@ function DivisionPlacements({
         </Notice>
       )}
       {current.length ? (
-        <ul className="vs-ea-checklist" aria-label="อันดับที่บันทึกแล้ว">
+        <ul
+          className="vs-ea-checklist flex list-none flex-wrap gap-x-5 gap-y-3 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-2.5 [&>li]:gap-y-1.5"
+          aria-label="อันดับที่บันทึกแล้ว"
+        >
           {current.map((row) => (
             <li key={row.id}>
               {row.rank} · {placementName(row)} ·{' '}
@@ -246,9 +249,7 @@ function DivisionPlacements({
           description="เมื่อรับรองผลครบทุกแมตช์แล้ว สามารถกดบันทึกอันดับรางวัลได้ทันที"
         />
       )}
-      {!entries.length && (
-        <EmptyPanel icon={Award} title="ยังไม่มีรายการสมัครในรุ่นนี้" />
-      )}
+      {!entries.length && <EmptyPanel icon={Award} title="ยังไม่มีรายการสมัครในรุ่นนี้" />}
       {saved && <Notice kind="success">บันทึกอันดับและอัปเดตตารางเหรียญแล้ว</Notice>}
       {!original ? (
         <div className="vs-actions">
@@ -267,16 +268,22 @@ function DivisionPlacements({
         >
           <h3>บันทึกอันดับรางวัล</h3>
           {validation && <ErrorNotice error={validation} />}
-          <fieldset disabled={!canEdit || save.isPending} className="vs-ea-fieldset vs-stack">
+          <fieldset
+            disabled={!canEdit || save.isPending}
+            className="vs-ea-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+          >
             <legend>รายการอันดับของรุ่น</legend>
-            <div className="vs-form-grid vs-ea-form-grid">
+            <div className="vs-form-grid vs-ea-form-grid grid !grid-cols-1 min-[601px]:!grid-cols-2">
               {draft.map((row, index) => {
                 const fieldError = (field: string) =>
                   validation?.fields?.includes(`${index}.${field}`)
                     ? validation.message
                     : undefined;
                 return (
-                  <fieldset className="vs-ea-fieldset vs-stack" key={row.key}>
+                  <fieldset
+                    className="vs-ea-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+                    key={row.key}
+                  >
                     <legend>รายการ {index + 1}</legend>
                     <FormField label="รายการสมัคร" error={fieldError('entryId')}>
                       <Select
@@ -410,11 +417,7 @@ function DivisionPlacements({
               disabled={!canEdit || save.isPending}
               onClick={() => save.mutate({ input: confirmation, original })}
             >
-              {save.isPending
-                ? 'กำลังบันทึกอันดับ…'
-                : mode === 'real'
-                  ? 'ยืนยันการบันทึก'
-                  : 'ยืนยัน (จำลอง)'}
+              {save.isPending ? 'กำลังบันทึกอันดับ…' : mode === 'real' ? 'ยืนยันการบันทึก' : 'ยืนยัน (จำลอง)'}
             </Button>
             <Button disabled={save.isPending} onClick={() => setConfirmation(undefined)}>
               กลับไปแก้ไข

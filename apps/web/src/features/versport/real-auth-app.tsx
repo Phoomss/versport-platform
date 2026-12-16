@@ -39,7 +39,6 @@ import type { SuperAdminAdapter } from './super-admin/contracts';
 import { createRealSuperAdminAdapter } from './super-admin/real-adapter';
 import { ThemeScope } from './theme-scope';
 import { Action, Brand, ErrorNotice, Hero } from './ui';
-import './event-admin/screens.css';
 
 function Loading() {
   return (
@@ -318,7 +317,12 @@ function RealThemeScreen({
   );
 }
 
-function RealNewsScreen({ route, slug, epoch, adapter }: {
+function RealNewsScreen({
+  route,
+  slug,
+  epoch,
+  adapter,
+}: {
   route: ScreenRoute;
   slug: string;
   epoch: number;
@@ -327,18 +331,28 @@ function RealNewsScreen({ route, slug, epoch, adapter }: {
   const client = useQueryClient();
   const key = ['versport', 'private', 'news', slug, epoch];
   const result = useQuery({ queryKey: key, queryFn: () => adapter.newsWorkspace(slug) });
-  if (result.data) return <NewsManagement data={result.data} route={route} adapter={adapter} refresh={async () => {
-    await Promise.all([
-      client.invalidateQueries({ queryKey: key }),
-      client.invalidateQueries({ queryKey: ['versport', 'private', 'manage', slug] }),
-    ]);
-  }} />;
+  if (result.data)
+    return (
+      <NewsManagement
+        data={result.data}
+        route={route}
+        adapter={adapter}
+        refresh={async () => {
+          await Promise.all([
+            client.invalidateQueries({ queryKey: key }),
+            client.invalidateQueries({ queryKey: ['versport', 'private', 'manage', slug] }),
+          ]);
+        }}
+      />
+    );
   if (result.isPending) return <Loading />;
-  return <main id="main-content" className="vs-public vs-stack">
-    <h1>{route.title}</h1>
-    <ErrorNotice error={result.error} />
-    <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
-  </main>;
+  return (
+    <main id="main-content" className="vs-public vs-stack">
+      <h1>{route.title}</h1>
+      <ErrorNotice error={result.error} />
+      <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
+    </main>
+  );
 }
 
 function RealManagementScreen({

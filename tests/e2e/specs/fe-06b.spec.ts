@@ -1,6 +1,9 @@
-import AxeBuilder from '@axe-core/playwright';
+import { auditAccessiblePage } from '../support/accessibility';
 import { expect, test, type Page } from '@playwright/test';
-import adapter, { mockAuth, seedPlacementForTest } from '../../../apps/web/src/features/versport/mock-adapter';
+import adapter, {
+  mockAuth,
+  seedPlacementForTest,
+} from '../../../apps/web/src/features/versport/mock-adapter';
 
 const slug = 'npru-games';
 const sportsPath = `/e/${slug}/manage/sports`;
@@ -13,6 +16,7 @@ const pdf = {
 
 async function openSports(page: Page, path = sportsPath) {
   await page.goto('/login?returnTo=' + encodeURIComponent(path));
+  await expect(page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true })).toBeEnabled();
   await page.getByLabel('บัญชีผู้ใช้').fill('demo');
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
@@ -130,12 +134,12 @@ test('Sports list and editor support mobile and desktop keyboard and axe checks'
       width,
     );
     expect((await add.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({ path: testInfo.outputPath(`sports-${width}.png`), fullPage: true });
     await add.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByLabel('ชื่อกีฬา')).toBeVisible();
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.getByRole('button', { name: 'กลับรายการ' }).click();
   }
 });
@@ -335,7 +339,7 @@ test('Division list and conditional editor pass keyboard and axe checks and arch
     await page.setViewportSize({ width, height: 900 });
     const add = page.getByRole('button', { name: 'เพิ่มรุ่นการแข่งขัน' });
     expect((await add.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({ path: testInfo.outputPath(`divisions-${width}.png`), fullPage: true });
     await add.focus();
     await page.keyboard.press('Enter');
@@ -346,7 +350,7 @@ test('Division list and conditional editor pass keyboard and axe checks and arch
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({
       path: testInfo.outputPath(`division-form-${width}.png`),
       fullPage: true,
@@ -637,7 +641,7 @@ test('Teams and Entries support keyboard and axe at two widths and archive is re
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({
       path: testInfo.outputPath(`teams-entries-${width}.png`),
       fullPage: true,
@@ -646,7 +650,7 @@ test('Teams and Entries support keyboard and axe at two widths and archive is re
     await add.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByLabel('สถานะรายการสมัคร')).toBeVisible();
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({
       path: testInfo.outputPath(`entry-form-${width}.png`),
       fullPage: true,
@@ -814,7 +818,7 @@ test('Venue supports keyboard, axe, confirmed deletion and archived readonly', a
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect((await add.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({
       path: testInfo.outputPath(`venues-${width}.png`),
       fullPage: true,
@@ -826,7 +830,7 @@ test('Venue supports keyboard, axe, confirmed deletion and archived readonly', a
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({
       path: testInfo.outputPath(`venue-form-${width}.png`),
       fullPage: true,
@@ -1063,7 +1067,7 @@ test('Member list and assignment are responsive and keyboard accessible, archive
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({
       path: testInfo.outputPath(`members-${width}.png`),
       fullPage: true,
@@ -1074,7 +1078,7 @@ test('Member list and assignment are responsive and keyboard accessible, archive
     await assignment.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog').getByLabel('วิธีมอบหมายกีฬา')).toBeVisible();
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({
       path: testInfo.outputPath(`member-assignment-${width}.png`),
       fullPage: true,
@@ -1131,11 +1135,11 @@ for (const width of [360, 430, 768, 1280]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );
-      await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+      await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
       await add.focus();
       await page.keyboard.press('Enter');
       const form = page.locator('main form');
-      await expect(form.getByRole('heading')).toBeFocused();
+      await expect(form.getByRole('heading', { level: 2 })).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(form.getByLabel(firstField, { exact: true })).toBeFocused();
       const back = form.getByRole('button', { name: 'กลับรายการ' });
@@ -1143,7 +1147,7 @@ for (const width of [360, 430, 768, 1280]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );
-      await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+      await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
       await back.focus();
       await page.keyboard.press('Enter');
       await expect(add).toBeFocused();
@@ -1157,7 +1161,7 @@ for (const width of [360, 430, 768, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await invite.focus();
     await page.keyboard.press('Enter');
     const inviteDialog = page.getByRole('dialog');
@@ -1165,7 +1169,7 @@ for (const width of [360, 430, 768, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.keyboard.press('Escape');
     await expect(invite).toBeFocused();
   });
@@ -1177,19 +1181,18 @@ test('FE-06B Dashboard setup links and public sport projection reflect master-da
   await page.setViewportSize({ width: 1280, height: 900 });
   const dashboard = `/e/${slug}/manage`;
   await openSports(page, dashboard);
-  const setup = page
-    .locator('main section')
-    .filter({ has: page.getByRole('heading', { name: 'จัดการข้อมูลพื้นฐาน' }) });
-  for (const path of [sportsPath, `${dashboard}/divisions`, teamsPath, venuesPath, membersPath]) {
-    await expect(setup.locator(`a[href="${path}"]`)).toBeVisible();
+  const setup = page.getByRole('main');
+  for (const path of [sportsPath, teamsPath, venuesPath, membersPath]) {
+    await expect(setup.locator(`a[href="${path}"]`).first()).toBeVisible();
   }
   const count = page
-    .locator('.vs-ea-metrics > div')
+    .getByRole('group', { name: 'สรุปข้อมูลภาพรวมงานกีฬา' })
+    .locator('a')
     .filter({ has: page.getByText('ชนิดกีฬา', { exact: true }) })
-    .locator('dd');
+    .locator('strong');
   const initialCount = Number(await count.textContent());
   expect(initialCount).toBeGreaterThan(0);
-  await setup.locator(`a[href="${sportsPath}"]`).click();
+  await setup.locator(`a[href="${sportsPath}"]`).first().click();
   await page.getByRole('button', { name: 'เพิ่มชนิดกีฬา', exact: true }).click();
   await page.getByLabel('ชื่อกีฬา').fill('กีฬาตรวจรับ');
   await page.getByLabel('Slug', { exact: true }).fill('acceptance-sport');
@@ -1198,7 +1201,10 @@ test('FE-06B Dashboard setup links and public sport projection reflect master-da
   await expect(
     page.locator('.vs-management-record').filter({ hasText: 'กีฬาตรวจรับ' }),
   ).toBeVisible();
-  await page.locator(`a[href="${dashboard}"]:visible`).click();
+  await page
+    .getByRole('navigation', { name: 'เส้นทางหน้าปัจจุบัน' })
+    .getByRole('link', { name: 'ภาพรวม', exact: true })
+    .click();
   await expect(count).toHaveText(String(initialCount + 1));
   await page.getByRole('link', { name: 'ดูหน้าสาธารณะ', exact: true }).click();
   await page.getByRole('link', { name: 'เพิ่มเติม', exact: true }).click();

@@ -30,8 +30,7 @@ export function MatchCheckinManagement({
   const [verified, setVerified] = useState<VerifiedQrResultDto | null>(null);
   const [feedback, setFeedback] = useState('');
 
-  const teamName = (id: string) =>
-    data.teams.find((t) => t.id === id)?.name ?? 'รอคู่แข่งขัน';
+  const teamName = (id: string) => data.teams.find((t) => t.id === id)?.name ?? 'รอคู่แข่งขัน';
 
   const rosterQuery = useQuery({
     queryKey: ['versport', 'private', 'manage', slug, 'roster', matchId],
@@ -140,9 +139,7 @@ export function MatchCheckinManagement({
                   {verified.alreadyCheckedIn ? 'เช็กชื่อไปแล้ว' : 'มีสิทธิ์ลงแข่งขัน'}
                 </StatusDotBadge>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                ทีม: {verified.athlete.teamName}
-              </p>
+              <p className="mt-1 text-xs text-muted-foreground">ทีม: {verified.athlete.teamName}</p>
               {!verified.alreadyCheckedIn && !readOnly && (
                 <div className="mt-3">
                   <Button
@@ -162,9 +159,7 @@ export function MatchCheckinManagement({
 
       <TableCard>
         <div className="border-b border-border px-5 py-3.5">
-          <h2 className="text-base font-bold text-foreground">
-            รายชื่อผู้มีสิทธิ์ลงแข่งขัน (Match Roster)
-          </h2>
+          <h2 className="text-base font-bold text-foreground">รายชื่อผู้มีสิทธิ์ลงแข่งขัน (Match Roster)</h2>
         </div>
         <div className="vs-stack p-5">
           {rosterQuery.isPending && <Notice>กำลังโหลดรายชื่อนักกีฬาประจำแมตช์…</Notice>}
@@ -173,7 +168,10 @@ export function MatchCheckinManagement({
           {roster &&
             (roster.entries.length ? (
               roster.entries.map((entry) => (
-                <div key={entry.entryId} className="overflow-hidden rounded-xl border border-border">
+                <div
+                  key={entry.entryId}
+                  className="overflow-hidden rounded-xl border border-border"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-3">
                     <h3 className="text-sm font-bold text-foreground">
                       ช่อง {entry.slot}: {entry.teamName}
@@ -221,10 +219,7 @@ export function MatchCheckinManagement({
                     </ul>
                   ) : (
                     <div className="p-4">
-                      <EmptyPanel
-                        icon={UserCheck}
-                        title="ยังไม่มีรายชื่อนักกีฬาที่ผูกกับรายการสมัครนี้"
-                      />
+                      <EmptyPanel icon={UserCheck} title="ยังไม่มีรายชื่อนักกีฬาที่ผูกกับรายการสมัครนี้" />
                     </div>
                   )}
                 </div>

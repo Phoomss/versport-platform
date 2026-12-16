@@ -22,13 +22,15 @@ const statusLabels: Record<ExportJobResponseDto['status'], string> = {
   failed: 'ไม่สำเร็จ',
 };
 
-const statusTones: Record<ExportJobResponseDto['status'], 'neutral' | 'warning' | 'live' | 'danger'> =
-  {
-    queued: 'neutral',
-    processing: 'warning',
-    completed: 'live',
-    failed: 'danger',
-  };
+const statusTones: Record<
+  ExportJobResponseDto['status'],
+  'neutral' | 'warning' | 'live' | 'danger'
+> = {
+  queued: 'neutral',
+  processing: 'warning',
+  completed: 'live',
+  failed: 'danger',
+};
 
 export function OfficialExports({
   data,
@@ -85,8 +87,8 @@ export function OfficialExports({
                 สร้างรายงานทางการ (Official Export)
               </h2>
               <p className="mt-1 text-xs text-muted-foreground">
-                ระบบจะสร้างไฟล์ผ่าน Worker แบบเบื้องหลัง หากยังมีแมตช์ที่ยังไม่เป็นทางการ
-                ระบบจะติดลายน้ำ DRAFT ให้อัตโนมัติ
+                ระบบจะสร้างไฟล์ผ่าน Worker แบบเบื้องหลัง หากยังมีแมตช์ที่ยังไม่เป็นทางการ ระบบจะติดลายน้ำ DRAFT
+                ให้อัตโนมัติ
               </p>
             </div>
             {profile?.isSuperAdmin && (
@@ -97,7 +99,7 @@ export function OfficialExports({
             )}
           </div>
           {requestMutation.isError && <ErrorNotice error={requestMutation.error} />}
-          <div className="vs-form-grid vs-ea-form-grid">
+          <div className="vs-form-grid vs-ea-form-grid grid !grid-cols-1 min-[601px]:!grid-cols-2">
             <FormField label="รูปแบบไฟล์">
               <Select
                 value={format}
@@ -118,7 +120,7 @@ export function OfficialExports({
               </Select>
             </FormField>
           </div>
-          <div className="vs-actions vs-ea-actions">
+          <div className="vs-actions vs-ea-actions [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
             <Button
               primary
               disabled={requestMutation.isPending}

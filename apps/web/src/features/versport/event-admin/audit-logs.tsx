@@ -1,5 +1,7 @@
 'use client';
 
+import { ShadcnButton } from '@/components/ui/button';
+
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -178,18 +180,19 @@ export function TenantAuditLogs({
               ['30d', '30 วันล่าสุด'],
             ] as const
           ).map(([key, label]) => (
-            <button
+            <ShadcnButton
+              variant="ghost"
               key={key}
               type="button"
               onClick={() => applyDatePreset(key)}
-              className={`inline-flex min-h-[36px] items-center rounded-full border px-3 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[44px] items-center rounded-full border px-3 text-xs font-semibold transition-colors ${
                 datePreset === key
                   ? 'border-[#86b817] bg-accent text-foreground'
                   : 'border-border bg-card text-muted-foreground hover:bg-muted/40'
               }`}
             >
               {label}
-            </button>
+            </ShadcnButton>
           ))}
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
             <Input
@@ -223,13 +226,14 @@ export function TenantAuditLogs({
             <span className="flex items-center gap-2.5">
               <span>{result ? `แสดง ${result.pagination.total} รายการ` : undefined}</span>
               {hasFilters && (
-                <button
+                <ShadcnButton
+                  variant="ghost"
                   type="button"
                   onClick={resetFilters}
-                  className="inline-flex min-h-[40px] items-center text-xs font-semibold text-accent-foreground underline underline-offset-4 hover:opacity-80"
+                  className="inline-flex min-h-[44px] items-center text-xs font-semibold text-accent-foreground underline underline-offset-4 hover:opacity-80"
                 >
                   ล้างตัวกรอง
-                </button>
+                </ShadcnButton>
               )}
             </span>
           }
@@ -336,7 +340,8 @@ export function TenantAuditLogs({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <button
+                          <ShadcnButton
+                            variant="ghost"
                             type="button"
                             onClick={() => {
                               setAction(log.action);
@@ -348,14 +353,15 @@ export function TenantAuditLogs({
                             <StatusDotBadge status={actionTone(log.action)}>
                               {log.action}
                             </StatusDotBadge>
-                          </button>
+                          </ShadcnButton>
                           {breakGlass && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-800">
                               <AlertTriangle size={12} aria-hidden="true" />
                               Break-Glass
                             </span>
                           )}
-                          <button
+                          <ShadcnButton
+                            variant="ghost"
                             type="button"
                             onClick={() => {
                               setTargetTable(log.targetTable);
@@ -365,7 +371,7 @@ export function TenantAuditLogs({
                           >
                             <Layers size={11} aria-hidden="true" />
                             {log.targetTable}
-                          </button>
+                          </ShadcnButton>
                         </div>
                         <time
                           className="text-xs font-medium tabular-nums text-muted-foreground"
@@ -382,7 +388,7 @@ export function TenantAuditLogs({
                           <strong className="font-semibold text-foreground/90">
                             {log.actor
                               ? `${log.actor.fullName} (@${log.actor.username})`
-                              : log.userId ?? 'ระบบอัตโนมัติ'}
+                              : (log.userId ?? 'ระบบอัตโนมัติ')}
                           </strong>
                         </span>
                         {log.ipAddress && (
@@ -443,9 +449,7 @@ export function TenantAuditLogs({
                   title="ไม่พบบันทึกเหตุการณ์ตามตัวกรอง"
                   description="ประวัติการสร้างและแก้ไขข้อมูลในงานกีฬานี้จะถูกบันทึกไว้ที่นี่อัตโนมัติ"
                   action={
-                    hasFilters ? (
-                      <Button onClick={resetFilters}>ล้างตัวกรองทั้งหมด</Button>
-                    ) : undefined
+                    hasFilters ? <Button onClick={resetFilters}>ล้างตัวกรองทั้งหมด</Button> : undefined
                   }
                 />
               </div>
