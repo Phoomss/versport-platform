@@ -1964,6 +1964,80 @@ HEAD remains `4e16fc2` with uncommitted frontend focus, test and QA edits.
 Backend source, shared schemas, dependencies, lockfile and `.env` match
 preflight. The review did not start INT-03.
 
+### INT-03A Authentication Audit & Live Baseline
+
+**Disposition.** Contract audit and anonymous live baseline complete.
+Authenticated live acceptance is **BLOCKED**. After fetching origin,
+`feat/web-int03-auth-rbac` was clean at `b47f90a`, the local
+`dev/frontend` tip. HEAD includes INT-02D1 `cf9ab6f` and fetched
+`origin/develop` `3e443c7`. Synchronization required no merge.
+Contracts were checked against the Backend auth and self-account controllers,
+DTOs, OpenAPI, cookie service and guards, and FE Spec §6 and §18.2.
+API paths below are relative to `/api/v1`.
+
+| Capability | Contract and implementation | Evidence and remaining gap |
+|---|---|---|
+| Login and MFA challenge | `POST /auth/login` accepts an identifier and password. The decoder accepts a session or MFA challenge. `POST /auth/mfa/verify` exchanges the short-lived challenge and TOTP for a session. Bearer and challenge stay in client memory. | Controlled success, challenge, lockout and 429 mapping passed. Live login and MFA BLOCKED. Required MFA policy remains open. |
+| Activation and recovery | `POST /auth/activate` and `/auth/reset-password` redeem one-time tokens. `/auth/forgot-password` uses the generic acknowledgement. Backend returns 410 for invalid redemption. | Implemented in Real. Mock browser flow passed. Live delivery and redemption BLOCKED. |
+| Bootstrap and refresh | Auth shell starts anonymous on SSR. Client bootstrap checks for the readable CSRF cookie and calls `POST /auth/refresh`. A decoded profile and memberships are required before publishing a grant. | Controlled store bootstrap coalesces in-flight work and rejects stale grants. Live rotation and reload restoration BLOCKED. |
+| CSRF and cookies | Refresh and cookie-backed logout require the CSRF header/cookie match and validate Origin when present. Refresh cookie is HttpOnly at `/api/v1/auth`; readable CSRF cookie uses `/`. Secure and SameSite are configured server-side. Auth fetches use fixed same-origin paths, refuse redirects and bypass the fetch cache. | Controlled header/credentials checks passed. Local config reports Lax, Secure off for HTTP, and excludes the port 3111 browser origin from the Backend allowlist. Browser cookie attributes and rotation on an authenticated response remain BLOCKED. |
+| Logout and logout-all | `POST /auth/logout` revokes the presented refresh token and clears cookies. It clears client state immediately and the already-issued access token follows its original lifetime unless otherwise revoked. Bearer-gated `/auth/logout-all` invalidates all refresh sessions and advances the Backend access-token cutoff. | Controlled current-session logout passed. Mock cross-tab logout-all passed. Live logout, refresh invalidation and all-session revocation BLOCKED. Missing-bearer behavior is defective as described below. |
+| Required password change | Session flag forces the password form. Backend guard restricts protected routes and explicitly allows current-user reads, memberships, password change and logout-all. `POST /auth/change-password` validates the old password and the 10–128-character policy, rejects reuse and revokes sessions on success. | Implemented. Mock forced-change routing passed. Real forced-change fixture and authorized password-change exercise BLOCKED. |
+| MFA management and self account | Fixed bearer calls cover MFA setup, enable and disable, plus display-name PATCH at `/users/me`. Disable requires current password and TOTP. The two profile GET wrappers exist, and the UI gets its initial profile from the session response. | Real management wiring inspected. Anonymous GET guards confirmed live. Signed-in reads and management operations BLOCKED. |
+| Membership and workspace mapping | `GET /users/me/memberships` supplies typed role, lifecycle, team and assigned-sport fields. Client filters inactive memberships and maps active rows by event and role. Super-admin metadata creates a navigation link. | Controlled mapping passed. Event lifecycle and sport/team grant enforcement remain Backend responsibilities. Live role/capability mapping BLOCKED. Protected competition and admin dispatch stay gated. |
+| Token expiry, revocation and reuse | Configured access lifetime is 15 minutes and refresh lifetime is seven days. Backend refresh rotates the token, revokes its family on reuse and uses the active-user guard and cutoff for bearer revocation. | Controlled expiry, one retry and reuse mapping passed. Live reuse, revocation and lockout testing BLOCKED pending disposable sessions. |
+| Concurrency and stale responses | Session store shares an in-flight bootstrap/recovery promise and checks epochs. Adapter uses Web Locks where available and separate generation checks around refresh/grant installation. | **Defective.** Controlled audit observed two sequential rotations for two expired self-account calls with a simulated lock, and a stale self-account completion resolving after invalidation. |
+| Return paths | Only canonical internal routes are eligible. A protected return target requires a matching event and role in the current grant. Password change takes precedence. | Implemented. Mock malicious-return regression passed. The route check governs navigation while Backend remains the authorization authority. |
+| Cross-tab invalidation and private cache | Mounted auth providers broadcast logout/invalidation, clear the grant and cancel/remove private queries and clear mutations on epoch changes or recovery. | Mock two-tab regression passed. Active-tab lifecycle, resume/BFCache and browsers without BroadcastChannel remain unverified. Provider subscription covers mounted auth routes. |
+
+**Security findings.** Medium priority for INT-03B unless noted.
+
+- **Refresh coordination.** Adapter locking serializes work without sharing
+  it. There is no adapter-level single-flight fallback without Web Locks.
+  The Backend concurrent-rotation path can revoke the session family.
+  Establish adapter-wide coordination for bootstrap and bearer retries.
+- **Stale operation and logout ordering.** The bearer wrapper can return an
+  old operation result after invalidation. The expiration retry can recover
+  and replay under a later generation. Cookie writes from in-flight HTTP
+  responses are handled by the browser independently of JavaScript guards. Bind
+  requests and retries to session identity and review cookie ordering with Backend.
+- **Logout-all contract.** With a missing bearer, `revoke(true)` falls
+  through to current-session logout and can report completion without
+  all-session revocation. Preserve the requested scope and surface uncertainty.
+- **Local origin configuration.** Align the approved proxy origin with the
+  Backend CSRF allowlist before signed-in rotation/logout verification.
+  Verify HTTPS cookie flags at the deployment proxy. No live account was used
+  to exercise either condition.
+
+**Live baseline.** Existing Backend build, PostgreSQL port 5433, Redis and
+loopback Caddy on port 3111. Health returned 200 with both dependencies up.
+Read-only Prisma status found all six migrations applied. The approved
+`versport-demo` event returned 200; the missing event profile returned 404.
+Chromium verified credential-free public GETs with a synthetic same-origin
+cookie present. Caddy returned 200 for the Real login shell and 401
+`UNAUTHORIZED` for anonymous GETs to `/auth/me`, `/users/me`,
+`/users/me/memberships` and `/admin/events`. No authorized credentials were
+available, so zero signed-in live checks ran. Required fixtures include an
+ordinary disposable account, MFA-enabled account, forced-password-change
+account, and approved event admin, scorekeeper, team manager and platform
+admin role fixtures with cross-event and inactive assignments. No account,
+MFA, email, password or database writes were performed.
+
+**Verification and scope.** Auth integration 14/14 and INT-01 transport 28/28
+controlled, two temporary controlled adapter diagnostics, 40/40 Mock auth
+and public smoke, and 2/2 live public browser cases. Web lint and typecheck
+passed. INT-02D1's 228/228 full Mock regression, production fixture isolation,
+11/12 public Real groups and 98.1 kB initial-shell measurement are inherited.
+This review changes only this QA record. HEAD remains `b47f90a` and the
+record is uncommitted. Backend, schemas, lockfile and `.env` match preflight.
+
+**Next gates.** INT-03B owns session coordination, stale completion handling,
+logout confirmation and joint live cookie/session verification. INT-03C
+owns capability and lifecycle authorization with approved role fixtures.
+INT-02D2 remains blocked on the anonymous directory, populated fixtures,
+cross-event scope and public response minimization/visibility decisions.
+All unresolved FE-OPEN gates stay open, especially FE-OPEN-02/04/10.
+
 ## 7. UX / Design System / Accessibility QA
 
 ### 7.1 Theme and visual verification
