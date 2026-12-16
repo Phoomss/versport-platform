@@ -383,7 +383,7 @@ test('Teams and Entries create, edit, enforce duplicates and confirm removals', 
   await addTeam.click();
   await page.getByLabel('ชื่อคณะ').fill('คณะทดสอบ');
   await page.getByLabel('ชื่อย่อ').fill('QA');
-  await page.getByLabel('สีทีม').fill('#1956AB');
+  await page.getByLabel('สีทีม', { exact: true }).fill('#1956AB');
   await page.getByLabel('โลโก้ทีม').setInputFiles({
     name: 'logo.png',
     mimeType: 'image/png',
@@ -396,7 +396,7 @@ test('Teams and Entries create, edit, enforce duplicates and confirm removals', 
   const team = records.filter({ hasText: 'คณะทดสอบ' });
   await expect(team).toContainText('QA');
   await team.getByRole('button', { name: 'เปิดรายละเอียด' }).click();
-  await expect(page.getByLabel('สีทีม')).toHaveValue('#1956AB');
+  await expect(page.getByLabel('สีทีม', { exact: true })).toHaveValue('#1956AB');
   await page.getByLabel('ชื่อคณะ').fill('คณะทดสอบแก้ไข');
   await save.click();
   await expect(team).toContainText('คณะทดสอบแก้ไข');
@@ -405,6 +405,7 @@ test('Teams and Entries create, edit, enforce duplicates and confirm removals', 
   await save.click();
   await expect(page.locator('form').getByRole('alert')).toContainText('ชื่อทีมนี้มีอยู่ในงานนี้แล้ว');
   await back.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'ทิ้งการแก้ไข' }).click();
 
   await addEntry.click();
   await page.getByLabel('คณะ', { exact: true }).selectOption({ label: 'คณะทดสอบแก้ไข' });

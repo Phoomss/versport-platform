@@ -1,11 +1,12 @@
 'use client';
 
 import { Card } from '@/components/ui/card';
+import { TeamsWorkspace, TeamMark, EntryStatus } from './event-admin/teams';
 
 import { Button, Input, Select } from './primitives';
 import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
 import { FolderOpen, Plus, Trophy } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useAuthMode } from './auth/provider';
@@ -139,6 +140,63 @@ interface EditorProps<K extends SetupKind> {
   createHref?: string;
   afterSave?: string;
   extra?: (record: SetupRecords[K]) => React.ReactNode;
+  recordIcon?: (record: SetupRecords[K]) => React.ReactNode;
+  recordMeta?: (record: SetupRecords[K]) => React.ReactNode;
+  onEditingChange?: (editing: boolean) => void;
+  emptyMessage?: string;
+}
+
+function TeamColorInput({ defaultValue, ...props }: ComponentPropsWithoutRef<'input'>) {
+  const [color, setColor] = useState(String(defaultValue ?? ''));
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <Input {...props} value={color} onChange={(event) => setColor(event.target.value)} />
+      <Input
+        type="color"
+        aria-label="เลือกสีทีม"
+        className="!w-14 shrink-0 !p-1"
+        value={/^#[\da-f]{6}$/i.test(color) ? color : '#2563EB'}
+        onChange={(event) => setColor(event.target.value)}
+      />
+    </div>
+  );
+}
+
+function RecordImageInput({
+  currentImage,
+  ...props
+}: ComponentPropsWithoutRef<'input'> & { currentImage?: string }) {
+  const [file, setFile] = useState<File>();
+  const [preview, setPreview] = useState('');
+  useEffect(() => {
+    if (!file || file.size > 2 * 1024 * 1024 || !fileTypes.image.includes(file.type)) {
+      setPreview('');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return (
+    <div className="grid gap-2">
+      {(preview || currentImage) && (
+        <img
+          src={preview || currentImage}
+          alt="ภาพปัจจุบัน"
+          className="size-16 rounded-xl border border-border object-contain"
+        />
+      )}
+      <Input
+        {...props}
+        type="file"
+        accept={fileTypes.image.join(',')}
+        onChange={(event) => setFile(event.target.files?.[0])}
+      />
+      <small className="text-xs text-muted-foreground">
+        PNG, JPEG หรือ WebP ขนาดไม่เกิน 2 MB เลือกไฟล์ใหม่เพื่อแทนที่ภาพเดิม
+      </small>
+    </div>
+  );
 }
 
 function RulebookField({
@@ -237,6 +295,10 @@ function RecordEditor<K extends SetupKind>({
   createHref,
   afterSave,
   extra,
+  recordIcon,
+  recordMeta,
+  onEditingChange,
+  emptyMessage,
 }: EditorProps<K>) {
   const router = useRouter();
   const mode = useAuthMode();
@@ -253,6 +315,9 @@ function RecordEditor<K extends SetupKind>({
   const createButton = useRef<HTMLButtonElement>(null);
   const editButtons = useRef(new Map<string, HTMLButtonElement>());
   const opener = useRef<string>();
+  useEffect(() => {
+    onEditingChange?.(Boolean(editing));
+  }, [editing, onEditingChange]);
   useEffect(() => {
     if (!divisionDirty) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -374,7 +439,7 @@ function RecordEditor<K extends SetupKind>({
           <form
             className="vs-card vs-stack"
             onChangeCapture={() => {
-              if (spec.kind === 'divisions') setDivisionDirty(true);
+              if (['divisions', 'teams', 'entries'].includes(spec.kind)) setDivisionDirty(true);
             }}
             onSubmit={(event) => {
               event.preventDefault();
@@ -394,6 +459,17 @@ function RecordEditor<K extends SetupKind>({
             )}
             {spec.kind === 'sports' && (
               <p className="vs-muted">กำหนดข้อมูลกีฬาและสนามหลัก จากนั้นเพิ่มรุ่นการแข่งขันจากรายการกีฬา</p>
+            )}
+            {spec.kind === 'teams' && (
+              <p className="text-sm text-muted-foreground">
+                ชื่อ สี และโลโก้จะแสดงในตารางแข่งขันและหน้าสาธารณะ บันทึกทีมแล้วจึงเพิ่มรายการสมัครในรุ่นที่ต้องการ
+              </p>
+            )}
+            {spec.kind === 'entries' && (
+              <p className="text-sm text-muted-foreground">
+                เลือกทีมและรุ่นให้ถูกต้อง เมื่อบันทึกแล้วจะเปลี่ยนสองช่องนี้ไม่ได้ หากสมัครผิดรุ่น
+                ให้นำรายการเดิมออกแล้วสมัครใหม่
+              </p>
             )}
             <fieldset
               className={
@@ -466,11 +542,7 @@ function RecordEditor<K extends SetupKind>({
                     {sectionTitle && <h3>{sectionTitle}</h3>}
                     <Field label={field.label}>
                       {field.type === 'image' ? (
-                        <Input
-                          name={field.name}
-                          type="file"
-                          accept={fileTypes[field.type].join(',')}
-                        />
+                        <RecordImageInput name={field.name} currentImage={value} />
                       ) : field.options ? (
                         <Select
                           name={field.name}
@@ -505,6 +577,13 @@ function RecordEditor<K extends SetupKind>({
                           defaultValue={value}
                           required={!field.optional}
                           rows={4}
+                        />
+                      ) : spec.kind === 'teams' && field.name === 'color' ? (
+                        <TeamColorInput
+                          name={field.name}
+                          defaultValue={value}
+                          pattern={field.pattern}
+                          placeholder="#2563EB"
                         />
                       ) : (
                         <Input
@@ -645,9 +724,13 @@ function RecordEditor<K extends SetupKind>({
                   <div className="p-5">
                     <EmptyPanel
                       icon={FolderOpen}
-                      title={q ? `ไม่พบ${spec.caption}ตามคำค้นหา` : `ยังไม่มี${spec.caption}`}
-                      description={
+                      title={
                         q
+                          ? `ไม่พบ${spec.caption}ตามคำค้นหา`
+                          : (emptyMessage ?? `ยังไม่มี${spec.caption}`)
+                      }
+                      description={
+                        q || emptyMessage
                           ? 'ลองเปลี่ยนคำค้นหาเพื่อดูรายการอื่น'
                           : `กดปุ่ม เพิ่ม${spec.caption} ด้านบนเพื่อเริ่มต้นเพิ่มข้อมูล`
                       }
@@ -670,13 +753,17 @@ function RecordEditor<K extends SetupKind>({
                           description={spec.summarize(record)}
                         />
                       ) : (
-                        <div className="grid min-w-0 gap-0.5">
-                          <strong className="text-[0.95rem] font-semibold text-foreground">
-                            {record.name}
-                          </strong>
-                          <small className="text-xs text-muted-foreground">
-                            {spec.summarize(record)}
-                          </small>
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          {recordIcon?.(record)}
+                          <div className="grid min-w-0 gap-0.5">
+                            <strong className="text-[0.95rem] font-semibold text-foreground">
+                              {record.name}
+                            </strong>
+                            <small className="text-xs text-muted-foreground">
+                              {spec.summarize(record)}
+                            </small>
+                            {recordMeta?.(record)}
+                          </div>
                         </div>
                       )}
                       <div className="flex flex-wrap items-center gap-2">
@@ -726,7 +813,7 @@ function RecordEditor<K extends SetupKind>({
         </>
       )}
       {discardDivision && (
-        <Modal title="ยังไม่ได้บันทึกรุ่นการแข่งขัน" onClose={() => setDiscardDivision(false)}>
+        <Modal title={`ยังไม่ได้บันทึก${spec.caption}`} onClose={() => setDiscardDivision(false)}>
           <p>การแก้ไขที่ยังไม่บันทึกจะหายไปเมื่อกลับรายการ</p>
           <div className="vs-actions">
             <Button className="vs-button" onClick={() => setDiscardDivision(false)}>
@@ -1159,92 +1246,117 @@ export function SetupScreen({
           (sport) => sport.id === division?.sportId && sport.sportCategory !== 'individual',
         );
       });
-      const hasIndividualDivisions = divisionOptions.length > eligibleDivisions.length;
       return (
-        <div className="vs-stack">
-          <div>
-            <Action href="#entries">จัดการรายการสมัคร</Action>
-          </div>
-          <RecordEditor
-            {...common}
-            rows={data.teams}
-            spec={{
-              kind: 'teams',
-              caption: data.event.teamLabel,
-              defaults: { color: '#2563EB' },
-              fields: [
-                label('name', `ชื่อ${data.event.teamLabel}`, { maxLength: 255 }),
-                label('abbreviation', 'ชื่อย่อ', { maxLength: 50, optional: true }),
-                label('color', 'สีทีม', { pattern: '#[A-Fa-f0-9]{6}', optional: true }),
-                label('logoUrl', 'โลโก้ทีม', { type: 'image', optional: true }),
-              ],
-              summarize: (v) => v.abbreviation,
-              parse: (v, previous) => ({
-                ...validateTeam({ ...v, logoUrl: textValue(v, 'logoUrl') || undefined }),
-                description: textValue(previous, 'description'),
-              }),
-            }}
-          />
-          <h2 id="entries">รายการสมัคร</h2>
-          {hasIndividualDivisions && (
-            <Notice>กีฬาประเภทบุคคลต้องลงสมัครพร้อมนักกีฬา ฟังก์ชันนี้ยังไม่พร้อม</Notice>
+        <TeamsWorkspace
+          data={data}
+          readOnly={common.readOnly}
+          manage={manage}
+          renderTeams={({ onEditingChange, extra }) => (
+            <RecordEditor
+              {...common}
+              rows={data.teams}
+              onEditingChange={onEditingChange}
+              extra={extra}
+              recordIcon={(team) => <TeamMark key={team.logoUrl} team={team} />}
+              recordMeta={(team) => (
+                <small className="text-xs text-muted-foreground">
+                  สมัครแล้ว {data.entries.filter((entry) => entry.teamId === team.id).length} รุ่น
+                </small>
+              )}
+              spec={{
+                kind: 'teams',
+                caption: data.event.teamLabel,
+                defaults: { color: '#2563EB' },
+                fields: [
+                  label('name', `ชื่อ${data.event.teamLabel}`, { maxLength: 255 }),
+                  label('abbreviation', 'ชื่อย่อ', { maxLength: 50, optional: true }),
+                  label('color', 'สีทีม', { pattern: '#[A-Fa-f0-9]{6}', optional: true }),
+                  label('logoUrl', 'โลโก้ทีม', { type: 'image', optional: true }),
+                ],
+                summarize: (v) => v.abbreviation,
+                parse: (v, previous) => ({
+                  ...validateTeam({ ...v, logoUrl: textValue(v, 'logoUrl') || undefined }),
+                  description: textValue(previous, 'description'),
+                }),
+              }}
+            />
           )}
-          {(!teamOptions.length || !eligibleDivisions.length) && !common.readOnly && (
-            <Notice>ต้องมีทีมและรุ่นการแข่งขันประเภททีมก่อนเพิ่มรายการสมัคร</Notice>
-          )}
-          <RecordEditor
-            {...common}
-            creationDisabled={!teamOptions.length || !eligibleDivisions.length}
-            rows={data.entries.filter((entry) =>
-              eligibleDivisions.some(([id]) => id === entry.divisionId),
-            )}
-            spec={{
-              kind: 'entries',
-              caption: 'รายการสมัคร',
-              defaults: { status: 'active' },
-              fields: [
-                { ...select('teamId', data.event.teamLabel, teamOptions), immutable: true },
-                {
-                  ...select('divisionId', 'รุ่นการแข่งขัน', eligibleDivisions),
-                  immutable: true,
-                  controlsFields: true,
+          renderEntries={({
+            rows,
+            defaultTeamId,
+            defaultDivisionId,
+            onEditingChange,
+            filtered,
+          }) => (
+            <RecordEditor
+              {...common}
+              creationDisabled={!teamOptions.length || !eligibleDivisions.length}
+              rows={rows}
+              onEditingChange={onEditingChange}
+              emptyMessage={filtered ? 'ไม่พบรายการสมัครตามตัวกรอง' : undefined}
+              recordMeta={(entry) => (
+                <div className="flex flex-wrap items-center gap-2">
+                  <EntryStatus status={entry.status} />
+                  {entry.groupName && <small>กลุ่ม {entry.groupName}</small>}
+                  {entry.seedNumber && <small>ทีมวาง {entry.seedNumber}</small>}
+                </div>
+              )}
+              spec={{
+                kind: 'entries',
+                caption: 'รายการสมัคร',
+                defaults: {
+                  status: 'active',
+                  teamId: defaultTeamId,
+                  divisionId: defaultDivisionId,
                 },
-                label('groupName', 'ชื่อกลุ่ม', { optional: true, maxLength: 64 }),
-                label('seedNumber', 'หมายเลขทีมวาง', {
-                  type: 'number',
-                  min: 1,
-                  max: 64,
-                  optional: true,
+                fields: [
+                  {
+                    ...select('teamId', data.event.teamLabel, teamOptions),
+                    immutable: true,
+                    controlsFields: true,
+                  },
+                  {
+                    ...select('divisionId', 'รุ่นการแข่งขัน', eligibleDivisions),
+                    immutable: true,
+                    controlsFields: true,
+                  },
+                  label('groupName', 'ชื่อกลุ่ม', { optional: true, maxLength: 64 }),
+                  label('seedNumber', 'หมายเลขทีมวาง', {
+                    type: 'number',
+                    min: 1,
+                    max: 64,
+                    optional: true,
+                  }),
+                  select('status', 'สถานะรายการสมัคร', Object.entries(entryStatuses)),
+                ],
+                formContent: (v) =>
+                  v.divisionId ? (
+                    <p className="vs-muted" role="status">
+                      รายการสมัครที่ใช้งาน{' '}
+                      {
+                        data.entries.filter(
+                          (entry) =>
+                            entry.divisionId === v.divisionId &&
+                            (entry.status ?? 'active') === 'active',
+                        ).length
+                      }{' '}
+                      / {activeEntryLimit}
+                    </p>
+                  ) : null,
+                summarize: (v) =>
+                  `${lookup(data.sports, data.divisions.find((division) => division.id === v.divisionId)?.sportId ?? '')} · ${lookup(data.divisions, v.divisionId)}`,
+                parse: (v) => ({
+                  ...validateEntry({
+                    ...v,
+                    groupName: textValue(v, 'groupName') || null,
+                    seedNumber: v.seedNumber ?? null,
+                  }),
+                  name: lookup(data.teams, textValue(v, 'teamId')),
                 }),
-                select('status', 'สถานะรายการสมัคร', Object.entries(entryStatuses)),
-              ],
-              formContent: (v) =>
-                v.divisionId ? (
-                  <p className="vs-muted" role="status">
-                    รายการสมัครที่ใช้งาน{' '}
-                    {
-                      data.entries.filter(
-                        (entry) =>
-                          entry.divisionId === v.divisionId &&
-                          (entry.status ?? 'active') === 'active',
-                      ).length
-                    }{' '}
-                    / {activeEntryLimit}
-                  </p>
-                ) : null,
-              summarize: (v) =>
-                `${lookup(data.divisions, v.divisionId)} · ${entryStatuses[v.status ?? 'active']}`,
-              parse: (v) => ({
-                ...validateEntry({
-                  ...v,
-                  groupName: textValue(v, 'groupName') || null,
-                  seedNumber: v.seedNumber ?? null,
-                }),
-                name: lookup(data.teams, textValue(v, 'teamId')),
-              }),
-            }}
-          />
-        </div>
+              }}
+            />
+          )}
+        />
       );
     }
     case 'venues':

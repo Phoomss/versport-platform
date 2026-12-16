@@ -810,6 +810,39 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
     await expect(ea.directory()).rejects.toBeInstanceOf(AdapterError);
   });
 
+  test('Event Admin retries the same team after a failed logo upload without creating a duplicate', async () => {
+    const path = '/api/v1/e/versport-demo/teams';
+    const dto = { id: team1Id, eventId, name: 'Logo retry', shortName: 'QA', colorHex: '#2563EB', logoUrl: null, createdAt: ts, updatedAt: ts };
+    let creates = 0;
+    let patches = 0;
+    let uploads = 0;
+    mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+      if (url === path && init.method === 'POST') {
+        creates += 1;
+        expect(JSON.parse(String(init.body))).toEqual({ name: 'Logo retry', shortName: 'QA', colorHex: '#2563EB' });
+        return Response.json(dto);
+      }
+      if (url === `${path}/${team1Id}` && init.method === 'PATCH') {
+        patches += 1;
+        expect(JSON.parse(String(init.body))).toEqual({ name: 'Corrected team', shortName: 'QA', colorHex: '#2563EB' });
+        return Response.json({ ...dto, name: 'Corrected team' });
+      }
+      if (url === `${path}/${team1Id}/logo` && init.method === 'POST') {
+        uploads += 1;
+        expect(init.body).toBeInstanceOf(FormData);
+        if (uploads === 1) return apiErrorResponse('VALIDATION_FAILED', 422, 'Logo was rejected');
+        return Response.json({ ...dto, logoUrl: 'https://example.test/team.webp' });
+      }
+      throw new Error(`Unexpected request ${init.method} ${url}`);
+    });
+    const adapter = createRealEventAdminAdapter(perform => perform('synthetic-token'));
+    const input = { id: 'local-team-draft', name: 'Logo retry', abbreviation: 'QA', color: '#2563EB', description: '', logoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+8jQAAAAASUVORK5CYII=' };
+    await expect(adapter.saveRecord('versport-demo', 'teams', input)).rejects.toMatchObject({ code: 'VALIDATION' });
+    await adapter.saveRecord('versport-demo', 'teams', { ...input, name: 'Corrected team' });
+    await adapter.saveRecord('versport-demo', 'teams', { ...input, name: 'Corrected team' });
+    expect({ creates, patches, uploads }).toEqual({ creates: 1, patches: 2, uploads: 2 });
+  });
+
   test('Event Admin resumes publishing the same draft after a failed cover upload', async () => {
     const path = '/api/v1/e/versport-demo/news';
     const coverUrl = 'http://localhost:9000/versport-public/cover.png';

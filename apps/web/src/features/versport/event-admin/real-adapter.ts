@@ -501,6 +501,7 @@ export type RealEventAdminAdapter = VersportAdapter & {
 
 export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealEventAdminAdapter {
   const createdSports = new Map<string, { id: string; ruleUrl?: string; imageUrl?: string }>();
+  const createdTeams = new Map<string, { id: string; logoUrl?: string }>();
 
   const caches = new Map<string, SlugCache>();
   const newsReceipts = new Map<string, NewsStatus | 'deleted'>();
@@ -889,7 +890,9 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
 
         if (kind === 'teams') {
           const team = record as SetupRecords['teams'];
-          const exists = cached?.teamIds.has(team.id) ?? false;
+          const progressKey = `${slug}:${team.id}`;
+          const progress = createdTeams.get(progressKey);
+          const exists = Boolean(progress || cached?.teamIds.has(team.id));
           const isUpload = isDataUrl(team.logoUrl);
           const payload = {
             name: team.name,
@@ -898,13 +901,18 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
             ...(!isUpload && team.logoUrl ? { logoUrl: team.logoUrl } : {}),
           };
           const saved = exists
-            ? await request((token) => tenantUpdateTeamApi(token, slug, team.id, payload))
+            ? await request((token) =>
+                tenantUpdateTeamApi(token, slug, progress?.id ?? team.id, payload),
+              )
             : await request((token) => tenantCreateTeamApi(token, slug, payload));
-          if (isUpload && team.logoUrl) {
+          const savedProgress = progress ?? { id: saved.id };
+          createdTeams.set(progressKey, savedProgress);
+          if (isUpload && team.logoUrl && savedProgress.logoUrl !== team.logoUrl) {
             const { blob, filename } = dataUrlToBlob(team.logoUrl, 'team-logo');
             await request((token) =>
               tenantUploadTeamLogoApi(token, slug, saved.id, blob, filename),
             );
+            savedProgress.logoUrl = team.logoUrl;
           }
           return;
         }

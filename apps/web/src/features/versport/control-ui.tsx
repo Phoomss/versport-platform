@@ -161,12 +161,14 @@ export function SearchField({
   placeholder,
   label,
   className,
+  maxLength,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
   label: string;
   className?: string;
+  maxLength?: number;
 }) {
   return (
     <div className={cn('relative min-w-[200px] flex-1', className)}>
@@ -177,6 +179,7 @@ export function SearchField({
       />
       <input
         type="search"
+        maxLength={maxLength}
         aria-label={label}
         placeholder={placeholder}
         value={value}

@@ -561,7 +561,7 @@ export async function tenantCreateTeamAthleteApi(
           ...(body.identifierType ? { identifierType: body.identifierType } : {}),
           studentCode: body.studentCode.trim(),
           fullName: body.fullName.trim(),
-          consentAccepted: true,
+          consentAccepted: body.consentAccepted,
         }),
       },
       decode: (payload) => athleteItemSchema.parse(payload),

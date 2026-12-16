@@ -16,7 +16,14 @@ import { Button, FormField, Input, Select } from '../primitives';
 import { ErrorNotice, Notice, timeLabel } from '../ui';
 import { isReadonly } from './shell';
 
-export function MatchCheckinManagement({
+export function MatchCheckinManagement(props: {
+  data: ManagementData;
+  request: AuthorizedRequestFn;
+}) {
+  return <CheckinWorkspace key={props.data.event.slug} {...props} />;
+}
+
+function CheckinWorkspace({
   data,
   request,
 }: {
@@ -39,7 +46,9 @@ export function MatchCheckinManagement({
   });
 
   const verifyQrMutation = useMutation({
-    mutationFn: () => request((token) => tenantVerifyCheckinQrApi(token, slug, matchId, qrToken)),
+    mutationFn: () =>
+      request((token) => tenantVerifyCheckinQrApi(token, slug, matchId, qrToken.trim())),
+    retry: false,
     onSuccess: (res) => {
       setVerified(res);
       setFeedback('');
@@ -49,6 +58,7 @@ export function MatchCheckinManagement({
   const confirmMutation = useMutation({
     mutationFn: (input: { method: 'qr' | 'manual'; token?: string; athleteId?: string }) =>
       request((token) => tenantConfirmCheckinApi(token, slug, matchId, input)),
+    retry: false,
     onSuccess: async (res) => {
       setVerified(null);
       setQrToken('');
@@ -59,7 +69,15 @@ export function MatchCheckinManagement({
 
   function handleVerify(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!qrToken.trim() || !matchId) return;
+    if (
+      readOnly ||
+      !qrToken.trim() ||
+      !matchId ||
+      verifyQrMutation.isPending ||
+      confirmMutation.isPending
+    )
+      return;
+    setVerified(null);
     verifyQrMutation.mutate();
   }
 
@@ -86,9 +104,13 @@ export function MatchCheckinManagement({
           <FormField label="เลือกแมตช์ที่ต้องการเช็กชื่อ">
             <Select
               value={matchId}
+              disabled={verifyQrMutation.isPending || confirmMutation.isPending}
               onChange={(e) => {
                 setMatchId(e.target.value);
                 setVerified(null);
+                setQrToken('');
+                verifyQrMutation.reset();
+                confirmMutation.reset();
                 setFeedback('');
               }}
             >
@@ -113,14 +135,22 @@ export function MatchCheckinManagement({
                     <Input
                       placeholder="eyJhbGciOi..."
                       value={qrToken}
-                      onChange={(e) => setQrToken(e.target.value)}
+                      disabled={verifyQrMutation.isPending || confirmMutation.isPending}
+                      onChange={(e) => {
+                        setQrToken(e.target.value);
+                        setVerified(null);
+                        verifyQrMutation.reset();
+                        confirmMutation.reset();
+                      }}
                     />
                   </FormField>
                 </div>
                 <Button
                   primary
                   type="submit"
-                  disabled={!qrToken.trim() || verifyQrMutation.isPending}
+                  disabled={
+                    !qrToken.trim() || verifyQrMutation.isPending || confirmMutation.isPending
+                  }
                 >
                   <QrCode size={16} aria-hidden="true" />
                   {verifyQrMutation.isPending ? 'กำลังตรวจสอบ…' : 'ตรวจสิทธิ์ E-ID'}
@@ -144,8 +174,8 @@ export function MatchCheckinManagement({
                 <div className="mt-3">
                   <Button
                     primary
-                    disabled={confirmMutation.isPending}
-                    onClick={() => confirmMutation.mutate({ method: 'qr', token: qrToken })}
+                    disabled={confirmMutation.isPending || verifyQrMutation.isPending}
+                    onClick={() => confirmMutation.mutate({ method: 'qr', token: qrToken.trim() })}
                   >
                     <CheckCircle2 size={16} aria-hidden="true" />
                     ยืนยันเช็กชื่อด้วย QR
@@ -202,7 +232,7 @@ export function MatchCheckinManagement({
                           </div>
                           {!readOnly && !athlete.checkedIn && athlete.isVerified && (
                             <Button
-                              disabled={confirmMutation.isPending}
+                              disabled={confirmMutation.isPending || verifyQrMutation.isPending}
                               onClick={() =>
                                 confirmMutation.mutate({
                                   method: 'manual',
