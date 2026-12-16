@@ -573,7 +573,7 @@ export function ThemeStudio({
                     </>
                   )}
                 </div>
-                <div className="vs-public-header static min-h-12 justify-start gap-3 border-b border-border bg-card px-3 py-[0.45rem] [&>img]:object-contain">
+                <div className="vs-public-header mb-2 flex flex-wrap items-center justify-between gap-2.5 static min-h-12 justify-start gap-3 border-b border-border bg-card px-3 py-[0.45rem] [&>img]:object-contain">
                   <span className="vs-brand">
                     <span className="vs-art vs-art-brand" aria-hidden="true" /> versport
                   </span>

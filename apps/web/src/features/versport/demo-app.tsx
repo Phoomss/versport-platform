@@ -178,7 +178,7 @@ function ScreenData({
   if (result.isError)
     return (
       <main id="main-content" className="vs-public vs-stack">
-        <header className="vs-public-header">
+        <header className="vs-public-header mb-2 flex flex-wrap items-center justify-between gap-2.5">
           <Brand />
         </header>
         <h1>{route.title}</h1>

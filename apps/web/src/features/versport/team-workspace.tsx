@@ -68,9 +68,9 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
     <ThemeScope className="vs-surface" theme={{ ...event.theme, mode: 'light' }}>
       <main
         id="main-content"
-        className="vs-public vs-role vs-stack vs-score-workspace vs-team-workspace"
+        className="vs-public vs-role !max-w-[540px] vs-stack vs-score-workspace !px-[clamp(1rem,7vw,1.6875rem)] gap-3 [&>h1]:!my-0 [&>h1]:text-[1.625rem] vs-team-workspace"
       >
-        <header className="vs-public-header">
+        <header className="vs-public-header mb-2 flex flex-wrap items-center justify-between gap-2.5">
           <Brand />
         </header>
         <p className="vs-muted">{event.title} · ผู้จัดการทีม</p>
@@ -231,7 +231,7 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
               {event.theme.assets?.logo && (
                 <img src={event.theme.assets.logo.src} alt="" width={32} height={32} />
               )}
-              <Hero event={event} profile="preview">
+              <Hero event={event} profile="preview" profileHeading="h2">
                 {isPublic && (
                   <Action href={`${publicPath}/schedule`} primary>
                     ดูตารางการแข่งขัน

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ShadcnButton } from '@/components/ui/button';
 import { useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { CalendarDays, ChevronRight, Ellipsis, House, Trophy } from 'lucide-react';
@@ -128,9 +129,14 @@ export function PublicNav({
     { key: 'more', label: 'เพิ่มเติม', path: '/more', icon: 'menu', PreviewIcon: Ellipsis },
   ];
   return (
-    <nav className={preview
-      ? 'grid static w-full grid-cols-4 rounded-none border-t border-border bg-card px-[0.3rem] pb-[0.4rem] pt-[0.15rem]'
-      : 'vs-public-nav'} aria-label="เมนูงานกีฬา">
+    <nav
+      className={
+        preview
+          ? 'grid static w-full grid-cols-4 rounded-none border-t border-border bg-card px-[0.3rem] pb-[0.4rem] pt-[0.15rem]'
+          : 'vs-public-nav fixed bottom-[max(var(--spacing-20),env(safe-area-inset-bottom))] left-1/2 z-10 grid w-[min(calc(100%-var(--home-gutter,var(--spacing-16))*2),560px)] -translate-x-1/2 grid-cols-4 gap-1 rounded-[var(--radius-40)] border border-[var(--color-glass-border)] bg-[var(--versport-nav-solid)] p-1.5 text-muted-foreground shadow-lg supports-[backdrop-filter:blur(12px)]:bg-[var(--versport-nav-glass)] supports-[backdrop-filter:blur(12px)]:backdrop-blur-md [@media(forced-colors:active)]:bg-[Canvas] [@media(forced-colors:active)]:backdrop-blur-none [@media(prefers-reduced-transparency:reduce)]:bg-[var(--versport-nav-solid)] [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none'
+      }
+      aria-label="เมนูงานกีฬา"
+    >
       {links.map(({ key, label, path, icon, PreviewIcon }) =>
         preview ? (
           <span
@@ -142,14 +148,21 @@ export function PublicNav({
             {label}
           </span>
         ) : (
-          <Link
+          <ShadcnButton
+            asChild
+            variant="ghost"
             key={key}
-            href={eventPath(slug, path)}
-            aria-current={key === selected ? 'page' : undefined}
+            className="grid min-h-[59px] min-w-0 content-center justify-items-center gap-[3px] rounded-[var(--radius-40)] border border-transparent px-1 py-1 text-xs font-semibold aria-[current=page]:border-[var(--color-glass-border)] aria-[current=page]:bg-[var(--color-glass-active)] aria-[current=page]:text-accent-foreground"
           >
-            <span className={`vs-art vs-art-${icon}`} aria-hidden="true" />
-            {label}
-          </Link>
+            <Link
+              key={key}
+              href={eventPath(slug, path)}
+              aria-current={key === selected ? 'page' : undefined}
+            >
+              <span className={`vs-art vs-art-${icon}`} aria-hidden="true" />
+              {label}
+            </Link>
+          </ShadcnButton>
         ),
       )}
     </nav>
@@ -159,15 +172,17 @@ export function PublicNav({
 export function Hero({
   event,
   profile,
+  profileHeading,
   compact = false,
   children,
 }: {
   event: Pick<SportEvent, 'title' | 'theme'> & Partial<Pick<SportEvent, 'institution'>>;
   profile?: 'public' | 'preview';
+  profileHeading?: 'h1' | 'h2' | 'h3';
   compact?: boolean;
   children?: ReactNode;
 }) {
-  const ProfileHeading = profile === 'public' ? 'h1' : 'h3';
+  const ProfileHeading = profileHeading ?? (profile === 'public' ? 'h1' : 'h3');
   return (
     <section className={compact ? 'vs-hero min-h-0 rounded-none' : 'vs-hero'}>
       <span className="vs-art vs-art-speed-lines" aria-hidden="true" />
