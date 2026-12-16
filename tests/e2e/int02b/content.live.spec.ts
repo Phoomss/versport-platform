@@ -85,3 +85,26 @@ test('live Homepage and news show genuine empty announcements and article 404', 
   await expect(page.getByText('ไม่พบข่าวที่เผยแพร่')).toBeVisible();
   await expect(page.getByText('กำหนดการแข่งขันประจำวัน')).toHaveCount(0);
 });
+
+test('keeps the Homepage news link above the fixed navigation during keyboard traversal', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  await page.goto(event);
+  const news = page.getByRole('link', { name: 'ดูข่าวทั้งหมด' });
+  await expect(news).toBeVisible();
+  await expect(page.getByText('ยังไม่มีรายการแข่งขันถัดไป')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  const results = page.getByRole('link', { name: 'ผลการแข่งขัน', exact: true });
+  await results.focus();
+  await page.keyboard.press('Tab');
+  await expect(news).toBeFocused();
+  await expect.poll(async () => {
+    const box = await news.boundingBox();
+    const navigation = await page.getByRole('navigation', { name: 'เมนูงานกีฬา' }).boundingBox();
+    return !!box && !!navigation && box.y >= 0 && box.y + box.height <= navigation.y;
+  }).toBe(true);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(`${event}/news`);
+});

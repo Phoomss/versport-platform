@@ -13,11 +13,13 @@ export function PublicLayout({
   event,
   theme = event.theme,
   selected,
+  published = false,
   children,
 }: {
   event: SportEvent;
   theme?: EventTheme;
   selected: string;
+  published?: boolean;
   children: ReactNode;
 }) {
   const { slug, title, shortTitle } = event;
@@ -33,7 +35,7 @@ export function PublicLayout({
     return () => link.remove();
   }, [slug, favicon]);
   return (
-    <ThemeScope theme={theme} className="vs-surface vs-event-home">
+    <ThemeScope theme={theme} className={`vs-surface vs-event-home${published ? ' vs-published-event' : ''}`}>
       <main id="main-content" className="vs-public">
         <header className="vs-public-header">
           <Brand />

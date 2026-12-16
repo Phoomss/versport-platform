@@ -1888,6 +1888,82 @@ assertions now cover the expanded allowlist and protected/directory
 boundaries. Frontend, test and QA changes are uncommitted. Backend,
 schemas, dependencies, lockfiles and local `.env` are unchanged.
 
+### INT-02D1 Frontend Public Acceptance
+
+Review started clean on `feat/web-int02-public-api` at `4e16fc2`.
+Git confirmed both the checkpoint and develop baseline `3e443c7` in HEAD's
+ancestry. Docker Desktop resumed the existing development containers.
+The existing API build returned health 200 with PostgreSQL and Redis up.
+Live reads used the approved `versport-demo` seed and a loopback same-origin
+HTTP proxy on port 3111. No fixture, migration, or reseed operation ran.
+
+| Group | Registered web routes | Frontend gate and evidence |
+|---|---|---|
+| UX-PUB-01 Directory | `/` | PASS. Direct-link notice and no directory request. Anonymous listing contract remains BLOCKED. |
+| UX-PUB-02 Homepage | `/e/:slug` | PASS. Live profile and empty preview sections. Populated pinned news, tickers and match previews use controlled responses. |
+| UX-PUB-03 News | `/news`, `/news/:newsSlug` | PASS. Controlled article, category and pagination. Live list empty and missing article 404. |
+| UX-PUB-04 Schedule | `/schedule` | PASS. Controlled event filters and Bangkok dates. Live matches empty. |
+| UX-PUB-05 Match Detail | `/matches/:matchId` | PASS. Controlled collection lookup, split statuses, score and missing detail. Live matches empty. |
+| UX-PUB-06 Sports | `/sports`, `/sports/:sportSlug` | PASS. Live football and division. Live entries empty, with populated controlled team entries. |
+| UX-PUB-07 Teams | `/teams`, `/teams/:teamId` | PASS. Two live teams and list-based detail. Controlled event isolation. |
+| UX-PUB-08 Venues | `/venues`, `/venues/:venueId` | PASS. One live venue and list-based detail. Controlled public field projection. |
+| UX-PUB-09 Results | `/results` | PASS. Controlled score formatting, null/zero distinction and result-status filtering. Live matches empty. |
+| UX-PUB-10 Bracket | `/bracket`, `/bracket/:divisionId` | PASS. Controlled links, standings and placements preserve server values. Live bracket, standings groups and placements empty. |
+| UX-PUB-11 Medals | `/medals` | PASS. Two live teams share server rank 1 at zero counts and points. Controlled nonzero tally preserves rank. |
+| UX-PUB-12 About | `/about` | PASS. Live profile and static attribution. |
+
+All section paths are relative to `/e/:slug`. Registered navigation also
+includes `/more`. A missing profile or article can return 404 from the API
+inside the HTTP 200 browser shell.
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Response handling and content safety | PASS | INT-02A/B/C cover loading, empty, unavailable, malformed, retry and not-found states, late responses across events and divisions, rich-text allowlisting, branding origin checks and theme fallback. |
+| Transport, auth and gated dispatch | PASS | INT-01 transport 28/28 and auth integration 14/14. Anonymous browser reads omit cookies and credential headers. Auth and self-account dispatch remain scoped. Live anonymous probes of auth, self memberships and admin events returned 401. |
+| Full Mock MVP regression | PASS | 228 passed, 0 failed, 0 skipped in 5.7 minutes across both Chromium projects. Startup and overlapping-build attempts were discarded after runtime failures. One complete run used an isolated copy of the same frontend source with the existing workspace dependencies. |
+| Focused browser regression | PASS | INT-02A 8/8 in Real development. INT-02B 10/10 and INT-02C 7/7 on the served Real build. Across these three runs, 19 controlled and 6 live checks passed. INT-02B includes the new focus check. |
+| Responsive and keyboard UX | PASS | Homepage, Schedule, Bracket detail, News, and Medals at 360, 390, 430, 768, 1280, and 1440 CSS px in Chromium. Across 30 route/width combinations, no document overflow, surveyed interactive target below 44×44 CSS px, or axe WCAG 2.0/2.1 A/AA violation. Tab focus remained visible and Enter opened Schedule at all six widths. Existing controlled tests exercise populated competition and news views. |
+| Production isolation | PASS | Default-disabled isolation spec 1/1. Real browser check covered 18 public paths, 55 anonymous GETs, and six gated competition/admin paths. All 30 emitted client JS files passed the selected Mock fixture-marker scan. |
+| Local production measurements | PASS | Both event shells are comparable to the 98.1 kB Next.js INT-02C baseline. Deferred JavaScript and local timings are recorded below. |
+| Lint and typecheck | PASS | Web lint and typecheck exited 0 after the focus fix. |
+| Directory contract | BLOCKED | Backend must approve an anonymous listing contract and visibility rules. |
+| Populated live coverage and scope | BLOCKED | Approve populated news, tickers, division entries, competition fixtures, standings, placements and nonzero medals. Provide a second event and foreign division to verify Backend scope. The INT-02C fixture request above still applies. |
+| Backend response minimization and visibility | BLOCKED | Live venue payload contains a QR token field. Agree field allowlists and visibility for content, entries and competition data, then verify populated public responses. Frontend projections establish only what the UI consumes and renders. |
+| Physical devices, assistive technology and release performance | BLOCKED | Local Chromium evidence only. Field measurements and physical-device and assistive-technology coverage are unverified. |
+
+The fixed event navigation covered the focused Homepage news link at some
+viewport sizes. Real public pages now reserve the navigation's height and
+safe-area offset when the browser scrolls focus into view. A focused live
+keyboard regression covers the issue at 360 CSS px.
+
+**Production measurements.** Next.js 14.2.35 reports 98.1 kB first-load JS
+on the default-disabled and Real event routes, a 0.0 kB change at report precision. Independent
+gzip sums for initial HTML scripts served to modern browsers were 98,295
+bytes in default-disabled and 98,296 in Real, excluding the legacy
+`nomodule` polyfill. Both modes were served via the local Next.js
+production harness. Deployment through the packaged runtime remains
+outside this measurement.
+
+| Real page after deferred loads | JS files | JS transfer / encoded / decoded bytes | LCP median (range) | Content ready median (range) |
+|---|---:|---|---:|---:|
+| Homepage | 11 | 168,581 / 165,281 / 557,711 | 504 ms (480–524) | 1,240 ms (1,148–1,244) |
+| Schedule | 11 | 168,581 / 165,281 / 557,711 | 780 ms (780–852) | 1,142 ms (1,063–1,182) |
+| Bracket detail | 11 | 168,581 / 165,281 / 557,711 | 820 ms (816–928) | 1,154 ms (1,095–1,181) |
+
+Three fresh browser contexts per page, headless Chromium 159, 1280×900 CSS px,
+Windows i5-13420H, loopback HTTP, warm local services, no CPU or network
+throttling. The Mock regression ran concurrently. Content ready is time from
+navigation to the relevant live empty-state marker. Resource Timing totals
+use distinct JS resources at network idle. A buffered browser performance
+observer captured LCP. These samples describe the approved local seed and
+provide no production or mobile performance certification.
+
+**Disposition.** FRONTEND ACCEPTED for INT-02D1. Full INT-02 acceptance remains
+pending the Backend gates above. All unresolved FE-OPEN items stay open.
+HEAD remains `4e16fc2` with uncommitted frontend focus, test and QA edits.
+Backend source, shared schemas, dependencies, lockfile and `.env` match
+preflight. The review did not start INT-03.
+
 ## 7. UX / Design System / Accessibility QA
 
 ### 7.1 Theme and visual verification

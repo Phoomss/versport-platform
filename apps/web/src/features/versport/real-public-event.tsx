@@ -156,7 +156,7 @@ function EventProfile({ route }: { route: EventRoute }) {
       ? route.section
       : 'more';
     return (
-      <PublicLayout event={query.data} selected={selected}>
+      <PublicLayout event={query.data} selected={selected} published>
         <PublishedContent route={route} event={query.data} />
       </PublicLayout>
     );

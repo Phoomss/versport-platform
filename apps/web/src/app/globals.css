@@ -909,6 +909,10 @@ small {
   background: var(--color-glass-active);
   border-color: var(--color-glass-border);
 }
+html:has(.vs-published-event) {
+  /* Keep keyboard focus and scroll destinations above the fixed event navigation. */
+  scroll-padding-bottom: calc(80px + max(var(--spacing-20), env(safe-area-inset-bottom)));
+}
 @supports (backdrop-filter: blur(12px)) {
   .vs-public-nav {
     backdrop-filter: blur(12px);
