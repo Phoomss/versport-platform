@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useRef, useState, type ChangeEvent } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
@@ -89,8 +89,8 @@ export function ImageField({
   }
   if (compactTitle) {
     return (
-      <div className="vs-theme-asset">
-        <p className="vs-theme-field-label">{compactTitle}</p>
+      <div className="vs-theme-asset grid min-w-0 content-start gap-[0.32rem]">
+        <p className="vs-theme-field-label text-[0.9rem] font-[650]">{compactTitle}</p>
         <input
           ref={fileInput}
           className="sr-only"
@@ -101,11 +101,15 @@ export function ImageField({
           onChange={select}
           disabled={disabled || reading}
         />
-        <div className="vs-theme-asset-row">
-          <div className="vs-theme-asset-thumbnail">
-            {asset?.src ? <img src={asset.src} alt="" /> : <ImageIcon size={23} aria-hidden="true" />}
+        <div className="vs-theme-asset-row grid grid-cols-[48px_minmax(0,1fr)] items-start gap-[0.4rem] min-[521px]:max-[1180px]:grid-cols-1">
+          <div className="vs-theme-asset-thumbnail grid size-12 place-items-center overflow-hidden rounded-lg border border-border bg-muted text-muted-foreground [&>img]:size-full [&>img]:object-contain">
+            {asset?.src ? (
+              <img src={asset.src} alt="" />
+            ) : (
+              <ImageIcon size={23} aria-hidden="true" />
+            )}
           </div>
-          <div className="vs-theme-asset-details">
+          <div className="vs-theme-asset-details grid min-w-0 content-start gap-[0.32rem] [&>small]:truncate [&_.vs-actions]:gap-1 [&_button]:flex-none [&_button]:px-[0.42rem] [&_button]:text-[0.78rem]">
             <small className="vs-muted" title={asset?.name}>
               {asset?.name ?? 'ยังไม่มีรูป'}
             </small>

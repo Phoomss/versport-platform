@@ -1,4 +1,8 @@
-﻿'use client';
+'use client';
+
+import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
+
+import { ShadcnButton } from '@/components/ui/button';
 
 import Link from 'next/link';
 import {
@@ -54,12 +58,7 @@ import {
   type PlatformSnapshot,
   type SuperAdminAdapter,
 } from './contracts';
-import {
-  ConfirmChange,
-  formText,
-  usePlatformSubmission,
-  useRecordList,
-} from './controls';
+import { ConfirmChange, formText, usePlatformSubmission, useRecordList } from './controls';
 
 const eventsPath = '/super-admin/events';
 const eventPath = (id: string) => `${eventsPath}/${encodeURIComponent(id)}`;
@@ -224,7 +223,8 @@ export function EventList({
             icon: Archive,
             tone: 'finished',
             active: activeStatusFilter === 'archived',
-            onClick: () => list.changeFilter(0, activeStatusFilter === 'archived' ? '' : 'archived'),
+            onClick: () =>
+              list.changeFilter(0, activeStatusFilter === 'archived' ? '' : 'archived'),
           },
         ]}
       />
@@ -233,17 +233,21 @@ export function EventList({
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-950">
           <span className="font-semibold">รายการที่ควรตรวจสอบ:</span>
           {pendingCount > 0 && (
-            <button
+            <ShadcnButton
+              variant="ghost"
               type="button"
-              onClick={() => list.changeFilter(0, activeStatusFilter === 'pending' ? '' : 'pending')}
+              onClick={() =>
+                list.changeFilter(0, activeStatusFilter === 'pending' ? '' : 'pending')
+              }
               className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-amber-300 bg-white px-3 font-semibold text-amber-900 transition-colors hover:bg-amber-100"
             >
               <Clock size={13} aria-hidden="true" />
               รออนุมัติ ({pendingCount})
-            </button>
+            </ShadcnButton>
           )}
           {suspendedCount > 0 && (
-            <button
+            <ShadcnButton
+              variant="ghost"
               type="button"
               onClick={() =>
                 list.changeFilter(0, activeStatusFilter === 'suspended' ? '' : 'suspended')
@@ -252,7 +256,7 @@ export function EventList({
             >
               <PauseCircle size={13} aria-hidden="true" />
               ถูกระงับ ({suspendedCount})
-            </button>
+            </ShadcnButton>
           )}
         </div>
       )}
@@ -263,7 +267,8 @@ export function EventList({
             <span className="flex items-center gap-2.5">
               <span>แสดง {list.total} รายการ</span>
               {hasFilters && (
-                <button
+                <ShadcnButton
+                  variant="ghost"
                   type="button"
                   className="text-xs font-semibold text-accent-foreground underline underline-offset-4 hover:opacity-80"
                   onClick={() => {
@@ -273,7 +278,7 @@ export function EventList({
                   }}
                 >
                   ล้างตัวกรอง
-                </button>
+                </ShadcnButton>
               )}
             </span>
           }
@@ -350,7 +355,7 @@ export function EventList({
                       <div className="min-w-0 flex-1">
                         <Link
                           href={eventPath(event.id)}
-                          className="block truncate text-[0.96rem] font-bold text-foreground transition-colors hover:text-accent-foreground hover:underline"
+                          className="flex min-h-[44px] items-center truncate text-[0.96rem] font-bold text-foreground transition-colors hover:text-accent-foreground hover:underline"
                         >
                           {event.name}
                         </Link>
@@ -359,7 +364,8 @@ export function EventList({
                             {event.slug}
                           </span>
                           {mode === 'real' && (
-                            <button
+                            <ShadcnButton
+                              variant="ghost"
                               type="button"
                               onClick={() => copyPublicLink(event.slug)}
                               className="inline-flex items-center gap-1 text-[0.72rem] font-medium text-muted-foreground transition-colors hover:text-foreground"
@@ -367,7 +373,11 @@ export function EventList({
                             >
                               {copiedSlug === event.slug ? (
                                 <>
-                                  <Check size={12} className="text-emerald-600" aria-hidden="true" />
+                                  <Check
+                                    size={12}
+                                    className="text-emerald-600"
+                                    aria-hidden="true"
+                                  />
                                   <span className="text-emerald-700">คัดลอกแล้ว</span>
                                 </>
                               ) : (
@@ -376,7 +386,7 @@ export function EventList({
                                   <span>คัดลอกลิงก์</span>
                                 </>
                               )}
-                            </button>
+                            </ShadcnButton>
                           )}
                           <span className="inline-flex items-center gap-1">
                             <Calendar size={12} aria-hidden="true" />
@@ -440,7 +450,8 @@ export function EventList({
                         ดูรายละเอียด
                       </Link>
                       {onClone && (
-                        <button
+                        <ShadcnButton
+                          variant="ghost"
                           type="button"
                           onClick={() => onClone(event.id)}
                           aria-label={`โคลนงาน ${event.name}`}
@@ -449,7 +460,7 @@ export function EventList({
                         >
                           <Copy size={13} aria-hidden="true" />
                           <span>โคลน</span>
-                        </button>
+                        </ShadcnButton>
                       )}
                       {canPreviewPublic && mode === 'real' && (
                         <Link
@@ -463,7 +474,7 @@ export function EventList({
                       )}
                       {mode === 'real' && (
                         <Link
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#c6f432] bg-[#c6f432]/25 px-3.5 text-xs font-bold text-[#253606] transition-colors hover:bg-[#c6f432]/60"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-accent-foreground/30 bg-accent px-3.5 text-xs font-bold text-accent-foreground transition-colors hover:bg-accent"
                           href={tenantEventPath(event.slug, '/manage')}
                           aria-label={`จัดการงาน ${event.name}`}
                         >
@@ -631,7 +642,10 @@ export function EventForm({
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
       <form className="vs-stack" onSubmit={submit} noValidate>
         {submission.error && <ErrorNotice error={submission.error} />}
-        <fieldset className="vs-sa-fieldset vs-stack" disabled={submission.pending}>
+        <fieldset
+          className="vs-sa-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+          disabled={submission.pending}
+        >
           {clone && (
             <TableCard className="p-5">
               <div className="vs-stack">
@@ -679,37 +693,35 @@ export function EventForm({
                   </div>
                 )}
 
-                <fieldset className="vs-sa-fieldset space-y-2.5 pt-1">
+                <fieldset className="vs-sa-fieldset m-0 min-w-0 border-0 p-0 space-y-2.5 pt-1">
                   <legend className="text-xs font-semibold text-foreground">
                     โครงสร้างที่ต้องการคัดลอก
                   </legend>
                   <div className="grid gap-2.5 sm:grid-cols-3">
                     <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors hover:bg-muted/30">
-                      <input
+                      <Input
                         type="checkbox"
                         name="includeVenues"
                         defaultChecked
-                        className="mt-0.5 h-4 w-4 accent-[#354d0a]"
+                        className="mt-0.5 h-4 w-4 accent-accent-foreground"
                       />
                       <span className="text-xs font-semibold text-foreground">สนาม</span>
                     </label>
                     <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors hover:bg-muted/30">
-                      <input
+                      <Input
                         type="checkbox"
                         name="includeSportsAndDivisions"
                         defaultChecked
-                        className="mt-0.5 h-4 w-4 accent-[#354d0a]"
+                        className="mt-0.5 h-4 w-4 accent-accent-foreground"
                       />
-                      <span className="text-xs font-semibold text-foreground">
-                        กีฬา รุ่น และกติกา
-                      </span>
+                      <span className="text-xs font-semibold text-foreground">กีฬา รุ่น และกติกา</span>
                     </label>
                     <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors hover:bg-muted/30">
-                      <input
+                      <Input
                         type="checkbox"
                         name="includeTheme"
                         defaultChecked
-                        className="mt-0.5 h-4 w-4 accent-[#354d0a]"
+                        className="mt-0.5 h-4 w-4 accent-accent-foreground"
                       />
                       <span className="text-xs font-semibold text-foreground">ธีมงาน</span>
                     </label>
@@ -738,7 +750,7 @@ export function EventForm({
                 </div>
               </div>
 
-              <div className="vs-form-grid vs-sa-form-grid">
+              <div className="vs-form-grid vs-sa-form-grid grid max-w-[690px] grid-cols-1 gap-4 min-[601px]:grid-cols-2">
                 {fields(
                   'name',
                   'ชื่องาน',
@@ -771,14 +783,15 @@ export function EventForm({
                       ลิงก์: /e/{slug.trim() || 'your-event-slug'}
                     </span>
                     {suggested && suggested !== slug && (
-                      <button
+                      <ShadcnButton
+                        variant="ghost"
                         type="button"
                         onClick={() => setSlug(suggested)}
                         className="inline-flex items-center gap-1 font-semibold text-accent-foreground hover:underline"
                       >
                         <Wand2 size={12} aria-hidden="true" />
                         ใช้ &quot;{suggested}&quot;
-                      </button>
+                      </ShadcnButton>
                     )}
                   </div>
                 </div>
@@ -808,18 +821,19 @@ export function EventForm({
                   )}
                   <div className="flex flex-wrap items-center gap-1.5">
                     {teamLabelPresets.map((preset) => (
-                      <button
+                      <ShadcnButton
+                        variant="ghost"
                         key={preset}
                         type="button"
                         onClick={() => setTeamLabel(preset)}
-                        className={`rounded-full border px-2.5 py-0.5 text-[0.72rem] font-medium transition-colors ${
+                        className={`min-w-[44px] rounded-full border px-2.5 py-0.5 text-[0.72rem] font-medium transition-colors ${
                           teamLabel === preset
                             ? 'border-accent-foreground/40 bg-accent text-accent-foreground'
                             : 'border-border bg-muted/30 text-muted-foreground hover:bg-muted/70'
                         }`}
                       >
                         {preset}
-                      </button>
+                      </ShadcnButton>
                     ))}
                   </div>
                 </div>
@@ -827,7 +841,7 @@ export function EventForm({
 
               {mode === 'real' && (
                 <FormField label="คำอธิบายงานกีฬา (ไม่บังคับ)">
-                  <textarea
+                  <Textarea
                     name="description"
                     rows={2}
                     maxLength={5000}
@@ -855,7 +869,7 @@ export function EventForm({
                 </div>
               </div>
 
-              <div className="vs-form-grid vs-sa-form-grid">
+              <div className="vs-form-grid vs-sa-form-grid grid max-w-[690px] grid-cols-1 gap-4 min-[601px]:grid-cols-2">
                 {fields(
                   'startDate',
                   'วันเริ่มต้น',
@@ -892,7 +906,7 @@ export function EventForm({
                 </div>
               )}
 
-              <div className="vs-form-grid vs-sa-form-grid">
+              <div className="vs-form-grid vs-sa-form-grid grid max-w-[690px] grid-cols-1 gap-4 min-[601px]:grid-cols-2">
                 <div className="space-y-1.5">
                   <FormField label="การมองเห็น">
                     <Select
@@ -921,9 +935,7 @@ export function EventForm({
                       value={adminUserId}
                       onChange={(e) => setAdminUserId(e.target.value)}
                     >
-                      <option value="">
-                        {clone ? 'ยังไม่แต่งตั้ง' : 'เลือกบัญชีที่เปิดใช้งานแล้ว'}
-                      </option>
+                      <option value="">{clone ? 'ยังไม่แต่งตั้ง' : 'เลือกบัญชีที่เปิดใช้งานแล้ว'}</option>
                       {activeUsers.map((user) => (
                         <option value={user.id} key={user.id}>
                           {user.email}
@@ -933,7 +945,7 @@ export function EventForm({
                   )}
                   <Link
                     href="/super-admin/accounts"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-accent-foreground hover:underline"
+                    className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-accent-foreground hover:underline"
                   >
                     <UserCog size={12} aria-hidden="true" />
                     ต้องการสร้างบัญชีผู้ใช้ใหม่? ไปที่บัญชีผู้ใช้
@@ -943,7 +955,7 @@ export function EventForm({
             </div>
           </TableCard>
 
-          <div className="flex flex-wrap items-center justify-end gap-2.5 rounded-2xl border border-border bg-card px-5 py-4 shadow-[0_1px_2px_rgba(17,23,16,0.03)]">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 rounded-2xl border border-border bg-card px-5 py-4 shadow-sm">
             {onCancel ? (
               <Button onClick={onCancel}>ยกเลิก</Button>
             ) : (
@@ -974,7 +986,7 @@ export function EventForm({
           </div>
           <div className="rounded-xl border border-border bg-muted/20 p-4">
             <div className="flex items-start gap-3">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#c6f432] text-[#111710]">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
                 <Trophy size={18} aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
@@ -1024,7 +1036,7 @@ export function EventForm({
           </div>
           <ol className="space-y-3 text-xs">
             <li className="flex items-start gap-2.5">
-              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#111710] text-[0.7rem] font-bold text-white">
+              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[0.7rem] font-bold text-white">
                 1
               </span>
               <div>
@@ -1038,9 +1050,7 @@ export function EventForm({
               </span>
               <div>
                 <strong className="block text-foreground">ตั้งค่าในพื้นที่ Event Admin</strong>
-                <span className="text-muted-foreground">
-                  กำหนดธีม สนาม ชนิดกีฬา รุ่น และลงทะเบียนทีม
-                </span>
+                <span className="text-muted-foreground">กำหนดธีม สนาม ชนิดกีฬา รุ่น และลงทะเบียนทีม</span>
               </div>
             </li>
             <li className="flex items-start gap-2.5">
@@ -1132,7 +1142,11 @@ export function EventDetail({
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 text-emerald-950">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-2.5">
-              <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
+              <CheckCircle2
+                size={18}
+                className="mt-0.5 shrink-0 text-emerald-600"
+                aria-hidden="true"
+              />
               <div>
                 <strong className="block text-sm font-bold">
                   {success ||
@@ -1171,9 +1185,7 @@ export function EventDetail({
       {event.status === 'suspended' && (
         <Notice kind="warning">งานนี้ถูกระงับชั่วคราว · พื้นที่จัดการเปิดให้อ่านอย่างเดียว</Notice>
       )}
-      {event.status === 'draft' && (
-        <Notice kind="warning">งานฉบับร่างยังไม่เปิดให้เข้าชมสาธารณะ</Notice>
-      )}
+      {event.status === 'draft' && <Notice kind="warning">งานฉบับร่างยังไม่เปิดให้เข้าชมสาธารณะ</Notice>}
 
       <TableCard className="p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -1203,7 +1215,7 @@ export function EventDetail({
                 key={step.key}
                 className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs ${
                   isCurrent
-                    ? 'border-[#86b817] bg-accent/80 text-foreground'
+                    ? 'border-accent-foreground bg-accent/80 text-foreground'
                     : isPast
                       ? 'border-border bg-muted/35 text-foreground/80'
                       : 'border-border/70 bg-card text-muted-foreground'
@@ -1212,7 +1224,7 @@ export function EventDetail({
                 <span
                   className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.7rem] font-bold ${
                     isCurrent
-                      ? 'bg-[#c6f432] text-[#111710]'
+                      ? 'bg-accent text-accent-foreground'
                       : isPast
                         ? 'bg-emerald-600 text-white'
                         : 'bg-muted text-muted-foreground'
@@ -1287,7 +1299,8 @@ export function EventDetail({
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-foreground">ข้อมูลงานกีฬา</h2>
               {mode === 'real' && (
-                <button
+                <ShadcnButton
+                  variant="ghost"
                   type="button"
                   onClick={copySlugUrl}
                   className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
@@ -1303,7 +1316,7 @@ export function EventDetail({
                       <span>คัดลอกลิงก์งาน</span>
                     </>
                   )}
-                </button>
+                </ShadcnButton>
               )}
             </div>
             <dl className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -1354,22 +1367,20 @@ export function EventDetail({
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-bold text-foreground">ผู้ดูแลงานกีฬา (Event Admin)</h2>
-                <p className="text-xs text-muted-foreground">
-                  บัญชีที่มีสิทธิ์จัดการข้อมูลการแข่งขันภายในงานนี้
-                </p>
+                <p className="text-xs text-muted-foreground">บัญชีที่มีสิทธิ์จัดการข้อมูลการแข่งขันภายในงานนี้</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {mode === 'real' && (
                   <Link
                     href={tenantEventPath(event.slug, '/manage/members')}
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50"
                   >
                     จัดการสมาชิกในงาน
                   </Link>
                 )}
                 <Link
                   href={`/super-admin/accounts?assignEvent=${encodeURIComponent(event.id)}`}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50"
                 >
                   แต่งตั้งผู้ดูแลเพิ่ม
                 </Link>
@@ -1404,16 +1415,14 @@ export function EventDetail({
                 icon={UserCog}
                 title="ยังไม่มีผู้ดูแลงานกีฬา (Event Admin)"
                 description="แต่งตั้ง Event Admin จากหน้าบัญชีผู้ใช้เพื่อให้ผู้ดูแลเริ่มตั้งค่างานกีฬาได้"
-                action={
-                  <Action href="/super-admin/accounts">ไปที่บัญชีผู้ใช้เพื่อแต่งตั้ง</Action>
-                }
+                action={<Action href="/super-admin/accounts">ไปที่บัญชีผู้ใช้เพื่อแต่งตั้ง</Action>}
               />
             )}
           </TableCard>
 
           {summary && (
             <section
-              className="overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-[0_1px_2px_rgba(17,23,16,0.03)]"
+              className="overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-sm"
               aria-label="สรุปการโคลน"
             >
               <div className="vs-stack">
@@ -1460,7 +1469,7 @@ export function EventDetail({
                       key={status}
                       className={`rounded-xl border p-3.5 ${
                         status === 'active'
-                          ? 'border-[#c6f432] bg-accent/35'
+                          ? 'border-accent-foreground/30 bg-accent/35'
                           : isDanger
                             ? 'border-red-200/80 bg-red-50/35'
                             : 'border-border bg-muted/20'
@@ -1553,7 +1562,11 @@ export function EventDetail({
                           </span>
                         </div>
                       </div>
-                      <ArrowRight size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <ArrowRight
+                        size={14}
+                        className="shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
                     </Link>
                   );
                 })}

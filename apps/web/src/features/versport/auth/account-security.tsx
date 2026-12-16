@@ -56,7 +56,7 @@ export function ProfileNameEditor({ profile }: { profile: Session }) {
       {editing && (
         <form
           method="post"
-          className="vs-stack vs-auth-form mt-3 rounded-xl border border-border bg-muted/20 p-4"
+          className="vs-stack vs-auth-form [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none mt-3 rounded-xl border border-border bg-muted/20 p-4"
           onSubmit={(event) => {
             event.preventDefault();
             const fullName = nameRef.current?.value.trim() ?? '';
@@ -156,9 +156,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
           <div className="flex items-start gap-2.5">
             <span
               className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                enabled
-                  ? 'bg-emerald-100 text-emerald-700'
-                  : 'bg-accent text-accent-foreground'
+                enabled ? 'bg-emerald-100 text-emerald-700' : 'bg-accent text-accent-foreground'
               }`}
               aria-hidden="true"
             >
@@ -181,9 +179,14 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
         {!enabled && !setup && (
           <div className="rounded-xl border border-border bg-muted/20 p-4">
             <div className="flex items-start gap-2.5 text-xs text-muted-foreground">
-              <Smartphone size={16} className="mt-0.5 shrink-0 text-accent-foreground" aria-hidden="true" />
+              <Smartphone
+                size={16}
+                className="mt-0.5 shrink-0 text-accent-foreground"
+                aria-hidden="true"
+              />
               <p>
-                แนะนำให้เปิดใช้งาน MFA เพื่อปกป้องสิทธิ์ผู้ดูแลระบบ รองรับ Google Authenticator, Microsoft Authenticator และ Authy
+                แนะนำให้เปิดใช้งาน MFA เพื่อปกป้องสิทธิ์ผู้ดูแลระบบ รองรับ Google Authenticator, Microsoft
+                Authenticator และ Authy
               </p>
             </div>
             <div className="mt-3">
@@ -211,7 +214,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
         {!enabled && setup && (
           <form
             method="post"
-            className="vs-stack vs-auth-form rounded-xl border border-[#c6f432] bg-accent/20 p-4"
+            className="vs-stack vs-auth-form [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none rounded-xl border border-[#c6f432] bg-accent/20 p-4"
             aria-busy={submission.pending || undefined}
             onSubmit={(event) => {
               event.preventDefault();
@@ -250,7 +253,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
             </ol>
 
             {qrDataUrl && (
-              <div className="vs-auth-qr mx-auto rounded-2xl border border-border bg-white p-3 shadow-xs">
+              <div className="vs-auth-qr flex justify-center rounded-xl border border-border bg-white p-3 mx-auto rounded-2xl shadow-xs">
                 <img src={qrDataUrl} alt="QR Code สำหรับตั้งค่า MFA" width={200} height={200} />
               </div>
             )}
@@ -270,7 +273,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
                     }
                   }}
                 >
-                  <span className="vs-auth-spinner-wrap">
+                  <span className="vs-auth-spinner-wrap inline-flex items-center justify-center gap-2">
                     {copied ? (
                       <Check size={15} aria-hidden="true" />
                     ) : (
@@ -285,7 +288,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
             <Field label="รหัส TOTP 6 หลัก">
               <Input
                 ref={codeRef}
-                className="vs-auth-totp-input"
+                className="vs-auth-totp-input text-center text-xl font-semibold tabular-nums tracking-[0.35em]"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 placeholder="000000"
@@ -297,11 +300,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
             <AuthFeedback error={submission.error} />
             <div className="flex flex-wrap items-center gap-2">
               <Button primary type="submit" disabled={submission.pending}>
-                {submission.pending ? (
-                  <AuthSpinner label="กำลังยืนยัน…" />
-                ) : (
-                  'ยืนยันเปิดใช้งาน MFA'
-                )}
+                {submission.pending ? <AuthSpinner label="กำลังยืนยัน…" /> : 'ยืนยันเปิดใช้งาน MFA'}
               </Button>
               <Button
                 disabled={submission.pending}
@@ -341,7 +340,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
         {enabled && disabling && (
           <form
             method="post"
-            className="vs-stack vs-auth-form rounded-xl border border-red-200/80 bg-red-50/35 p-4"
+            className="vs-stack vs-auth-form [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none rounded-xl border border-red-200/80 bg-red-50/35 p-4"
             onSubmit={(event) => {
               event.preventDefault();
               const passwordInput = passwordRef.current;
@@ -377,7 +376,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
             <Field label="รหัส TOTP 6 หลัก">
               <Input
                 ref={codeRef}
-                className="vs-auth-totp-input"
+                className="vs-auth-totp-input text-center text-xl font-semibold tabular-nums tracking-[0.35em]"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 placeholder="000000"
@@ -389,11 +388,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
             <AuthFeedback error={submission.error} />
             <div className="flex flex-wrap items-center gap-2">
               <Button primary type="submit" disabled={submission.pending}>
-                {submission.pending ? (
-                  <AuthSpinner label="กำลังดำเนินการ…" />
-                ) : (
-                  'ยืนยันปิดใช้งาน MFA'
-                )}
+                {submission.pending ? <AuthSpinner label="กำลังดำเนินการ…" /> : 'ยืนยันปิดใช้งาน MFA'}
               </Button>
               <Button
                 disabled={submission.pending}

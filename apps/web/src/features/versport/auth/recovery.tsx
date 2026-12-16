@@ -32,11 +32,11 @@ export function Recovery({ section, title }: { section: string; title: string })
           {forgot ? 'หากอีเมลนี้มีบัญชีอยู่ ระบบจะส่งขั้นตอนถัดไป' : 'ตั้งรหัสผ่านเรียบร้อย กรุณาเข้าสู่ระบบ'}
         </Notice>
       ) : (
-        <Card className="vs-auth-card border-border/90 shadow-md">
+        <Card className="vs-auth-card rounded-2xl border border-border bg-card p-0 border-border/90 shadow-md">
           <CardContent className="p-5 sm:p-6">
             <form
               method="post"
-              className="vs-stack vs-auth-form gap-4"
+              className="vs-stack vs-auth-form [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none gap-4"
               aria-busy={submission.pending || undefined}
               onSubmit={(event) => {
                 event.preventDefault();
@@ -99,11 +99,7 @@ export function Recovery({ section, title }: { section: string; title: string })
                 {submission.pending ? (
                   <AuthSpinner
                     label={
-                      forgot
-                        ? 'กำลังส่งคำขอ…'
-                        : activation
-                          ? 'กำลังเปิดใช้งานบัญชี…'
-                          : 'กำลังตั้งรหัสผ่านใหม่…'
+                      forgot ? 'กำลังส่งคำขอ…' : activation ? 'กำลังเปิดใช้งานบัญชี…' : 'กำลังตั้งรหัสผ่านใหม่…'
                     }
                   />
                 ) : forgot ? (

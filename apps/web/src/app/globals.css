@@ -1523,19 +1523,6 @@ small {
   line-height: 1.3;
 }
 
-.vs-sa-row-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  flex-wrap: wrap;
-}
-
-.vs-sa-link-secondary {
-  gap: 0.3rem;
-  border: 1px solid var(--border);
-  background: var(--background);
-}
-
 @media (max-width: 900px) {
   .vs-management .vs-management-mobile {
     position: sticky;
@@ -1741,19 +1728,7 @@ small {
   align-self: end;
 }
 
-@media (max-width: 600px) {
-  .vs-card > .vs-sa-filters,
-  .vs-management .vs-sa-filters {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-  }
 
-  .vs-sa-filters > .vs-actions {
-    grid-column: 1 / -1;
-  }
-}
 
 .vs-account-banner {
   display: flex;
@@ -1798,10 +1773,4 @@ small {
 .vs-management .vs-management-record:hover {
   background: color-mix(in srgb, var(--muted) 32%, var(--card));
 }
-}
-.vs-public-division {
-  display: grid;
-  gap: 0.3rem;
-  padding-block: 0.75rem;
-  border-bottom: 1px solid var(--border);
 }

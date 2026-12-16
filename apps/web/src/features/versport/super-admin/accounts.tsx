@@ -1,5 +1,7 @@
 'use client';
 
+import { ShadcnButton } from '@/components/ui/button';
+
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -43,12 +45,7 @@ import {
 import { Button, Dialog, FormField, Input, Select } from '../primitives';
 import { dateLabel, ErrorNotice, Notice, timeLabel } from '../ui';
 import { eventPath as tenantEventPath, type ScreenRoute } from '../routes';
-import {
-  ConfirmChange,
-  formText,
-  usePlatformSubmission,
-  useRecordList,
-} from './controls';
+import { ConfirmChange, formText, usePlatformSubmission, useRecordList } from './controls';
 import {
   accountStatus,
   PlatformError,
@@ -116,7 +113,9 @@ export function AccountWorkspace({
 
   const sortedUsers =
     sortBy === 'name'
-      ? [...data.users].sort((a, b) => (a.fullName || a.username).localeCompare(b.fullName || b.username, 'th'))
+      ? [...data.users].sort((a, b) =>
+          (a.fullName || a.username).localeCompare(b.fullName || b.username, 'th'),
+        )
       : sortBy === 'lastLogin'
         ? [...data.users].sort((a, b) => {
             const ta = a.lastLoginAt ? Date.parse(a.lastLoginAt) : 0;
@@ -323,7 +322,8 @@ export function AccountWorkspace({
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-950">
           <span className="font-semibold">รายการด้านความปลอดภัย:</span>
           {lockedCount > 0 && (
-            <button
+            <ShadcnButton
+              variant="ghost"
               type="button"
               onClick={() => setSecurityFilter(securityFilter === 'locked' ? '' : 'locked')}
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 font-semibold transition-colors ${
@@ -334,10 +334,11 @@ export function AccountWorkspace({
             >
               <Lock size={13} aria-hidden="true" />
               ถูกล็อกชั่วคราว ({lockedCount})
-            </button>
+            </ShadcnButton>
           )}
           {mustChangeCount > 0 && (
-            <button
+            <ShadcnButton
+              variant="ghost"
               type="button"
               onClick={() =>
                 setSecurityFilter(
@@ -352,7 +353,7 @@ export function AccountWorkspace({
             >
               <KeyRound size={13} aria-hidden="true" />
               ต้องเปลี่ยนรหัสผ่าน ({mustChangeCount})
-            </button>
+            </ShadcnButton>
           )}
         </div>
       )}
@@ -363,7 +364,8 @@ export function AccountWorkspace({
             <span className="flex items-center gap-2.5">
               <span>แสดง {list.total} รายการ</span>
               {hasFilters && (
-                <button
+                <ShadcnButton
+                  variant="ghost"
                   type="button"
                   className="inline-flex min-h-[44px] items-center text-xs font-semibold text-accent-foreground underline underline-offset-4 hover:opacity-80"
                   onClick={() => {
@@ -374,7 +376,7 @@ export function AccountWorkspace({
                   }}
                 >
                   ล้างตัวกรอง
-                </button>
+                </ShadcnButton>
               )}
             </span>
           }
@@ -450,7 +452,7 @@ export function AccountWorkspace({
                       <span
                         className={`mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                           item.isSuperAdmin
-                            ? 'bg-[#111710] text-[#c6f432]'
+                            ? 'bg-primary text-primary-foreground'
                             : 'bg-accent text-accent-foreground'
                         }`}
                         aria-hidden="true"
@@ -463,7 +465,7 @@ export function AccountWorkspace({
                             {item.email}
                           </strong>
                           {item.isSuperAdmin && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#111710] px-2 py-0.5 text-[0.68rem] font-semibold text-[#c6f432]">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[0.68rem] font-semibold text-primary-foreground">
                               <ShieldCheck size={11} aria-hidden="true" />
                               Super Admin
                             </span>
@@ -539,25 +541,27 @@ export function AccountWorkspace({
 
                     <div className="flex flex-wrap items-center gap-2 lg:justify-end">
                       {hasAssignableEvents && userState !== 'Suspended' && (
-                        <button
+                        <ShadcnButton
+                          variant="ghost"
                           type="button"
                           onClick={() => navigate('assign', item.id)}
-                          aria-label={`แต่งตั้งงานให้ ${item.email}`}
+                          aria-label={`แต่งตั้งงาน ${item.email}`}
                           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground/85 transition-colors hover:bg-muted/50 hover:text-foreground"
                         >
                           <ShieldPlus size={14} aria-hidden="true" />
                           <span>แต่งตั้งงาน</span>
-                        </button>
+                        </ShadcnButton>
                       )}
-                      <button
+                      <ShadcnButton
+                        variant="ghost"
                         type="button"
                         onClick={() => navigate('detail', item.id)}
                         aria-label={`จัดการ ${item.email}`}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#c6f432] bg-[#c6f432]/25 px-3.5 text-xs font-bold text-[#253606] transition-colors hover:bg-[#c6f432]/60"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-accent-foreground/30 bg-accent px-3.5 text-xs font-bold text-accent-foreground transition-colors hover:bg-accent"
                       >
                         <Settings size={14} aria-hidden="true" />
                         จัดการ
-                      </button>
+                      </ShadcnButton>
                     </div>
                   </li>
                 );
@@ -639,7 +643,8 @@ function CreateAccount({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
-    const submittedPassword = mode === 'real' && activationMode === 'password' ? formText(values, 'password') : '';
+    const submittedPassword =
+      mode === 'real' && activationMode === 'password' ? formText(values, 'password') : '';
     const submittedSuperAdmin = values.get('isSuperAdmin') === 'true';
     void submission.run(
       async () => {
@@ -667,7 +672,10 @@ function CreateAccount({
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
       <form className="vs-stack" onSubmit={submit} noValidate>
         {submission.error && <ErrorNotice error={submission.error} />}
-        <fieldset className="vs-sa-fieldset vs-stack" disabled={submission.pending}>
+        <fieldset
+          className="vs-sa-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+          disabled={submission.pending}
+        >
           <TableCard className="p-5">
             <div className="vs-stack">
               <div className="flex items-center gap-2.5">
@@ -682,7 +690,7 @@ function CreateAccount({
                 </div>
               </div>
 
-              <div className="vs-form-grid vs-sa-form-grid">
+              <div className="vs-form-grid vs-sa-form-grid grid max-w-[690px] grid-cols-1 gap-4 min-[601px]:grid-cols-2">
                 <FormField
                   label="อีเมลบัญชี"
                   error={submission.error?.field === 'email' ? submission.error.message : undefined}
@@ -734,14 +742,15 @@ function CreateAccount({
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span>a–z, 0–9, จุด, ขีดกลาง หรือขีดล่าง (3–64 ตัว)</span>
                     {suggestedUsername && suggestedUsername !== username && (
-                      <button
+                      <ShadcnButton
+                        variant="ghost"
                         type="button"
                         onClick={() => setUsername(suggestedUsername)}
-                        className="inline-flex min-h-[36px] items-center gap-1 font-semibold text-accent-foreground hover:underline"
+                        className="inline-flex min-h-[44px] items-center gap-1 font-semibold text-accent-foreground hover:underline"
                       >
                         <Wand2 size={12} aria-hidden="true" />
                         ใช้ &quot;{suggestedUsername}&quot;
-                      </button>
+                      </ShadcnButton>
                     )}
                   </div>
                 </div>
@@ -776,24 +785,27 @@ function CreateAccount({
                     <KeyRound size={16} aria-hidden="true" />
                   </span>
                   <div>
-                    <h2 className="text-base font-bold text-foreground">
-                      2. วิธีการเปิดใช้งานบัญชี
-                    </h2>
+                    <h2 className="text-base font-bold text-foreground">2. วิธีการเปิดใช้งานบัญชี</h2>
                     <p className="text-xs text-muted-foreground">
                       เลือกว่าจะส่งลิงก์เชิญให้ผู้ใช้ตั้งรหัสผ่านเอง หรือกำหนดรหัสผ่านเริ่มต้นให้ทันที
                     </p>
                   </div>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="วิธีเปิดใช้งานบัญชี">
-                  <button
+                <div
+                  className="grid gap-3 sm:grid-cols-2"
+                  role="radiogroup"
+                  aria-label="วิธีเปิดใช้งานบัญชี"
+                >
+                  <ShadcnButton
+                    variant="ghost"
                     type="button"
                     role="radio"
                     aria-checked={activationMode === 'invite'}
                     onClick={() => setActivationMode('invite')}
                     className={`flex min-h-[44px] flex-col items-start gap-1 rounded-xl border p-3.5 text-left transition-colors ${
                       activationMode === 'invite'
-                        ? 'border-[#86b817] bg-accent/65'
+                        ? 'border-accent-foreground bg-accent/65'
                         : 'border-border bg-card hover:bg-muted/30'
                     }`}
                   >
@@ -804,15 +816,16 @@ function CreateAccount({
                     <span className="text-xs text-muted-foreground">
                       ส่งลิงก์ใช้ครั้งเดียวภายใน 24 ชม. ให้ผู้ใช้ตั้งรหัสผ่านเองอย่างปลอดภัย
                     </span>
-                  </button>
-                  <button
+                  </ShadcnButton>
+                  <ShadcnButton
+                    variant="ghost"
                     type="button"
                     role="radio"
                     aria-checked={activationMode === 'password'}
                     onClick={() => setActivationMode('password')}
                     className={`flex min-h-[44px] flex-col items-start gap-1 rounded-xl border p-3.5 text-left transition-colors ${
                       activationMode === 'password'
-                        ? 'border-[#86b817] bg-accent/65'
+                        ? 'border-accent-foreground bg-accent/65'
                         : 'border-border bg-card hover:bg-muted/30'
                     }`}
                   >
@@ -823,7 +836,7 @@ function CreateAccount({
                     <span className="text-xs text-muted-foreground">
                       เปิดใช้งานบัญชีทันที (Active) พร้อมส่งมอบรหัสผ่านให้ผู้ใช้เข้าสู่ระบบได้เลย
                     </span>
-                  </button>
+                  </ShadcnButton>
                 </div>
 
                 {activationMode === 'password' ? (
@@ -858,10 +871,11 @@ function CreateAccount({
                           ? `✓ ครบตามเกณฑ์ความยาวขั้นต่ำ (${password.trim().length} ตัวอักษร)`
                           : `ความยาวปัจจุบัน ${password.trim().length}/10 ตัวอักษร (ไม่นับช่องว่าง)`}
                       </span>
-                      <button
+                      <ShadcnButton
+                        variant="ghost"
                         type="button"
                         onClick={() => setShowPassword((v) => !v)}
-                        className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold text-foreground/80 hover:text-foreground"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-foreground/80 hover:text-foreground"
                       >
                         {showPassword ? (
                           <>
@@ -874,23 +888,22 @@ function CreateAccount({
                             แสดงรหัสผ่าน
                           </>
                         )}
-                      </button>
+                      </ShadcnButton>
                     </div>
                     <label className="flex cursor-pointer items-start gap-2.5 pt-1 text-xs font-medium text-foreground">
-                      <input
+                      <Input
                         type="checkbox"
                         checked={mustChangePassword}
                         onChange={(e) => setMustChangePassword(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 accent-[#354d0a]"
+                        className="mt-0.5 h-4 w-4 accent-accent-foreground"
                       />
-                      <span>
-                        บังคับเปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก (แนะนำเพื่อความปลอดภัย)
-                      </span>
+                      <span>บังคับเปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก (แนะนำเพื่อความปลอดภัย)</span>
                     </label>
                   </div>
                 ) : (
                   <Notice kind="warning">
-                    ระบบจะสร้างบัญชีสถานะ Pending และส่งลิงก์เปิดใช้งานแบบใช้ครั้งเดียว (หมดอายุภายใน 24 ชั่วโมง) ไปยังอีเมลที่ระบุ
+                    ระบบจะสร้างบัญชีสถานะ Pending และส่งลิงก์เปิดใช้งานแบบใช้ครั้งเดียว (หมดอายุภายใน 24 ชั่วโมง)
+                    ไปยังอีเมลที่ระบุ
                   </Notice>
                 )}
               </div>
@@ -901,14 +914,10 @@ function CreateAccount({
             </Notice>
           )}
 
-          <div className="flex flex-wrap items-center justify-end gap-2.5 rounded-2xl border border-border bg-card px-5 py-4 shadow-[0_1px_2px_rgba(17,23,16,0.03)]">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 rounded-2xl border border-border bg-card px-5 py-4 shadow-sm">
             <Button onClick={onCancel}>ยกเลิก</Button>
             <Button primary type="submit" className="vs-btn-dark">
-              {submission.pending
-                ? 'กำลังบันทึก…'
-                : mode === 'real'
-                  ? 'สร้างบัญชี'
-                  : 'สร้างบัญชี (จำลอง)'}
+              {submission.pending ? 'กำลังบันทึก…' : mode === 'real' ? 'สร้างบัญชี' : 'สร้างบัญชี (จำลอง)'}
             </Button>
           </div>
         </fieldset>
@@ -928,7 +937,9 @@ function CreateAccount({
             <div className="flex items-start gap-3">
               <span
                 className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                  isSuperAdmin ? 'bg-[#111710] text-[#c6f432]' : 'bg-[#c6f432] text-[#111710]'
+                  isSuperAdmin
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-accent text-accent-foreground'
                 }`}
               >
                 {initialsOf({
@@ -968,7 +979,7 @@ function CreateAccount({
           </div>
           <ol className="space-y-3 text-xs">
             <li className="flex items-start gap-2.5">
-              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#111710] text-[0.7rem] font-bold text-white">
+              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[0.7rem] font-bold text-white">
                 1
               </span>
               <div>
@@ -993,9 +1004,7 @@ function CreateAccount({
               </span>
               <div>
                 <strong className="block text-foreground">เข้าสู่ระบบและทำงานได้ทันที</strong>
-                <span className="text-muted-foreground">
-                  ผู้ใช้เห็นพื้นที่งานที่ได้รับมอบหมายทันทีหลังล็อกอิน
-                </span>
+                <span className="text-muted-foreground">ผู้ใช้เห็นพื้นที่งานที่ได้รับมอบหมายทันทีหลังล็อกอิน</span>
               </div>
             </li>
           </ol>
@@ -1030,8 +1039,8 @@ function AssignAdmin({
   const pickedEvent = events.find((e) => e.id === eventId);
   const alreadyMember = Boolean(
     pickedUser &&
-      pickedEvent &&
-      pickedUser.memberships.some((m) => m.eventId === pickedEvent.id && m.isActive),
+    pickedEvent &&
+    pickedUser.memberships.some((m) => m.eventId === pickedEvent.id && m.isActive),
   );
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -1053,22 +1062,23 @@ function AssignAdmin({
       <TableCard className="p-5">
         <form className="vs-stack" onSubmit={submit}>
           {submission.error && <ErrorNotice error={submission.error} />}
-          <fieldset className="vs-sa-fieldset vs-stack" disabled={submission.pending}>
+          <fieldset
+            className="vs-sa-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+            disabled={submission.pending}
+          >
             <div className="flex items-center gap-2.5">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
                 <ShieldPlus size={16} aria-hidden="true" />
               </span>
               <div>
-                <h2 className="text-base font-bold text-foreground">
-                  เลือกบัญชีผู้ใช้และงานกีฬา
-                </h2>
+                <h2 className="text-base font-bold text-foreground">เลือกบัญชีผู้ใช้และงานกีฬา</h2>
                 <p className="text-xs text-muted-foreground">
                   แต่งตั้งบทบาท Event Admin เพื่อดูแลการแข่งขัน ข้อมูล และทีมงานภายในงานที่เลือก
                 </p>
               </div>
             </div>
 
-            <div className="vs-form-grid vs-sa-form-grid">
+            <div className="vs-form-grid vs-sa-form-grid grid max-w-[690px] grid-cols-1 gap-4 min-[601px]:grid-cols-2">
               <FormField label="บัญชีผู้ใช้">
                 <Select
                   name="userId"
@@ -1109,7 +1119,8 @@ function AssignAdmin({
             </div>
 
             <div className="rounded-xl border border-border bg-muted/25 px-3.5 py-2.5 text-xs text-foreground">
-              บทบาทที่จะแต่งตั้ง: <strong>Event Admin</strong> (จัดการธีม กีฬา ตาราง ตรวจผล และทีมงานในงานที่เลือก)
+              บทบาทที่จะแต่งตั้ง: <strong>Event Admin</strong> (จัดการธีม กีฬา ตาราง ตรวจผล
+              และทีมงานในงานที่เลือก)
             </div>
 
             {alreadyMember && (
@@ -1155,7 +1166,7 @@ function AssignAdmin({
             </div>
             <div className="flex items-center gap-2 text-accent-foreground">
               <ArrowRight size={14} aria-hidden="true" />
-              <span className="rounded-full bg-[#c6f432]/40 px-2.5 py-0.5 font-bold text-[#253606]">
+              <span className="rounded-full bg-accent px-2.5 py-0.5 font-bold text-accent-foreground">
                 Event Admin
               </span>
             </div>
@@ -1276,7 +1287,8 @@ function AccountDetail({
           <TableCard className="p-5">
             <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-foreground">ข้อมูลบัญชีผู้ใช้</h2>
-              <button
+              <ShadcnButton
+                variant="ghost"
                 type="button"
                 onClick={copyEmail}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
@@ -1292,7 +1304,7 @@ function AccountDetail({
                     <span>คัดลอกอีเมล</span>
                   </>
                 )}
-              </button>
+              </ShadcnButton>
             </div>
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
@@ -1670,7 +1682,10 @@ function AccountDetail({
             }}
           >
             {editSubmission.error && <ErrorNotice error={editSubmission.error} />}
-            <fieldset className="vs-sa-fieldset vs-stack" disabled={editSubmission.pending}>
+            <fieldset
+              className="vs-sa-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+              disabled={editSubmission.pending}
+            >
               <FormField label="ชื่อที่แสดง">
                 <Input name="fullName" defaultValue={user.fullName} required maxLength={255} />
               </FormField>
@@ -1685,7 +1700,13 @@ function AccountDetail({
                 />
               </FormField>
               <FormField label="อีเมลบัญชี">
-                <Input name="email" type="email" defaultValue={user.email} required maxLength={254} />
+                <Input
+                  name="email"
+                  type="email"
+                  defaultValue={user.email}
+                  required
+                  maxLength={254}
+                />
               </FormField>
               <FormField label="ประเภทบัญชี">
                 <Select name="isSuperAdmin" defaultValue={String(user.isSuperAdmin)}>
@@ -1728,11 +1749,15 @@ function AccountDetail({
                   if (reason && reason.length < 3) {
                     throw new PlatformError('กรอกเหตุผลอย่างน้อย 3 ตัวอักษร', 'reason');
                   }
-                  await adapter.updateMembership!(editingMember.eventId, editingMember.membershipId, {
-                    role: nextRole,
-                    isActive: nextActive,
-                    ...(reason ? { reason } : {}),
-                  });
+                  await adapter.updateMembership!(
+                    editingMember.eventId,
+                    editingMember.membershipId,
+                    {
+                      role: nextRole,
+                      isActive: nextActive,
+                      ...(reason ? { reason } : {}),
+                    },
+                  );
                   await refresh();
                 },
                 () => {
@@ -1746,7 +1771,10 @@ function AccountDetail({
               {user.email} · {data.events.find(({ id }) => id === editingMember.eventId)?.name}
             </p>
             {memberSubmission.error && <ErrorNotice error={memberSubmission.error} />}
-            <fieldset className="vs-sa-fieldset vs-stack" disabled={memberSubmission.pending}>
+            <fieldset
+              className="vs-sa-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+              disabled={memberSubmission.pending}
+            >
               <FormField label="บทบาทในงาน">
                 <Select name="role" defaultValue={editingMember.role}>
                   <option value="event_admin">Event Admin</option>

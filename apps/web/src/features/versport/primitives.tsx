@@ -5,6 +5,7 @@ import {
   cloneElement,
   forwardRef,
   useId,
+  useRef,
   type ComponentPropsWithoutRef,
   type ReactElement,
   type ReactNode,
@@ -65,24 +66,25 @@ export function IconButton({
   );
 }
 
-export const Input = forwardRef<HTMLInputElement, ComponentPropsWithoutRef<'input'>>(
-  function Input({ className, type, ...props }, ref) {
-    if (type === 'checkbox' || type === 'radio') {
-      return (
-        <input
-          {...props}
-          ref={ref}
-          type={type}
-          className={cn(
-            'h-5 w-5 shrink-0 cursor-pointer rounded border-input accent-accent-foreground',
-            className,
-          )}
-        />
-      );
-    }
-    return <ShadcnInput {...props} ref={ref} type={type} className={className} />;
-  },
-);
+export const Input = forwardRef<HTMLInputElement, ComponentPropsWithoutRef<'input'>>(function Input(
+  { className, type, ...props },
+  ref,
+) {
+  if (type === 'checkbox' || type === 'radio') {
+    return (
+      <input
+        {...props}
+        ref={ref}
+        type={type}
+        className={cn(
+          'h-5 w-5 shrink-0 cursor-pointer rounded border-input accent-accent-foreground',
+          className,
+        )}
+      />
+    );
+  }
+  return <ShadcnInput {...props} ref={ref} type={type} className={className} />;
+});
 
 export const Select = forwardRef<HTMLSelectElement, ComponentPropsWithoutRef<'select'>>(
   function Select({ className, ...props }, ref) {
@@ -123,7 +125,10 @@ export function FormField({
           : { id },
       )}
       {error && (
-        <small id={errorId} className="vs-field-error text-xs font-medium text-[var(--color-error)]">
+        <small
+          id={errorId}
+          className="vs-field-error text-xs font-medium text-[var(--color-error)]"
+        >
           {error}
         </small>
       )}
@@ -174,11 +179,7 @@ export function StatusChip({
     | 'verified';
 }) {
   return (
-    <Badge
-      variant={status}
-      className="vs-badge vs-status-chip"
-      data-status={status}
-    >
+    <Badge variant={status} className="vs-badge vs-status-chip" data-status={status}>
       {children}
     </Badge>
   );
@@ -216,6 +217,7 @@ export function Dialog({
   closeDisabled?: boolean;
   children: ReactNode;
 }) {
+  const returnFocus = useRef<HTMLElement | null>(null);
   return (
     <ShadcnDialog
       open
@@ -227,6 +229,16 @@ export function Dialog({
         closeDisabled={closeDisabled}
         closeLabel="ปิด"
         aria-describedby={undefined}
+        onOpenAutoFocus={() => {
+          returnFocus.current =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          if (returnFocus.current?.isConnected) {
+            event.preventDefault();
+            returnFocus.current.focus();
+          }
+        }}
         onEscapeKeyDown={(event) => {
           if (closeDisabled) event.preventDefault();
         }}

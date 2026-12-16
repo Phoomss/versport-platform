@@ -1,5 +1,7 @@
 'use client';
 
+import { ShadcnButton } from '@/components/ui/button';
+
 import Link from 'next/link';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -59,11 +61,11 @@ const statusTones: Record<EventStatus, 'neutral' | 'warning' | 'live' | 'danger'
 };
 
 const statusBarColors: Record<EventStatus, string> = {
-  active: 'bg-[#22c55e]',
-  draft: 'bg-[#94a3b8]',
-  pending: 'bg-[#f59e0b]',
-  suspended: 'bg-[#ef4444]',
-  archived: 'bg-[#3b82f6]',
+  active: 'bg-[var(--color-status-live-fg)]',
+  draft: 'bg-[var(--color-status-neutral-fg)]',
+  pending: 'bg-[var(--color-status-warning-fg)]',
+  suspended: 'bg-[var(--color-status-danger-fg)]',
+  archived: 'bg-[var(--color-status-finished-fg)]',
 };
 
 const pageSize = 10;
@@ -108,17 +110,30 @@ export function PlatformReportsWorkspace({
   const trimmedYear = year.trim();
   const parsedYear = trimmedYear ? Number(trimmedYear) : undefined;
   const validYear =
-    parsedYear !== undefined && Number.isInteger(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100
+    parsedYear !== undefined &&
+    Number.isInteger(parsedYear) &&
+    parsedYear >= 2000 &&
+    parsedYear <= 2100
       ? parsedYear
       : undefined;
   const buddhistYearSuggestion =
-    parsedYear !== undefined && Number.isInteger(parsedYear) && parsedYear >= 2543 && parsedYear <= 2643
+    parsedYear !== undefined &&
+    Number.isInteger(parsedYear) &&
+    parsedYear >= 2543 &&
+    parsedYear <= 2643
       ? parsedYear - 543
       : undefined;
   const invalidYear = Boolean(trimmedYear && validYear === undefined);
 
   const reportQuery = useQuery({
-    queryKey: ['versport', 'private', 'super-admin', 'reports', validYear ?? 'all', status || 'all'],
+    queryKey: [
+      'versport',
+      'private',
+      'super-admin',
+      'reports',
+      validYear ?? 'all',
+      status || 'all',
+    ],
     queryFn: () =>
       adapter.getOverviewReport!({
         ...(validYear ? { year: validYear } : {}),
@@ -297,9 +312,7 @@ export function PlatformReportsWorkspace({
                 <div>
                   <div className="flex items-center gap-2">
                     <BarChart3 size={16} className="text-accent-foreground" aria-hidden="true" />
-                    <h2 className="text-sm font-bold text-foreground">
-                      ความคืบหน้าการรับรองผลภาพรวม
-                    </h2>
+                    <h2 className="text-sm font-bold text-foreground">ความคืบหน้าการรับรองผลภาพรวม</h2>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
                     ขอบเขตรายงาน: {activeScopeSummary}
@@ -329,8 +342,10 @@ export function PlatformReportsWorkspace({
                 aria-valuemax={100}
               >
                 <div
-                  className="h-full rounded-full bg-[#86b817] transition-all"
-                  style={{ width: `${Math.min(100, Math.max(0, report.totals.completionRatePercent))}%` }}
+                  className="h-full rounded-full bg-accent-foreground transition-all"
+                  style={{
+                    width: `${Math.min(100, Math.max(0, report.totals.completionRatePercent))}%`,
+                  }}
                 />
               </div>
 
@@ -384,7 +399,8 @@ export function PlatformReportsWorkspace({
                   const count = report.totals.byStatus[key];
                   const isActive = status === key;
                   return (
-                    <button
+                    <ShadcnButton
+                      variant="ghost"
                       key={key}
                       type="button"
                       aria-pressed={isActive}
@@ -394,7 +410,7 @@ export function PlatformReportsWorkspace({
                       }}
                       className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors ${
                         isActive
-                          ? 'border-[#86b817] bg-accent text-foreground'
+                          ? 'border-accent-foreground bg-accent text-foreground'
                           : 'border-border bg-card text-foreground/85 hover:bg-muted/40'
                       }`}
                     >
@@ -406,7 +422,7 @@ export function PlatformReportsWorkspace({
                       <span className="rounded bg-muted/70 px-1.5 py-0.5 text-[0.7rem] tabular-nums text-muted-foreground">
                         {count}
                       </span>
-                    </button>
+                    </ShadcnButton>
                   );
                 })}
               </div>
@@ -416,36 +432,38 @@ export function PlatformReportsWorkspace({
           <TableCard>
             <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/20 px-4 py-2.5 sm:px-5">
               <span className="text-xs font-semibold text-muted-foreground">เลือกปีอย่างรวดเร็ว:</span>
-              <button
+              <ShadcnButton
+                variant="ghost"
                 type="button"
                 onClick={() => {
                   setYear('');
                   setPage(1);
                 }}
-                className={`inline-flex min-h-[36px] items-center rounded-full border px-3 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[44px] items-center rounded-full border px-3 text-xs font-semibold transition-colors ${
                   year === ''
-                    ? 'border-[#86b817] bg-accent text-foreground'
+                    ? 'border-accent-foreground bg-accent text-foreground'
                     : 'border-border bg-card text-muted-foreground hover:bg-muted/40'
                 }`}
               >
                 ทุกปี
-              </button>
+              </ShadcnButton>
               {presetYears.map((y) => (
-                <button
+                <ShadcnButton
+                  variant="ghost"
                   key={y}
                   type="button"
                   onClick={() => {
                     setYear(String(y));
                     setPage(1);
                   }}
-                  className={`inline-flex min-h-[36px] items-center rounded-full border px-3 text-xs font-semibold tabular-nums transition-colors ${
+                  className={`inline-flex min-h-[44px] items-center rounded-full border px-3 text-xs font-semibold tabular-nums transition-colors ${
                     validYear === y
-                      ? 'border-[#86b817] bg-accent text-foreground'
+                      ? 'border-accent-foreground bg-accent text-foreground'
                       : 'border-border bg-card text-muted-foreground hover:bg-muted/40'
                   }`}
                 >
                   ค.ศ. {y} (พ.ศ. {y + 543})
-                </button>
+                </ShadcnButton>
               ))}
             </div>
 
@@ -454,13 +472,14 @@ export function PlatformReportsWorkspace({
                 <span className="flex items-center gap-2.5">
                   <span>แสดง {sortedRows.length} รายการ</span>
                   {hasFilters && (
-                    <button
+                    <ShadcnButton
+                      variant="ghost"
                       type="button"
                       className="inline-flex min-h-[40px] items-center text-xs font-semibold text-accent-foreground underline underline-offset-4 hover:opacity-80"
                       onClick={resetFilters}
                     >
                       ล้างตัวกรอง
-                    </button>
+                    </ShadcnButton>
                   )}
                 </span>
               }
@@ -528,7 +547,8 @@ export function PlatformReportsWorkspace({
                   กรุณาระบุปีเป็น <strong>ค.ศ. ระหว่าง 2000–2100</strong> (ขณะนี้แสดงข้อมูลทุกปี)
                 </span>
                 {buddhistYearSuggestion && (
-                  <button
+                  <ShadcnButton
+                    variant="ghost"
                     type="button"
                     onClick={() => {
                       setYear(String(buddhistYearSuggestion));
@@ -537,7 +557,7 @@ export function PlatformReportsWorkspace({
                     className="inline-flex min-h-[34px] items-center rounded-lg border border-amber-300 bg-white px-3 font-semibold text-amber-900 hover:bg-amber-100"
                   >
                     เปลี่ยนเป็น ค.ศ. {buddhistYearSuggestion}
-                  </button>
+                  </ShadcnButton>
                 )}
               </div>
             )}
@@ -606,7 +626,7 @@ export function PlatformReportsWorkspace({
                           aria-hidden="true"
                         >
                           <div
-                            className="h-full rounded-full bg-[#86b817]"
+                            className="h-full rounded-full bg-accent-foreground"
                             style={{
                               width: `${Math.min(100, Math.max(0, row.progressPercent))}%`,
                             }}
@@ -630,7 +650,7 @@ export function PlatformReportsWorkspace({
                           ส่งออกงาน
                         </Link>
                         <Link
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#c6f432] bg-[#c6f432]/25 px-3.5 text-xs font-bold text-[#253606] transition-colors hover:bg-[#c6f432]/60"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-accent-foreground/30 bg-accent px-3.5 text-xs font-bold text-accent-foreground transition-colors hover:bg-accent"
                           href={tenantEventPath(row.slug, '/manage')}
                         >
                           <Settings size={14} aria-hidden="true" />
@@ -645,9 +665,7 @@ export function PlatformReportsWorkspace({
               <div className="p-5">
                 <EmptyPanel
                   icon={Trophy}
-                  title={
-                    hasFilters ? 'ไม่พบข้อมูลงานกีฬาตามตัวกรอง' : 'ยังไม่มีข้อมูลงานกีฬาในรายงาน'
-                  }
+                  title={hasFilters ? 'ไม่พบข้อมูลงานกีฬาตามตัวกรอง' : 'ยังไม่มีข้อมูลงานกีฬาในรายงาน'}
                   description={
                     hasFilters
                       ? 'ลองเปลี่ยนปี ค.ศ. สถานะ หรือคำค้นหาเพื่อดูสรุปสถิติทั้งหมด'

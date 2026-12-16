@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
@@ -12,16 +12,9 @@ import { Action, ErrorNotice } from '../ui';
 import { AccountWorkspace } from './accounts';
 import { PlatformAuditLogsWorkspace } from './audit-logs';
 import type { SuperAdminAdapter } from './contracts';
-import {
-  EventDetail,
-  EventForm,
-  EventList,
-  eventStatusTones,
-  eventSubtitle,
-} from './events';
+import { EventDetail, EventForm, EventList, eventStatusTones, eventSubtitle } from './events';
 import { PlatformReportsWorkspace } from './reports';
 import { PlatformLayout } from './shell';
-import './screens.css';
 
 export function SuperAdminWorkspace({
   route,
@@ -166,10 +159,7 @@ export function SuperAdminWorkspace({
       subtitle="จัดการงานกีฬา วงจรชีวิต และการเข้าถึงพื้นที่ควบคุมทุกสถาบัน"
       headerActions={
         <>
-          <Button
-            onClick={() => setCloneState({ active: true })}
-            disabled={!data.events.length}
-          >
+          <Button onClick={() => setCloneState({ active: true })} disabled={!data.events.length}>
             <Copy size={16} aria-hidden="true" />
             โคลนงานเดิม
           </Button>
@@ -180,10 +170,7 @@ export function SuperAdminWorkspace({
         </>
       }
     >
-      <EventList
-        data={data}
-        onClone={(sourceId) => setCloneState({ active: true, sourceId })}
-      />
+      <EventList data={data} onClone={(sourceId) => setCloneState({ active: true, sourceId })} />
     </PlatformLayout>
   );
 }

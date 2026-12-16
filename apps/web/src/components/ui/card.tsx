@@ -1,17 +1,21 @@
 import { forwardRef, type HTMLAttributes } from 'react';
+import { Slot } from '@radix-ui/react-slot';
 import { cn } from '@/lib/utils';
 
-const Card = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
-    <div
-      ref={ref}
-      className={cn(
-        'rounded-2xl border border-border bg-card text-card-foreground shadow-[0_1px_2px_rgba(17,23,16,0.04),0_8px_24px_rgba(17,23,16,0.03)]',
-        className,
-      )}
-      {...props}
-    />
-  ),
+const Card = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement> & { asChild?: boolean }>(
+  ({ className, asChild = false, ...props }, ref) => {
+    const Component = asChild ? Slot : 'div';
+    return (
+      <Component
+        ref={ref}
+        className={cn(
+          'rounded-2xl border border-border bg-card text-card-foreground shadow-[0_1px_2px_rgba(17,23,16,0.04),0_8px_24px_rgba(17,23,16,0.03)]',
+          className,
+        )}
+        {...props}
+      />
+    );
+  },
 );
 Card.displayName = 'Card';
 

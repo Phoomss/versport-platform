@@ -1,5 +1,8 @@
 'use client';
 
+import { Card } from '@/components/ui/card';
+
+import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
@@ -159,7 +162,11 @@ function NewsList({ data, route, adapter, base }: Props & { base: string }) {
               : `บันทึกข่าวแล้ว · ${labels[receipt]} (จำลอง)`}
         </Notice>
       )}
-      <div className="vs-news-status-filters" role="group" aria-label="กรองตามสถานะ">
+      <div
+        className="vs-news-status-filters flex flex-wrap items-center gap-[0.45rem] [&>button[aria-pressed=true]]:border-foreground [&>button[aria-pressed=true]]:bg-foreground [&>button[aria-pressed=true]]:text-background [&_button_span]:rounded-full [&_button_span]:bg-current/10 [&_button_span]:px-[0.45rem] [&_button_span]:py-[0.1rem] [&_button_span]:tabular-nums"
+        role="group"
+        aria-label="กรองตามสถานะ"
+      >
         {(['', ...newsStatuses] as const).map((value) => (
           <Button
             key={value}
@@ -250,8 +257,8 @@ function NewsList({ data, route, adapter, base }: Props & { base: string }) {
                   className="grid grid-cols-1 gap-3 px-4 py-3.5 transition-colors hover:bg-muted/25 md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_120px_110px] md:items-center md:gap-4 md:px-5"
                   key={item.id}
                 >
-                  <div className="vs-news-list-story">
-                    <div className="vs-news-list-image">
+                  <div className="vs-news-list-story grid min-w-0 grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-3 [overflow-wrap:anywhere]">
+                    <div className="vs-news-list-image grid h-[3.25rem] place-items-center overflow-hidden rounded-[0.65rem] bg-muted text-muted-foreground [&>img]:size-full [&>img]:object-cover">
                       <PublicImage
                         key={item.coverUrl}
                         src={publicImageSource(item.coverUrl)}
@@ -271,7 +278,7 @@ function NewsList({ data, route, adapter, base }: Props & { base: string }) {
                     <span className="block font-medium text-foreground">
                       {item.category}
                       {item.pinned && (
-                        <span className="vs-news-pin">
+                        <span className="vs-news-pin ms-[0.35rem] inline-flex flex-wrap items-center gap-[0.45rem] text-muted-foreground">
                           <Pin size={12} aria-hidden="true" /> ปักหมุด
                         </span>
                       )}
@@ -310,7 +317,7 @@ function NewsList({ data, route, adapter, base }: Props & { base: string }) {
               }
             />
             {data.news.length === 0 && !readOnly && (
-              <div className="vs-news-empty-action">
+              <div className="vs-news-empty-action mt-[0.85rem] flex justify-center">
                 <Action primary href={base + '/new'}>
                   สร้างข่าวแรก
                 </Action>
@@ -492,227 +499,237 @@ function Editor({
           <Action href={base}>กลับรายการข่าว</Action>
         </div>
       ) : (
-        <form
-          ref={form}
-          className="vs-stack vs-ea-news-editor"
-          onChangeCapture={() => setDirty(true)}
-          onSubmit={submit}
-          noValidate
-        >
-          {mutation.isError ? (
-            <ErrorNotice error={mutation.error} />
-          ) : (
-            error && <Notice kind="error">{error}</Notice>
-          )}
-          <fieldset className="vs-ea-fieldset vs-stack" disabled={readOnly || mutation.isPending}>
-            <div className="vs-news-compose">
-              <section
-                className="vs-card vs-stack vs-news-editor-panel"
-                aria-labelledby="news-content-title"
-              >
-                <h2 id="news-content-title">เขียนข่าว</h2>
-                <FormField label="หัวข้อข่าว" error={errors.title}>
-                  <Input
-                    name="title"
-                    required
-                    maxLength={255}
-                    value={title}
-                    onChange={(ev) => setTitle(ev.target.value)}
-                  />
-                </FormField>
-                <FormField label="หมวดหมู่" error={errors.category}>
-                  <Input
-                    name="category"
-                    required
-                    maxLength={64}
-                    defaultValue={article?.category ?? 'ประกาศ'}
-                  />
-                </FormField>
-                <div>
-                  <FormField label="Slug" error={errors.slug}>
-                    <Input
-                      name="slug"
-                      maxLength={64}
-                      defaultValue={article?.slug}
-                      placeholder={suggestedSlug.length > 1 ? suggestedSlug : 'สร้างอัตโนมัติเมื่อบันทึก'}
-                      autoCapitalize="none"
-                      spellCheck={false}
-                    />
-                  </FormField>
-                  <small className="vs-muted">
-                    เว้นว่างเพื่อสร้างลิงก์อัตโนมัติ หรือระบุด้วย a–z, 0–9 และขีดกลาง
-                  </small>
-                </div>
-                <div className="vs-ea-editor-body vs-stack">
-                  <div className="vs-actions" role="group" aria-label="เครื่องมือจัดรูปแบบ">
-                    <Button onClick={() => format('**', '**')}>ตัวหนา</Button>
-                    <Button onClick={() => format('*', '*')}>ตัวเอียง</Button>
-                    <Button onClick={() => format('\n- ', '')}>รายการ</Button>
-                    <Button onClick={() => format('[', '](https://)')}>ลิงก์</Button>
-                  </div>
-                  <FormField label="เนื้อหา" error={errors.content}>
-                    <textarea
-                      ref={content}
-                      value={body}
-                      onChange={(ev) => setBody(ev.target.value)}
-                      rows={5}
-                      maxLength={100_000}
-                      required
-                    />
-                  </FormField>
-                  <small>ใช้เครื่องมือจัดรูปแบบแล้วกดดูตัวอย่างข่าวเพื่อตรวจความเรียบร้อย</small>
-                </div>
-              </section>
-              <div className="vs-stack vs-news-publish-column">
-                <section
-                  className="vs-card vs-stack vs-news-editor-panel"
-                  aria-labelledby="news-publish-title"
-                >
-                  <h2 id="news-publish-title">การเผยแพร่</h2>
-                  <p className="vs-muted">
-                    {status === 'scheduled'
-                      ? 'ข่าวจะแสดงเมื่อถึงเวลาที่กำหนด'
-                      : status === 'published'
-                        ? 'ผู้อ่านจะเห็นข่าวเมื่อบันทึกในงานที่เปิดสาธารณะ'
-                        : 'ข่าวยังไม่แสดงบนหน้าสาธารณะ'}
-                  </p>
-                  <FormField label="สถานะ">
-                    <Select
-                      value={status}
-                      onChange={(ev) => setStatus(ev.target.value as Article['status'])}
-                    >
-                      {newsStatuses.map((value) => (
-                        <option value={value} key={value}>
-                          {labels[value]}
-                        </option>
-                      ))}
-                    </Select>
-                  </FormField>
-                  {status === 'scheduled' && (
-                    <div className="vs-stack">
-                      <FormField label="วันและเวลาเผยแพร่ (กรุงเทพฯ)" error={errors.publishedAt}>
+        <Card asChild>
+          <form
+            ref={form}
+            className="vs-stack vs-ea-news-editor min-w-0"
+            onChangeCapture={() => setDirty(true)}
+            onSubmit={submit}
+            noValidate
+          >
+            {mutation.isError ? (
+              <ErrorNotice error={mutation.error} />
+            ) : (
+              error && <Notice kind="error">{error}</Notice>
+            )}
+            <fieldset className="grid min-w-0 content-start gap-3 border-0 p-0" disabled={readOnly || mutation.isPending}>
+              <div className="vs-news-compose grid items-start gap-4 min-[1050px]:grid-cols-[minmax(0,1.8fr)_minmax(265px,1fr)]">
+                <Card asChild>
+                  <section
+                    className="vs-card vs-stack vs-news-editor-panel min-w-0 p-[clamp(1rem,2vw,1.5rem)] [&>h2]:text-[1.15rem] [&>h2]:font-bold [&_textarea]:min-h-60 [&_textarea]:resize-y"
+                    aria-labelledby="news-content-title"
+                  >
+                    <h2 id="news-content-title">เขียนข่าว</h2>
+                    <FormField label="หัวข้อข่าว" error={errors.title}>
+                      <Input
+                        name="title"
+                        required
+                        maxLength={255}
+                        value={title}
+                        onChange={(ev) => setTitle(ev.target.value)}
+                      />
+                    </FormField>
+                    <FormField label="หมวดหมู่" error={errors.category}>
+                      <Input
+                        name="category"
+                        required
+                        maxLength={64}
+                        defaultValue={article?.category ?? 'ประกาศ'}
+                      />
+                    </FormField>
+                    <div>
+                      <FormField label="Slug" error={errors.slug}>
                         <Input
-                          type="datetime-local"
-                          value={when}
-                          required={status === 'scheduled'}
-                          onChange={(ev) => setWhen(ev.target.value)}
+                          name="slug"
+                          maxLength={64}
+                          defaultValue={article?.slug}
+                          placeholder={
+                            suggestedSlug.length > 1 ? suggestedSlug : 'สร้างอัตโนมัติเมื่อบันทึก'
+                          }
+                          autoCapitalize="none"
+                          spellCheck={false}
                         />
                       </FormField>
-                      {when && (
-                        <small>
-                          <PublicationTime value={fromBangkok(when)} />
-                        </small>
-                      )}
+                      <small className="vs-muted">
+                        เว้นว่างเพื่อสร้างลิงก์อัตโนมัติ หรือระบุด้วย a–z, 0–9 และขีดกลาง
+                      </small>
                     </div>
-                  )}
-                  <FormField label="ปักหมุด">
-                    <Select name="pinned" defaultValue={String(article?.pinned ?? false)}>
-                      <option value="false">ปิด</option>
-                      <option value="true">เปิด</option>
-                    </Select>
-                  </FormField>
-                  {mode === 'real' && (
-                    <>
-                      <FormField label="แสดงเป็นข่าววิ่ง (Ticker)">
+                    <div className="vs-ea-editor-body grid max-w-[690px] content-start gap-3">
+                      <div className="vs-actions" role="group" aria-label="เครื่องมือจัดรูปแบบ">
+                        <Button onClick={() => format('**', '**')}>ตัวหนา</Button>
+                        <Button onClick={() => format('*', '*')}>ตัวเอียง</Button>
+                        <Button onClick={() => format('\n- ', '')}>รายการ</Button>
+                        <Button onClick={() => format('[', '](https://)')}>ลิงก์</Button>
+                      </div>
+                      <FormField label="เนื้อหา" error={errors.content}>
+                        <Textarea
+                          ref={content}
+                          value={body}
+                          onChange={(ev) => setBody(ev.target.value)}
+                          rows={5}
+                          maxLength={100_000}
+                          required
+                        />
+                      </FormField>
+                      <small>ใช้เครื่องมือจัดรูปแบบแล้วกดดูตัวอย่างข่าวเพื่อตรวจความเรียบร้อย</small>
+                    </div>
+                  </section>
+                </Card>
+                <div className="vs-stack vs-news-publish-column">
+                  <Card asChild>
+                    <section
+                      className="vs-card vs-stack vs-news-editor-panel min-w-0 p-[clamp(1rem,2vw,1.5rem)] [&>h2]:text-[1.15rem] [&>h2]:font-bold [&_textarea]:min-h-60 [&_textarea]:resize-y"
+                      aria-labelledby="news-publish-title"
+                    >
+                      <h2 id="news-publish-title">การเผยแพร่</h2>
+                      <p className="vs-muted">
+                        {status === 'scheduled'
+                          ? 'ข่าวจะแสดงเมื่อถึงเวลาที่กำหนด'
+                          : status === 'published'
+                            ? 'ผู้อ่านจะเห็นข่าวเมื่อบันทึกในงานที่เปิดสาธารณะ'
+                            : 'ข่าวยังไม่แสดงบนหน้าสาธารณะ'}
+                      </p>
+                      <FormField label="สถานะ">
                         <Select
-                          value={String(isTicker)}
-                          onChange={(ev) => setIsTicker(ev.target.value === 'true')}
+                          value={status}
+                          onChange={(ev) => setStatus(ev.target.value as Article['status'])}
                         >
-                          <option value="false">ปิด</option>
-                          <option value="true">เปิดใช้งานข่าววิ่ง</option>
+                          {newsStatuses.map((value) => (
+                            <option value={value} key={value}>
+                              {labels[value]}
+                            </option>
+                          ))}
                         </Select>
                       </FormField>
-                      {isTicker && (
-                        <FormField label="วันหมดอายุข่าววิ่ง (กรุงเทพฯ)">
-                          <Input
-                            type="datetime-local"
-                            value={tickerExpiry}
-                            onChange={(ev) => setTickerExpiry(ev.target.value)}
-                          />
-                        </FormField>
+                      {status === 'scheduled' && (
+                        <div className="vs-stack">
+                          <FormField label="วันและเวลาเผยแพร่ (กรุงเทพฯ)" error={errors.publishedAt}>
+                            <Input
+                              type="datetime-local"
+                              value={when}
+                              required={status === 'scheduled'}
+                              onChange={(ev) => setWhen(ev.target.value)}
+                            />
+                          </FormField>
+                          {when && (
+                            <small>
+                              <PublicationTime value={fromBangkok(when)} />
+                            </small>
+                          )}
+                        </div>
                       )}
-                    </>
-                  )}
-                </section>
-                <section
-                  className="vs-card vs-stack vs-news-editor-panel"
-                  aria-labelledby="news-cover-title"
-                >
-                  <h2 id="news-cover-title">ภาพปก</h2>
-                  <ImageField
-                    label="ภาพปกข่าว"
-                    compactTitle="ภาพปกข่าว"
-                    asset={cover && { ...cover, src: publicImageSource(cover.src) ?? '' }}
-                    byteLimit={2 * 1024 * 1024}
-                    onChange={(asset) => {
-                      setCover(asset);
-                      setCoverRemoved(!asset);
-                      setDirty(true);
-                    }}
-                    onReading={(count) => setFileReads((previous) => previous + count)}
-                  />
-                  <small className="vs-muted">PNG, JPEG หรือ WebP สูงสุด 2 MB</small>
-                </section>
+                      <FormField label="ปักหมุด">
+                        <Select name="pinned" defaultValue={String(article?.pinned ?? false)}>
+                          <option value="false">ปิด</option>
+                          <option value="true">เปิด</option>
+                        </Select>
+                      </FormField>
+                      {mode === 'real' && (
+                        <>
+                          <FormField label="แสดงเป็นข่าววิ่ง (Ticker)">
+                            <Select
+                              value={String(isTicker)}
+                              onChange={(ev) => setIsTicker(ev.target.value === 'true')}
+                            >
+                              <option value="false">ปิด</option>
+                              <option value="true">เปิดใช้งานข่าววิ่ง</option>
+                            </Select>
+                          </FormField>
+                          {isTicker && (
+                            <FormField label="วันหมดอายุข่าววิ่ง (กรุงเทพฯ)">
+                              <Input
+                                type="datetime-local"
+                                value={tickerExpiry}
+                                onChange={(ev) => setTickerExpiry(ev.target.value)}
+                              />
+                            </FormField>
+                          )}
+                        </>
+                      )}
+                    </section>
+                  </Card>
+                  <Card asChild>
+                    <section
+                      className="vs-card vs-stack vs-news-editor-panel min-w-0 p-[clamp(1rem,2vw,1.5rem)] [&>h2]:text-[1.15rem] [&>h2]:font-bold [&_textarea]:min-h-60 [&_textarea]:resize-y"
+                      aria-labelledby="news-cover-title"
+                    >
+                      <h2 id="news-cover-title">ภาพปก</h2>
+                      <ImageField
+                        label="ภาพปกข่าว"
+                        compactTitle="ภาพปกข่าว"
+                        asset={cover && { ...cover, src: publicImageSource(cover.src) ?? '' }}
+                        byteLimit={2 * 1024 * 1024}
+                        onChange={(asset) => {
+                          setCover(asset);
+                          setCoverRemoved(!asset);
+                          setDirty(true);
+                        }}
+                        onReading={(count) => setFileReads((previous) => previous + count)}
+                      />
+                      <small className="vs-muted">PNG, JPEG หรือ WebP สูงสุด 2 MB</small>
+                    </section>
+                  </Card>
+                </div>
               </div>
-            </div>
-            <div className="vs-actions vs-news-save-bar">
-              <Button primary type="submit" disabled={fileReads > 0}>
-                {mutation.isPending
-                  ? 'กำลังบันทึก…'
-                  : mode === 'real'
-                    ? article?.status === 'published' && status === 'published'
-                      ? 'บันทึกการเปลี่ยนแปลง'
-                      : saveLabels[status]
-                    : 'บันทึก (จำลอง)'}
-              </Button>
-              <Button
-                disabled={fileReads > 0}
-                onClick={() => {
-                  if (!form.current) return;
-                  setPreview(values(form.current));
-                  setModal('preview');
-                }}
-              >
-                <Eye size={16} aria-hidden="true" /> ดูตัวอย่างข่าว
-              </Button>
-              {draftId && <Button onClick={() => setModal('delete')}>ลบข่าว</Button>}
-            </div>
-          </fieldset>
-          {!mutation.isPending && (
-            <div className="vs-actions vs-ea-actions">
-              {readOnly && article && (
+              <div className="vs-actions vs-news-save-bar rounded-xl border border-border bg-card p-[0.8rem] min-[1050px]:[&>*]:flex-none">
+                <Button primary type="submit" disabled={fileReads > 0}>
+                  {mutation.isPending
+                    ? 'กำลังบันทึก…'
+                    : mode === 'real'
+                      ? article?.status === 'published' && status === 'published'
+                        ? 'บันทึกการเปลี่ยนแปลง'
+                        : saveLabels[status]
+                      : 'บันทึก (จำลอง)'}
+                </Button>
                 <Button
+                  disabled={fileReads > 0}
                   onClick={() => {
-                    setPreview({
-                      title: article.name,
-                      slug: article.slug,
-                      category: article.category,
-                      content: article.body,
-                      status: article.status,
-                      publishedAt: article.publishedAt || null,
-                      isPinned: article.pinned,
-                    });
+                    if (!form.current) return;
+                    setPreview(values(form.current));
                     setModal('preview');
                   }}
                 >
                   <Eye size={16} aria-hidden="true" /> ดูตัวอย่างข่าว
                 </Button>
-              )}
-              {article?.status === 'published' &&
-                data.event.visibility === 'public' &&
-                ['active', 'archived'].includes(data.event.status) && (
-                  <Action
-                    href={eventPath(data.event.slug, `/news/${encodeURIComponent(article.slug)}`)}
+                {draftId && <Button onClick={() => setModal('delete')}>ลบข่าว</Button>}
+              </div>
+            </fieldset>
+            {!mutation.isPending && (
+              <div className="vs-actions vs-ea-actions">
+                {readOnly && article && (
+                  <Button
+                    onClick={() => {
+                      setPreview({
+                        title: article.name,
+                        slug: article.slug,
+                        category: article.category,
+                        content: article.body,
+                        status: article.status,
+                        publishedAt: article.publishedAt || null,
+                        isPinned: article.pinned,
+                      });
+                      setModal('preview');
+                    }}
                   >
-                    เปิดข่าวสาธารณะ
-                  </Action>
+                    <Eye size={16} aria-hidden="true" /> ดูตัวอย่างข่าว
+                  </Button>
                 )}
-              <Action href={base}>
-                <ArrowLeft size={16} aria-hidden="true" /> กลับรายการข่าว
-              </Action>
-            </div>
-          )}
-        </form>
+                {article?.status === 'published' &&
+                  data.event.visibility === 'public' &&
+                  ['active', 'archived'].includes(data.event.status) && (
+                    <Action
+                      href={eventPath(data.event.slug, `/news/${encodeURIComponent(article.slug)}`)}
+                    >
+                      เปิดข่าวสาธารณะ
+                    </Action>
+                  )}
+                <Action href={base}>
+                  <ArrowLeft size={16} aria-hidden="true" /> กลับรายการข่าว
+                </Action>
+              </div>
+            )}
+          </form>
+        </Card>
       )}
       {leaveHref && (
         <Modal title="ยังไม่ได้บันทึกข่าว" onClose={() => setLeaveHref(undefined)}>

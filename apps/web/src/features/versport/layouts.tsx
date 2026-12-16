@@ -36,7 +36,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode, Ref } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ShadcnSelect } from '@/components/ui/select';
@@ -83,9 +83,11 @@ export function PublicLayout({
           <Link className="vs-event-label" href={eventPath(slug)}>
             {shortTitle ?? title}
           </Link>
-          {navigation && <Link className="vs-menu-link" href={eventPath(slug, '/more')}>
-            เมนู
-          </Link>}
+          {navigation && (
+            <Link className="vs-menu-link" href={eventPath(slug, '/more')}>
+              เมนู
+            </Link>
+          )}
         </header>
         {children}
         {navigation && <PublicNav slug={slug} selected={selected} />}
@@ -107,25 +109,31 @@ export function AuthLayout({
 }) {
   const mode = useAuthMode();
   return (
-    <ThemeScope theme={{ preset: 'Athletic', mode: 'light' }} className="vs-auth-shell">
-      <div className="vs-auth-stage">
-        <aside className="vs-auth-showcase" aria-hidden="true">
-          <div className="vs-auth-showcase-inner">
-            <span className="vs-auth-showcase-badge">
+    <ThemeScope
+      theme={{ preset: 'Athletic', mode: 'light' }}
+      className="vs-auth-shell min-h-dvh overflow-x-clip bg-background text-foreground [background-image:radial-gradient(circle_at_96%_8%,color-mix(in_srgb,var(--color-brand)_24%,transparent),transparent_40%),radial-gradient(circle_at_0%_100%,color-mix(in_srgb,var(--color-brand)_8%,transparent),transparent_44%)] [&_.vs-brand]:min-h-12 [&_.vs-brand]:text-[1.75rem] [&_.vs-brand]:leading-none [&_.vs-button]:min-h-12 [&_.vs-button]:rounded-xl [&_.vs-button]:font-semibold motion-reduce:[&_.vs-button]:transition-none"
+    >
+      <div className="vs-auth-stage grid min-h-dvh grid-cols-1 lg:grid-cols-[minmax(24rem,42%)_minmax(0,1fr)]">
+        <aside
+          className="vs-auth-showcase relative hidden flex-col justify-center overflow-hidden bg-[var(--color-hero)] bg-cover bg-center p-[clamp(40px,5vw,64px)] text-white lg:flex [background-image:radial-gradient(circle_at_22%_14%,color-mix(in_srgb,var(--color-brand)_24%,transparent),transparent_46%),linear-gradient(180deg,rgba(12,18,13,0.72),rgba(12,18,13,0.56)_48%,rgba(12,18,13,0.82)),url(/images/auth-stadium.jpg)]"
+          aria-hidden="true"
+        >
+          <div className="vs-auth-showcase-inner relative z-10 mx-auto grid max-w-[27rem] gap-5">
+            <span className="vs-auth-showcase-badge inline-flex items-center justify-self-start gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] px-3.5 py-1.5 text-xs font-bold tracking-[0.08em] text-primary backdrop-blur-sm">
               <Activity size={14} aria-hidden="true" />
               VERSPORT PLATFORM
             </span>
-            <p className="vs-auth-showcase-title">
+            <p className="vs-auth-showcase-title m-0 text-[clamp(1.85rem,2.5vw,2.35rem)] font-bold leading-[1.24] text-white [text-shadow:0_2px_16px_rgb(0_0_0/0.35)]">
               ระบบบริหารจัดการการ
               <br />
               แข่งขันกีฬาส่วนกลาง
             </p>
-            <p className="vs-auth-showcase-desc">
+            <p className="vs-auth-showcase-desc m-0 text-[0.98rem] leading-[1.65] text-white/85">
               เข้าถึงตารางแข่ง บันทึกผลคะแนน และจัดการสิทธิ์ทุกบทบาทได้อย่างปลอดภัยในที่เดียว
             </p>
-            <ul className="vs-auth-showcase-list">
+            <ul className="vs-auth-showcase-list m-0 mt-2 grid list-none gap-3 p-0 [&>li]:grid [&>li]:grid-cols-[42px_minmax(0,1fr)] [&>li]:items-center [&>li]:gap-3.5 [&>li]:rounded-2xl [&>li]:border [&>li]:border-white/10 [&>li]:bg-black/40 [&>li]:px-4 [&>li]:py-3.5 [&>li]:shadow-lg [&>li]:backdrop-blur-md [&_strong]:mb-0.5 [&_strong]:block [&_strong]:text-[0.95rem] [&_strong]:font-[650] [&_strong]:text-white [&_li>div>span]:block [&_li>div>span]:text-[0.83rem] [&_li>div>span]:leading-[1.48] [&_li>div>span]:text-white/85">
               <li>
-                <span className="vs-auth-showcase-icon">
+                <span className="vs-auth-showcase-icon inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
                   <Shield size={19} />
                 </span>
                 <div>
@@ -134,7 +142,7 @@ export function AuthLayout({
                 </div>
               </li>
               <li>
-                <span className="vs-auth-showcase-icon">
+                <span className="vs-auth-showcase-icon inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
                   <Trophy size={19} />
                 </span>
                 <div>
@@ -143,7 +151,7 @@ export function AuthLayout({
                 </div>
               </li>
               <li>
-                <span className="vs-auth-showcase-icon">
+                <span className="vs-auth-showcase-icon inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
                   <Smartphone size={19} />
                 </span>
                 <div>
@@ -154,19 +162,22 @@ export function AuthLayout({
             </ul>
           </div>
         </aside>
-        <main className="vs-public vs-auth" id="main-content">
-          <div className="vs-auth-inner">
-            <header className="vs-public-header">
+        <main
+          className="vs-auth m-0 flex min-h-dvh w-full max-w-none flex-col items-center px-[clamp(16px,5vw,32px)] pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(20px,env(safe-area-inset-top))] [overflow-wrap:anywhere] md:justify-center md:px-8 md:pb-7 md:pt-10 lg:px-[clamp(32px,5vw,64px)] lg:py-12"
+          id="main-content"
+        >
+          <div className="vs-auth-inner flex w-full max-w-md flex-[1_0_auto] flex-col gap-4 md:max-w-[30rem] md:flex-[0_1_auto] lg:max-w-[31rem]">
+            <header className="mb-1 flex items-center">
               <Brand />
             </header>
-            <div className="vs-auth-heading">
+            <div className="vs-auth-heading grid gap-1 [&>h1]:text-[clamp(1.5rem,4vw,1.875rem)] [&>h1]:font-bold [&>h1]:leading-[1.3] [&>h1]:tracking-[-0.01em] [&>p]:text-muted-foreground">
               <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
                 {title}
               </h1>
               {subtitle && <p>{subtitle}</p>}
             </div>
-            <div className="vs-stack vs-auth-body">{children}</div>
-            <footer className="vs-auth-footer">
+            <div className="vs-stack vs-auth-body grid content-start gap-4">{children}</div>
+            <footer className="vs-auth-footer mt-auto pt-4 text-center text-[var(--type-caption-size)] leading-[var(--type-caption-line)] text-muted-foreground md:mt-4">
               {mode === 'real'
                 ? '© VERSPORT · ระบบบริหารจัดการแข่งขันกีฬามาตรฐานองค์กร'
                 : 'VERSPORT · โหมดตัวอย่าง'}
@@ -203,7 +214,10 @@ export function ScorekeeperLayout({
           <Brand />
           {!scorekeeperActions && <Action href="/workspace">เลือกพื้นที่ทำงาน</Action>}
         </header>
-        <p className="vs-muted">{event.title}{scorekeeperActions && ' · ผู้บันทึกคะแนน'}</p>
+        <p className="vs-muted">
+          {event.title}
+          {scorekeeperActions && ' · ผู้บันทึกคะแนน'}
+        </p>
         <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
           {title}
         </h1>
@@ -582,6 +596,7 @@ export function ManagementLayout({
   const mode = useAuthMode();
   const { profile } = useAuth();
   const [drawer, setDrawer] = useState(false);
+  const drawerReturnFocus = useRef<HTMLElement | null>(null);
   const platform = route.audience === 'super-admin';
   const slug = route.slug ?? '';
   const manage = eventPath(slug, '/manage');
@@ -636,7 +651,7 @@ export function ManagementLayout({
         <div className="vs-nav-footer">
           <SidebarProfileCard
             profile={profile}
-            roleLabel={isSuperAdmin ? 'แอดมินระบบ' : 'Event Admin'}
+            roleLabel={platform || isSuperAdmin ? 'Super Admin' : 'Event Admin'}
             onSelect={onSelect}
           />
           {navigationAction && (
@@ -650,86 +665,91 @@ export function ManagementLayout({
     );
   }
 
-  const quickNavItems: { key: string; href: string; label: string; ariaLabel: string; icon: LucideIcon }[] =
-    platform
-      ? [
-          {
-            key: 'events',
-            href: '/super-admin/events',
-            label: 'งานกีฬา',
-            ariaLabel: 'เมนูลัด งานกีฬา',
-            icon: Trophy,
-          },
-          {
-            key: 'accounts',
-            href: '/super-admin/accounts',
-            label: 'บัญชี',
-            ariaLabel: 'เมนูลัด บัญชีผู้ใช้',
-            icon: Users,
-          },
-          {
-            key: 'workspace',
-            href: '/workspace',
-            label: 'พื้นที่',
-            ariaLabel: 'เลือกพื้นที่ทำงาน',
-            icon: ArrowLeftRight,
-          },
-          {
-            key: 'account',
-            href: '/account',
-            label: 'บัญชีฉัน',
-            ariaLabel: 'บัญชีของฉัน',
-            icon: UserCog,
-          },
-        ]
-      : [
-          {
-            key: 'overview',
-            href: manage,
-            label: 'ภาพรวม',
-            ariaLabel: 'เมนูลัด ภาพรวม',
-            icon: LayoutDashboard,
-          },
-          {
-            key: 'schedule',
-            href: `${manage}/schedule`,
-            label: 'ตาราง',
-            ariaLabel: 'เมนูลัด ตารางแข่งขัน',
-            icon: CalendarDays,
-          },
-          {
-            key: 'results',
-            href: `${manage}/results`,
-            label: 'ตรวจผล',
-            ariaLabel: 'เมนูลัด ตรวจผล',
-            icon: ClipboardCheck,
-          },
-          {
-            key: 'sports',
-            href: `${manage}/sports`,
-            label: 'กีฬา',
-            ariaLabel: 'เมนูลัด กีฬา',
-            icon: Medal,
-          },
-        ];
+  const quickNavItems: {
+    key: string;
+    href: string;
+    label: string;
+    ariaLabel: string;
+    icon: LucideIcon;
+  }[] = platform
+    ? [
+        {
+          key: 'events',
+          href: '/super-admin/events',
+          label: 'งานกีฬา',
+          ariaLabel: 'เมนูลัด งานกีฬา',
+          icon: Trophy,
+        },
+        {
+          key: 'accounts',
+          href: '/super-admin/accounts',
+          label: 'บัญชี',
+          ariaLabel: 'เมนูลัด บัญชีผู้ใช้',
+          icon: Users,
+        },
+        {
+          key: 'workspace',
+          href: '/workspace',
+          label: 'พื้นที่',
+          ariaLabel: 'เลือกพื้นที่ทำงาน',
+          icon: ArrowLeftRight,
+        },
+        {
+          key: 'account',
+          href: '/account',
+          label: 'บัญชีฉัน',
+          ariaLabel: 'บัญชีของฉัน',
+          icon: UserCog,
+        },
+      ]
+    : [
+        {
+          key: 'overview',
+          href: manage,
+          label: 'ภาพรวม',
+          ariaLabel: 'เมนูลัด ภาพรวม',
+          icon: LayoutDashboard,
+        },
+        {
+          key: 'schedule',
+          href: `${manage}/schedule`,
+          label: 'ตาราง',
+          ariaLabel: 'เมนูลัด ตารางแข่งขัน',
+          icon: CalendarDays,
+        },
+        {
+          key: 'results',
+          href: `${manage}/results`,
+          label: 'ตรวจผล',
+          ariaLabel: 'เมนูลัด ตรวจผล',
+          icon: ClipboardCheck,
+        },
+        {
+          key: 'sports',
+          href: `${manage}/sports`,
+          label: 'กีฬา',
+          ariaLabel: 'เมนูลัด กีฬา',
+          icon: Medal,
+        },
+      ];
 
   return (
     <div
       className={
-        platform ? 'vs-management vs-management-platform' : 'vs-management vs-management-event'
+        platform
+          ? 'vs-management vs-management-platform !grid !min-h-dvh !grid-cols-[248px_minmax(0,1fr)] max-[900px]:!block'
+          : 'vs-management vs-management-event'
       }
       onClickCapture={intercept}
     >
-      <aside className="vs-sidebar">
+      <aside className={platform ? 'vs-sidebar !px-5 !py-6 max-[900px]:!hidden' : 'vs-sidebar'}>
         <div className="vs-sidebar-brand">
           <Brand />
           <div className="vs-sidebar-context">
             <p className="font-semibold tracking-wide text-foreground">
               {platform ? 'PLATFORM CONTROL' : title}
             </p>
-            {!platform && (
-              <small className="text-muted-foreground">Event Admin · {slug}</small>
-            )}
+            {!platform && <small className="text-muted-foreground">Event Admin · {slug}</small>}
           </div>
         </div>
         {navigation()}
@@ -746,7 +766,22 @@ export function ManagementLayout({
         </IconButton>
       </header>
       <Sheet open={drawer} onOpenChange={setDrawer}>
-        <SheetContent side="left" closeLabel="ปิด" aria-describedby={undefined} className="p-0">
+        <SheetContent
+          onOpenAutoFocus={() => {
+            drawerReturnFocus.current =
+              document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          }}
+          onCloseAutoFocus={(event) => {
+            if (drawerReturnFocus.current?.isConnected) {
+              event.preventDefault();
+              drawerReturnFocus.current.focus();
+            }
+          }}
+          side="left"
+          closeLabel="ปิด"
+          aria-describedby={undefined}
+          className="p-0"
+        >
           <SheetHeader>
             <div className="flex items-center gap-2">
               <Brand />
@@ -763,9 +798,7 @@ export function ManagementLayout({
       </Sheet>
       <div className="vs-management-column">
         <div className="vs-topbar" role="banner">
-          <p className="vs-topbar-crumb">
-            {platform ? title : `Event Admin / ${title}`}
-          </p>
+          <p className="vs-topbar-crumb">{platform ? title : `Event Admin / ${title}`}</p>
           <span className="vs-topbar-pill">
             {platform
               ? mode === 'real'
@@ -776,7 +809,14 @@ export function ManagementLayout({
                 : `ขอบเขตงาน: ${slug} · จำลอง`}
           </span>
         </div>
-        <main id="main-content" className="vs-management-main vs-stack">
+        <main
+          id="main-content"
+          className={
+            platform
+              ? 'vs-management-main grid w-full !max-w-[1220px] content-start gap-5 !px-[clamp(1rem,2.5vw,2.25rem)] pb-12 pt-6 max-[900px]:!px-[clamp(1rem,7vw,2rem)]'
+              : 'vs-management-main vs-stack'
+          }
+        >
           {breadcrumbs.length > 0 && (
             <nav className="vs-breadcrumb" aria-label="เส้นทางหน้าปัจจุบัน">
               <ol>
@@ -794,7 +834,13 @@ export function ManagementLayout({
             </nav>
           )}
           <div className="vs-page-header">
-            <div className={platform ? 'vs-sa-heading' : 'vs-ea-heading'}>
+            <div
+              className={
+                platform
+                  ? 'vs-sa-heading grid gap-1 [overflow-wrap:anywhere] [&>h1]:text-[1.7rem] [&>h1]:font-semibold min-[901px]:[&>h1]:text-[2rem]'
+                  : 'vs-ea-heading'
+              }
+            >
               <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
                 {heading}
               </h1>
@@ -823,11 +869,7 @@ export function ManagementLayout({
               <span>{label}</span>
             </Link>
           ))}
-          <button
-            type="button"
-            aria-label="เมนูทั้งหมด"
-            onClick={() => setDrawer(true)}
-          >
+          <button type="button" aria-label="เมนูทั้งหมด" onClick={() => setDrawer(true)}>
             <Menu size={19} aria-hidden="true" />
             <span>เมนู</span>
           </button>
@@ -860,6 +902,7 @@ export function AccountControlLayout({
 }) {
   const mode = useAuthMode();
   const [drawer, setDrawer] = useState(false);
+  const drawerReturnFocus = useRef<HTMLElement | null>(null);
 
   const isPlatformAdmin =
     Boolean(profile.isSuperAdmin) ||
@@ -868,11 +911,9 @@ export function AccountControlLayout({
     ? profile.workspaces.find((item) => item.audience === 'manage' && item.slug)
     : undefined;
   const primaryManageTitle = primaryManage
-    ? primaryManage.eventName ??
-      (primaryManage.label
-        .replace(/\s*·\s*(แอดมินงานกีฬา|ผู้บันทึกคะแนน|ผู้จัดการทีม).*$/, '')
-        .trim() ||
-        primaryManage.label)
+    ? (primaryManage.eventName ??
+      (primaryManage.label.replace(/\s*·\s*(แอดมินงานกีฬา|ผู้บันทึกคะแนน|ผู้จัดการทีม).*$/, '').trim() ||
+        primaryManage.label))
     : '';
   const slug = primaryManage?.slug ?? '';
   const manage = slug ? eventPath(slug, '/manage') : '';
@@ -1003,7 +1044,7 @@ export function AccountControlLayout({
         <div className="vs-nav-footer">
           <SidebarProfileCard
             profile={profile}
-            roleLabel={isPlatformAdmin ? 'แอดมินระบบ' : primaryManage ? 'Event Admin' : 'ผู้ใช้งาน'}
+            roleLabel={isPlatformAdmin ? 'Super Admin' : primaryManage ? 'Event Admin' : 'ผู้ใช้งาน'}
             onSelect={onSelect}
           />
           {navigationAction && (
@@ -1018,15 +1059,20 @@ export function AccountControlLayout({
   }
 
   return (
-    <ThemeScope theme={{ preset: 'Athletic', mode: 'light' }} className="vs-surface vs-sa-shell">
+    <ThemeScope
+      theme={{ preset: 'Athletic', mode: 'light' }}
+      className="vs-surface vs-sa-shell min-h-dvh bg-background text-foreground"
+    >
       <div
         className={
           primaryManage
             ? 'vs-management vs-management-event'
-            : 'vs-management vs-management-platform'
+            : 'vs-management vs-management-platform !grid !min-h-dvh !grid-cols-[248px_minmax(0,1fr)] max-[900px]:!block'
         }
       >
-        <aside className="vs-sidebar">
+        <aside
+          className={primaryManage ? 'vs-sidebar' : 'vs-sidebar !px-5 !py-6 max-[900px]:!hidden'}
+        >
           <div className="vs-sidebar-brand">
             <Brand />
             <div className="vs-sidebar-context">
@@ -1051,11 +1097,7 @@ export function AccountControlLayout({
           <div className="vs-management-mobile-left">
             <Brand />
             <Badge variant="secondary" className="vs-management-mobile-pill">
-              {isPlatformAdmin
-                ? 'Super Admin'
-                : primaryManage
-                  ? primaryManageTitle
-                  : 'บัญชีผู้ใช้'}
+              {isPlatformAdmin ? 'Super Admin' : primaryManage ? primaryManageTitle : 'บัญชีผู้ใช้'}
             </Badge>
           </div>
           <IconButton label="เปิดเมนูจัดการงาน" aria-haspopup="dialog" onClick={() => setDrawer(true)}>
@@ -1063,7 +1105,22 @@ export function AccountControlLayout({
           </IconButton>
         </header>
         <Sheet open={drawer} onOpenChange={setDrawer}>
-          <SheetContent side="left" closeLabel="ปิด" aria-describedby={undefined} className="p-0">
+          <SheetContent
+            onOpenAutoFocus={() => {
+              drawerReturnFocus.current =
+                document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            }}
+            onCloseAutoFocus={(event) => {
+              if (drawerReturnFocus.current?.isConnected) {
+                event.preventDefault();
+                drawerReturnFocus.current.focus();
+              }
+            }}
+            side="left"
+            closeLabel="ปิด"
+            aria-describedby={undefined}
+            className="p-0"
+          >
             <SheetHeader>
               <div className="flex items-center gap-2">
                 <Brand />
@@ -1102,7 +1159,14 @@ export function AccountControlLayout({
                   : profile.email}
             </span>
           </div>
-          <main id="main-content" className="vs-management-main vs-stack">
+          <main
+            id="main-content"
+            className={
+              primaryManage
+                ? 'vs-management-main vs-stack'
+                : 'vs-management-main grid w-full !max-w-[1220px] content-start gap-5 !px-[clamp(1rem,2.5vw,2.25rem)] pb-12 pt-6 max-[900px]:!px-[clamp(1rem,7vw,2rem)]'
+            }
+          >
             {breadcrumbs.length > 0 && (
               <nav className="vs-breadcrumb" aria-label="เส้นทางหน้าปัจจุบัน">
                 <ol>
@@ -1120,7 +1184,13 @@ export function AccountControlLayout({
               </nav>
             )}
             <div className="vs-page-header">
-              <div className={primaryManage ? 'vs-ea-heading' : 'vs-sa-heading'}>
+              <div
+                className={
+                  primaryManage
+                    ? 'vs-ea-heading'
+                    : 'vs-sa-heading grid gap-1 [overflow-wrap:anywhere] [&>h1]:text-[1.7rem] [&>h1]:font-semibold min-[901px]:[&>h1]:text-[2rem]'
+                }
+              >
                 <h1>{heading}</h1>
                 {(subtitle || headingMeta) && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -1147,11 +1217,7 @@ export function AccountControlLayout({
                 <span>{label}</span>
               </Link>
             ))}
-            <button
-              type="button"
-              aria-label="เมนูทั้งหมด"
-              onClick={() => setDrawer(true)}
-            >
+            <button type="button" aria-label="เมนูทั้งหมด" onClick={() => setDrawer(true)}>
               <Menu size={19} aria-hidden="true" />
               <span>เมนู</span>
             </button>

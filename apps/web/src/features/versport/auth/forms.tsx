@@ -26,8 +26,12 @@ const messages: Record<AuthError['code'], string> = {
 
 export function AuthSpinner({ label }: { label?: string }) {
   return (
-    <span className="vs-auth-spinner-wrap">
-      <Loader2 size={18} className="vs-auth-spinner" aria-hidden="true" />
+    <span className="vs-auth-spinner-wrap inline-flex items-center justify-center gap-2">
+      <Loader2
+        size={18}
+        className="vs-auth-spinner shrink-0 animate-spin motion-reduce:animate-none"
+        aria-hidden="true"
+      />
       {label && <span>{label}</span>}
     </span>
   );
@@ -87,7 +91,7 @@ export function PasswordField({
 }) {
   const [visible, setVisible] = useState(false);
   return (
-    <div className="vs-auth-password">
+    <div className="vs-auth-password relative [&_input]:pe-[3.25rem]">
       <Field label={label} labelIcon={labelIcon}>
         <Input
           ref={inputRef}
@@ -103,6 +107,7 @@ export function PasswordField({
         />
       </Field>
       <IconButton
+        className="absolute bottom-px end-0.5 min-h-11 border-0 bg-transparent shadow-none hover:bg-muted/50"
         label={visible ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
         aria-pressed={visible}
         disabled={disabled}
@@ -130,7 +135,9 @@ export function NewPasswords({ disabled }: { disabled?: boolean }) {
         disabled={disabled}
         onChange={(event) => setPasswordValue(event.currentTarget.value)}
       />
-      <p className="vs-auth-help">อย่างน้อย 10 และไม่เกิน 128 ตัวอักษร</p>
+      <p className="vs-auth-help text-[var(--type-caption-size)] leading-[var(--type-caption-line)] text-muted-foreground">
+        อย่างน้อย 10 และไม่เกิน 128 ตัวอักษร
+      </p>
       <Field label="ยืนยันรหัสผ่านใหม่">
         <Input
           name="confirmation"
@@ -144,7 +151,10 @@ export function NewPasswords({ disabled }: { disabled?: boolean }) {
         />
       </Field>
       {(passwordValue.length > 0 || confirmValue.length > 0) && (
-        <ul className="vs-auth-checklist" aria-live="polite">
+        <ul
+          className="vs-auth-checklist m-0 grid list-none gap-1 rounded-xl bg-muted px-3 py-2 text-[var(--type-caption-size)] [&>li]:flex [&>li]:items-center [&>li]:gap-2 [&>li]:text-muted-foreground [&>li[data-valid=true]]:font-medium [&>li[data-valid=true]]:text-[var(--color-status-live-fg)]"
+          aria-live="polite"
+        >
           <li data-valid={lengthOk ? 'true' : 'false'}>
             <Check size={14} aria-hidden="true" />
             <span>ความยาว 10–128 ตัวอักษร</span>

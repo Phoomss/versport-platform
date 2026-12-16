@@ -49,11 +49,11 @@ export function Login() {
         <Notice kind="warning">ล้างเซสชันบนอุปกรณ์นี้แล้ว แต่ยังยืนยันผลการออกจากระบบกับเซิร์ฟเวอร์ไม่ได้</Notice>
       )}
       <noscript>เปิดใช้งาน JavaScript เพื่อเข้าสู่ระบบ</noscript>
-      <Card className="vs-auth-card border-border/80 shadow-[0_14px_38px_rgba(17,23,16,0.08)]">
+      <Card className="vs-auth-card rounded-2xl border border-border bg-card p-0 border-border/80 shadow-[0_14px_38px_rgba(17,23,16,0.08)]">
         <CardContent className="p-5 sm:p-6">
           <form
             method="post"
-            className="vs-stack vs-auth-form gap-4"
+            className="vs-stack vs-auth-form [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none gap-4"
             key={mfa ? 'mfa' : 'login'}
             aria-busy={submission.pending || undefined}
             onSubmit={(event) => {
@@ -73,7 +73,8 @@ export function Login() {
                       identifier.current?.value ?? '',
                       input.value,
                     );
-                    if (session.getSnapshot().epoch !== epoch) throw new AuthError('SESSION_EXPIRED');
+                    if (session.getSnapshot().epoch !== epoch)
+                      throw new AuthError('SESSION_EXPIRED');
                     if (result.kind === 'mfa') setChallenge({ token: result.mfaToken, epoch });
                     else open(result.grant, epoch);
                   }
@@ -87,11 +88,13 @@ export function Login() {
               <>
                 <Field
                   label="รหัส TOTP"
-                  labelIcon={<ShieldCheck size={15} className="text-muted-foreground" aria-hidden="true" />}
+                  labelIcon={
+                    <ShieldCheck size={15} className="text-muted-foreground" aria-hidden="true" />
+                  }
                 >
                   <Input
                     ref={secret}
-                    className="vs-auth-totp-input text-center font-mono text-xl tracking-[0.35em]"
+                    className="vs-auth-totp-input text-center text-xl font-semibold tabular-nums tracking-[0.35em] font-mono"
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     placeholder="000000"
@@ -108,7 +111,9 @@ export function Login() {
                 <div className="grid gap-1.5">
                   <Field
                     label="บัญชีผู้ใช้"
-                    labelIcon={<User size={15} className="text-muted-foreground" aria-hidden="true" />}
+                    labelIcon={
+                      <User size={15} className="text-muted-foreground" aria-hidden="true" />
+                    }
                   >
                     <Input
                       ref={identifier}
@@ -123,7 +128,9 @@ export function Login() {
                 </div>
                 <PasswordField
                   label="รหัสผ่าน"
-                  labelIcon={<Lock size={15} className="text-muted-foreground" aria-hidden="true" />}
+                  labelIcon={
+                    <Lock size={15} className="text-muted-foreground" aria-hidden="true" />
+                  }
                   inputRef={secret}
                   autoComplete="current-password"
                   placeholder="กรอกรหัสผ่านของคุณ"
@@ -144,7 +151,12 @@ export function Login() {
               </>
             )}
             <AuthFeedback error={submission.error} />
-            <Button primary type="submit" className="w-full" disabled={!ready || submission.pending}>
+            <Button
+              primary
+              type="submit"
+              className="w-full"
+              disabled={!ready || submission.pending}
+            >
               {submission.pending ? (
                 <AuthSpinner label={mfa ? 'กำลังยืนยันรหัส…' : 'กำลังเข้าสู่ระบบ…'} />
               ) : mfa ? (
@@ -170,7 +182,10 @@ export function Login() {
               </Button>
             ) : (
               <div className="grid gap-2.5 pt-1" aria-label="ตัวเลือกเพิ่มเติม">
-                <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
+                <div
+                  className="flex items-center gap-3 text-xs text-muted-foreground"
+                  aria-hidden="true"
+                >
                   <Separator className="flex-1" />
                   <span>หรือ</span>
                   <Separator className="flex-1" />

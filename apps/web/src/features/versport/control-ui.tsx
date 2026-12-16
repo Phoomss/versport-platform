@@ -187,13 +187,7 @@ export function SearchField({
   );
 }
 
-export function TableCard({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
+export function TableCard({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <section
       className={cn(
@@ -259,17 +253,13 @@ export function TableFooter({
         หน้า {page} / {safeTotalPages} · {totalItems} {unit}
       </span>
       <div className="flex items-center gap-2">
-        <Button
-          disabled={page <= 1}
-          onClick={onPrev}
-          className="min-h-[40px] px-3.5 text-xs"
-        >
+        <Button disabled={page <= 1} onClick={onPrev} className="min-h-[44px] px-3.5 text-xs">
           ก่อนหน้า
         </Button>
         <Button
           disabled={page >= safeTotalPages}
           onClick={onNext}
-          className="min-h-[40px] px-3.5 text-xs"
+          className="min-h-[44px] px-3.5 text-xs"
         >
           ถัดไป
         </Button>

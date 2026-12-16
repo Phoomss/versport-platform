@@ -1,4 +1,6 @@
-﻿'use client';
+'use client';
+
+import { ShadcnButton } from '@/components/ui/button';
 
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -28,7 +30,10 @@ export function PlatformLayout({
   const router = useRouter();
   const headingRef = usePageHeading(heading ?? route.title);
   return (
-    <ThemeScope theme={{ preset: 'Athletic', mode: 'light' }} className="vs-surface vs-sa-shell">
+    <ThemeScope
+      theme={{ preset: 'Athletic', mode: 'light' }}
+      className="vs-surface vs-sa-shell min-h-dvh bg-background text-foreground"
+    >
       <ManagementLayout
         route={route}
         title="Super Admin / แพลตฟอร์ม"
@@ -38,7 +43,8 @@ export function PlatformLayout({
         headingMeta={headingMeta}
         headerActions={headerActions}
         navigationAction={
-          <button
+          <ShadcnButton
+            variant="ghost"
             type="button"
             onClick={() => {
               void logout(false).then(
@@ -48,7 +54,7 @@ export function PlatformLayout({
             }}
           >
             {mode === 'real' ? 'ออกจากระบบ' : 'ออกจากระบบ (จำลอง)'}
-          </button>
+          </ShadcnButton>
         }
       >
         {children}

@@ -188,31 +188,45 @@ function PublicSportsSection({
             </Action>
           ) : (
             <>
-              <PublicImage key={sport.coverImage} className="vs-cover" src={publicImageSource(sport.coverImage ?? undefined)} />
+              <PublicImage
+                key={sport.coverImage}
+                className="vs-cover"
+                src={publicImageSource(sport.coverImage ?? undefined)}
+              />
               {sport.description && <p className="whitespace-pre-wrap">{sport.description}</p>}
               <h2>รุ่นการแข่งขัน</h2>
               {sport.divisions?.length ? (
                 <ul>
                   {sport.divisions.map((division) => (
-                    <li key={division.id} className="vs-public-division">
+                    <li
+                      key={division.id}
+                      className="vs-public-division grid gap-[0.3rem] border-b border-border py-3"
+                    >
                       <strong>{division.name}</strong>
-                      <span>{divisionFormats[division.format]} · {divisionScores[division.scoreType]} · {division.thirdPlaceRule === 'shared' ? 'อันดับสามร่วม' : 'ชิงอันดับสาม'}</span>
+                      <span>
+                        {divisionFormats[division.format]} · {divisionScores[division.scoreType]} ·{' '}
+                        {division.thirdPlaceRule === 'shared' ? 'อันดับสามร่วม' : 'ชิงอันดับสาม'}
+                      </span>
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p>ยังไม่มีรุ่นการแข่งขัน</p>
               )}
-              {sport.rulebookUrl && (publicHttpsUrl(sport.rulebookUrl) || /^http:\/\/(localhost|127\.0\.0\.1):9000\/versport-public\//i.test(sport.rulebookUrl)) && (
-                <a
-                  className="vs-button"
-                  href={sport.rulebookUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  เปิดระเบียบการแข่งขัน PDF
-                </a>
-              )}
+              {sport.rulebookUrl &&
+                (publicHttpsUrl(sport.rulebookUrl) ||
+                  /^http:\/\/(localhost|127\.0\.0\.1):9000\/versport-public\//i.test(
+                    sport.rulebookUrl,
+                  )) && (
+                  <a
+                    className="vs-button"
+                    href={sport.rulebookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    เปิดระเบียบการแข่งขัน PDF
+                  </a>
+                )}
             </>
           )}
         </article>

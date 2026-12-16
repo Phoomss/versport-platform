@@ -124,7 +124,10 @@ function roleMeta(audience: Workspace['audience']) {
 export function workspaceDisplayTitle(workspace: Workspace): string {
   if (workspace.audience === 'super-admin') return 'จัดการแพลตฟอร์มส่วนกลาง';
   if (workspace.eventName) return workspace.eventName;
-  return workspace.label.replace(/\s*·\s*(แอดมินงานกีฬา|ผู้บันทึกคะแนน|ผู้จัดการทีม).*$/, '').trim() || workspace.label;
+  return (
+    workspace.label.replace(/\s*·\s*(แอดมินงานกีฬา|ผู้บันทึกคะแนน|ผู้จัดการทีม).*$/, '').trim() ||
+    workspace.label
+  );
 }
 
 export function SessionGate({ pathname, forbidden }: { pathname: string; forbidden?: boolean }) {
@@ -142,7 +145,7 @@ export function SessionGate({ pathname, forbidden }: { pathname: string; forbidd
             : 'พื้นที่นี้สงวนสิทธิ์เฉพาะเจ้าหน้าที่และผู้จัดการแข่งขันที่เข้าสู่ระบบแล้ว'
       }
     >
-      <Card className="vs-auth-card border-border/90 shadow-md">
+      <Card className="vs-auth-card rounded-2xl border border-border bg-card p-0 border-border/90 shadow-md">
         <CardContent className="grid gap-4 p-5 sm:p-6">
           <div className="flex items-center gap-3">
             <span
@@ -219,11 +222,7 @@ export function LogoutActions({ allDevices }: { allDevices?: boolean }) {
           onClick={() => end(true)}
           className="border-red-200 text-red-800 hover:bg-red-50"
         >
-          {pending === 'all' ? (
-            <AuthSpinner label="กำลังออกจากระบบทุกอุปกรณ์…" />
-          ) : (
-            'ออกจากระบบทุกอุปกรณ์'
-          )}
+          {pending === 'all' ? <AuthSpinner label="กำลังออกจากระบบทุกอุปกรณ์…" /> : 'ออกจากระบบทุกอุปกรณ์'}
         </Button>
       )}
     </>
@@ -319,14 +318,13 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
   );
 
   const availableStatuses = useMemo(
-    () =>
-      [
-        ...new Set(
-          eventWorkspaces
-            .map((item) => item.eventStatus)
-            .filter((status): status is NonNullable<Workspace['eventStatus']> => Boolean(status)),
-        ),
-      ],
+    () => [
+      ...new Set(
+        eventWorkspaces
+          .map((item) => item.eventStatus)
+          .filter((status): status is NonNullable<Workspace['eventStatus']> => Boolean(status)),
+      ),
+    ],
     [eventWorkspaces],
   );
 
@@ -494,13 +492,12 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
               </span>
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-bold text-foreground">
-                    ศูนย์ควบคุมแพลตฟอร์มส่วนกลาง
-                  </h2>
+                  <h2 className="text-base font-bold text-foreground">ศูนย์ควบคุมแพลตฟอร์มส่วนกลาง</h2>
                   <StatusDotBadge status="finished">Super Admin</StatusDotBadge>
                 </div>
                 <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                  สร้าง โคลน และควบคุมวงจรชีวิตงานกีฬาทุกสถาบัน จัดการบัญชีผู้ใช้ ออกรายงานรวม และตรวจบันทึกเหตุการณ์ระบบ
+                  สร้าง โคลน และควบคุมวงจรชีวิตงานกีฬาทุกสถาบัน จัดการบัญชีผู้ใช้ ออกรายงานรวม
+                  และตรวจบันทึกเหตุการณ์ระบบ
                 </p>
               </div>
             </div>
@@ -566,7 +563,9 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
           </div>
         </div>
 
-        <TableToolbar countText={`แสดง ${filteredEvents.length} จาก ${eventWorkspaces.length} รายการ`}>
+        <TableToolbar
+          countText={`แสดง ${filteredEvents.length} จาก ${eventWorkspaces.length} รายการ`}
+        >
           <SearchField
             label="ค้นหาพื้นที่ทำงาน"
             placeholder="ค้นหาชื่องานกีฬา สถาบัน บทบาท ทีม หรือชนิดกีฬา..."
@@ -721,9 +720,7 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
             <EmptyPanel
               icon={Trophy}
               title={
-                eventWorkspaces.length
-                  ? 'ไม่พบพื้นที่ทำงานตามเงื่อนไขที่เลือก'
-                  : 'ยังไม่มีพื้นที่ทำงานที่ได้รับมอบหมาย'
+                eventWorkspaces.length ? 'ไม่พบพื้นที่ทำงานตามเงื่อนไขที่เลือก' : 'ยังไม่มีพื้นที่ทำงานที่ได้รับมอบหมาย'
               }
               description={
                 eventWorkspaces.length
@@ -1028,7 +1025,7 @@ export function Account({ profile }: { profile: Session }) {
     <TableCard className="p-5 sm:p-6">
       <form
         method="post"
-        className="vs-stack vs-auth-form gap-4"
+        className="vs-stack vs-auth-form [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none gap-4"
         aria-busy={submission.pending || undefined}
         onSubmit={(event) => {
           event.preventDefault();
@@ -1115,9 +1112,7 @@ export function Account({ profile }: { profile: Session }) {
             </li>
             <li className="flex items-start gap-2">
               <Check size={14} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
-              <span>
-                เมื่อบันทึกสำเร็จ เซสชันในทุกอุปกรณ์จะถูกเพิกถอนทันทีเพื่อความปลอดภัยสูงสุด
-              </span>
+              <span>เมื่อบันทึกสำเร็จ เซสชันในทุกอุปกรณ์จะถูกเพิกถอนทันทีเพื่อความปลอดภัยสูงสุด</span>
             </li>
           </ul>
         </TableCard>
