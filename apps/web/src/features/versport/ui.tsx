@@ -127,18 +127,32 @@ export function PublicNav({ slug, selected }: { slug: string; selected: string }
   );
 }
 
-export function Hero({ event, children }: { event: Pick<SportEvent, 'title' | 'theme'>; children?: ReactNode }) {
+export function Hero({
+  event,
+  children,
+  published = false,
+}: {
+  event: Pick<SportEvent, 'title' | 'theme'>;
+  children?: ReactNode;
+  published?: boolean;
+}) {
+  const banner = event.theme.assets?.banner?.src;
   return (
     <section className="vs-hero">
       <span className="vs-art vs-art-speed-lines" aria-hidden="true" />
-      {event.theme.assets?.banner && (
-        <div
-          className="vs-hero-image"
-          style={{ backgroundImage: `url("${event.theme.assets.banner.src}")` }}
-        />
-      )}
+      {banner &&
+        (published ? (
+          <img
+            className="vs-hero-image vs-published-banner"
+            src={banner}
+            alt=""
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <div className="vs-hero-image" style={{ backgroundImage: `url("${banner}")` }} />
+        ))}
       <div className="vs-hero-content">
-        <p className="vs-hero-event" lang="en">
+        <p className="vs-hero-event" lang={published ? undefined : 'en'}>
           {event.title}
         </p>
         <div className="vs-hero-title" lang="en">
@@ -159,9 +173,10 @@ export function MatchCard({
   featured = false,
   scoreOnly = false,
   scorekeeper = false,
+  published = false,
 }: {
   match: Pick<Match, 'id' | 'divisionId' | 'homeId' | 'awayId' | 'venueId' | 'round' |
-    'startsAt' | 'matchStatus' | 'resultStatus' | 'scoreDisplay' | 'matchNumber'> & Partial<Pick<Match, 'locked'>>;
+    'startsAt' | 'matchStatus' | 'resultStatus' | 'scoreDisplay' | 'matchNumber'> & Partial<Pick<Match, 'locked' | 'isBye'>>;
   data: {
     teams: Pick<EventData['teams'][number], 'id' | 'name'>[];
     divisions: Pick<EventData['divisions'][number], 'id' | 'sportId'>[];
@@ -173,11 +188,13 @@ export function MatchCard({
   featured?: boolean;
   scoreOnly?: boolean;
   scorekeeper?: boolean;
+  published?: boolean;
 }) {
   const division = data.divisions.find((row) => row.id === match.divisionId);
   const sport = data.sports.find((row) => row.id === division?.sportId);
   const team = (id: string) =>
-    data.teams.find((row) => row.id === id)?.name ?? data.opponentNames?.[id] ?? 'รอคู่แข่งขัน';
+    data.teams.find((row) => row.id === id)?.name ?? data.opponentNames?.[id] ??
+    (published && !id && match.isBye ? 'บาย' : 'รอคู่แข่งขัน');
   const venue = data.venues.find((row) => row.id === match.venueId)?.name ?? 'รอยืนยันสนาม';
   if (scorekeeper) {
     return (
@@ -232,7 +249,8 @@ export function MatchCard({
         match.matchStatus === 'finished' ||
         match.resultStatus !== 'pending') && (
         <StatusChip status={match.resultStatus === 'official' ? 'verified' : 'provisional'}>
-          {match.resultStatus === 'official' ? 'ผลทางการ' : 'ผลไม่เป็นทางการ'}
+          {published ? resultStatusLabels[match.resultStatus] :
+            match.resultStatus === 'official' ? 'ผลทางการ' : 'ผลไม่เป็นทางการ'}
         </StatusChip>
       )}
       {href && (

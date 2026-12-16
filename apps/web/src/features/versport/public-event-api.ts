@@ -5,8 +5,8 @@ import type { SportEvent } from './contracts';
 
 const publicStatus = ['active', 'archived'] as const satisfies readonly SportEvent['status'][];
 
-// PublicEventProfile from the Backend controller and service. Theme stays opaque
-// until FE-OPEN-09 resolves the wire-to-domain mapping.
+// Keep the wire shape independent of the theme adapter so an unsupported
+// published configuration can fall back without hiding the event.
 const profile = z.object({
   id: uuidSchema,
   slug: slugSchema,
@@ -28,7 +28,14 @@ const profile = z.object({
   status: z.enum(publicStatus),
   startDate: z.string().date().nullable(),
   endDate: z.string().date().nullable(),
-  timezone: z.string(),
+  timezone: z.string().refine((value) => {
+    try {
+      new Intl.DateTimeFormat('th-TH', { timeZone: value });
+      return true;
+    } catch {
+      return false;
+    }
+  }),
   registrationOpenAt: z.string().datetime().nullable(),
   registrationCloseAt: z.string().datetime().nullable(),
 });
@@ -41,3 +48,5 @@ export function getPublicEventProfile(slug: string, signal?: AbortSignal) {
     decode: (value) => profile.refine((event) => event.slug === slug).parse(value),
   });
 }
+
+export type PublicEventProfile = z.infer<typeof profile>;

@@ -1,0 +1,9 @@
+# ==============================================================================
+# Versport Platform — Root Docker Compose Entrypoint (Database to Client)
+# Delegates to infra/docker-compose.yml so running `docker compose up -d --build`
+# from the repository root starts the complete stack with root `.env`.
+# ==============================================================================
+name: versport
+
+include:
+  - infra/docker-compose.yml

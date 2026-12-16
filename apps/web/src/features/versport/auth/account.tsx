@@ -6,6 +6,7 @@ import { AuthLayout } from '../layouts';
 import { Button } from '../primitives';
 import { Action, Empty, Notice, RecordLink } from '../ui';
 import { AuthError, validPassword } from './contracts';
+import { MfaManagementSection, ProfileNameEditor } from './account-security';
 import { AuthFeedback, NewPasswords, PasswordField, readPassword, useSubmission } from './forms';
 import { workspacePath } from './membership';
 import { useAuth } from './provider';
@@ -86,6 +87,8 @@ export function Account({ profile }: { profile: Session }) {
           <p>{profile.name}</p>
           {profile.username && <p className="vs-auth-help">ชื่อผู้ใช้ {profile.username}</p>}
         </section>
+        <ProfileNameEditor profile={profile} />
+        <MfaManagementSection profile={profile} />
         <Action href="/account?change=1" primary>
           เปลี่ยนรหัสผ่าน
         </Action>
@@ -98,6 +101,7 @@ export function Account({ profile }: { profile: Session }) {
     <AuthLayout title="เปลี่ยนรหัสผ่าน" subtitle="หลังเปลี่ยนรหัสผ่าน กรุณาเข้าสู่ระบบอีกครั้ง">
       {profile.mustChangePassword && <Notice kind="warning">เปลี่ยนรหัสผ่านก่อนเปิดพื้นที่ทำงาน</Notice>}
       <form
+        method="post"
         className="vs-stack vs-auth-form"
         onSubmit={(event) => {
           event.preventDefault();

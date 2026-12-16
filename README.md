@@ -47,14 +47,14 @@ pnpm dev:web
 เปิด [หน้ารวมงานกีฬา](http://localhost:3000/) หรือ [หน้าเข้าสู่ระบบ](http://localhost:3000/login)
 บัญชีด้านล่างใช้รหัสผ่าน `versport-demo` สำหรับโหมดพัฒนา
 
-| บัญชีตัวอย่าง | พื้นที่หรือสถานการณ์ที่ใช้ทดสอบ |
-| --- | --- |
-| `demo` | งานตัวอย่างหลายงาน รวมถึงพื้นที่ผู้ดูแลระบบ |
-| `event-admin` | ผู้ดูแลงาน NPRU Sport Games |
-| `limited` | ผู้บันทึกคะแนนเฉพาะกีฬาที่ได้รับมอบหมาย |
-| `team-manager` | ผู้จัดการทีมวิทยาศาสตร์ในพื้นที่อ่านอย่างเดียว |
-| `platform-admin` | ผู้ดูแลระบบสำหรับจัดการงานและบัญชีกลาง |
-| `mfa` | ขั้นตอน MFA ด้วยรหัสจำลอง `000000` |
+| บัญชีตัวอย่าง        | พื้นที่หรือสถานการณ์ที่ใช้ทดสอบ            |
+| ---------------- | --------------------------------- |
+| `demo`           | งานตัวอย่างหลายงาน รวมถึงพื้นที่ผู้ดูแลระบบ |
+| `event-admin`    | ผู้ดูแลงาน NPRU Sport Games          |
+| `limited`        | ผู้บันทึกคะแนนเฉพาะกีฬาที่ได้รับมอบหมาย    |
+| `team-manager`   | ผู้จัดการทีมวิทยาศาสตร์ในพื้นที่อ่านอย่างเดียว |
+| `platform-admin` | ผู้ดูแลระบบสำหรับจัดการงานและบัญชีกลาง   |
+| `mfa`            | ขั้นตอน MFA ด้วยรหัสจำลอง `000000`    |
 
 เริ่มสำรวจที่ [NPRU Sport Games](http://localhost:3000/e/npru-games) ใช้
 `npru-games-2568` สำหรับงานเก็บถาวร และ `private-demo` สำหรับตรวจการปฏิเสธการเข้าถึงสาธารณะ
@@ -85,14 +85,34 @@ pnpm db:seed
 pnpm dev
 ```
 
+## รันทั้งระบบผ่าน Docker Compose (Database → Client)
+
+รันทุกบริการครบในชุดเดียว (`postgres`, `redis`, `minio`, `minio-init`, `mailpit`, `migrate`, `api`, `worker`, `web`, `caddy`):
+
+```bash
+cp .env.example .env
+pnpm docker:up
+# หรือ: docker compose up -d --build
+```
+
+| บริการ                                   | ช่องทางเข้าถึง (ค่าเริ่มต้น)                             |
+| --------------------------------------- | ------------------------------------------------- |
+| Reverse Proxy (`caddy` → `web` + `api`) | `http://localhost` (พอร์ต `80`)                    |
+| Web Client (`web` Next.js)              | `http://localhost:3000`                           |
+| Backend API (`api` NestJS)              | `http://localhost:4000/health`                    |
+| MinIO Console / S3 API                  | `http://localhost:9001` / `http://localhost:9000` |
+| Mailpit Web UI / SMTP                   | `http://localhost:8025` / `localhost:1025`        |
+| PostgreSQL 16 / Redis 7                 | `localhost:5432` / `localhost:6379`               |
+
 ## คำสั่งหลัก (Workspace Scripts)
 
-| คำสั่ง                                      | หน้าที่                                                   |
-| ----------------------------------------- | ------------------------------------------------------ |
-| `pnpm dev`                                | รันทุกแอป (`web`, `api`, `worker`) พร้อมกันผ่าน Turborepo   |
-| `pnpm dev:web` / `dev:api` / `dev:worker` | รันเฉพาะแอปที่ต้องการ                                      |
-| `pnpm build`                              | Build ทุก Package และ App                               |
-| `pnpm lint` / `pnpm typecheck`            | ตรวจสอบ ESLint และ TypeScript ทั้ง Monorepo              |
-| `pnpm test` / `pnpm test:cov`             | รัน Unit/Integration Tests (`Jest` + `Supertest`)       |
-| `pnpm test:e2e`                           | รัน E2E / PWA / WCAG 2.1 AA (`Playwright` + `axe-core`) |
-| `pnpm infra:up` / `pnpm infra:down`       | เปิด/ปิดชุด Docker Dev (Postgres, Redis, MinIO, Mailpit)  |
+| คำสั่ง                                      | หน้าที่                                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------------- |
+| `pnpm dev`                                | รันทุกแอป (`web`, `api`, `worker`) พร้อมกันผ่าน Turborepo                      |
+| `pnpm dev:web` / `dev:api` / `dev:worker` | รันเฉพาะแอปที่ต้องการ                                                         |
+| `pnpm build`                              | Build ทุก Package และ App                                                  |
+| `pnpm lint` / `pnpm typecheck`            | ตรวจสอบ ESLint และ TypeScript ทั้ง Monorepo                                 |
+| `pnpm test` / `pnpm test:cov`             | รัน Unit/Integration Tests (`Jest` + `Supertest`)                          |
+| `pnpm test:e2e`                           | รัน E2E / PWA / WCAG 2.1 AA (`Playwright` + `axe-core`)                    |
+| `pnpm docker:up` / `pnpm docker:down`     | เปิด/ปิดชุด Docker Compose ครบทุกบริการตั้งแต่ Database ถึง Client                 |
+| `pnpm infra:up` / `pnpm infra:down`       | เปิด/ปิดชุด Docker Dev เฉพาะ Infra (`postgres`, `redis`, `minio`, `mailpit`) |

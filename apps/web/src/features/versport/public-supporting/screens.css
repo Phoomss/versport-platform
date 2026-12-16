@@ -177,3 +177,19 @@
 .vs-news-body {
   line-height: 2.1;
 }
+
+.vs-profile-values {
+  display: grid;
+  gap: var(--spacing-8);
+}
+
+.vs-profile-values > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--spacing-8);
+  overflow-wrap: anywhere;
+}
+
+.vs-profile-values dt {
+  font-weight: 600;
+}

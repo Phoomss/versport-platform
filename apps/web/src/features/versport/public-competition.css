@@ -251,6 +251,10 @@
   grid-auto-columns: minmax(0, 1fr);
 }
 
+.vs-competition-table {
+  overflow-x: auto;
+}
+
 .vs-medal-table {
   width: 100%;
   border-collapse: separate;

@@ -2,35 +2,11 @@ import type { EventData } from '../contracts';
 import { Heading } from '../public-competition/controls';
 import { eventPath, publicMore, type ScreenRoute } from '../routes';
 import { Action } from '../ui';
+import { PublicAbout } from './about';
 import { News } from './news';
 import { Sports } from './sports';
 import { Teams } from './teams';
 import { Venues } from './venues';
-
-const developers = ['นายนรงศ์ศักดิ์ ภูมิประเสริฐ', 'นายสมหมาย สุภาวงศ์']; // SRS v1.1.0, document control
-
-function About({ slug }: { slug: string }) {
-  return (
-    <>
-      <Heading title="เกี่ยวกับผู้พัฒนา">Versport · Every Sport. Every Scale.</Heading>
-      <section className="vs-card vs-supporting-panel">
-        <h2 className="vs-about-brand">VERSPORT</h2>
-        <p>
-          <strong>ระบบบริหารจัดการแข่งขันกีฬาส่วนกลาง</strong>
-        </p>
-        <p className="vs-muted">รองรับการจัดการแข่งขันหลายสถาบัน</p>
-      </section>
-      {developers.map((name) => (
-        <section className="vs-card vs-supporting-panel" key={name}>
-          <h2>{name}</h2>
-          <p lang="en">Full-Stack Developer</p>
-          <p>ทีมพัฒนาโครงการ Versport</p>
-        </section>
-      ))}
-      <Action href={eventPath(slug)}>กลับหน้าแรก</Action>
-    </>
-  );
-}
 
 function More({ data }: { data: EventData }) {
   const { slug, title, teamLabel } = data.event;
@@ -65,7 +41,7 @@ export function PublicSupporting({ route, data }: { route: ScreenRoute; data: Ev
     sports: <Sports {...props} />,
     teams: <Teams {...props} />,
     venues: <Venues {...props} />,
-    about: <About slug={data.event.slug} />,
+    about: <PublicAbout slug={data.event.slug} />,
     more: <More data={data} />,
   };
   return (

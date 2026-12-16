@@ -2,6 +2,8 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { notFound } from 'next/navigation';
 import { apiTransportMode } from '../../../transport-config.mjs';
+import { RealAuthScreen } from './real-auth-entry';
+import { RealPublicEvent } from './real-public-entry';
 import { resolveScreen } from './routes';
 
 const DevelopmentScreen =
@@ -10,12 +12,18 @@ const DevelopmentScreen =
 export function ScreenEntry({ parts }: { parts: string[] }) {
   const route = resolveScreen(parts);
   if (!route) notFound();
-  if (
-    DevelopmentScreen &&
-    apiTransportMode(process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT, process.env.NODE_ENV) === 'mock'
-  ) {
+  const mode = apiTransportMode(process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT, process.env.NODE_ENV);
+  if (route.section === 'bracket' && route.audience === 'public' && !route.resourceId && mode !== 'real') notFound();
+  if (DevelopmentScreen && mode === 'mock') {
     return <DevelopmentScreen route={route} />;
   }
+  if (mode === 'real' && route.audience === 'public' && route.slug) {
+    return <RealPublicEvent key={route.slug} route={{ ...route, slug: route.slug }} />;
+  }
+  if (mode === 'real' && route.audience === 'auth') {
+    return <RealAuthScreen route={route} />;
+  }
+  const realDirectory = mode === 'real' && route.id === 'UX-PUB-01';
   return (
     <main id="main-content" className="vs-public vs-stack">
       <header className="vs-public-header">
@@ -25,9 +33,21 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
       </header>
       <h1>{route.title}</h1>
       <div className="vs-notice" role="status">
-        ส่วนนี้ยังไม่เปิดใช้งาน
+        {realDirectory
+          ? 'รายการงานกีฬายังไม่เปิดให้บริการ กรุณาเปิดลิงก์ของงานกีฬาโดยตรง'
+          : 'ส่วนนี้ยังไม่เปิดใช้งาน'}
       </div>
-      {route.section !== 'directory' && (
+      {mode === 'real' && (
+        <Link className="vs-button vs-primary" href="/login">
+          เข้าสู่ระบบ
+        </Link>
+      )}
+      {mode === 'real' && route.audience !== 'public' && (
+        <Link className="vs-button" href="/workspace">
+          เลือกพื้นที่ทำงาน
+        </Link>
+      )}
+      {!realDirectory && route.section !== 'directory' && (
         <Link className="vs-button" href="/">
           กลับหน้าแรก
         </Link>

@@ -126,9 +126,9 @@ export function resolveScreen(parts: readonly string[]): ScreenRoute | undefined
   if (section === 'more' && !id)
     return { id: 'UX-PUB-NAV', title: 'เพิ่มเติม', audience: 'public', section, slug };
   if (!hasKey(publicSections, section) || action) return;
-  if (section === 'matches' || section === 'bracket') {
+  if (section === 'matches') {
     if (!id) return;
-  } else if (id && !['news', 'sports', 'teams', 'venues'].includes(section)) return;
+  } else if (id && !['news', 'sports', 'teams', 'venues', 'bracket'].includes(section)) return;
   return make(publicSections[section], 'public', { slug, section, resourceId: id });
 }
 

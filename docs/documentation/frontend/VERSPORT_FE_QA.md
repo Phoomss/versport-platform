@@ -1486,6 +1486,484 @@ transport remains disabled. Full Backend integration, standalone
 deployment and Integrated MVP v1.0.0 acceptance remain outside this
 verification.
 
+### INT-02A Event Profile & Theme Integration
+
+**Baseline.** `feat/web-int02-public-api` started clean at `07f14c4`, the
+local `dev/frontend` tip. HEAD includes the INT-01 acceptance commit
+`85413b8` and freshly fetched `origin/develop` at `eae6d42`. The local
+Backend on port 4000 used the existing six-migration development
+database on Docker PostgreSQL port 5433.
+
+**Routes and scope.** The existing public event shell, Homepage
+`/e/:slug` (UX-PUB-02) and About `/e/:slug/about` (UX-PUB-12) now
+use the INT-01 decoder for `GET /api/v1/public/e/:slug`. The Backend
+`PublicEventProfile` provides event ID, slug, name, institution,
+description, team label, three branding URLs, theme config,
+active/archived status, calendar dates, registration instants and
+timezone. About retains the approved static developer attribution.
+The implementation reused the hero, header, navigation and About
+components reviewed against Figma Homepage `30:279` and About `33:1105`.
+
+The Real page shell loads the public profile through the relative
+same-origin API path. A missing or inaccessible event displays a
+generic unavailable state. The Backend request carries the HTTP
+404, while the client-rendered web shell is served with HTTP 200.
+Loading, malformed or failed responses and explicit retry have
+separate UI states. The client query and theme are scoped to the
+slug, cancel obsolete reads, and remove the previous favicon when
+the event changes. Calendar dates retain their calendar day in Thai
+Buddhist Era. Registration instants use the event timezone.
+
+**Theme compatibility.** The shared `themeConfigV1Schema` validates
+the published version, five opaque colors and font identifier.
+Invalid or unsupported configs use the local theme defaults while
+retaining the validated event profile. Primary uses derived on-brand
+ink. Secondary, accent, background and surface overrides are applied
+when they preserve contrast with the existing components. The
+Backend contract exposes no mode or preset. Real Mode uses Athletic
+Light as a frontend fallback and Mock Mode retains its existing
+light/dark and preview behavior. Noto Sans Thai is bundled. Prompt
+and Sarabun resolve to the bundled fallback pending joint font
+approval. Branding accepts event-scoped public storage paths from
+the existing development MinIO origin or a build-time HTTPS
+`NEXT_PUBLIC_VERSPORT_PUBLIC_ASSET_BASE`. Null, foreign-event,
+untrusted and bare storage keys are omitted from presentation.
+Publish-time storage origins and the complete theme policy remain
+under FE-OPEN-09/10.
+
+**Contract gaps.** UX-PUB-01 has no anonymous directory endpoint in
+the Backend controller or OpenAPI export. The protected admin
+events list is a separate contract. Real Mode instructs visitors to
+open a direct event link. News, sports, teams, venues, schedule,
+matches, results, brackets and medals remain pending integration.
+Their pending states represent unrequested data. The shared shell
+may read the same public profile for branding and visibility even
+when a section has no integrated data. Real requests stay anonymous
+and protected transport remains disabled. All FE-OPEN gates remain
+open.
+
+**Verification evidence.** The focused suite passed 6/6 controlled
+checks. It exercised branding and nullable assets, theme version
+fallback, Thai dates in two date conventions, loading and retry,
+malformed profiles, stale slug navigation, and pending routes.
+At 390 px it verified a 44 px minimum primary action, absence of
+horizontal overflow, and zero findings from the tested axe WCAG
+2.0/2.1 A/AA rules. The two live Chromium checks used the existing
+Next.js app through temporary loopback Caddy at `127.0.0.1:3111`.
+`versport-demo` returned HTTP 200 and rendered the mapped profile
+on Homepage and About, including the seed primary color. The live
+desktop viewport was 1280 px. `int02a-missing` returned HTTP 404
+`EVENT_NOT_FOUND` and never rendered a fixture. The browser had
+a synthetic same-origin cookie, and sent no cookie, bearer token,
+API key or CSRF header on the captured anonymous event-profile GET.
+The INT-01 controlled transport suite passed 14/14, including its
+blocked protected-dispatch and credential-header assertions.
+
+The affected Mock regression passed 34/34 across mobile and desktop
+Chromium using `fe-01.spec.ts`, `fe-02.spec.ts` and
+`versport.spec.ts`. Web lint and typecheck passed. The fresh
+default-disabled production build passed, and the production Mock
+isolation suite passed 1/1 through the existing `next start`
+harness. Next.js still reported 143 kB first-load JavaScript for
+public event pages, compared with roughly 97 kB in the previous
+local artifact, after the Real component was made a conditional
+dynamic import. The full 228-case Mock regression remains baseline
+evidence from INT-01.
+
+Run the focused config against a Real-mode web app served through
+the local same-origin proxy on port 3111, or set `APP_BASE_URL` to
+the approved proxy origin. The separate `profile.live.spec.ts`
+requires `INT02A_LIVE=1` and the approved seed. The controlled
+`profile.spec.ts` uses intercepted responses.
+
+**Files and Git state.** The event mapping and Real shell are in
+`public-event-profile.ts` and `real-public-event.tsx`. The change
+extends the existing `public-event-api.ts`, `screen-entry.tsx`,
+`contracts.ts`, `theme.ts`, `layouts.tsx`, `ui.tsx`, global
+styles, and public-supporting styles and About component in
+`apps/web/src`. Focused checks are under `tests/e2e/int02a` with
+`tests/e2e/playwright.int02a.config.ts`. The QA update and frontend
+changes are uncommitted on `feat/web-int02-public-api`.
+
+### INT-02B Public Content & Master Data
+
+**Baseline and scope.** `feat/web-int02-public-api` started clean at
+`0ffd62c` with INT-01 acceptance `85413b8` and Backend baseline
+`eae6d42` in its history. The existing development Backend ran on
+port 4000 with Docker PostgreSQL on port 5433. INT-02B adds UX-PUB-03,
+06, 07 and 08 to the previously integrated Homepage and About groups.
+Schedule, results, brackets and medals remain pending. The public
+directory still has no verified anonymous list endpoint. All
+unresolved FE-OPEN gates remain open.
+
+| Screen | Anonymous route under `GET /api/v1/public/e/:slug` | Payload and UI behavior |
+|---|---|---|
+| UX-PUB-03 news and detail | `/news?page=&limit=&category=`, `/news/:newsSlug` | Published-only news, pinned first. The list is `items` with `pagination`. The optional category is an exact server-side filter. The list URL preserves pagination and category across article navigation. Missing articles surface the Backend 404. |
+| Homepage announcements | `/news?page=1&limit=3`, `/tickers` | First-page pinned preview and up to 10 Backend-selected ticker announcements. Expired ticker items are excluded during rendering. Reads use ordinary anonymous queries without push updates. |
+| UX-PUB-06 sport list and detail | `/sports`, `/sports/:sportSlug`, `/divisions/:divisionId/entries` | Active sports and their divisions, optional description, cover and rules, and published rulebook link. Division participation loads on request. The UI displays active team entries only and projects their team ID and name. |
+| UX-PUB-07 team list and detail | `/teams` | The detail is resolved from the validated event-scoped array by team ID. It shows the published name, optional abbreviation, color and logo. |
+| UX-PUB-08 venue list and detail | `/venues` | The detail is resolved from the validated event-scoped array by venue ID. It shows optional notes, coordinates, public map image and map link. Share uses the public page URL. |
+
+The OpenAPI 3.0 export lists these routes and response statuses.
+Controllers, services and response interfaces supply the concrete shapes
+where response descriptions omit schemas. There is no direct anonymous
+Team or Venue detail endpoint in this integration. Missing authorized
+records resolved from lists use an unavailable view inside the web
+shell. Unrequested competition data stays pending and is never
+represented as an empty competition collection.
+
+**Safety and privacy.** Content queries use the existing event context,
+scope validation, abort signals, and explicit retry through the same-origin
+anonymous transport. The route allowlist rejects protected paths,
+unverified detail paths, invalid identifiers and unexpected query keys.
+Runtime projections discard unneeded fields before query data is cached.
+Rich news and rules content is rendered as escaped text or reconstructed
+allowlisted React nodes from an inert template. Event handlers, executable
+markup and unsafe link schemes are not passed through. Nullable or unsafe
+assets use existing fallback or omitted states.
+
+The Backend response interfaces still expose news author IDs and author
+metadata, sport contact information, venue `qrCodeToken`, and entry
+`athleteId` and non-active rows. The live venue list confirmed the QR
+field on the wire. INT-02B omits these values from cached and displayed
+data and excludes athlete-linked and non-active entry rows from the
+public team view. Verify Backend response minimization separately under
+FE-OPEN-04/10. Public requests remain credential-free and protected
+dispatch remains blocked.
+
+**Development evidence.** Direct and local Caddy browser checks used
+the existing `versport-demo` event. Sports, football detail, teams
+and venues succeeded with one sport and division, two teams and one
+venue. News, tickers and football division entries were genuinely empty
+HTTP 200 responses. A nonexistent article returned HTTP 404
+`NEWS_NOT_FOUND`. Populated articles, category and pagination
+transitions, rich formatting, and populated participation were covered
+with controlled responses. Live evidence for those populated cases
+requires Backend coordination on an approved development fixture.
+
+**UI references.** The mobile News, Sports, Teams and Venues contracts
+reuse the section layout and supporting styles reviewed against Figma
+`33:678`, `33:773`, `33:880` and `33:998`. The live views use the
+published event theme and the existing public navigation.
+
+**Verification.** The focused `playwright.int02b.config.ts` run passed
+7/7 controlled and 2/2 live checks. Controlled coverage includes
+pagination and category continuity, inert malicious HTML, nullable
+assets, division and list-based detail mapping, scoped entry projection,
+retry, rejected cross-event data and late response isolation. The mobile
+news list had no horizontal overflow or findings in the tested axe
+WCAG 2.0/2.1 A/AA tags, and its category field met the 44 px minimum.
+The INT-02A regression passed 8/8, including its two live cases.
+The expanded INT-01 transport regression passed 14/14. The affected
+Mock suites passed 40/40 across the mobile and desktop Chromium
+projects using `fe-02.spec.ts`, `fe-06a.spec.ts`, and
+`versport.spec.ts`. Web lint and typecheck passed. Set `INT02B_LIVE=1` with
+`APP_BASE_URL` pointing at the approved development proxy to include
+the two live checks.
+
+**Production and bundle comparison.** The fresh default-disabled
+Next.js 14.2.35 build passed. The existing production Mock isolation
+suite passed 1/1 through `next start`. The comparable event-page
+first-load JavaScript fell from 143 kB in INT-02A to 97.8 kB in
+INT-02B. Inspection of the two initial HTML script sets confirmed
+that the earlier build loaded a 136,326-byte uncompressed Zod chunk
+and that the current initial HTML no longer references a validator
+chunk. Neither initial script set contained the checked Mock fixture
+markers. The conditional browser entry defers the Real implementation
+and its validators until Real Mode is mounted. This comparison covers
+initial shell JavaScript. Broader Real-mode performance work remains
+for INT-02D.
+
+**Files and Git state.** The change extends `api-client.ts`,
+`screen-entry.tsx`, `real-public-event.tsx`, shared public supporting
+components, and the existing safe text renderer. New public projections,
+query state, news, master-data, and rich-text views live under
+`apps/web/src/features/versport/public-supporting/`. The event shell's
+client entry is `real-public-entry.tsx`. Focused specs and config are
+under `tests/e2e/int02b/` and `tests/e2e/playwright.int02b.config.ts`.
+The INT-02A controlled Homepage stubs the newly integrated endpoints
+and the INT-01 transport spec checks the expanded allowlist. The
+changes and this QA record are uncommitted on `feat/web-int02-public-api`.
+
+### INT-02S Synchronization & Compatibility
+
+**Review snapshot.** `feat/web-int02-public-api` entered review at the
+accepted INT-02B checkpoint `53a9f63` with `3e443c7` in `MERGE_HEAD`.
+`screen-entry.tsx` was the sole unmerged path. `contracts.ts` had already
+auto-merged the optional `mfaEnabled` and `isSuperAdmin` session metadata.
+`layouts.tsx` had already auto-merged the mode-aware auth footer alongside
+the existing public branding layout. The resolution keeps Mock routing,
+the Real event shell and directory notice, and the upstream Real auth
+screens and navigation links. Competition and admin routes still render
+the gated shell. During verification, the branch advanced separately to
+merge commit `5b362c0` with parents `53a9f63` and `3e443c7`. The review
+issued no commit, push, rebase or reset. Backend source, contracts,
+dependency declarations and lockfiles match the reviewed inputs.
+
+**Bundle evidence.** The inherited INT-02B default-disabled baseline was
+97.8 kB of first-load JavaScript for the event route. Combining the two
+server entry branches initially produced 151 kB. Moving the upstream Real
+auth import behind `real-auth-entry.tsx` restored deferred loading. Both
+fresh Next.js 14.2.35 builds reported 98.0 kB, 0.2 kB above the recorded
+baseline. The Real event HTML referenced seven scripts. None contained
+the checked auth transport or Zod validator markers. Both production
+modes passed their served fixture-isolation checks. The default-disabled
+route never mounts the auth or public transport. The build may emit
+async Real chunks even when those routes are disabled.
+
+**Transport boundary.** The upstream Real auth client targets fixed
+`/api/v1/auth/*` operations for login, MFA verification and management,
+refresh, logout, password recovery/change and activation, plus the
+defined self-account reads and update under `/api/v1/users/me` and the
+self membership read at `/api/v1/users/me/memberships`. Public auth
+entry points and protected self-account operations are distinct from
+competition and admin endpoint families. Workspace membership and
+super-admin metadata support navigation only. The Backend retains
+authorization. The public client still allows only its reviewed event
+GET paths, rejects credential headers and protected dispatch, and omits
+cookies. Both clients use the same-origin `/api/v1` browser base and the
+existing trusted server-origin rules. Auth requests use same-origin
+cookies for session operations and explicit bearer headers for protected
+self-account operations. Access and MFA challenge tokens stay in memory.
+Refresh uses the Backend HttpOnly cookie and double-submit CSRF check.
+Login and MFA inputs remain outside native form serialization.
+
+**Local Docker and environment.** Both Compose files rendered successfully.
+They default the published PostgreSQL port to 5432 and resolve it to 5433
+with a process-local `POSTGRES_PORT=5433` override. The existing
+`versport-dev` stack retained its four containers and its 5433-to-5432
+mapping throughout. Both local database URLs resolve to `127.0.0.1:5433`.
+The local `.env` hash matched before and after the run. Read-only Prisma
+status reported all six migrations present and the schema current. The
+live checks used a fresh local build of the existing Backend and a
+temporary loopback HTTP proxy. No new Compose stack, migrations or seed
+operations ran. Root Compose explicitly builds Real mode by default and
+routes browser API traffic through Caddy. Its direct web port alone
+does not provide the `/api/v1` proxy. Caddy's upstream forwards the API
+namespace to Backend guards. The frontend allowlist applies to its own
+dispatch and is independent of Caddy's routing.
+
+**New verification.** Root lint and typecheck passed. INT-01 controlled
+transport passed 28/28 and upstream auth-service integration passed
+14/14 across the two Playwright projects. These include trusted-origin
+and header restrictions, blocked protected requests, memory-only auth,
+MFA challenge handling, CSRF refresh, single-flight session recovery and
+disabled-mode failure. The four Backend auth, password/MFA and user
+HTTP/service suites passed 33/33. INT-02A passed 8/8 in Real development, including
+two live cases. Two controlled branding cases correctly rejected their
+HTTP MinIO fixtures when tried against the Real production build and
+passed with the supported development asset origin. INT-02B passed 9/9
+against Real production, including two live cases. The affected Mock
+specs covered 82 distinct mobile and desktop checks. The first pass
+across `fe-01`, `fe-02`, `fe-06a` and `versport` passed 45/48. Two mobile
+cases exceeded the cold-run timeout and a mobile scorekeeper navigation
+timed out. All three passed on a warmed, single-worker rerun. FE-03 and
+FE-04 passed 34/34, including login with delayed or failed hydration,
+without JavaScript, and through the Mock MFA flow.
+
+The default-disabled production isolation spec passed 1/1 through
+`next start`. A separate Real production Chromium check intercepted
+synthetic login/MFA and workspace responses, confirmed only the expected
+auth and self-account API calls, and checked form serialization, token
+storage, external return URL rejection and gated screens after auth.
+It scanned every emitted client JavaScript file for the selected Mock
+fixture markers and verified live anonymous requests carried no cookie,
+bearer, API key or CSRF header even with a same-origin cookie present.
+Direct live checks returned health 200 with DB and Redis up, profile 200,
+missing profile 404 `EVENT_NOT_FOUND`, and unauthenticated 401 for
+`/auth/me`, `/users/me/memberships` and `/admin/events` under `/api/v1`.
+
+**Remaining gates.** Earlier full Mock Edition coverage, local Caddy
+and earlier INT acceptance records remain inherited evidence. This
+review does not grant INT-03 acceptance. Live signed-in authentication,
+MFA enrollment/recovery, the HTTPS cookie and CSRF configuration, and
+role/tenant authorization require joint validation. The full Compose
+startup, MinIO bootstrap and production Caddy/standalone deployment
+remain unverified. Compose's default HTTP MinIO origin is development
+only for frontend branding. Production branded assets require an
+approved HTTPS base supplied at build time. The upstream Compose web
+build args currently carry transport, API and WebSocket settings and
+omit `NEXT_PUBLIC_VERSPORT_PUBLIC_ASSET_BASE`. FE-OPEN decisions,
+public response minimization and populated live news/entries remain
+open. The public directory and protected competition/admin transport
+remain gated. Schedule, results, brackets and medals retain their
+pending public states. INT-02C and subsequent integration work remain
+outside this review.
+
+### INT-02C Public Competition Data
+
+**Review baseline and scope.** `feat/web-int02-public-api` started at
+`5b362c0` with `53a9f63` and `3e443c7` in its ancestry. The INT-02S QA
+entry was the sole local edit and was retained. UX-PUB-04/05/09/10/11
+now use the Real browser transport, bringing implementation coverage
+to 11 of 12 public groups for review. The directory remains pending.
+Homepage uses live/upcoming previews. Sport, Team and Venue details
+link to the scoped Schedule and load a preview on request.
+
+| Anonymous GET suffix under `/api/v1/public/e/{slug}` | Verified wire contract and use |
+|---|---|
+| `/matches` | `MatchItem[]` with `MatchEntryView[]`. Valid filters are UUID `sportId`, `divisionId`, `teamId`, `venueId`, match `status` and UTC `date=YYYY-MM-DD`. There is no pagination or result-status server filter. The main list uses the full scoped response and filters Bangkok dates and result status locally. Related previews send one validated scope filter. Match Detail resolves a UUID in the validated collection. |
+| `/divisions/{divisionId}/bracket` | `MatchItem[]` for the requested event/division. Winner and loser links come from the wire. A link must target a visible later round in the same payload and have slot 1 or 2. Other graph configurations appear without unverified advancement links. |
+| `/divisions/{divisionId}/standings` | `DivisionStandingsResponse` with `groups`, server ranks, statistics, unresolved tie indicators, `calculatedAt` and `cached`. UI shows the supplied tables for round robin and group knockout. |
+| `/divisions/{divisionId}/entries` | Existing `EntryItem[]` projection for active team entries, excluding athlete-linked rows. Used by the division participation view. |
+| `/divisions/{divisionId}/placements` | `PlacementItem[]` with the server rank, optional team name, medal and points. No rank or award derivation in the frontend. |
+| `/medals` | `EventMedalTallyResponse` with server-ordered `standings`, ranks, counts, points, `calculatedAt` and `cached`. A team view preserves the original rank. Division placements remain a separate read. |
+
+**Visibility and scope.** The anonymous controllers, services and
+OpenAPI entries were checked. The match and bracket service requires a
+public active/archived event and filters by event. It returns score
+fields for all result statuses. The UI keeps match and result statuses
+separate and uses the server's display string or numeric value, retaining
+zero and null distinctly. The two-slot display supports points, formatted
+sets, time and esports where the wire supplies them. Multi-entry and
+duplicate/unsupported slots withhold the two-sided score. Group/round
+robin standings use Backend rules for finished verified/official non-bye
+matches. Ranking and esports bracket layouts remain unsupported.
+
+The anonymous match mapper suppresses `obsOverlayToken`, but its
+interface and implementation still include reporter, verifier and unlock
+actor fields, entry IDs, raw score detail, versions and administrative
+metadata. The frontend allowlist drops these fields before query caching.
+Standings drop entry IDs and unused team metadata. Placements drop entry
+IDs, and the existing entries projection drops athlete IDs. Empty live
+match and placement arrays could not confirm populated wire minimization.
+The Backend payload remains a separate privacy decision under FE-OPEN-04/06/10.
+The existing public transport omits cookies and credential headers and
+continues to reject protected competition and admin dispatch. Auth and
+self-account boundaries from INT-02S remain in place.
+
+**Live seed evidence.** A loopback Caddy instance proxied the existing
+Backend build backed by the existing PostgreSQL on host 5433. No fixture,
+migration or seed changes ran. `versport-demo` returned 200 with empty
+match lists, bracket, standings groups, entries and placements. Medals
+returned two teams with shared server rank 1 and all zero counts/points.
+The returned standings and medal timestamps are real server calculations.
+A missing bracket division returned 404. Chromium confirmed anonymous
+request headers with a same-origin synthetic cookie present. These live
+responses establish transport and empty/zero semantics only.
+
+**New regression evidence.** INT-02C passed 6 controlled tests and 1
+live test. Controlled cases cover combined filters, detail resolution,
+formatted score display, null/zero and lifecycle states, bracket links,
+standings and placements, ranking preservation, foreign event/division
+rejection, delayed responses and explicit retry. At 390 px the detail
+view had no horizontal overflow or axe findings in the tested A/AA
+rules. Keyboard activation moved focus to the schedule filter heading.
+INT-02A passed 8/8 and INT-02B 9/9, including their live cases. INT-01
+transport passed 28/28 and auth integration 14/14 across both Chromium projects.
+Affected Mock competition and route smoke checks passed 26/26 across
+mobile and desktop Chromium. Web lint and typecheck passed.
+
+**Initial shell and production isolation.** The comparable Next.js
+14.2.35 default-disabled and Real builds reported 98.1 kB first-load JavaScript
+for the event route, against 98.0 kB in INT-02S and 97.8 kB at INT-02B.
+The seven initial scripts totaled 98,478 gzip bytes with the same local
+measurement used for the archived INT-02S output at 98,419 bytes.
+The initial files lacked the checked competition, auth, Zod and Mock
+fixture markers. The default-disabled production isolation spec passed
+1/1 through `next start`. The Real build passed the focused competition
+suite through Caddy and the INT-02S browser boundary check with synthetic
+login and MFA. That check confirmed the approved auth and self-account
+dispatch, protected route shells, and absence of selected Mock fixture
+markers across the emitted client scripts.
+
+**INT-02D fixture request.** Backend coordination is still needed for an
+approved public development event with a two-team knockout division,
+linked winner/loser slots and a bye, a populated round-robin or group
+division with an unresolved tie, all four published score displays, a
+Bangkok midnight boundary, null/zero scores, provisional/submitted/
+verified/official outcomes, postponed/cancelled matches, unresolved
+participants, and nonzero placements and medals including shared ranks.
+Include a second event and a foreign division for visibility/scope
+checks plus a multi-entry match to confirm the unsupported display.
+Joint visibility decisions, full cross-role regression and release
+performance verification remain open. No protected write path, realtime
+transport, offline flow or P2/P3 editor was added.
+
+**Changed areas and Git state.** The implementation adds competition
+readers, projections and views under `apps/web/src/features/versport/`
+and extends the public route allowlist and existing screen components.
+Focused coverage is under `tests/e2e/int02c/`. The INT-01 and INT-02A
+assertions now cover the expanded allowlist and protected/directory
+boundaries. Frontend, test and QA changes are uncommitted. Backend,
+schemas, dependencies, lockfiles and local `.env` are unchanged.
+
+### INT-02D1 Frontend Public Acceptance
+
+Review started clean on `feat/web-int02-public-api` at `4e16fc2`.
+Git confirmed both the checkpoint and develop baseline `3e443c7` in HEAD's
+ancestry. Docker Desktop resumed the existing development containers.
+The existing API build returned health 200 with PostgreSQL and Redis up.
+Live reads used the approved `versport-demo` seed and a loopback same-origin
+HTTP proxy on port 3111. No fixture, migration, or reseed operation ran.
+
+| Group | Registered web routes | Frontend gate and evidence |
+|---|---|---|
+| UX-PUB-01 Directory | `/` | PASS. Direct-link notice and no directory request. Anonymous listing contract remains BLOCKED. |
+| UX-PUB-02 Homepage | `/e/:slug` | PASS. Live profile and empty preview sections. Populated pinned news, tickers and match previews use controlled responses. |
+| UX-PUB-03 News | `/news`, `/news/:newsSlug` | PASS. Controlled article, category and pagination. Live list empty and missing article 404. |
+| UX-PUB-04 Schedule | `/schedule` | PASS. Controlled event filters and Bangkok dates. Live matches empty. |
+| UX-PUB-05 Match Detail | `/matches/:matchId` | PASS. Controlled collection lookup, split statuses, score and missing detail. Live matches empty. |
+| UX-PUB-06 Sports | `/sports`, `/sports/:sportSlug` | PASS. Live football and division. Live entries empty, with populated controlled team entries. |
+| UX-PUB-07 Teams | `/teams`, `/teams/:teamId` | PASS. Two live teams and list-based detail. Controlled event isolation. |
+| UX-PUB-08 Venues | `/venues`, `/venues/:venueId` | PASS. One live venue and list-based detail. Controlled public field projection. |
+| UX-PUB-09 Results | `/results` | PASS. Controlled score formatting, null/zero distinction and result-status filtering. Live matches empty. |
+| UX-PUB-10 Bracket | `/bracket`, `/bracket/:divisionId` | PASS. Controlled links, standings and placements preserve server values. Live bracket, standings groups and placements empty. |
+| UX-PUB-11 Medals | `/medals` | PASS. Two live teams share server rank 1 at zero counts and points. Controlled nonzero tally preserves rank. |
+| UX-PUB-12 About | `/about` | PASS. Live profile and static attribution. |
+
+All section paths are relative to `/e/:slug`. Registered navigation also
+includes `/more`. A missing profile or article can return 404 from the API
+inside the HTTP 200 browser shell.
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Response handling and content safety | PASS | INT-02A/B/C cover loading, empty, unavailable, malformed, retry and not-found states, late responses across events and divisions, rich-text allowlisting, branding origin checks and theme fallback. |
+| Transport, auth and gated dispatch | PASS | INT-01 transport 28/28 and auth integration 14/14. Anonymous browser reads omit cookies and credential headers. Auth and self-account dispatch remain scoped. Live anonymous probes of auth, self memberships and admin events returned 401. |
+| Full Mock MVP regression | PASS | 228 passed, 0 failed, 0 skipped in 5.7 minutes across both Chromium projects. Startup and overlapping-build attempts were discarded after runtime failures. One complete run used an isolated copy of the same frontend source with the existing workspace dependencies. |
+| Focused browser regression | PASS | INT-02A 8/8 in Real development. INT-02B 10/10 and INT-02C 7/7 on the served Real build. Across these three runs, 19 controlled and 6 live checks passed. INT-02B includes the new focus check. |
+| Responsive and keyboard UX | PASS | Homepage, Schedule, Bracket detail, News, and Medals at 360, 390, 430, 768, 1280, and 1440 CSS px in Chromium. Across 30 route/width combinations, no document overflow, surveyed interactive target below 44×44 CSS px, or axe WCAG 2.0/2.1 A/AA violation. Tab focus remained visible and Enter opened Schedule at all six widths. Existing controlled tests exercise populated competition and news views. |
+| Production isolation | PASS | Default-disabled isolation spec 1/1. Real browser check covered 18 public paths, 55 anonymous GETs, and six gated competition/admin paths. All 30 emitted client JS files passed the selected Mock fixture-marker scan. |
+| Local production measurements | PASS | Both event shells are comparable to the 98.1 kB Next.js INT-02C baseline. Deferred JavaScript and local timings are recorded below. |
+| Lint and typecheck | PASS | Web lint and typecheck exited 0 after the focus fix. |
+| Directory contract | BLOCKED | Backend must approve an anonymous listing contract and visibility rules. |
+| Populated live coverage and scope | BLOCKED | Approve populated news, tickers, division entries, competition fixtures, standings, placements and nonzero medals. Provide a second event and foreign division to verify Backend scope. The INT-02C fixture request above still applies. |
+| Backend response minimization and visibility | BLOCKED | Live venue payload contains a QR token field. Agree field allowlists and visibility for content, entries and competition data, then verify populated public responses. Frontend projections establish only what the UI consumes and renders. |
+| Physical devices, assistive technology and release performance | BLOCKED | Local Chromium evidence only. Field measurements and physical-device and assistive-technology coverage are unverified. |
+
+The fixed event navigation covered the focused Homepage news link at some
+viewport sizes. Real public pages now reserve the navigation's height and
+safe-area offset when the browser scrolls focus into view. A focused live
+keyboard regression covers the issue at 360 CSS px.
+
+**Production measurements.** Next.js 14.2.35 reports 98.1 kB first-load JS
+on the default-disabled and Real event routes, a 0.0 kB change at report precision. Independent
+gzip sums for initial HTML scripts served to modern browsers were 98,295
+bytes in default-disabled and 98,296 in Real, excluding the legacy
+`nomodule` polyfill. Both modes were served via the local Next.js
+production harness. Deployment through the packaged runtime remains
+outside this measurement.
+
+| Real page after deferred loads | JS files | JS transfer / encoded / decoded bytes | LCP median (range) | Content ready median (range) |
+|---|---:|---|---:|---:|
+| Homepage | 11 | 168,581 / 165,281 / 557,711 | 504 ms (480–524) | 1,240 ms (1,148–1,244) |
+| Schedule | 11 | 168,581 / 165,281 / 557,711 | 780 ms (780–852) | 1,142 ms (1,063–1,182) |
+| Bracket detail | 11 | 168,581 / 165,281 / 557,711 | 820 ms (816–928) | 1,154 ms (1,095–1,181) |
+
+Three fresh browser contexts per page, headless Chromium 159, 1280×900 CSS px,
+Windows i5-13420H, loopback HTTP, warm local services, no CPU or network
+throttling. The Mock regression ran concurrently. Content ready is time from
+navigation to the relevant live empty-state marker. Resource Timing totals
+use distinct JS resources at network idle. A buffered browser performance
+observer captured LCP. These samples describe the approved local seed and
+provide no production or mobile performance certification.
+
+**Disposition.** FRONTEND ACCEPTED for INT-02D1. Full INT-02 acceptance remains
+pending the Backend gates above. All unresolved FE-OPEN items stay open.
+HEAD remains `4e16fc2` with uncommitted frontend focus, test and QA edits.
+Backend source, shared schemas, dependencies, lockfile and `.env` match
+preflight. The review did not start INT-03.
+
 ## 7. UX / Design System / Accessibility QA
 
 ### 7.1 Theme and visual verification
