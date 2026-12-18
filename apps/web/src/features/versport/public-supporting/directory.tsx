@@ -14,9 +14,9 @@ export function Directory({ events }: { events: SportEvent[] }) {
   return (
     <ThemeScope theme={{ preset: 'Athletic', mode: 'dark' }} className="vs-surface vs-event-home">
       <main id="main-content" className="vs-public vs-directory">
-        <header className="vs-public-header">
+        <header className="vs-public-header mb-2 flex flex-wrap items-center justify-between gap-2.5">
           <Brand />
-          <span className="vs-event-label">PLATFORM</span>
+          <span className="vs-event-label inline-flex min-h-11 items-center justify-center text-center text-xs font-semibold leading-[1.125rem]">PLATFORM</span>
         </header>
         <div className="vs-supporting">
           <Heading title="ค้นหางานกีฬา">Every Sport. Every Scale.</Heading>

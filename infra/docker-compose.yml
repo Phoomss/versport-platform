@@ -108,10 +108,11 @@ services:
   # 3. Database Migration & Idempotent Seed Bootstrap
   # ----------------------------------------------------------------------------
   migrate:
-    image: versport-api:local
+    image: versport-migrate:local
     build:
       context: ..
       dockerfile: apps/api/Dockerfile
+      target: migrate
     restart: 'no'
     <<: *default-env-file
     environment:

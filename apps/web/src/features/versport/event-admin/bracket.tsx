@@ -1,7 +1,12 @@
 'use client';
 
+import { Input } from '../primitives';
+import { Card } from '@/components/ui/card';
+
 import { useMutation } from '@tanstack/react-query';
+import { GitBranch } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useAuthMode } from '../auth/provider';
 import {
   AdapterError,
   type EventData,
@@ -9,17 +14,18 @@ import {
   type MatchSlot,
   type VersportAdapter,
 } from '../contracts';
+import { EmptyPanel, SearchField, StatStrip, TableCard } from '../control-ui';
 import { Button } from '../primitives';
 import { BracketBoard, groupBracketRounds } from '../public-competition/bracket';
 import { eventPath, type ScreenRoute } from '../routes';
 import { SelectField } from '../setup-screens';
 import {
   Action,
-  Empty,
   ErrorNotice,
   Field,
   matchStatusLabels,
   Notice,
+  Modal,
   RecordLink,
   resultStatusLabels,
 } from '../ui';
@@ -44,29 +50,65 @@ export function ManageBracket({
   adapter: VersportAdapter;
   refresh: () => Promise<void>;
 }) {
+  const [search, setSearch] = useState('');
+  const visibleDivisions = data.divisions.filter((item) =>
+    `${item.name} ${data.sports.find((sport) => sport.id === item.sportId)?.name ?? ''}`
+      .toLocaleLowerCase('th')
+      .includes(search.trim().toLocaleLowerCase('th')),
+  );
   const division = data.divisions.find(({ id }) => id === route.resourceId);
   const slug = data.event.slug;
   if (route.resourceId && !division) return <Notice kind="error">ไม่พบรุ่นการแข่งขัน</Notice>;
   if (!division)
     return data.divisions.length ? (
-      <div className="vs-stack">
-        <h2>เลือกรุ่นการแข่งขัน</h2>
-        {data.divisions.map((item) => (
-          <RecordLink
-            key={item.id}
-            href={eventPath(slug, `/manage/bracket/${encodeURIComponent(item.id)}`)}
-            title={item.name}
-            description={data.sports.find(({ id }) => id === item.sportId)?.name}
+      <TableCard className="p-5">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-foreground">เลือกรุ่นการแข่งขัน</h2>
+          <span className="text-xs font-medium text-muted-foreground">
+            {data.divisions.length} รุ่น
+          </span>
+        </div>
+        <div className="vs-stack">
+          <p className="text-sm text-muted-foreground">
+            เลือกรุ่นเพื่อดูผังสายหรือรายการตามรอบ จากนั้นเปิดแมตช์เพื่อกำหนดคู่แข่งขันและทางไปของผู้ชนะ/ผู้แพ้
+          </p>
+          <SearchField
+            label="ค้นหารุ่นสำหรับสายแข่งขัน"
+            placeholder="ชื่อกีฬา หรือรุ่นการแข่งขัน"
+            value={search}
+            onChange={setSearch}
           />
-        ))}
-      </div>
+          {visibleDivisions.map((item) => (
+            <RecordLink
+              key={item.id}
+              href={eventPath(slug, `/manage/bracket/${encodeURIComponent(item.id)}`)}
+              title={item.name}
+              description={`${data.sports.find(({ id }) => id === item.sportId)?.name ?? ''} · ${data.matches.filter((m) => m.divisionId === item.id && m.bracketConfigured).length} แมตช์ในสาย`}
+            />
+          ))}
+          {!visibleDivisions.length && (
+            <EmptyPanel
+              icon={GitBranch}
+              title="ไม่พบรุ่นตามคำค้นหา"
+              description="ลองค้นหาด้วยชื่อกีฬาหรือชื่อรุ่นอื่น"
+            />
+          )}
+          {search && <Button onClick={() => setSearch('')}>ล้างคำค้นหา</Button>}
+        </div>
+      </TableCard>
     ) : (
-      <Empty>ยังไม่มีรุ่นการแข่งขัน</Empty>
+      <TableCard className="p-5">
+        <EmptyPanel
+          icon={GitBranch}
+          title="ยังไม่มีรุ่นการแข่งขัน"
+          description="เพิ่มชนิดกีฬาและรุ่นการแข่งขันก่อนเพื่อสร้างสายการแข่งขัน"
+        />
+      </TableCard>
     );
 
   return (
     <BracketEditor
-      key={division.id}
+      key={`${slug}:${division.id}`}
       data={data}
       adapter={adapter}
       refresh={refresh}
@@ -86,6 +128,7 @@ function BracketEditor({
   adapter: VersportAdapter;
   refresh: () => Promise<void>;
 }) {
+  const mode = useAuthMode();
   const [list, setList] = useState(false);
   const [round, setRound] = useState('');
   const [selected, setSelected] = useState('');
@@ -134,7 +177,11 @@ function BracketEditor({
           กรุณาตรวจสอบรายการสมัครก่อนแก้ไข
         </Notice>
       )}
-      {saved && <Notice kind="success">บันทึกสายแข่งขันแล้ว (จำลอง)</Notice>}
+      {saved && (
+        <Notice kind="success">
+          {mode === 'real' ? 'บันทึกสายแข่งขันแล้ว' : 'บันทึกสายแข่งขันแล้ว (จำลอง)'}
+        </Notice>
+      )}
       <div hidden={Boolean(editing)}>
         <div className="vs-stack">
           <h2 ref={fallback} tabIndex={-1}>
@@ -146,7 +193,36 @@ function BracketEditor({
             {data.bracket.filter(({ matchId }) => matches.some(({ id }) => id === matchId)).length}{' '}
             แมตช์
           </p>
-          <div className="vs-actions vs-bracket-actions">
+          <StatStrip
+            label="ภาพรวมสายแข่งขัน"
+            items={[
+              {
+                key: 'entries',
+                label: 'รายการสมัครที่ใช้งาน',
+                value: eligible.length,
+                icon: GitBranch,
+                caption: 'เลือกจากรายการสมัครในรุ่นนี้',
+              },
+              {
+                key: 'matches',
+                label: 'แมตช์ในสาย',
+                value: matches.filter((m) => m.bracketConfigured).length,
+                icon: GitBranch,
+                caption: 'แสดงในผังและรายการตามรอบ',
+              },
+              {
+                key: 'locked',
+                label: 'แมตช์ที่ล็อกการแก้ไข',
+                value: matches.filter((m) => bracketLocked(m, matches)).length,
+                icon: GitBranch,
+                caption: 'ตรวจสถานะผลและแมตช์ปลายทางก่อนแก้ไข',
+              },
+            ]}
+          />
+          <Notice>
+            เริ่มสร้างแมตช์ปลายทางก่อน แล้วเชื่อมผู้ชนะหรือผู้แพ้เข้าช่อง A/B ระบบจะตรวจลิงก์วนและข้อมูลข้ามรุ่นเมื่อบันทึก
+          </Notice>
+          <div className="vs-actions vs-bracket-actions [&>a]:flex-[1_1_9rem] [&>button]:flex-[1_1_9rem] min-[761px]:[&>a]:flex-[0_1_12rem] min-[761px]:[&>button]:flex-[0_1_12rem]">
             {!eventReadonly && (
               <Button primary onClick={(event) => open(undefined, event.currentTarget)}>
                 สร้างแมตช์ในสาย
@@ -156,6 +232,7 @@ function BracketEditor({
               {list ? 'กลับแผนผัง' : 'ดูรายการตามรอบ'}
             </Button>
             <Action href={eventPath(slug, '/manage/bracket')}>เลือกรุ่นอื่น</Action>
+            <Action href={eventPath(slug, '/manage/schedule')}>จัดเวลาและสนาม</Action>
             <Action href={eventPath(slug, `/bracket/${encodeURIComponent(division.id)}`)}>
               ดูสายสาธารณะ
             </Action>
@@ -170,56 +247,64 @@ function BracketEditor({
             />
           )}
           {rounds.size === 0 ? (
-            <Empty>ยังไม่มีแมตช์ในสายนี้</Empty>
+            <TableCard className="p-5">
+              <EmptyPanel
+                icon={GitBranch}
+                title="ยังไม่มีแมตช์ในสายนี้"
+                description="สร้างแมตช์ในสายด้วยตนเองหรือใช้เครื่องมือจัดตารางอัตโนมัติ"
+              />
+            </TableCard>
           ) : list ? (
             <div className="vs-stack" aria-label="รายการตามรอบ">
               {[...rounds]
                 .filter(([label]) => !visibleRound || label === visibleRound)
                 .map(([label, records]) => (
-                  <section className="vs-card vs-stack" key={label}>
-                    <h3>{label}</h3>
-                    <ul className="vs-bracket-records">
-                      {records.map(({ slot, match }) => (
-                        <li className="vs-management-record" key={match.id}>
-                          <div>
-                            <strong>
-                              {match.id} · แมตช์ {scheduleNumbers(match).matchNumber}
-                            </strong>
-                            <small>
-                              {[match.stage, match.groupName].filter(Boolean).join(' · ')}
-                            </small>
-                            <span>
-                              {slot.bye && !match.homeId ? 'บาย' : slot.home} —{' '}
-                              {slot.bye && !match.awayId ? 'บาย' : slot.away}
-                            </span>
-                            <small>
-                              {slot.bye
-                                ? 'Bye · บาย'
-                                : !match.homeId || !match.awayId
-                                  ? 'TBD · รอคู่แข่งขัน'
-                                  : match.resultStatus === 'pending'
-                                    ? matchStatusLabels[match.matchStatus]
-                                    : resultStatusLabels[match.resultStatus]}
-                            </small>
-                            {bracketEdges(match)
-                              .filter(({ id }) => id)
-                              .map((edge) => (
-                                <small key={edge.kind}>
-                                  {edge.kind === 'winner' ? 'ผู้ชนะ' : 'ผู้แพ้'} → {edge.id} /{' '}
-                                  {edge.slot === 1 ? 'A' : 'B'}
-                                </small>
-                              ))}
-                          </div>
-                          <Button
-                            aria-label={`เปิดรายละเอียด ${match.id}`}
-                            onClick={(event) => open(match, event.currentTarget)}
-                          >
-                            เปิดรายละเอียด
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
+                  <Card asChild className="p-4 sm:p-6" key={label}>
+                    <section className="vs-card vs-stack">
+                      <h3>{label}</h3>
+                      <ul className="vs-bracket-records m-0 list-none p-0 [&_small]:block">
+                        {records.map(({ slot, match }) => (
+                          <li className="vs-management-record" key={match.id}>
+                            <div>
+                              <strong>
+                                {match.id} · แมตช์ {scheduleNumbers(match).matchNumber}
+                              </strong>
+                              <small>
+                                {[match.stage, match.groupName].filter(Boolean).join(' · ')}
+                              </small>
+                              <span>
+                                {slot.bye && !match.homeId ? 'บาย' : slot.home} —{' '}
+                                {slot.bye && !match.awayId ? 'บาย' : slot.away}
+                              </span>
+                              <small>
+                                {slot.bye
+                                  ? 'Bye · บาย'
+                                  : !match.homeId || !match.awayId
+                                    ? 'TBD · รอคู่แข่งขัน'
+                                    : match.resultStatus === 'pending'
+                                      ? matchStatusLabels[match.matchStatus]
+                                      : resultStatusLabels[match.resultStatus]}
+                              </small>
+                              {bracketEdges(match)
+                                .filter(({ id }) => id)
+                                .map((edge) => (
+                                  <small key={edge.kind}>
+                                    {edge.kind === 'winner' ? 'ผู้ชนะ' : 'ผู้แพ้'} → {edge.id} /{' '}
+                                    {edge.slot === 1 ? 'A' : 'B'}
+                                  </small>
+                                ))}
+                            </div>
+                            <Button
+                              aria-label={`เปิดรายละเอียด ${match.id}`}
+                              onClick={(event) => open(match, event.currentTarget)}
+                            >
+                              เปิดรายละเอียด
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  </Card>
                 ))}
             </div>
           ) : (
@@ -237,28 +322,30 @@ function BracketEditor({
           )}
           {!eventReadonly &&
             matches.some((match) => !match.bracketConfigured && !scheduleLocked(match)) && (
-              <div className="vs-card vs-actions vs-bracket-actions">
-                <SelectField
-                  label="เลือกแมตช์ที่จัดตารางไว้"
-                  optional
-                  value={selected}
-                  onChange={setSelected}
-                  options={matches
-                    .filter((match) => !match.bracketConfigured && !scheduleLocked(match))
-                    .map((match) => [match.id, matchLabel(match)])}
-                />
-                <Button
-                  disabled={!selected}
-                  onClick={(event) =>
-                    open(
-                      matches.find(({ id }) => id === selected),
-                      event.currentTarget,
-                    )
-                  }
-                >
-                  ตั้งค่าแมตช์เดิม
-                </Button>
-              </div>
+              <Card asChild className="p-4 sm:p-6">
+                <div className="vs-card vs-actions vs-bracket-actions [&>a]:flex-[1_1_9rem] [&>button]:flex-[1_1_9rem] min-[761px]:[&>a]:flex-[0_1_12rem] min-[761px]:[&>button]:flex-[0_1_12rem]">
+                  <SelectField
+                    label="เลือกแมตช์ที่จัดตารางไว้"
+                    optional
+                    value={selected}
+                    onChange={setSelected}
+                    options={matches
+                      .filter((match) => !match.bracketConfigured && !scheduleLocked(match))
+                      .map((match) => [match.id, matchLabel(match)])}
+                  />
+                  <Button
+                    disabled={!selected}
+                    onClick={(event) =>
+                      open(
+                        matches.find(({ id }) => id === selected),
+                        event.currentTarget,
+                      )
+                    }
+                  >
+                    ตั้งค่าแมตช์เดิม
+                  </Button>
+                </div>
+              </Card>
             )}
         </div>
       </div>
@@ -302,11 +389,23 @@ function BracketMatchForm({
   readOnly: boolean;
   close: (saved: boolean) => void;
 }) {
+  const mode = useAuthMode();
   const heading = useRef<HTMLHeadingElement>(null);
   const busy = useRef(false);
   const [bye, setBye] = useState(Boolean(match?.isBye));
   const [winner, setWinner] = useState(match?.nextMatchId ?? '');
   const [loser, setLoser] = useState(match?.loserNextMatchId ?? '');
+  const [dirty, setDirty] = useState(false);
+  const [discard, setDiscard] = useState(false);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   useEffect(() => {
     heading.current?.focus();
   }, []);
@@ -336,6 +435,10 @@ function BracketMatchForm({
     async mutationFn(form: FormData) {
       const text = (key: string) => String(form.get(key) ?? '').trim();
       const assignment = [text('home'), text('away')];
+      if (assignment[0] && assignment[0] === assignment[1] && assignment[0] !== legacy)
+        throw new AdapterError('VALIDATION', 'รายการสมัครช่อง A และ B ต้องเป็นคนละทีม');
+      if (bye && assignment.filter(Boolean).length !== 1)
+        throw new AdapterError('VALIDATION', 'Bye ต้องมีรายการสมัครเดียวและไม่มีปลายทางผู้แพ้');
       let entries: MatchSlot[] | undefined;
       if (!match || assignment.some((value, index) => value !== initial[index])) {
         if (assignment.includes(legacy))
@@ -376,118 +479,103 @@ function BracketMatchForm({
     busy.current = true;
     save.mutate(new FormData(event.currentTarget));
   }
+  const targetLabel = (item: Match) =>
+    `${item.id} · ${item.round} · แมตช์ ${scheduleNumbers(item).matchNumber}`;
   return (
-    <form
-      className="vs-card vs-stack"
-      onSubmit={submit}
-      onChange={() => {
-        if (save.isError) save.reset();
-      }}
-    >
-      <h2 ref={heading} tabIndex={-1}>
-        {match ? `รายละเอียดแมตช์ ${match.id}` : 'จัด Seed และ Slot ด้วยมือ'}
-      </h2>
-      {readOnly && <Notice kind="warning">เปิดให้อ่านอย่างเดียว</Notice>}
-      {save.isError && <ErrorNotice error={save.error} />}
-      <fieldset
-        className="vs-ea-fieldset vs-form-grid vs-ea-form-grid"
-        disabled={readOnly || save.isPending}
-      >
-        <Field label="รอบการแข่งขัน">
-          <input
-            name="round"
-            type="number"
-            min={1}
-            max={100}
-            required
-            defaultValue={numbers.roundNumber}
-          />
-        </Field>
-        <Field label="เลขแมตช์">
-          <input
-            name="number"
-            type="number"
-            min={1}
-            max={1000}
-            required
-            defaultValue={numbers.matchNumber}
-          />
-        </Field>
-        <Field label="ช่วงการแข่งขัน">
-          <input name="stage" maxLength={64} defaultValue={match?.stage ?? ''} />
-        </Field>
-        <Field label="กลุ่ม">
-          <input name="group" maxLength={64} defaultValue={match?.groupName ?? ''} />
-        </Field>
-        {(['home', 'away'] as const).map((side, index) => (
-          <Field key={side} label={`รายการสมัครช่อง ${index === 0 ? 'A' : 'B'}`}>
-            <select name={side} defaultValue={initial[index]}>
-              <option value="">TBD · รอคู่แข่งขัน</option>
-              {initial[index] === legacy && (
-                <option value={legacy}>
-                  {
-                    data.teams.find(
-                      ({ id }) => id === (index === 0 ? match?.homeId : match?.awayId),
-                    )?.name
-                  }{' '}
-                  (คู่แข่งขันเดิม)
-                </option>
-              )}
-              {entryOptions.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.seedNumber ? `Seed ${entry.seedNumber} · ` : ''}
-                  {entry.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        ))}
-        <Field label="Bye · ผ่านรอบโดยไม่มีคู่แข่งขัน">
-          <input
-            type="checkbox"
-            checked={bye}
-            disabled={Boolean(match)}
-            onChange={(event) => setBye(event.target.checked)}
-          />
-        </Field>
-        {bye && <Notice kind="warning">Bye ใช้รายการสมัครเดียวและไม่มีผลคะแนน</Notice>}
-        <SelectField
-          label="แมตช์ถัดไปของผู้ชนะ"
-          value={winner}
-          optional
-          options={targetOptions.map(({ id }) => [id, id])}
-          onChange={setWinner}
-        />
-        <Field label="ช่องปลายทางผู้ชนะ">
-          <select
-            name="winner-slot"
-            disabled={!winner}
-            required={Boolean(winner)}
-            defaultValue={match?.nextSlot ?? ''}
+    <>
+      <Card asChild className="p-4 sm:p-6">
+        <form
+          className="vs-card vs-stack"
+          onSubmit={submit}
+          onChange={() => {
+            if (!readOnly) setDirty(true);
+            if (save.isError) save.reset();
+          }}
+        >
+          <h2 ref={heading} tabIndex={-1}>
+            {match ? `รายละเอียดแมตช์ ${match.id}` : 'จัด Seed และ Slot ด้วยมือ'}
+          </h2>
+          {readOnly && <Notice kind="warning">เปิดให้อ่านอย่างเดียว</Notice>}
+          <p className="text-sm text-muted-foreground">
+            เลือกคู่แข่งขันจากรายการสมัครของรุ่นนี้ เว้นว่างได้เมื่อยังรอผลจากรอบก่อน ช่องปลายทาง A/B
+            ระบุตำแหน่งของทีมในแมตช์ถัดไป
+          </p>
+          {save.isError && <ErrorNotice error={save.error} />}
+          <fieldset
+            className="vs-ea-fieldset m-0 min-w-0 border-0 p-0 vs-form-grid vs-ea-form-grid grid !grid-cols-1 min-[601px]:!grid-cols-2"
+            disabled={readOnly || save.isPending}
           >
-            <option value="">เลือก</option>
-            {slots.map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
+            <Field label="รอบการแข่งขัน">
+              <Input
+                name="round"
+                type="number"
+                min={1}
+                max={100}
+                required
+                defaultValue={numbers.roundNumber}
+              />
+            </Field>
+            <Field label="เลขแมตช์">
+              <Input
+                name="number"
+                type="number"
+                min={1}
+                max={1000}
+                required
+                defaultValue={numbers.matchNumber}
+              />
+            </Field>
+            <Field label="ช่วงการแข่งขัน">
+              <Input name="stage" maxLength={64} defaultValue={match?.stage ?? ''} />
+            </Field>
+            <Field label="กลุ่ม">
+              <Input name="group" maxLength={64} defaultValue={match?.groupName ?? ''} />
+            </Field>
+            {(['home', 'away'] as const).map((side, index) => (
+              <Field key={side} label={`รายการสมัครช่อง ${index === 0 ? 'A' : 'B'}`}>
+                <select name={side} defaultValue={initial[index]}>
+                  <option value="">TBD · รอคู่แข่งขัน</option>
+                  {initial[index] === legacy && (
+                    <option value={legacy}>
+                      {
+                        data.teams.find(
+                          ({ id }) => id === (index === 0 ? match?.homeId : match?.awayId),
+                        )?.name
+                      }{' '}
+                      (คู่แข่งขันเดิม)
+                    </option>
+                  )}
+                  {entryOptions.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.seedNumber ? `Seed ${entry.seedNumber} · ` : ''}
+                      {entry.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
             ))}
-          </select>
-        </Field>
-        {!bye && (
-          <>
+            <Field label="Bye · ผ่านรอบโดยไม่มีคู่แข่งขัน">
+              <Input
+                type="checkbox"
+                checked={bye}
+                disabled={Boolean(match)}
+                onChange={(event) => setBye(event.target.checked)}
+              />
+            </Field>
+            {bye && <Notice kind="warning">Bye ใช้รายการสมัครเดียวและไม่มีผลคะแนน</Notice>}
             <SelectField
-              label="แมตช์ถัดไปของผู้แพ้"
-              value={loser}
+              label="แมตช์ถัดไปของผู้ชนะ"
+              value={winner}
               optional
-              options={targetOptions.map(({ id }) => [id, id])}
-              onChange={setLoser}
+              options={targetOptions.map((item) => [item.id, targetLabel(item)])}
+              onChange={setWinner}
             />
-            <Field label="ช่องปลายทางผู้แพ้">
+            <Field label="ช่องปลายทางผู้ชนะ">
               <select
-                name="loser-slot"
-                disabled={!loser}
-                required={Boolean(loser)}
-                defaultValue={match?.loserNextSlot ?? ''}
+                name="winner-slot"
+                disabled={!winner}
+                required={Boolean(winner)}
+                defaultValue={match?.nextSlot ?? ''}
               >
                 <option value="">เลือก</option>
                 {slots.map(([id, label]) => (
@@ -497,19 +585,63 @@ function BracketMatchForm({
                 ))}
               </select>
             </Field>
-          </>
-        )}
-      </fieldset>
-      <div className="vs-actions vs-bracket-actions">
-        {!readOnly && (
-          <Button primary type="submit" disabled={save.isPending}>
-            {save.isPending ? 'กำลังบันทึก' : 'ตรวจและบันทึกสาย (จำลอง)'}
-          </Button>
-        )}
-        <Button disabled={save.isPending} onClick={() => close(false)}>
-          กลับสายแข่งขัน
-        </Button>
-      </div>
-    </form>
+            {!bye && (
+              <>
+                <SelectField
+                  label="แมตช์ถัดไปของผู้แพ้"
+                  value={loser}
+                  optional
+                  options={targetOptions.map((item) => [item.id, targetLabel(item)])}
+                  onChange={setLoser}
+                />
+                <Field label="ช่องปลายทางผู้แพ้">
+                  <select
+                    name="loser-slot"
+                    disabled={!loser}
+                    required={Boolean(loser)}
+                    defaultValue={match?.loserNextSlot ?? ''}
+                  >
+                    <option value="">เลือก</option>
+                    {slots.map(([id, label]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </>
+            )}
+          </fieldset>
+          <div className="vs-actions vs-bracket-actions [&>a]:flex-[1_1_9rem] [&>button]:flex-[1_1_9rem] min-[761px]:[&>a]:flex-[0_1_12rem] min-[761px]:[&>button]:flex-[0_1_12rem]">
+            {!readOnly && (
+              <Button primary type="submit" disabled={save.isPending}>
+                {save.isPending
+                  ? 'กำลังบันทึก'
+                  : mode === 'real'
+                    ? 'ตรวจและบันทึกสาย'
+                    : 'ตรวจและบันทึกสาย (จำลอง)'}
+              </Button>
+            )}
+            <Button
+              disabled={save.isPending}
+              onClick={() => (dirty ? setDiscard(true) : close(false))}
+            >
+              กลับสายแข่งขัน
+            </Button>
+          </div>
+        </form>
+      </Card>
+      {discard && (
+        <Modal title="ยังไม่ได้บันทึกสายแข่งขัน" onClose={() => setDiscard(false)}>
+          <p>การแก้ไขคู่แข่งขันและทางเชื่อมที่ยังไม่บันทึกจะหายไป</p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setDiscard(false)}>แก้ไขต่อ</Button>
+            <Button primary onClick={() => close(false)}>
+              ทิ้งการแก้ไข
+            </Button>
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }

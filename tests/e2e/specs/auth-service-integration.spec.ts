@@ -157,17 +157,29 @@ test.describe('Auth service-to-client integration (controlled transport)', () =>
       mustChangePassword: false,
       mfaEnabled: false,
       isSuperAdmin: true,
+      lastLoginAt: timestamp,
+      passwordChangedAt: timestamp,
       workspaces: [
         { slug: '', audience: 'super-admin', label: 'จัดการแพลตฟอร์ม · Super Admin' },
         {
           slug: 'versport-demo',
           audience: 'manage',
           label: 'กีฬาสาธิต Versport · แอดมินงานกีฬา',
+          eventName: 'กีฬาสาธิต Versport',
+          institutionName: 'มหาวิทยาลัยตัวอย่าง',
+          eventStatus: 'active',
+          teamName: null,
+          assignedSports: [],
         },
         {
           slug: 'versport-demo',
           audience: 'team-manager',
           label: 'กีฬาสาธิต Versport · ผู้จัดการทีม (ทีมสีแดง)',
+          eventName: 'กีฬาสาธิต Versport',
+          institutionName: 'มหาวิทยาลัยตัวอย่าง',
+          eventStatus: 'active',
+          teamName: 'ทีมสีแดง',
+          assignedSports: [],
         },
       ],
     });
@@ -238,6 +250,35 @@ test.describe('Auth service-to-client integration (controlled transport)', () =>
     await expect(
       auth.adapter.redeem('reset', 'expired-token-12345678', 'NewPassword@2026!'),
     ).rejects.toMatchObject({ code: 'LINK_INVALID' });
+
+    // Forgot-password 422 maps to INVALID_EMAIL (not INVALID_CREDENTIALS)
+    mock.restoreAll();
+    mock.method(globalThis, 'fetch', (async () =>
+      backendError('VALIDATION_FAILED', 422)) as typeof globalThis.fetch);
+    await expect(auth.adapter.forgotPassword('not-an-email')).rejects.toMatchObject({
+      code: 'INVALID_EMAIL',
+    });
+
+    // 423 ACCOUNT_LOCKED falls back to retryAfterSeconds in JSON body when Retry-After header is absent
+    mock.restoreAll();
+    mock.method(globalThis, 'fetch', (async () =>
+      Response.json(
+        {
+          error: {
+            code: 'ACCOUNT_LOCKED',
+            message: 'Locked',
+            details: [],
+            request_id: 'req-lock-body',
+            timestamp: '2026-12-14T10:00:00.000Z',
+            retryAfterSeconds: 600,
+          },
+        },
+        { status: 423 },
+      )) as typeof globalThis.fetch);
+    await expect(auth.adapter.login('superadmin', 'wrong-password')).rejects.toMatchObject({
+      code: 'LOCKED',
+      retryAfterSeconds: 600,
+    });
   });
 
   test('refresh sends CSRF double-submit header and clears session on token reuse detection', async () => {
@@ -390,5 +431,35 @@ test.describe('Auth service-to-client integration (controlled transport)', () =>
     await expect(first).resolves.toBe(false);
     expect(store.current()).toBeNull();
     expect(store.getSnapshot().status).toBe('anonymous');
+  });
+
+  test('refreshWorkspaces reloads live profile metadata and event memberships via /users/me and /users/me/memberships', async () => {
+    mock.method(globalThis, 'fetch', (async (url: string | URL) => {
+      if (url === '/api/v1/auth/login') return Response.json(baseSessionResponse);
+      if (url === '/api/v1/users/me') {
+        return Response.json({
+          ...baseSessionResponse.user,
+          fullName: 'Updated Admin Name',
+          mfaEnabled: true,
+          isLocked: false,
+          lockedUntil: null,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        });
+      }
+      if (url === '/api/v1/users/me/memberships') {
+        return Response.json(baseMemberships);
+      }
+      throw new Error(`Unexpected URL: ${String(url)}`);
+    }) as typeof globalThis.fetch);
+
+    const auth = createRealAuth();
+    await auth.adapter.login('superadmin', 'Admin@Versport2026!');
+    const updated = await auth.adapter.refreshWorkspaces?.();
+    expect(updated?.name).toBe('Updated Admin Name');
+    expect(updated?.mfaEnabled).toBe(true);
+    expect(updated?.workspaces).toHaveLength(3);
+    expect(updated?.workspaces[1]?.eventName).toBe('กีฬาสาธิต Versport');
+    expect(updated?.workspaces[2]?.teamName).toBe('ทีมสีแดง');
   });
 });

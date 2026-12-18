@@ -1,7 +1,12 @@
 # ==============================================================================
 # Versport Platform — Local Development Infrastructure
-# Starts PostgreSQL 16, Redis 7, MinIO (S3/R2 dev), and Mailpit (local SMTP UI)
-# Usage: pnpm infra:up
+# Starts PostgreSQL 16, Redis 7, MinIO (S3/R2 dev) + bucket init, and Mailpit (local SMTP UI)
+# Usage:
+#   pnpm infra:up       -> infra only; run api / worker / web on the host via `pnpm dev`
+#   pnpm infra:up:app   -> infra + production-built migrate, api, worker, web, caddy
+#                          (profile `app`; simulates production locally)
+# App services `extend` infra/docker-compose.yml so their config stays in one place.
+# Buckets can also be (re)created from the host with `pnpm infra:init`.
 # ==============================================================================
 name: versport-dev
 
@@ -62,6 +67,32 @@ services:
     volumes:
       - minio_dev_data:/data
 
+  # One-shot: idempotently create public/private buckets + public-read policy.
+  # `latest-dev` variant is used because it ships a shell (plain `latest` has none).
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest-dev
+    restart: 'no'
+    environment:
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-minioadmin}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-minioadmin_change_me}
+      S3_BUCKET_PUBLIC: ${S3_BUCKET_PUBLIC:-versport-public}
+      S3_BUCKET_PRIVATE: ${S3_BUCKET_PRIVATE:-versport-private}
+    entrypoint: ['sh', '-c']
+    command:
+      - |
+        set -e
+        export HOME=/tmp
+        i=0
+        until mc alias set local http://minio:9000 "$$S3_ACCESS_KEY_ID" "$$S3_SECRET_ACCESS_KEY" >/dev/null 2>&1; do
+          i=$$((i+1)); [ "$$i" -ge 30 ] && echo '[minio-init] MinIO not ready' && exit 1
+          echo "[minio-init] Waiting for MinIO ($$i/30)..."; sleep 1
+        done
+        mc mb --ignore-existing "local/$$S3_BUCKET_PUBLIC" "local/$$S3_BUCKET_PRIVATE"
+        mc anonymous set download "local/$$S3_BUCKET_PUBLIC"
+        echo '[minio-init] Bucket initialization complete.'
+    depends_on:
+      - minio
+
   mailpit:
     image: axllent/mailpit:latest
     restart: unless-stopped
@@ -69,7 +100,74 @@ services:
       - '${MAILPIT_SMTP_PORT:-1025}:1025' # SMTP
       - '${MAILPIT_UI_PORT:-8025}:8025' # Web UI
 
+  # ----------------------------------------------------------------------------
+  # Production simulation (profile: app) — stop `pnpm dev` first (ports 3000/4000)
+  # ----------------------------------------------------------------------------
+  migrate:
+    profiles: ['app']
+    extends:
+      file: docker-compose.yml
+      service: migrate
+
+  api:
+    profiles: ['app']
+    extends:
+      file: docker-compose.yml
+      service: api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+
+  worker:
+    profiles: ['app']
+    extends:
+      file: docker-compose.yml
+      service: worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+
+  web:
+    profiles: ['app']
+    extends:
+      file: docker-compose.yml
+      service: web
+    depends_on:
+      api:
+        condition: service_healthy
+
+  caddy:
+    profiles: ['app']
+    extends:
+      file: docker-compose.yml
+      service: caddy
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_dev_data:/data
+      - caddy_dev_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
 volumes:
   postgres_dev_data:
   redis_dev_data:
   minio_dev_data:
+  caddy_dev_data:
+  caddy_dev_config:

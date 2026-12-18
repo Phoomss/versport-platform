@@ -1,5 +1,9 @@
 'use client';
 
+import { ShadcnButton } from '@/components/ui/button';
+import { Input } from '../primitives';
+import { Card } from '@/components/ui/card';
+
 import type { ScoreValue } from '../contracts';
 import { Field } from '../ui';
 
@@ -19,7 +23,7 @@ function ScoreStepper({
   compact?: boolean;
 }) {
   const input = (
-    <input
+    <Input
       aria-label={title}
       type="number"
       min="0"
@@ -32,29 +36,33 @@ function ScoreStepper({
   if (compact) return <Field label={title}>{input}</Field>;
 
   return (
-    <div className="vs-card vs-stack">
-      <strong>{title}</strong>
-      <div className="vs-stepper">
-        <button
-          className="vs-button"
-          type="button"
-          aria-label={`ลดคะแนน ${title}`}
-          disabled={!Number.isFinite(value) || value <= 0}
-          onClick={() => onChange(Math.max(0, Number((value - step).toFixed(3))))}
-        >
-          −
-        </button>
-        {input}
-        <button
-          className="vs-button vs-primary"
-          type="button"
-          aria-label={`เพิ่มคะแนน ${title}`}
-          onClick={() => onChange(Number(((value || 0) + step).toFixed(3)))}
-        >
-          +
-        </button>
+    <Card asChild className="p-4 sm:p-6">
+      <div className="vs-card vs-stack">
+        <strong>{title}</strong>
+        <div className="vs-stepper">
+          <ShadcnButton
+            variant="outline"
+            className="vs-button"
+            type="button"
+            aria-label={`ลดคะแนน ${title}`}
+            disabled={!Number.isFinite(value) || value <= 0}
+            onClick={() => onChange(Math.max(0, Number((value - step).toFixed(3))))}
+          >
+            −
+          </ShadcnButton>
+          {input}
+          <ShadcnButton
+            variant="default"
+            className="vs-button vs-primary"
+            type="button"
+            aria-label={`เพิ่มคะแนน ${title}`}
+            onClick={() => onChange(Number(((value || 0) + step).toFixed(3)))}
+          >
+            +
+          </ShadcnButton>
+        </div>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -99,7 +107,8 @@ export function ScoreInputs({
             </fieldset>
           ))}
           <div className="vs-actions">
-            <button
+            <ShadcnButton
+              variant="ghost"
               className="vs-button"
               type="button"
               disabled={draft.sets.length >= maxSets}
@@ -111,15 +120,16 @@ export function ScoreInputs({
               }
             >
               เพิ่มเซต
-            </button>
-            <button
+            </ShadcnButton>
+            <ShadcnButton
+              variant="ghost"
               className="vs-button"
               type="button"
               disabled={draft.sets.length < 2}
               onClick={() => setDraft({ ...draft, sets: draft.sets.slice(0, -1) })}
             >
               ลบเซตสุดท้าย
-            </button>
+            </ShadcnButton>
           </div>
         </>
       ) : draft.type === 'time' ? (
@@ -145,7 +155,7 @@ export function ScoreInputs({
       )}
       {draft.type === 'esports' && (
         <Field label="แผนที่/รอบ">
-          <input
+          <Input
             required={!blankSets}
             maxLength={blankSets ? 64 : undefined}
             value={draft.map}

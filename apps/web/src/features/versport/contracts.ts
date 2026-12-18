@@ -7,7 +7,13 @@ import type { NewsCommand, NewsStatus, ThemeDraft } from './event-admin/contract
 export const presets = ['Athletic', 'Sport Tech', 'Future', 'Energy', 'Universal'] as const;
 export type Preset = (typeof presets)[number];
 export type ThemeMode = 'light' | 'dark';
-export const eventFonts = ['Noto Sans Thai', 'Barlow Condensed', 'Inter'] as const;
+export const eventFonts = [
+  'Noto Sans Thai',
+  'Prompt',
+  'Sarabun',
+  'Barlow Condensed',
+  'Inter',
+] as const;
 export type EventFont = (typeof eventFonts)[number];
 
 export interface EventTheme {
@@ -49,6 +55,8 @@ export interface SetupRecords {
     status: NewsStatus;
     publishedAt: string;
     pinned: boolean;
+    isTicker?: boolean;
+    tickerExpiresAt?: string | null;
   };
   sports: Entity & {
     slug: string;
@@ -59,6 +67,7 @@ export interface SetupRecords {
     quota?: number;
     minAthletesPerTeam?: number;
     maxAthletesPerTeam?: number;
+    defaultMatchDurationMin?: number;
     contactInfo?: string;
     ruleUrl: string;
     rulebookMetadata?: { name: string; size: number };
@@ -66,7 +75,7 @@ export interface SetupRecords {
   };
   divisions: Entity & {
     sportId: string;
-    format: 'knockout' | 'round_robin' | 'group_knockout';
+    format: 'knockout' | 'round_robin' | 'group_knockout' | 'ranking' | 'esports';
     scoreType: ScoreType;
     thirdPlace: 'single' | 'shared';
     tieBreakerRules?: TieBreakerRulesV1;
@@ -86,6 +95,8 @@ export interface SetupRecords {
     latitude?: number | null;
     longitude?: number | null;
     mapUrl: string;
+    googleMapsUrl?: string | null;
+    qrCodeToken?: string;
   };
   members: Entity & {
     userId: string;
@@ -172,6 +183,7 @@ export interface Match {
   selfVerified?: boolean;
   winnerEntryId?: string;
   loserEntryId?: string;
+  obsOverlayToken?: string;
 }
 
 export interface BracketSlot {
@@ -234,6 +246,11 @@ export interface Workspace {
   slug: string;
   audience: Exclude<Audience, 'auth' | 'public'>;
   label: string;
+  eventName?: string;
+  institutionName?: string;
+  eventStatus?: 'draft' | 'pending' | 'active' | 'suspended' | 'archived';
+  teamName?: string | null;
+  assignedSports?: string[];
 }
 
 export interface Session {
@@ -243,6 +260,8 @@ export interface Session {
   mustChangePassword?: boolean;
   mfaEnabled?: boolean;
   isSuperAdmin?: boolean;
+  lastLoginAt?: string | null;
+  passwordChangedAt?: string | null;
   workspaces: Workspace[];
 }
 
@@ -361,12 +380,21 @@ export interface VersportAdapter extends MembersAdapter {
   saveAssignedScore(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
   submitAssignedResult(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
   ownTeam(slug: string, teamId?: string): Promise<TeamWorkspaceData>;
-  saveTheme(slug: string, theme: ThemeDraft): Promise<void>;
+  saveTheme(
+    slug: string,
+    theme: ThemeDraft,
+    baseline: ThemeDraft,
+    onAssetSaved?: (
+      key: keyof NonNullable<EventTheme['assets']>,
+      asset: NonNullable<NonNullable<EventTheme['assets']>[typeof key]>,
+    ) => void,
+  ): Promise<SportEvent>;
   saveNews(
     slug: string,
     newsId: string | undefined,
     command: NewsCommand,
-    coverPreview?: string,
+    coverPreview?: string | null,
+    onProgress?: (id: string, coverUrl?: string) => void,
   ): Promise<void>;
   deleteNews(slug: string, newsId: string): Promise<void>;
   takeNewsReceipt(slug: string): NewsStatus | 'deleted' | undefined;
@@ -397,4 +425,6 @@ export interface VersportAdapter extends MembersAdapter {
   ): Promise<void>;
   previewUnlock(slug: string, matchId: string): Promise<ImpactPreview>;
   unlock(slug: string, matchId: string, command: UnlockCommand): Promise<void>;
+  rotateVenueQr?(slug: string, venueId: string): Promise<{ qrCodeToken: string }>;
+  rotateMatchObsToken?(slug: string, matchId: string): Promise<{ obsOverlayToken: string }>;
 }

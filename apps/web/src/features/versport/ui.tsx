@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { ShadcnButton } from '@/components/ui/button';
 import { useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronRight, Ellipsis, House, Trophy } from 'lucide-react';
 import QRCode from 'qrcode';
 import type { EventData, Match, MatchStatus, ResultStatus, SportEvent } from './contracts';
 import { eventPath } from './routes';
@@ -64,13 +65,15 @@ export function Action({
   href,
   children,
   primary = false,
+  className,
 }: {
   href: string;
   children: ReactNode;
   primary?: boolean;
+  className?: string;
 }) {
   return (
-    <Link className={buttonClass(primary)} href={href}>
+    <Link className={buttonClass(primary, className)} href={href}>
       {children}
     </Link>
   );
@@ -104,48 +107,124 @@ export function RecordLink({
   );
 }
 
-export function PublicNav({ slug, selected }: { slug: string; selected: string }) {
+export function PublicNav({
+  slug,
+  selected,
+  preview = false,
+}: {
+  slug: string;
+  selected: string;
+  preview?: boolean;
+}) {
   const links = [
-    { key: 'home', label: 'หน้าแรก', path: '', icon: 'home' },
-    { key: 'schedule', label: 'ตาราง', path: '/schedule', icon: 'calendar' },
-    { key: 'results', label: 'ผลแข่ง', path: '/results', icon: 'trophy' },
-    { key: 'more', label: 'เพิ่มเติม', path: '/more', icon: 'menu' },
+    { key: 'home', label: 'หน้าแรก', path: '', icon: 'home', PreviewIcon: House },
+    {
+      key: 'schedule',
+      label: 'ตาราง',
+      path: '/schedule',
+      icon: 'calendar',
+      PreviewIcon: CalendarDays,
+    },
+    { key: 'results', label: 'ผลแข่ง', path: '/results', icon: 'trophy', PreviewIcon: Trophy },
+    { key: 'more', label: 'เพิ่มเติม', path: '/more', icon: 'menu', PreviewIcon: Ellipsis },
   ];
   return (
-    <nav className="vs-public-nav" aria-label="เมนูงานกีฬา">
-      {links.map(({ key, label, path, icon }) => (
-        <Link
-          key={key}
-          href={eventPath(slug, path)}
-          aria-current={key === selected ? 'page' : undefined}
-        >
-          <span className={`vs-art vs-art-${icon}`} aria-hidden="true" />
-          {label}
-        </Link>
-      ))}
+    <nav
+      className={
+        preview
+          ? 'grid static w-full grid-cols-4 rounded-none border-t border-border bg-card px-[0.3rem] pb-[0.4rem] pt-[0.15rem]'
+          : 'vs-public-nav fixed bottom-[max(var(--spacing-20),env(safe-area-inset-bottom))] left-1/2 z-10 grid w-[min(calc(100%-var(--home-gutter,var(--spacing-16))*2),560px)] -translate-x-1/2 grid-cols-4 gap-1 rounded-[var(--radius-40)] border border-[var(--color-glass-border)] bg-[var(--versport-nav-solid)] p-1.5 text-muted-foreground shadow-lg supports-[backdrop-filter:blur(12px)]:bg-[var(--versport-nav-glass)] supports-[backdrop-filter:blur(12px)]:backdrop-blur-md [@media(forced-colors:active)]:bg-[Canvas] [@media(forced-colors:active)]:backdrop-blur-none [@media(prefers-reduced-transparency:reduce)]:bg-[var(--versport-nav-solid)] [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none'
+      }
+      aria-label="เมนูงานกีฬา"
+    >
+      {links.map(({ key, label, path, icon, PreviewIcon }) =>
+        preview ? (
+          <span
+            className="vs-theme-nav-item grid min-h-[42px] content-center justify-items-center gap-[0.15rem] text-[0.67rem] text-muted-foreground aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_2px_currentColor]"
+            key={key}
+            aria-current={key === selected ? 'page' : undefined}
+          >
+            <PreviewIcon size={18} aria-hidden="true" />
+            {label}
+          </span>
+        ) : (
+          <ShadcnButton
+            asChild
+            variant="ghost"
+            key={key}
+            className="grid min-h-[59px] min-w-0 content-center justify-items-center gap-[3px] rounded-[var(--radius-40)] border border-transparent px-1 py-1 text-xs font-semibold aria-[current=page]:border-[var(--color-glass-border)] aria-[current=page]:bg-[var(--color-glass-active)] aria-[current=page]:text-accent-foreground"
+          >
+            <Link
+              key={key}
+              href={eventPath(slug, path)}
+              aria-current={key === selected ? 'page' : undefined}
+            >
+              <span className={`vs-art vs-art-${icon}`} aria-hidden="true" />
+              {label}
+            </Link>
+          </ShadcnButton>
+        ),
+      )}
     </nav>
   );
 }
 
-export function Hero({ event, children }: { event: Pick<SportEvent, 'title' | 'theme'>; children?: ReactNode }) {
+export function Hero({
+  event,
+  profile,
+  profileHeading,
+  compact = false,
+  children,
+}: {
+  event: Pick<SportEvent, 'title' | 'theme'> & Partial<Pick<SportEvent, 'institution'>>;
+  profile?: 'public' | 'preview';
+  profileHeading?: 'h1' | 'h2' | 'h3';
+  compact?: boolean;
+  children?: ReactNode;
+}) {
+  const ProfileHeading = profileHeading ?? (profile === 'public' ? 'h1' : 'h3');
   return (
-    <section className="vs-hero">
+    <section className={compact ? 'vs-hero min-h-0 rounded-none' : 'vs-hero'}>
       <span className="vs-art vs-art-speed-lines" aria-hidden="true" />
       {event.theme.assets?.banner && (
         <div
-          className="vs-hero-image"
+          className={compact ? 'vs-hero-image opacity-[0.85]' : 'vs-hero-image'}
           style={{ backgroundImage: `url("${event.theme.assets.banner.src}")` }}
         />
       )}
-      <div className="vs-hero-content">
-        <p className="vs-hero-event" lang="en">
-          {event.title}
-        </p>
-        <div className="vs-hero-title" lang="en">
-          <div>GAME ON.</div>
-          <span>PLAY TOGETHER.</span>
-        </div>
-        <p>ทุกการแข่งขัน อยู่ใกล้กว่าที่เคย</p>
+      <div
+        className={
+          compact
+            ? 'vs-hero-content min-h-[150px] content-center gap-[0.45rem] bg-gradient-to-r from-black/80 to-black/25 p-[0.8rem]'
+            : 'vs-hero-content'
+        }
+      >
+        {profile ? (
+          <>
+            {event.institution && <p className="vs-hero-event">{event.institution}</p>}
+            <ProfileHeading className="vs-hero-profile-title">
+              {event.title || 'ชื่องานกีฬา'}
+            </ProfileHeading>
+          </>
+        ) : (
+          <>
+            <p className={compact ? 'hidden' : 'vs-hero-event'} lang="en">
+              {event.title}
+            </p>
+            <div
+              className={
+                compact
+                  ? 'font-[inherit] text-[clamp(1.12rem,2.15vw,1.55rem)] font-extrabold not-italic leading-[1.2]'
+                  : 'vs-hero-title'
+              }
+              lang="en"
+            >
+              <div>GAME ON.</div>
+              <span>PLAY TOGETHER.</span>
+            </div>
+            <p>ทุกการแข่งขัน อยู่ใกล้กว่าที่เคย</p>
+          </>
+        )}
         {children}
       </div>
     </section>
@@ -160,8 +239,21 @@ export function MatchCard({
   scoreOnly = false,
   scorekeeper = false,
 }: {
-  match: Pick<Match, 'id' | 'divisionId' | 'homeId' | 'awayId' | 'venueId' | 'round' |
-    'startsAt' | 'matchStatus' | 'resultStatus' | 'scoreDisplay' | 'matchNumber'> & Partial<Pick<Match, 'locked'>>;
+  match: Pick<
+    Match,
+    | 'id'
+    | 'divisionId'
+    | 'homeId'
+    | 'awayId'
+    | 'venueId'
+    | 'round'
+    | 'startsAt'
+    | 'matchStatus'
+    | 'resultStatus'
+    | 'scoreDisplay'
+    | 'matchNumber'
+  > &
+    Partial<Pick<Match, 'locked'>>;
   data: {
     teams: Pick<EventData['teams'][number], 'id' | 'name'>[];
     divisions: Pick<EventData['divisions'][number], 'id' | 'sportId'>[];
@@ -182,14 +274,20 @@ export function MatchCard({
   if (scorekeeper) {
     return (
       <article className="vs-card vs-stack vs-scorekeeper-card">
-        <h2>{match.id} · {sport?.name}</h2>
-        <p>{team(match.homeId)} — {team(match.awayId)}</p>
+        <h2>
+          {match.id} · {sport?.name}
+        </h2>
+        <p>
+          {team(match.homeId)} — {team(match.awayId)}
+        </p>
         <p className="vs-muted">
           {dateLabel(match.startsAt, 'long')} · {timeLabel(match.startsAt)} · {venue}
           {match.matchNumber !== undefined && ` · แมตช์ที่ ${match.matchNumber}`}
         </p>
         <div className="vs-match-head">
-          <span className={`vs-badge vs-match-${match.matchStatus}`}>{matchStatusLabels[match.matchStatus]}</span>
+          <span className={`vs-badge vs-match-${match.matchStatus}`}>
+            {matchStatusLabels[match.matchStatus]}
+          </span>
           <StatusChip>{resultStatusLabels[match.resultStatus]}</StatusChip>
           {match.locked && <StatusChip>ล็อกผล</StatusChip>}
         </div>

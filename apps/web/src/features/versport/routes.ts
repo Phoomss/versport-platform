@@ -12,6 +12,17 @@ export const adminSections = {
   members: ['UX-EA-12', 'สมาชิกและสิทธิ์'],
 } as const;
 
+export const extendedAdminSections = {
+  'auto-schedule': ['UX-EA-13', 'จัดตารางอัตโนมัติและคะแนน'],
+  athletes: ['UX-EA-14', 'นักกีฬาและ E-ID'],
+  checkin: ['UX-EA-15', 'เช็กชื่อข้างสนาม'],
+  disputes: ['UX-EA-16', 'คำประท้วงผลการแข่งขัน'],
+  certificates: ['UX-EA-17', 'เกียรติบัตร E-Certificate'],
+  exports: ['UX-EA-18', 'ส่งออกรายงานทางการ'],
+  media: ['UX-EA-19', 'คลังสื่อและภาพกิจกรรม'],
+  'audit-logs': ['UX-EA-20', 'บันทึกเหตุการณ์งานกีฬา'],
+} as const;
+
 const publicSections = {
   news: ['UX-PUB-03', 'ข่าวสาร'],
   schedule: ['UX-PUB-04', 'ตารางการแข่งขัน'],
@@ -43,6 +54,8 @@ const shared = {
   team: ['UX-TM-01', 'พื้นที่ผู้จัดการทีม'],
   events: ['UX-SA-01', 'จัดการงานกีฬา'],
   accounts: ['UX-SA-02', 'จัดการบัญชีกลาง'],
+  reports: ['UX-SA-03', 'รายงานแพลตฟอร์ม'],
+  platformAuditLogs: ['UX-SA-04', 'บันทึกเหตุการณ์ระบบ'],
 } as const;
 
 export type Audience =
@@ -80,6 +93,10 @@ export function resolveScreen(parts: readonly string[]): ScreenRoute | undefined
   if (base === 'super-admin') {
     if (slug === 'accounts' && !section)
       return make(shared.accounts, 'super-admin', { section: slug });
+    if (slug === 'reports' && !section)
+      return make(shared.reports, 'super-admin', { section: slug });
+    if (slug === 'audit-logs' && !section)
+      return make(shared.platformAuditLogs, 'super-admin', { section: slug });
     if (slug === 'events' && !id) {
       return make(shared.events, 'super-admin', {
         section: slug,
@@ -98,6 +115,9 @@ export function resolveScreen(parts: readonly string[]): ScreenRoute | undefined
         section: 'divisions',
         parentId: action,
       });
+    }
+    if (hasKey(extendedAdminSections, id) && !action && !extra) {
+      return make(extendedAdminSections[id], 'manage', { slug, section: id });
     }
     if (
       !hasKey(adminSections, id) ||

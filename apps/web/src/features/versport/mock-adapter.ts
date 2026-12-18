@@ -1276,6 +1276,7 @@ const adapter: VersportAdapter = {
     const dateError = invalidThemeDates(values);
     if (dateError) fail('VALIDATION', dateError);
     source.event = { ...source.event, ...structuredClone(values) };
+    return structuredClone(source.event);
   },
   async saveNews(slug, newsId, command, coverPreview) {
     const source = mockScope(slug, 'manage', true);
@@ -1308,7 +1309,7 @@ const adapter: VersportAdapter = {
       category: input.category,
       body: input.content,
       summary: current?.summary ?? '',
-      coverUrl: coverPreview,
+      coverUrl: coverPreview ?? undefined,
       status: input.status,
       publishedAt:
         input.publishedAt ?? (input.status === 'published' ? new Date().toISOString() : ''),

@@ -96,7 +96,14 @@ export function createSessionStore(adapter: AuthAdapter) {
     return flight;
   }
 
-  function updateProfile(patch: Partial<Pick<Session, 'name' | 'mfaEnabled'>>) {
+  function updateProfile(
+    patch: Partial<
+      Pick<
+        Session,
+        'name' | 'mfaEnabled' | 'isSuperAdmin' | 'lastLoginAt' | 'passwordChangedAt' | 'workspaces'
+      >
+    >,
+  ) {
     if (state.status !== 'ready' || !state.grant) return;
     publish({
       ...state,

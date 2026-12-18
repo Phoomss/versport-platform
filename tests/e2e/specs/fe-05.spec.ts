@@ -245,7 +245,7 @@ test('UX-SA-02 appoints Event Admin and leaves membership status intact across g
   await page.getByRole('button', { name: 'ยืนยันการแต่งตั้ง' }).click();
   await expect(page.getByText('แต่งตั้ง Event Admin แล้ว')).toBeVisible();
   await expect(page.getByText('NPRU Sport Games · Event Admin')).toBeVisible();
-  await expect(page.getByText('Pending', { exact: true })).toBeVisible();
+  await expect(page.locator('main dl').getByText('Pending', { exact: true })).toBeVisible();
 });
 
 test('FE-05 clears changed fixture records on logout and rejects private history', async ({
@@ -294,8 +294,16 @@ test('FE-05 renders six widths, keyboard drawer, accessible states and B6 screen
         });
     }
   }
-  const axe = () =>
-    new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const axe = async () => {
+    await page.getByRole('dialog').evaluateAll(async (dialogs) => {
+      await Promise.all(
+        dialogs.flatMap((dialog) =>
+          dialog.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {})),
+        ),
+      );
+    });
+    return new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  };
   await expect(page.getByLabel('ค้นหางานกีฬา')).toBeVisible();
   await verifyWidths('events');
   expect((await axe()).violations).toEqual([]);

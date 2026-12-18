@@ -10,7 +10,7 @@ const divisionSchema = z.object({
   id: z.string().min(1),
   sportId: z.string().min(1),
   name: z.string().trim().min(1).max(255),
-  format: z.enum(['knockout', 'round_robin', 'group_knockout']),
+  format: z.enum(['knockout', 'round_robin', 'group_knockout', 'ranking', 'esports']),
   scoreType: z.enum(['points', 'sets', 'time', 'esports']),
   thirdPlace: z.enum(['single', 'shared']),
   scoringConfig: scoringConfigV1Schema.nullish(),
@@ -31,3 +31,12 @@ export function validateDivision(record: unknown) {
   }
   return result.data;
 }
+
+export const divisionFormats = {
+  knockout: 'แพ้คัดออก',
+  round_robin: 'พบกันหมด',
+  group_knockout: 'รอบกลุ่มและแพ้คัดออก',
+  ranking: 'จัดอันดับคะแนน/เวลา',
+  esports: 'อีสปอร์ต',
+};
+export const divisionScores = { points: 'แต้ม', sets: 'เซต', time: 'เวลา', esports: 'อีสปอร์ต' };
