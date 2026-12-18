@@ -3,14 +3,14 @@ import { AdapterError } from './contracts';
 
 export const venueMapMaxBytes = 2 * 1024 * 1024;
 
-const httpsImage = z
+const remoteImage = z
   .string()
   .max(512)
   .url()
   .pipe(
     z.string().refine((value) => {
       const url = new URL(value);
-      return url.protocol === 'https:' && !url.username && !url.password;
+      return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password;
     }),
   );
 const mockMapImage = z
@@ -41,7 +41,7 @@ const venueSchema = z
       .nullish()
       .transform((value) => value ?? null),
     mapUrl: z
-      .union([z.literal(''), httpsImage, mockMapImage])
+      .union([z.literal(''), remoteImage, mockMapImage])
       .nullish()
       .transform((value) => value ?? ''),
   })

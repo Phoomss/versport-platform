@@ -3,7 +3,7 @@
 import { Input } from '../primitives';
 
 import { ExternalLink, ShieldCheck, UserPlus, Users } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useAuth, useAuthMode } from '../auth/provider';
 import {
@@ -31,7 +31,11 @@ type Props = {
 const pageSize = 5;
 const memberState = (member: Member) => (member.active ? 'สมาชิกเปิดใช้งาน' : 'สมาชิกปิดใช้งาน');
 
-export function MembersManagement({ data, adapter, refresh, readOnly }: Props) {
+export function MembersManagement(props: Props) {
+  return <MembersWorkspace key={props.data.event.slug} {...props} />;
+}
+
+function MembersWorkspace({ data, adapter, refresh, readOnly }: Props) {
   const mode = useAuthMode();
   const { profile } = useAuth();
   const [query, setQuery] = useState('');
@@ -51,6 +55,7 @@ export function MembersManagement({ data, adapter, refresh, readOnly }: Props) {
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pages);
   const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const hasFilters = Boolean(query || role || status);
 
   function open(next: Panel) {
     setFeedback(undefined);
@@ -59,6 +64,31 @@ export function MembersManagement({ data, adapter, refresh, readOnly }: Props) {
 
   return (
     <section className="vs-stack">
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[
+          ['สมาชิกทั้งหมด', data.members.length],
+          ['สมาชิกเปิดใช้งาน', data.members.filter((item) => item.active).length],
+          [
+            'ผู้บันทึกคะแนนที่ยังไม่มีกีฬา',
+            data.members.filter(
+              (item) => item.active && item.role === 'scorekeeper' && !item.sportIds.length,
+            ).length,
+          ],
+        ].map(([label, count]) => (
+          <div key={label} className="rounded-xl border border-border bg-card p-4">
+            <p className="text-sm text-muted-foreground">{label}</p>
+            <p className="mt-1 text-2xl font-semibold text-foreground">{count}</p>
+          </div>
+        ))}
+      </div>
+      <div className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+        <p className="font-medium text-foreground">เพิ่มสมาชิก → กำหนดบทบาท → ตรวจสอบขอบเขตสิทธิ์</p>
+        <p className="mt-1">
+          มีบัญชีแล้วเลือกเชื่อมบัญชีเดิม หากยังไม่มีบัญชีเลือกเชิญสมาชิกใหม่ ผู้บันทึกคะแนนต้องได้รับมอบหมายกีฬา
+          ส่วนผู้จัดการทีมดูแลเฉพาะทีมที่เลือก
+        </p>
+        <p className="mt-1">สิทธิ์ผู้ดูแลงานและบัญชีที่ได้รับการป้องกันไม่สามารถแก้ไขจากหน้านี้</p>
+      </div>
       {!readOnly && (
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -121,6 +151,18 @@ export function MembersManagement({ data, adapter, refresh, readOnly }: Props) {
             <option value="active">สถานะ: เปิดใช้งาน</option>
             <option value="inactive">สถานะ: ปิดใช้งาน</option>
           </Select>
+          {hasFilters && (
+            <Button
+              onClick={() => {
+                setQuery('');
+                setRole('');
+                setStatus('');
+                setPage(1);
+              }}
+            >
+              ล้างตัวกรอง
+            </Button>
+          )}
         </TableToolbar>
 
         {visible.length ? (
@@ -132,13 +174,15 @@ export function MembersManagement({ data, adapter, refresh, readOnly }: Props) {
               >
                 <div className="grid min-w-0 gap-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <strong className="text-sm font-semibold text-foreground">{member.name}</strong>
+                    <strong className="break-words text-sm font-semibold text-foreground">
+                      {member.name}
+                    </strong>
                     <StatusDotBadge status={member.active ? 'live' : 'neutral'}>
                       {memberState(member)}
                     </StatusDotBadge>
                     <StatusDotBadge status="finished">{memberRoles[member.role]}</StatusDotBadge>
                   </div>
-                  <small className="text-xs text-muted-foreground">
+                  <small className="break-all text-xs text-muted-foreground">
                     <span>{member.email}</span>
                     {member.teamId
                       ? ` · ${data.teams.find(({ id }) => id === member.teamId)?.name ?? ''}`
@@ -150,6 +194,19 @@ export function MembersManagement({ data, adapter, refresh, readOnly }: Props) {
                       </>
                     )}
                   </small>
+                  {member.role === 'scorekeeper' && (
+                    <p className="max-w-xl break-words text-xs text-muted-foreground">
+                      {member.sportIds.length
+                        ? member.sportIds
+                            .map(
+                              (id) =>
+                                data.sports.find((sport) => sport.id === id)?.name ??
+                                'กีฬาที่นำออกแล้ว',
+                            )
+                            .join(' · ')
+                        : 'ยังไม่ได้มอบหมายกีฬา — เลือกมอบหมายกีฬาเพื่อเริ่มบันทึกคะแนน'}
+                    </p>
+                  )}
                   {member.accountActive === false && (
                     <small className="text-xs text-[var(--color-status-warning-fg)]">
                       {member.invited
@@ -178,8 +235,14 @@ export function MembersManagement({ data, adapter, refresh, readOnly }: Props) {
           <div className="p-5">
             <EmptyPanel
               icon={Users}
-              title="ไม่พบสมาชิกในงานนี้"
-              description="กดปุ่ม เชื่อมบัญชีเดิม หรือ เชิญสมาชิกใหม่ เพื่อเพิ่มผู้บันทึกคะแนนหรือผู้จัดการทีม"
+              title={hasFilters ? 'ไม่พบสมาชิกที่ตรงกับตัวกรอง' : 'ไม่พบสมาชิกในงานนี้'}
+              description={
+                hasFilters
+                  ? 'ลองเปลี่ยนคำค้นหา หรือล้างตัวกรองเพื่อดูสมาชิกทั้งหมด'
+                  : readOnly
+                    ? 'งานนี้ยังไม่มีรายการสมาชิกให้แสดง'
+                    : 'กดปุ่ม เชื่อมบัญชีเดิม หรือ เชิญสมาชิกใหม่ เพื่อเพิ่มผู้บันทึกคะแนนหรือผู้จัดการทีม'
+              }
             />
           </div>
         )}
@@ -230,6 +293,8 @@ function MemberDialog({
   const [lookupBy, setLookupBy] = useState<'email' | 'username'>('email');
   const [found, setFound] = useState<LookupUser | null>();
   const [assignmentMode, setAssignmentMode] = useState<'assign' | 'replace'>('assign');
+  const [clearConfirmation, setClearConfirmation] = useState<FormData>();
+  const operation = useRef(false);
   const lookup = useMutation({
     mutationFn: (value: string) =>
       adapter.lookupMember(slug, lookupBy === 'email' ? { email: value } : { username: value }),
@@ -239,16 +304,18 @@ function MemberDialog({
   const mutation = useMutation({
     mutationFn: async ({ form, revoke }: { form?: FormData; revoke?: string }) => {
       const teamId = role === 'team_manager' ? String(form?.get('teamId') ?? '') || null : null;
-      if (panel.kind === 'link' && found?.canLink)
+      if (panel.kind === 'link') {
+        if (!found?.canLink) throw new Error('กรุณาค้นหาบัญชีที่สามารถเชื่อมได้อีกครั้ง');
         return adapter.createMember(slug, { userId: found.id, role, teamId });
+      }
       if (panel.kind === 'invite')
         return adapter.createMember(slug, {
           role,
           teamId,
           createUser: {
-            username: String(form?.get('username') ?? ''),
-            email: String(form?.get('email') ?? ''),
-            fullName: String(form?.get('fullName') ?? ''),
+            username: String(form?.get('username') ?? '').trim(),
+            email: String(form?.get('email') ?? '').trim(),
+            fullName: String(form?.get('fullName') ?? '').trim(),
           },
         });
       if (panel.kind === 'edit')
@@ -273,7 +340,7 @@ function MemberDialog({
           ? invitation === 'failed'
             ? 'บันทึกสมาชิกแล้ว แต่ไม่สามารถส่งอีเมลคำเชิญได้'
             : invitation === 'simulated'
-              ? 'เชิญสมาชิกและส่งอีเมลเปิดใช้งานแล้ว'
+              ? 'เชิญสมาชิกแล้ว และนำอีเมลเปิดใช้งานเข้าคิวส่งแล้ว'
               : 'บันทึกสมาชิกเรียบร้อยแล้ว'
           : invitation === 'failed'
             ? 'บันทึกสมาชิกแล้ว แต่จำลองการส่งคำเชิญไม่สำเร็จ'
@@ -282,6 +349,9 @@ function MemberDialog({
               : 'บันทึกสมาชิกในโหมดจำลองแล้ว',
         invitation === 'failed',
       );
+    },
+    onSettled() {
+      operation.current = false;
     },
   });
   const title = {
@@ -292,19 +362,40 @@ function MemberDialog({
     sports: 'มอบหมายกีฬาให้ผู้บันทึกคะแนน',
   }[panel.kind];
   const pending = mutation.isPending || lookup.isPending;
+  function save(input: { form?: FormData; revoke?: string }) {
+    if (pending || operation.current) return;
+    operation.current = true;
+    mutation.mutate(input);
+  }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!pending) mutation.mutate({ form: new FormData(event.currentTarget) });
+    if (pending || operation.current) return;
+    const form = new FormData(event.currentTarget);
+    if (
+      panel.kind === 'sports' &&
+      assignmentMode === 'replace' &&
+      !form.getAll('sports').length &&
+      panel.member.sportIds.length
+    ) {
+      setClearConfirmation(form);
+      return;
+    }
+    save({ form });
   }
 
   return (
     <Modal
       title={title}
+      closeDisabled={pending}
       onClose={() => {
         if (!pending) close();
       }}
     >
-      {member && <p>{member.email}</p>}
+      {member && (
+        <p className="break-all">
+          {member.name} · {member.email}
+        </p>
+      )}
       {panel.kind === 'link' && (
         <form
           className="vs-stack"
@@ -334,6 +425,7 @@ function MemberDialog({
               name="identifier"
               type={lookupBy === 'email' ? 'email' : 'text'}
               required
+              maxLength={lookupBy === 'email' ? 255 : 64}
               disabled={pending}
               onChange={() => {
                 setFound(undefined);
@@ -353,7 +445,15 @@ function MemberDialog({
                   {memberRoles[row.role]} · {row.isActive ? 'สมาชิกเปิดใช้งาน' : 'สมาชิกปิดใช้งาน'}
                 </div>
               ))}
-              {!found.canLink && <div>บัญชีนี้ได้รับการป้องกัน</div>}
+              {!found.canLink && (
+                <div>
+                  {!found.isActive
+                    ? 'ให้ผู้ใช้เปิดใช้งานบัญชีก่อนเชื่อมเข้ากับงาน'
+                    : found.existingMembershipsInEvent.some((item) => item.isActive)
+                      ? 'บัญชีนี้เป็นสมาชิกของงานแล้ว ตรวจสอบหรือแก้ไขสิทธิ์จากรายการสมาชิก'
+                      : 'บัญชีนี้ได้รับการป้องกัน'}
+                </div>
+              )}
             </Notice>
           )}
           {lookup.error && <ErrorNotice error={lookup.error} />}
@@ -364,13 +464,23 @@ function MemberDialog({
           {panel.kind === 'invite' && (
             <>
               <Field label="ชื่อผู้ใช้ใหม่">
-                <Input name="username" required minLength={3} maxLength={64} />
+                <Input
+                  name="username"
+                  required
+                  minLength={3}
+                  maxLength={64}
+                  pattern="[a-zA-Z0-9._\-]+"
+                  disabled={pending}
+                />
               </Field>
+              <p className="text-xs text-muted-foreground">
+                ใช้ตัวอักษรอังกฤษ ตัวเลข จุด ขีดกลาง หรือขีดล่าง 3–64 ตัว
+              </p>
               <Field label="อีเมลใหม่">
-                <Input name="email" required type="email" maxLength={255} />
+                <Input name="email" required type="email" maxLength={255} disabled={pending} />
               </Field>
               <Field label="ชื่อสมาชิก">
-                <Input name="fullName" required maxLength={255} />
+                <Input name="fullName" required maxLength={255} disabled={pending} />
               </Field>
               <p className="vs-muted">
                 {mode === 'real'
@@ -393,6 +503,11 @@ function MemberDialog({
                   <option value="team_manager">{memberRoles.team_manager}</option>
                 </select>
               </Field>
+              <p className="text-sm text-muted-foreground">
+                {role === 'scorekeeper'
+                  ? 'หลังบันทึกสมาชิก ให้เลือกมอบหมายกีฬาในรายการสมาชิกเพื่อกำหนดกีฬาที่บันทึกคะแนนได้'
+                  : 'เลือกทีมที่สมาชิกคนนี้รับผิดชอบ การเปลี่ยนจากผู้บันทึกคะแนนจะนำรายการกีฬาที่เคยมอบหมายออก'}
+              </p>
               {role === 'team_manager' && (
                 <Field label={data.event.teamLabel}>
                   <select
@@ -418,6 +533,7 @@ function MemberDialog({
               <Field label="วิธีมอบหมายกีฬา">
                 <select
                   value={assignmentMode}
+                  disabled={pending}
                   onChange={(event) =>
                     setAssignmentMode(event.target.value === 'replace' ? 'replace' : 'assign')
                   }
@@ -426,6 +542,14 @@ function MemberDialog({
                   <option value="replace">แทนที่รายการกีฬา</option>
                 </select>
               </Field>
+              <p className="text-sm text-muted-foreground">
+                {assignmentMode === 'assign'
+                  ? 'เลือกกีฬาเพิ่มเติม สิทธิ์กีฬาเดิมยังคงอยู่'
+                  : 'รายการที่เลือกจะเป็นสิทธิ์กีฬาชุดใหม่ หากไม่เลือกกีฬา ระบบจะถอนสิทธิ์กีฬาทั้งหมด'}
+              </p>
+              {!data.sports.some(
+                ({ id }) => assignmentMode === 'replace' || !panel.member.sportIds.includes(id),
+              ) && <Notice>ไม่มีกีฬาเพิ่มเติมให้เลือก</Notice>}
               <fieldset key={assignmentMode} className="vs-stack" disabled={pending}>
                 <legend>เลือกชนิดกีฬา</legend>
                 {data.sports
@@ -455,7 +579,7 @@ function MemberDialog({
                     <Button
                       aria-label={`ถอนสิทธิ์กีฬา ${label}`}
                       disabled={pending}
-                      onClick={() => mutation.mutate({ revoke: id })}
+                      onClick={() => save({ revoke: id })}
                     >
                       ถอนสิทธิ์กีฬา
                     </Button>
@@ -477,6 +601,32 @@ function MemberDialog({
                   : 'บันทึก (จำลอง)'}
           </Button>
         </form>
+      )}
+      {clearConfirmation && (
+        <Modal
+          title="ยืนยันถอนสิทธิ์กีฬาทั้งหมด"
+          closeDisabled={pending}
+          onClose={() => {
+            if (!pending) setClearConfirmation(undefined);
+          }}
+        >
+          <p>ผู้บันทึกคะแนนคนนี้จะไม่มีกีฬาที่ได้รับมอบหมายในงานนี้ ต้องการดำเนินการต่อหรือไม่?</p>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={pending} onClick={() => setClearConfirmation(undefined)}>
+              กลับไปเลือกกีฬา
+            </Button>
+            <Button
+              primary
+              disabled={pending}
+              onClick={() => {
+                save({ form: clearConfirmation });
+                setClearConfirmation(undefined);
+              }}
+            >
+              ยืนยันถอนสิทธิ์ทั้งหมด
+            </Button>
+          </div>
+        </Modal>
       )}
     </Modal>
   );

@@ -4,7 +4,7 @@ import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
 import { Card } from '@/components/ui/card';
 
 import { useMutation } from '@tanstack/react-query';
-import { CalendarDays, GitBranch, Plus } from 'lucide-react';
+import { CalendarDays, GitBranch, Plus, MapPin, Clock3, FilterX } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuthMode } from '../auth/provider';
@@ -23,6 +23,7 @@ import {
   TableCard,
   TableFooter,
   TableToolbar,
+  StatStrip,
 } from '../control-ui';
 import { Button, Input, Select } from '../primitives';
 import { eventPath, type ScreenRoute } from '../routes';
@@ -75,11 +76,8 @@ function ScheduleList({
   const [filters, setFilters] = useState(initialFilters);
   const [page, setPage] = useState(1);
   function filter(next: Partial<typeof filters>) {
-    setFilters((current) => {
-      const updated = { ...current, ...next };
-      if ('division' in next) onDivisionFilterChange?.(updated.division);
-      return updated;
-    });
+    setFilters((current) => ({ ...current, ...next }));
+    if ('division' in next) onDivisionFilterChange?.(next.division ?? '');
     setPage(1);
   }
 
@@ -90,14 +88,15 @@ function ScheduleList({
   const matches = data.matches
     .filter((match) => {
       const division = divisionOptions.find(({ id }) => id === match.divisionId);
-      if (!division || (filters.division && division.id !== filters.division)) return false;
+      if (filters.sport && !division) return false;
+      if (filters.division && match.divisionId !== filters.division) return false;
       if (filters.venue && match.venueId !== filters.venue) return false;
       if (filters.status && match.matchStatus !== filters.status) return false;
       if (filters.date && !bangkokInput(match.startsAt).startsWith(filters.date)) return false;
       const text = [
         match.id,
         scheduleNumbers(match).matchNumber,
-        division.name,
+        division?.name ?? '',
         participants(data, match),
       ].join(' ');
       return text.toLocaleLowerCase('th').includes(search);
@@ -118,6 +117,37 @@ function ScheduleList({
 
   return (
     <div className="vs-stack vs-schedule">
+      <StatStrip
+        label="ภาพรวมตารางแข่งขัน"
+        items={[
+          {
+            key: 'all',
+            label: 'แมตช์ทั้งหมด',
+            value: data.matches.length,
+            icon: CalendarDays,
+            caption: 'ภายในงานนี้',
+          },
+          {
+            key: 'time',
+            label: 'ยังไม่กำหนดเวลา',
+            value: data.matches.filter(
+              (m) => !m.startsAt && !['cancelled', 'finished'].includes(m.matchStatus),
+            ).length,
+            icon: Clock3,
+            tone: 'warning',
+            caption: 'ตรวจวันและเวลาก่อนแจ้งทีม',
+          },
+          {
+            key: 'venue',
+            label: 'ยังไม่ระบุสนาม',
+            value: data.matches.filter(
+              (m) => !m.venueId && !['cancelled', 'finished'].includes(m.matchStatus),
+            ).length,
+            icon: MapPin,
+            caption: 'เพิ่มสนามเพื่อช่วยให้ทีมเตรียมตัว',
+          },
+        ]}
+      />
       <TableCard>
         <TableToolbar countText={`${matches.length} แมตช์`}>
           <SearchField
@@ -185,6 +215,12 @@ function ScheduleList({
             onChange={(event) => filter({ date: event.target.value })}
             className="w-auto min-w-[155px]"
           />
+          {Object.values(filters).some(Boolean) && (
+            <Button onClick={() => filter(initialFilters)}>
+              <FilterX size={16} aria-hidden="true" />
+              ล้างตัวกรอง
+            </Button>
+          )}
         </TableToolbar>
 
         {matches.length ? (
@@ -196,11 +232,12 @@ function ScheduleList({
               >
                 <div className="min-w-0">
                   <strong className="block text-sm font-semibold text-foreground">
-                    {match.id} · {participants(data, match)}
+                    {participants(data, match)}
                   </strong>
                   <small className="mt-0.5 block text-xs text-muted-foreground">
                     {nameOf(data.divisions, match.divisionId)} · {match.round} · แมตช์{' '}
                     {scheduleNumbers(match).matchNumber}
+                    <span className="sr-only"> · {match.id}</span>
                   </small>
                 </div>
                 <div className="min-w-0 text-xs">
@@ -288,7 +325,16 @@ function bangkokDraftIso(value: string) {
 
 type Draft = ReturnType<typeof formValues>;
 
-export function ScheduleManagement({
+export function ScheduleManagement(props: {
+  route: ScreenRoute;
+  data: EventData;
+  adapter: VersportAdapter;
+  refresh: () => Promise<void>;
+}) {
+  return <ScheduleWorkspace key={props.data.event.slug} {...props} />;
+}
+
+function ScheduleWorkspace({
   route,
   data,
   adapter,
@@ -352,6 +398,8 @@ export function ScheduleManagement({
       override,
     }: NonNullable<typeof editor> & { override?: { reason: string } }) {
       const entriesChanged = !match || draft.home !== initial.home || draft.away !== initial.away;
+      if (draft.home && draft.home === draft.away)
+        throw new AdapterError('VALIDATION', 'ทีมเหย้าและทีมเยือนต้องเป็นคนละรายการสมัคร');
       const entries: MatchSlot[] = [];
       if (entriesChanged) {
         for (const [index, entryId] of [draft.home, draft.away].entries()) {
@@ -419,12 +467,26 @@ export function ScheduleManagement({
 
   const draft = editor?.draft;
   const startPreview = draft && bangkokDraftIso(draft.startAt);
+  const endPreview =
+    startPreview &&
+    draft &&
+    Number(draft.durationMinutes) >= 5 &&
+    Number(draft.durationMinutes) <= 480
+      ? new Date(Date.parse(startPreview) + Number(draft.durationMinutes) * 60000).toISOString()
+      : null;
   const division = data.divisions.find(({ id }) => id === draft?.divisionId);
   const entries = eligibleScheduleEntries(data.entries, data.teams, draft?.divisionId ?? '');
 
   const openMatch = (selected: Match | undefined, button: HTMLButtonElement) => {
     opener.current = button;
     const initial = formValues(data, selected);
+    if (!selected && filteredDivision) {
+      initial.divisionId = filteredDivision;
+      initial.sportId = data.divisions.find((d) => d.id === filteredDivision)?.sportId ?? '';
+    }
+    save.reset();
+    setConflict(undefined);
+    setOverrideReason('');
     setEditor({ match: selected, initial, draft: initial });
     setSaved(false);
   };
@@ -475,6 +537,22 @@ export function ScheduleManagement({
         </Notice>
       )}
       <div hidden={editing} ref={listTitle} tabIndex={-1}>
+        <div className="mb-5 grid gap-3 rounded-xl border border-border bg-card p-4 text-sm sm:grid-cols-3">
+          <p>
+            <strong className="block">1. เตรียมคู่แข่งขัน</strong>
+            <span className="text-muted-foreground">เลือกกีฬาและรุ่นที่มีรายการสมัคร</span>
+            <Action href={eventPath(data.event.slug, '/manage/teams')}>ตรวจรายการสมัคร</Action>
+          </p>
+          <p>
+            <strong className="block">2. กำหนดสนามและเวลา</strong>
+            <span className="text-muted-foreground">ระบุเวลาไทยและระยะเวลาแข่งขัน</span>
+            <Action href={eventPath(data.event.slug, '/manage/venues')}>จัดการสนาม</Action>
+          </p>
+          <p>
+            <strong className="block">3. ตรวจแล้วบันทึก</strong>
+            <span className="text-muted-foreground">ระบบตรวจช่วงเวลาซ้อนทับก่อนบันทึก</span>
+          </p>
+        </div>
         <ScheduleList data={data} open={openMatch} onDivisionFilterChange={setFilteredDivision} />
       </div>
       {draft && (
@@ -537,7 +615,11 @@ export function ScheduleManagement({
                       </option>
                     )}
                     {entries.map((entry) => (
-                      <option key={entry.id} value={entry.id}>
+                      <option
+                        key={entry.id}
+                        value={entry.id}
+                        disabled={entry.id === draft[side === 'home' ? 'away' : 'home']}
+                      >
                         {entry.name}
                       </option>
                     ))}
@@ -610,6 +692,12 @@ export function ScheduleManagement({
             {startPreview && (
               <p className="vs-muted">
                 {dateLabel(startPreview, 'long')} · {timeLabel(startPreview)}
+                {endPreview && (
+                  <>
+                    {' '}
+                    ถึง {dateLabel(endPreview)} · {timeLabel(endPreview)} (เวลาไทย)
+                  </>
+                )}
               </p>
             )}
             <div className="vs-actions vs-schedule-actions [&>a]:w-full [&>a]:flex-[1_1_100%] [&>button]:w-full [&>button]:flex-[1_1_100%] min-[761px]:[&>a]:w-auto min-[761px]:[&>a]:flex-[0_1_15rem] min-[761px]:[&>button]:w-auto min-[761px]:[&>button]:flex-[0_1_15rem]">
@@ -644,7 +732,11 @@ export function ScheduleManagement({
         </Modal>
       )}
       {conflict && (
-        <Modal title="พบช่วงเวลาแข่งขันซ้อนทับ" onClose={() => setConflict(undefined)}>
+        <Modal
+          title="พบช่วงเวลาแข่งขันซ้อนทับ"
+          closeDisabled={save.isPending}
+          onClose={() => setConflict(undefined)}
+        >
           <Notice kind="warning">ยังไม่บันทึกแมตช์ กรุณาเปลี่ยนเวลา สนาม หรือคู่แข่งขัน</Notice>
           <ul className="vs-stack">
             {conflict.collisions.map((item) => (
@@ -660,11 +752,15 @@ export function ScheduleManagement({
           </ul>
           {mode === 'real' && editor && (
             <div className="vs-stack">
+              {save.isError && !(save.error instanceof ScheduleConflict) && (
+                <ErrorNotice error={save.error} />
+              )}
               <Field label="เหตุผลหากต้องการบันทึกแบบบังคับ (Override Conflict)">
                 <Textarea
                   rows={2}
                   minLength={3}
                   maxLength={1000}
+                  disabled={save.isPending}
                   value={overrideReason}
                   placeholder="ระบุเหตุผลอย่างน้อย 3 ตัวอักษรเพื่อยืนยันบันทึกแม้เวลาซ้อนทับ"
                   onChange={(ev) => setOverrideReason(ev.target.value)}
@@ -673,7 +769,7 @@ export function ScheduleManagement({
               <Button
                 disabled={save.isPending || overrideReason.trim().length < 3}
                 onClick={() => {
-                  if (busy.current) return;
+                  if (busy.current || readOnly) return;
                   busy.current = true;
                   save.mutate({ ...editor, override: { reason: overrideReason.trim() } });
                 }}
@@ -682,7 +778,7 @@ export function ScheduleManagement({
               </Button>
             </div>
           )}
-          <Button primary onClick={() => setConflict(undefined)}>
+          <Button primary disabled={save.isPending} onClick={() => setConflict(undefined)}>
             กลับแก้ไขเวลา
           </Button>
         </Modal>

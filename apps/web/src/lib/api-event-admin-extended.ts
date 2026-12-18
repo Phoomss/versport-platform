@@ -688,6 +688,8 @@ export async function tenantListDisputesApi(
   slug: string,
   query: {
     status?: z.infer<typeof disputeStatusSchema>;
+    matchId?: string;
+    teamId?: string;
     page?: number;
     limit?: number;
   } = {},

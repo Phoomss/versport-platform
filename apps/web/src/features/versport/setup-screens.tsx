@@ -2,6 +2,7 @@
 
 import { Card } from '@/components/ui/card';
 import { TeamsWorkspace, TeamMark, EntryStatus } from './event-admin/teams';
+import { VenueWorkspace } from './event-admin/venues';
 
 import { Button, Input, Select } from './primitives';
 import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
@@ -23,7 +24,7 @@ import {
 import { eventPath, type ScreenRoute } from './routes';
 import { validateDivision, divisionFormats, divisionScores } from './division-config';
 import { activeEntryLimit, entryStatuses, validateEntry, validateTeam } from './team-entry-config';
-import { Action, ErrorNotice, Field, Modal, Notice, RecordLink, Share } from './ui';
+import { Action, ErrorNotice, Field, Modal, Notice, RecordLink } from './ui';
 import { ImageField, readDemoFile, validateDemoFile } from './event-admin/assets';
 import { MembersManagement } from './event-admin/members';
 import { validateVenue, venueMapMaxBytes } from './venue-config';
@@ -258,10 +259,14 @@ function VenueMapField({
   const [url, setUrl] = useState(asset ? '' : value);
   return (
     <div className="vs-stack">
-      <Field label="URL ภาพแผนที่ HTTPS">
+      <p className="text-sm text-muted-foreground">
+        อัปโหลดภาพ PNG, JPEG หรือ WebP ไม่เกิน 2 MB หรือใส่ลิงก์ภาพโดยตรง
+      </p>
+      <Field label="URL ภาพแผนที่ HTTP/HTTPS">
         <Input
           name={asset ? undefined : 'mapUrl'}
           value={url}
+          maxLength={512}
           disabled={disabled || Boolean(asset)}
           onChange={(event) => setUrl(event.target.value)}
         />
@@ -439,7 +444,8 @@ function RecordEditor<K extends SetupKind>({
           <form
             className="vs-card vs-stack"
             onChangeCapture={() => {
-              if (['divisions', 'teams', 'entries'].includes(spec.kind)) setDivisionDirty(true);
+              if (['divisions', 'teams', 'entries', 'venues'].includes(spec.kind))
+                setDivisionDirty(true);
             }}
             onSubmit={(event) => {
               event.preventDefault();
@@ -471,9 +477,14 @@ function RecordEditor<K extends SetupKind>({
                 ให้นำรายการเดิมออกแล้วสมัครใหม่
               </p>
             )}
+            {spec.kind === 'venues' && (
+              <p className="text-sm text-muted-foreground">
+                กรอกชื่อสนามและจุดสังเกต จากนั้นเพิ่มพิกัดเป็นคู่หรือภาพแผนที่ ช่องที่ไม่บังคับสามารถเพิ่มภายหลังได้
+              </p>
+            )}
             <fieldset
               className={
-                spec.kind === 'divisions'
+                ['divisions', 'venues'].includes(spec.kind)
                   ? 'grid max-w-[42rem] grid-cols-1 items-start gap-[1.1rem] md:grid-cols-2'
                   : 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] items-start gap-[1.1rem]'
               }
@@ -577,6 +588,7 @@ function RecordEditor<K extends SetupKind>({
                           defaultValue={value}
                           required={!field.optional}
                           rows={4}
+                          maxLength={field.maxLength}
                         />
                       ) : spec.kind === 'teams' && field.name === 'color' ? (
                         <TeamColorInput
@@ -842,6 +854,11 @@ function RecordEditor<K extends SetupKind>({
               ? 'กีฬานี้และรุ่นการแข่งขันที่เกี่ยวข้องจะหายจากรายการสาธารณะ หากต้องการพักการแสดงผล ให้แก้ไขแล้วปิดแสดงชนิดกีฬา'
               : 'รายการนี้จะไม่แสดงในหน้าที่เกี่ยวข้อง'}
           </p>
+          {spec.kind === 'venues' && (
+            <Notice kind="warning">
+              สนามที่มีชนิดกีฬาหรือแมตช์อ้างอิงจะลบไม่ได้ ให้เปลี่ยนสนามในรายการที่เกี่ยวข้องก่อน แล้วลองใหม่
+            </Notice>
+          )}
           {remove.isError && <ErrorNotice error={remove.error} />}
           <Button
             className="vs-button vs-primary"
@@ -1361,66 +1378,48 @@ export function SetupScreen({
     }
     case 'venues':
       return (
-        <div className="vs-venue-setup md:[&_.vs-form-grid]:max-w-[42rem] md:[&_.vs-form-grid]:grid-cols-2">
-          <RecordEditor
-            {...common}
-            rows={data.venues}
-            extra={(item) => (
-              <>
-                <Share
-                  path={eventPath(data.event.slug, `/venues/${encodeURIComponent(item.id)}`)}
-                  label="แชร์ลิงก์ / QR สนาม"
-                />
-                {mode === 'real' && item.googleMapsUrl && (
-                  <a
-                    className="vs-button"
-                    href={item.googleMapsUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Google Maps
-                  </a>
-                )}
-                {mode === 'real' && !common.readOnly && adapter.rotateVenueQr && (
-                  <Button
-                    type="button"
-                    className="vs-button"
-                    onClick={() => {
-                      void adapter.rotateVenueQr!(data.event.slug, item.id).then(() => refresh());
-                    }}
-                  >
-                    หมุน QR ใหม่
-                  </Button>
-                )}
-              </>
-            )}
-            spec={{
-              kind: 'venues',
-              caption: 'สนาม',
-              fields: [
-                label('name', 'ชื่อสนาม', { maxLength: 255 }),
-                label('notes', 'หมายเหตุ', { optional: true, maxLength: 2000 }),
-                label('latitude', 'ละติจูด', { type: 'number', min: -90, max: 90, optional: true }),
-                label('longitude', 'ลองจิจูด', {
-                  type: 'number',
-                  min: -180,
-                  max: 180,
-                  optional: true,
-                }),
-                label('mapUrl', 'ภาพแผนที่', { type: 'venue-map', optional: true }),
-              ],
-              summarize: (v) => v.notes,
-              formContent: () => (
-                <p className="vs-muted">
-                  {mode === 'real'
-                    ? 'อัปโหลดภาพแผนที่สนาม (PNG/JPEG/WebP) หรือระบุ URL ส่วน QR ใช้แชร์ลิงก์หน้าสนามสาธารณะ'
-                    : 'ภาพแผนที่เป็นตัวอย่างในโหมดจำลอง ส่วน QR ใช้แชร์ลิงก์หน้าสนามสาธารณะ'}
-                </p>
-              ),
-              parse: validateVenue,
-            }}
-          />
-        </div>
+        <VenueWorkspace
+          key={data.event.slug}
+          data={data}
+          adapter={adapter}
+          refresh={refresh}
+          readOnly={Boolean(common.readOnly)}
+          real={mode === 'real'}
+          renderEditor={({ rows, onEditingChange, extra, recordMeta }) => (
+            <RecordEditor
+              {...common}
+              rows={rows}
+              onEditingChange={onEditingChange}
+              extra={extra}
+              recordMeta={recordMeta}
+              spec={{
+                kind: 'venues',
+                caption: 'สนาม',
+                fields: [
+                  label('name', 'ชื่อสนาม', { maxLength: 255 }),
+                  label('notes', 'หมายเหตุ', { type: 'textarea', optional: true, maxLength: 2000 }),
+                  label('latitude', 'ละติจูด', { type: 'number', min: -90, max: 90, optional: true }),
+                  label('longitude', 'ลองจิจูด', {
+                    type: 'number',
+                    min: -180,
+                    max: 180,
+                    optional: true,
+                  }),
+                  label('mapUrl', 'ภาพแผนที่', { type: 'venue-map', optional: true }),
+                ],
+                summarize: (v) => v.notes,
+                formContent: () => (
+                  <p className="vs-muted">
+                    {mode === 'real'
+                      ? 'อัปโหลดภาพแผนที่สนาม (PNG/JPEG/WebP) หรือระบุ URL ส่วน QR ใช้แชร์ลิงก์หน้าสนามสาธารณะ'
+                      : 'ภาพแผนที่เป็นตัวอย่างในโหมดจำลอง ส่วน QR ใช้แชร์ลิงก์หน้าสนามสาธารณะ'}
+                  </p>
+                ),
+                parse: validateVenue,
+              }}
+            />
+          )}
+        />
       );
     case 'members':
       return (

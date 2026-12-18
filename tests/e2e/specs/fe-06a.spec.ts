@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import adapter, { mockAuth } from '../../../apps/web/src/features/versport/mock-adapter';
+import { photoFixture } from '../support/image-fixtures';
 
 const event = '/e/npru-games';
 const eventB = '/e/university-cup';
@@ -135,6 +136,42 @@ test('UX-EA-02 saves and discards drafts without crossing event or product scope
   await open(page, eventB);
   await expect(page.getByRole('heading', { name: 'University Cup' })).toBeVisible();
   await expect(page.locator('[data-versport-theme="Sport Tech / Light"]')).toBeVisible();
+});
+
+test('UX-EA-02 compresses theme assets and preserves transparent logos', async ({ page }) => {
+  await login(page, manage + '/theme');
+  const photo = await photoFixture(page);
+  await page.getByLabel('ภาพปก', { exact: true }).setInputFiles(photo);
+  await expect(page.getByText('event-photo.webp', { exact: true })).toBeVisible();
+  await expect(page.getByText(/ลดลง \d+%/)).toBeVisible();
+  const transparent = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 600;
+    canvas.height = 600;
+    const context = canvas.getContext('2d')!;
+    const gradient = context.createLinearGradient(0, 0, 600, 600);
+    gradient.addColorStop(0, '#2255ff');
+    gradient.addColorStop(1, '#aa4422');
+    context.fillStyle = gradient;
+    context.fillRect(100, 100, 400, 400);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  });
+  const logo = page.getByLabel('โลโก้', { exact: true });
+  await logo.setInputFiles({ name: 'transparent-logo.png', mimeType: 'image/png', buffer: Buffer.from(transparent, 'base64') });
+  const thumbnail = page.locator('.vs-theme-asset').filter({ has: logo }).locator('img');
+  await expect(thumbnail).toHaveAttribute('src', /^data:image\//);
+  const alpha = await thumbnail.evaluate(async (element: HTMLImageElement) => {
+    await element.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = element.naturalWidth;
+    canvas.height = element.naturalHeight;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(element, 0, 0);
+    return [context.getImageData(0, 0, 1, 1).data[3], context.getImageData(300, 300, 1, 1).data[3]];
+  });
+  expect(alpha).toEqual([0, 255]);
+  await page.getByRole('button', { name: 'บันทึกธีม (จำลอง)' }).click();
+  await expect(page.getByText('บันทึกธีมในโหมดตัวอย่างแล้ว')).toBeVisible();
 });
 
 test('UX-EA-02 validates images and blocks archived writes', async ({ page }, testInfo) => {

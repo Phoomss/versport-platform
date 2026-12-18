@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CalendarClock, CheckCircle2, Play, Table2 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import {
   tenantAutoScheduleCommitApi,
   tenantAutoSchedulePreviewApi,
@@ -11,16 +11,24 @@ import {
   type AutoSchedulePreviewDto,
 } from '../../../lib/api-event-admin-extended';
 import { Card, CardContent } from '@/components/ui/card';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
 import { EmptyPanel, StatusDotBadge, TableCard } from '../control-ui';
-import { Button, FormField, Input, Select } from '../primitives';
-import { dateLabel, ErrorNotice, Notice, timeLabel } from '../ui';
+import { Button, Dialog, FormField, Input, Select } from '../primitives';
+import { Action, dateLabel, ErrorNotice, Notice, timeLabel } from '../ui';
+import { eventPath } from '../routes';
 import { fromBangkok } from './dates';
 import { isReadonly } from './shell';
 
-export function AutoScheduleAndStandings({
+export function AutoScheduleAndStandings(props: {
+  data: ManagementData;
+  request: AuthorizedRequestFn;
+  refresh: () => Promise<void>;
+}) {
+  return <AutoScheduleWorkspace key={props.data.event.slug} {...props} />;
+}
+
+function AutoScheduleWorkspace({
   data,
   request,
   refresh,
@@ -39,11 +47,43 @@ export function AutoScheduleAndStandings({
   const [minRestMinutes, setMinRestMinutes] = useState('30');
   const [doubleRoundRobin, setDoubleRoundRobin] = useState(false);
   const [replaceExisting, setReplaceExisting] = useState(false);
-  const [windowVenueId, setWindowVenueId] = useState(data.venues[0]?.id ?? '');
+  const [windowVenueId, setWindowVenueId] = useState('');
   const [windowStart, setWindowStart] = useState('');
   const [windowEnd, setWindowEnd] = useState('');
   const [preview, setPreview] = useState<AutoSchedulePreviewDto | null>(null);
   const [commitMessage, setCommitMessage] = useState('');
+  const [previewInput, setPreviewInput] = useState<AutoScheduleInput>();
+  const [confirm, setConfirm] = useState(false);
+  const commitLock = useRef(false);
+  const fingerprint = JSON.stringify([
+    divisionId,
+    durationMinutes,
+    minRestMinutes,
+    doubleRoundRobin,
+    replaceExisting,
+    windowVenueId,
+    windowStart,
+    windowEnd,
+  ]);
+  const [previewFingerprint, setPreviewFingerprint] = useState('');
+  const currentPreview = preview && previewFingerprint === fingerprint;
+  const validNumbers =
+    durationMinutes !== '' &&
+    Number.isInteger(Number(durationMinutes)) &&
+    Number(durationMinutes) >= 5 &&
+    Number(durationMinutes) <= 480 &&
+    minRestMinutes !== '' &&
+    Number.isInteger(Number(minRestMinutes)) &&
+    Number(minRestMinutes) >= 0 &&
+    Number(minRestMinutes) <= 480;
+  const validWindow =
+    (!windowVenueId && !windowStart && !windowEnd) ||
+    Boolean(
+      windowVenueId &&
+      fromBangkok(windowStart) &&
+      fromBangkok(windowEnd) &&
+      Date.parse(fromBangkok(windowEnd)!) > Date.parse(fromBangkok(windowStart)!),
+    );
 
   const activeDivision = data.divisions.find((d) => d.id === divisionId);
   const sportName = (sportId: string) => data.sports.find((s) => s.id === sportId)?.name ?? '';
@@ -58,8 +98,8 @@ export function AutoScheduleAndStandings({
         ? [{ venueId: windowVenueId, startAt: startIso, endAt: endIso }]
         : [];
     return {
-      durationMinutes: Number(durationMinutes) || 60,
-      minRestMinutes: Number(minRestMinutes) || 30,
+      durationMinutes: Number(durationMinutes),
+      minRestMinutes: Number(minRestMinutes),
       doubleRoundRobin,
       replaceExisting,
       venueWindows,
@@ -67,23 +107,33 @@ export function AutoScheduleAndStandings({
   }
 
   const previewMutation = useMutation({
-    mutationFn: () =>
-      request((token) => tenantAutoSchedulePreviewApi(token, slug, divisionId, buildInput())),
-    onSuccess: (result) => {
+    mutationFn: (input: AutoScheduleInput) =>
+      request((token) => tenantAutoSchedulePreviewApi(token, slug, divisionId, input)),
+    retry: false,
+    onSuccess: (result, input) => {
       setPreview(result);
+      setPreviewInput(input);
+      setPreviewFingerprint(fingerprint);
       setCommitMessage('');
     },
   });
 
   const commitMutation = useMutation({
-    mutationFn: () =>
-      request((token) => tenantAutoScheduleCommitApi(token, slug, divisionId, buildInput())),
+    mutationFn: (input: AutoScheduleInput) =>
+      request((token) => tenantAutoScheduleCommitApi(token, slug, divisionId, input)),
+    retry: false,
+    onSettled: () => {
+      commitLock.current = false;
+    },
     onSuccess: async (result) => {
-      setPreview(result);
+      setConfirm(false);
+      setPreview(null);
+      setPreviewInput(undefined);
       setCommitMessage(`สร้างตารางการแข่งขันสำเร็จทั้งหมด ${result.createdMatchIds.length} แมตช์`);
       await refresh();
     },
   });
+  const busy = previewMutation.isPending || commitMutation.isPending;
 
   const standingsQuery = useQuery({
     queryKey: ['versport', 'private', 'manage', slug, 'standings', divisionId],
@@ -105,6 +155,15 @@ export function AutoScheduleAndStandings({
 
   return (
     <div className="vs-stack">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          1. เลือกรุ่นและกำหนดเวลา → 2. ตรวจตารางตัวอย่าง → 3. ยืนยันสร้างแมตช์
+        </p>
+        <Action href={eventPath(slug, '/manage/schedule')}>ดูตารางแข่งขัน</Action>
+      </div>
+      {readOnly && (
+        <Notice kind="warning">งานนี้เปิดให้อ่านข้อมูลอย่างเดียว ไม่สามารถสร้างหรือแทนที่ตารางได้</Notice>
+      )}
       <Card>
         <CardContent className="p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -112,9 +171,13 @@ export function AutoScheduleAndStandings({
               <FormField label="เลือกรุ่นการแข่งขัน">
                 <Select
                   value={divisionId}
+                  disabled={busy}
                   onChange={(e) => {
                     setDivisionId(e.target.value);
                     setPreview(null);
+                    setPreviewInput(undefined);
+                    previewMutation.reset();
+                    commitMutation.reset();
                     setCommitMessage('');
                   }}
                 >
@@ -126,29 +189,31 @@ export function AutoScheduleAndStandings({
                 </Select>
               </FormField>
             </div>
-            <Tabs
-              value={tab}
-              onValueChange={(value) => setTab(value as 'scheduler' | 'standings')}
-              className="w-full lg:w-auto"
-            >
-              <TabsList className="grid w-full grid-cols-2 lg:inline-flex lg:w-auto">
-                <TabsTrigger value="scheduler">
-                  <CalendarClock size={17} aria-hidden="true" />
-                  จัดตารางอัตโนมัติ
-                </TabsTrigger>
-                <TabsTrigger value="standings">
-                  <Table2 size={17} aria-hidden="true" />
-                  ตารางคะแนนลีก
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+            <div role="group" aria-label="เลือกมุมมองตาราง" className="flex flex-wrap gap-2">
+              <Button
+                aria-pressed={tab === 'scheduler'}
+                primary={tab === 'scheduler'}
+                onClick={() => setTab('scheduler')}
+              >
+                <CalendarClock size={17} aria-hidden="true" />
+                จัดตารางอัตโนมัติ
+              </Button>
+              <Button
+                aria-pressed={tab === 'standings'}
+                primary={tab === 'standings'}
+                onClick={() => setTab('standings')}
+              >
+                <Table2 size={17} aria-hidden="true" />
+                ตารางคะแนนลีก
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
 
       {tab === 'scheduler' ? (
         <Card asChild className="p-4 sm:p-6">
-          <section className="vs-card vs-stack">
+          <section className="grid min-w-0 gap-5">
             <h2>ตั้งค่าการจัดตารางและสายอัตโนมัติ</h2>
             {activeDivision && (
               <p className="vs-muted">
@@ -168,7 +233,10 @@ export function AutoScheduleAndStandings({
             {previewMutation.isError && <ErrorNotice error={previewMutation.error} />}
             {commitMutation.isError && <ErrorNotice error={commitMutation.error} />}
 
-            <div className="vs-form-grid vs-ea-form-grid grid !grid-cols-1 min-[601px]:!grid-cols-2">
+            <fieldset
+              disabled={busy || readOnly}
+              className="m-0 grid min-w-0 grid-cols-1 gap-4 border-0 p-0 sm:grid-cols-2"
+            >
               <FormField label="ระยะเวลาต่อแมตช์ (นาที)">
                 <Input
                   type="number"
@@ -229,27 +297,52 @@ export function AutoScheduleAndStandings({
                   แทนที่ตารางเดิมที่ยังไม่เริ่มแข่ง
                 </label>
               </div>
-            </div>
+            </fieldset>
+            {!validNumbers && (
+              <Notice kind="warning">
+                ระยะเวลาแข่งขันต้องเป็นจำนวนเต็ม 5–480 นาที และเวลาพักเป็นจำนวนเต็ม 0–480 นาที
+              </Notice>
+            )}
+            {!validWindow && (
+              <Notice kind="warning">
+                เลือกสนามและกรอกเวลาเริ่ม–สิ้นสุดให้ครบ โดยเวลาสิ้นสุดต้องหลังเวลาเริ่ม
+                หรือล้างทั้งสามช่องเพื่อสร้างเฉพาะคู่แข่งขัน
+              </Notice>
+            )}
+            {!windowVenueId && !windowStart && !windowEnd && (
+              <Notice>
+                ยังไม่กำหนดช่วงเวลาสนาม ระบบจะสร้างคู่แข่งขันก่อน แล้วจึงกำหนดสนามและเวลาในหน้าตารางแข่งขัน
+              </Notice>
+            )}
+            {preview && !currentPreview && (
+              <Notice kind="warning">ตั้งค่ามีการเปลี่ยนแปลง กรุณาดูตัวอย่างใหม่ก่อนยืนยัน</Notice>
+            )}
 
             <div className="vs-actions vs-ea-actions [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
               <Button
-                disabled={readOnly || previewMutation.isPending || !divisionId}
-                onClick={() => previewMutation.mutate()}
+                disabled={readOnly || busy || !divisionId || !validNumbers || !validWindow}
+                onClick={() => {
+                  if (!busy && validNumbers && validWindow) {
+                    setPreview(null);
+                    setPreviewInput(undefined);
+                    previewMutation.mutate(buildInput());
+                  }
+                }}
               >
                 <Play size={16} aria-hidden="true" />
-                {previewMutation.isPending ? 'กำลังจำลองตาราง…' : 'ดูตัวอย่างตาราง (Preview)'}
+                {previewMutation.isPending ? 'กำลังเตรียมตัวอย่าง…' : 'ดูตัวอย่างตาราง'}
               </Button>
               <Button
                 primary
-                disabled={readOnly || commitMutation.isPending || !preview}
-                onClick={() => commitMutation.mutate()}
+                disabled={readOnly || busy || !currentPreview}
+                onClick={() => setConfirm(true)}
               >
                 <CheckCircle2 size={16} aria-hidden="true" />
-                {commitMutation.isPending ? 'กำลังสร้างแมตช์จริง…' : 'ยืนยันสร้างตารางจริง (Commit)'}
+                {commitMutation.isPending ? 'กำลังสร้างตาราง…' : 'ตรวจและยืนยันสร้างตาราง'}
               </Button>
             </div>
 
-            {preview && (
+            {currentPreview && (
               <div className="vs-stack">
                 <Notice kind="neutral">
                   ผลตัวอย่าง: ทั้งหมด {preview.totalMatches} แมตช์ (แข่งจริง {preview.playableMatches} ·
@@ -315,7 +408,12 @@ export function AutoScheduleAndStandings({
               )}
             </div>
             {standingsQuery.isPending && <Notice>กำลังคำนวณตารางคะแนน…</Notice>}
-            {standingsQuery.isError && <ErrorNotice error={standingsQuery.error} />}
+            {standingsQuery.isError && (
+              <>
+                <ErrorNotice error={standingsQuery.error} />
+                <Button onClick={() => void standingsQuery.refetch()}>โหลดตารางคะแนนอีกครั้ง</Button>
+              </>
+            )}
             {standingsQuery.data &&
               (standingsQuery.data.groups.length ? (
                 standingsQuery.data.groups.map((group) => (
@@ -378,6 +476,41 @@ export function AutoScheduleAndStandings({
               ))}
           </section>
         </Card>
+      )}
+      {confirm && currentPreview && previewInput && !readOnly && (
+        <Dialog title="ยืนยันสร้างตารางแข่งขัน" closeDisabled={busy} onClose={() => setConfirm(false)}>
+          <div className="grid gap-4">
+            <p>
+              {sportName(activeDivision?.sportId ?? '')} · {activeDivision?.name}
+            </p>
+            <p>
+              สร้าง {preview.totalMatches} แมตช์ · เวลาพักขั้นต่ำ {previewInput.minRestMinutes} นาที
+            </p>
+            <Notice kind={previewInput.replaceExisting ? 'warning' : 'neutral'}>
+              {previewInput.replaceExisting
+                ? 'ระบบจะนำตารางเดิมของรุ่นนี้ออกและสร้างใหม่ อนุญาตเฉพาะแมตช์ที่ยังอยู่สถานะรอแข่งและยังไม่มีผลตามเงื่อนไขของ service'
+                : 'ระบบจะตรวจข้อมูลล่าสุดอีกครั้งก่อนสร้างตาราง หากรุ่นนี้มีแมตช์อยู่แล้ว อาจไม่สามารถสร้างซ้ำได้'}
+            </Notice>
+            {commitMutation.isError && <ErrorNotice error={commitMutation.error} />}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                primary
+                disabled={busy}
+                onClick={() => {
+                  if (!commitLock.current && !busy) {
+                    commitLock.current = true;
+                    commitMutation.mutate(previewInput);
+                  }
+                }}
+              >
+                {busy ? 'กำลังบันทึก…' : 'ยืนยันสร้างตาราง'}
+              </Button>
+              <Button disabled={busy} onClick={() => setConfirm(false)}>
+                กลับไปตรวจตัวอย่าง
+              </Button>
+            </div>
+          </div>
+        </Dialog>
       )}
     </div>
   );

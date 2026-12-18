@@ -4,6 +4,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 import { AdapterError } from '../contracts';
 import { Button, FormField, Input } from '../primitives';
+import { imageSizeLabel, optimizeImage } from '../../../lib/optimize-image';
 
 const imageTypes = ['image/png', 'image/jpeg', 'image/webp'] as const;
 
@@ -32,6 +33,11 @@ export async function validateDemoFile(file: File, allowed: readonly string[], b
 
 export async function readDemoFile(file: File, allowed: readonly string[], byteLimit?: number) {
   await validateDemoFile(file, allowed, byteLimit);
+  const prepared = file.type.startsWith('image/') ? await optimizeImage(file) : file;
+  return readFileDataUrl(prepared);
+}
+
+function readFileDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new AdapterError('VALIDATION', 'อ่านไฟล์ไม่สำเร็จ'));
@@ -61,26 +67,24 @@ export function ImageField({
 }) {
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
+  const [sizeInfo, setSizeInfo] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   async function select(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
     setError('');
+    setSizeInfo('');
     setReading(true);
     onReading(1);
     try {
-      const src = await readDemoFile(file, imageTypes, byteLimit);
-      const image = new Image();
-      image.src = src;
-      try {
-        await image.decode();
-      } catch {
-        throw new AdapterError('VALIDATION', 'เปิดภาพตัวอย่างไม่ได้');
-      }
-      onChange({ name: file.name, src });
+      await validateDemoFile(file, imageTypes, byteLimit);
+      const prepared = await optimizeImage(file);
+      const src = await readFileDataUrl(prepared);
+      onChange({ name: prepared.name, src });
+      setSizeInfo(imageSizeLabel(file.size, prepared.size));
     } catch (cause) {
-      setError(cause instanceof AdapterError ? cause.message : 'อ่านไฟล์ไม่สำเร็จ');
+      setError(cause instanceof Error ? cause.message : 'อ่านไฟล์ไม่สำเร็จ');
     } finally {
       input.value = '';
       setReading(false);
@@ -136,7 +140,8 @@ export function ImageField({
             </div>
           </div>
         </div>
-        {reading && <small role="status">กำลังอ่านไฟล์…</small>}
+        {reading && <small role="status">กำลังย่อและบีบอัดภาพ…</small>}
+        {asset && sizeInfo && <small role="status">{sizeInfo}</small>}
         {error && (
           <small className="vs-field-error" role="alert">
             {error}
@@ -160,7 +165,12 @@ export function ImageField({
           {error}
         </span>
       )}
-      {reading && <p role="status">กำลังอ่านไฟล์…</p>}
+      {reading && <p role="status">กำลังย่อและบีบอัดภาพ…</p>}
+      {asset && sizeInfo && (
+        <p className="text-xs text-muted-foreground" role="status">
+          {sizeInfo}
+        </p>
+      )}
       {asset && (
         <div className="vs-ea-asset-current flex flex-wrap items-center gap-x-2.5 gap-y-1.5 [&>img]:h-11 [&>img]:w-11 [&>img]:rounded-md [&>img]:border [&>img]:border-border [&>img]:object-contain">
           <img src={asset.src} alt="" width={44} height={44} />

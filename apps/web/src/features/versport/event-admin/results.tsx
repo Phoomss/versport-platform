@@ -24,6 +24,7 @@ import {
   TableCard,
   TableFooter,
   TableToolbar,
+  StatStrip,
 } from '../control-ui';
 import { Button, Select } from '../primitives';
 import { eventPath, type ScreenRoute } from '../routes';
@@ -99,10 +100,16 @@ const resultTone: Record<
 };
 
 export function ManageResults({ route, data, adapter, refresh }: Props) {
-  if (!route.resourceId) return <ResultQueue data={data} />;
+  if (!route.resourceId) return <ResultQueue key={data.event.slug} data={data} />;
   const match = data.matches.find(({ id }) => id === route.resourceId);
   return match ? (
-    <ResultDetail key={match.id} match={match} data={data} adapter={adapter} refresh={refresh} />
+    <ResultDetail
+      key={`${data.event.slug}:${match.id}`}
+      match={match}
+      data={data}
+      adapter={adapter}
+      refresh={refresh}
+    />
   ) : (
     <Notice kind="error">ไม่พบผลการแข่งขันในงานนี้</Notice>
   );
@@ -133,6 +140,60 @@ function ResultQueue({ data }: { data: EventData }) {
   const current = Math.min(page, pages);
   return (
     <div className="vs-stack vs-results-admin">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          เลือกแมตช์เพื่อตรวจคะแนน → รับรองผล → ประกาศผลอย่างเป็นทางการ
+          สถานะแมตช์และสถานะผลแสดงแยกกันเพื่อช่วยตรวจงาน
+        </p>
+        <Action href={eventPath(data.event.slug, '/manage/placements')}>จัดอันดับและเหรียญ</Action>
+      </div>
+      <StatStrip
+        label="ภาพรวมผลการแข่งขัน"
+        items={[
+          {
+            key: 'submitted',
+            label: 'รอตรวจรับรอง',
+            value: data.matches.filter((m) => m.resultStatus === 'submitted').length,
+            icon: ClipboardCheck,
+            tone: 'warning',
+            caption: 'เรียงไว้ก่อนรายการอื่น',
+          },
+          {
+            key: 'verified',
+            label: 'รับรองแล้ว',
+            value: data.matches.filter((m) => m.resultStatus === 'verified').length,
+            icon: ClipboardCheck,
+            caption: 'รอประกาศอย่างเป็นทางการ',
+          },
+          {
+            key: 'official',
+            label: 'ผลอย่างเป็นทางการ',
+            value: data.matches.filter((m) => m.resultStatus === 'official').length,
+            icon: ClipboardCheck,
+            tone: 'live',
+            caption: 'ประกาศผลแล้ว',
+          },
+        ]}
+      />
+      <div role="group" aria-label="เลือกคิวตรวจผล" className="flex flex-wrap gap-2">
+        {[
+          ['', 'ทุกผล'],
+          ['submitted', 'รอตรวจรับรอง'],
+          ['verified', 'รอประกาศผล'],
+          ['official', 'ประกาศแล้ว'],
+        ].map(([value, label]) => (
+          <Button
+            key={value}
+            aria-pressed={result === value}
+            onClick={() => {
+              setResult(value!);
+              setPage(1);
+            }}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
       <TableCard>
         <TableToolbar countText={`${filtered.length} แมตช์`}>
           <SearchField
@@ -192,6 +253,19 @@ function ResultQueue({ data }: { data: EventData }) {
               </option>
             ))}
           </Select>
+          {(search || sport || status || result) && (
+            <Button
+              onClick={() => {
+                setSearch('');
+                setSport('');
+                setStatus('');
+                setResult('');
+                setPage(1);
+              }}
+            >
+              ล้างตัวกรอง
+            </Button>
+          )}
         </TableToolbar>
 
         {filtered.length ? (
@@ -356,7 +430,7 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
           <p>{matchName(data, match)}</p>
           <p>
             แมตช์: {matchStatusLabels[match.matchStatus]} · ผล:{' '}
-            {resultStatusLabels[match.resultStatus]} · Version {match.version}
+            {resultStatusLabels[match.resultStatus]}
           </p>
           {match.reportedBy && <p>ผู้ส่งผล: {match.reportedBy}</p>}
           {match.verifiedBy && <p>ผู้ตรวจรับรอง: {match.verifiedBy}</p>}
@@ -458,41 +532,13 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
           />
         )}
       {mode === 'real' && match.obsOverlayToken && (
-        <Card asChild className="p-4 sm:p-6">
-          <section className="vs-card vs-stack" aria-label="OBS Overlay">
-            <h2>ลิงก์ถ่ายทอดสด OBS Overlay</h2>
-            <p className="vs-muted">
-              ใช้ URL ด้านล่างเป็น Browser Source ใน OBS Studio เพื่อแสดงสกอร์แบบเรียลไทม์
-            </p>
-            <code className="vs-code-pill">
-              {typeof window !== 'undefined'
-                ? `${window.location.origin}/obs/overlay/${match.obsOverlayToken}`
-                : `/obs/overlay/${match.obsOverlayToken}`}
-            </code>
-            <div className="vs-actions">
-              <Button
-                onClick={() => {
-                  const url = `${window.location.origin}/obs/overlay/${match.obsOverlayToken}`;
-                  void navigator.clipboard?.writeText(url);
-                  setSuccess('คัดลอกลิงก์ OBS Overlay แล้ว');
-                }}
-              >
-                คัดลอกลิงก์ OBS
-              </Button>
-              {!readonly && adapter.rotateMatchObsToken && (
-                <Button
-                  onClick={() => {
-                    void adapter.rotateMatchObsToken!(slug, match.id)
-                      .then(() => refresh())
-                      .then(() => setSuccess('หมุนโทเคน OBS Overlay ใหม่แล้ว ลิงก์เดิมถูกยกเลิก'));
-                  }}
-                >
-                  หมุนโทเคน OBS ใหม่
-                </Button>
-              )}
-            </div>
-          </section>
-        </Card>
+        <ObsControls
+          slug={slug}
+          match={match}
+          adapter={adapter}
+          refresh={refresh}
+          readonly={readonly}
+        />
       )}
       {confirmation && (
         <Modal
@@ -507,6 +553,12 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
           <p>
             {match.id} · {match.scoreDisplay ?? '–'}
           </p>
+          <p className="font-semibold">{matchName(data, match)}</p>
+          <Notice>
+            {confirmation.operation === 'verify'
+              ? 'ตรวจคะแนนและคู่แข่งขันให้ครบก่อนรับรอง ขั้นตอนนี้ยังไม่ใช่การประกาศผลอย่างเป็นทางการ'
+              : 'ผลนี้จะถูกประกาศอย่างเป็นทางการ ระบบจะตรวจสถานะล่าสุดและข้อพิพาทที่ยังเปิดอยู่ก่อนบันทึก'}
+          </Notice>
           {confirmation.operation === 'verify' &&
             match.reportedById &&
             match.reportedById === (profile?.username ?? profile?.email) && (
@@ -546,6 +598,106 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
         </Modal>
       )}
     </div>
+  );
+}
+
+function ObsControls({
+  slug,
+  match,
+  adapter,
+  refresh,
+  readonly,
+}: {
+  slug: string;
+  match: Match;
+  adapter: VersportAdapter;
+  refresh: () => Promise<void>;
+  readonly: boolean;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const copy = useMutation({
+    mutationFn: async () => {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/obs/overlay/${match.obsOverlayToken}`,
+      );
+    },
+    retry: false,
+  });
+  const rotate = useMutation({
+    mutationFn: async () => {
+      if (readonly || !adapter.rotateMatchObsToken) return;
+      await adapter.rotateMatchObsToken(slug, match.id);
+      await refresh();
+    },
+    retry: false,
+    onSuccess: () => {
+      setConfirm(false);
+      copy.reset();
+    },
+  });
+  return (
+    <Card className="grid min-w-0 gap-4 p-4 sm:p-6" aria-label="OBS Overlay">
+      <h2 className="text-base font-semibold">ลิงก์ถ่ายทอดสด OBS Overlay</h2>
+      <p className="text-sm text-muted-foreground">
+        ใช้ลิงก์นี้เป็น Browser Source ใน OBS Studio เพื่อแสดงคะแนน
+      </p>
+      <Field label="ลิงก์สำหรับ OBS">
+        <Input
+          readOnly
+          value={
+            typeof window !== 'undefined'
+              ? `${window.location.origin}/obs/overlay/${match.obsOverlayToken}`
+              : ''
+          }
+          onFocus={(e) => e.currentTarget.select()}
+        />
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={copy.isPending || rotate.isPending} onClick={() => copy.mutate()}>
+          คัดลอกลิงก์ OBS
+        </Button>
+        {!readonly && adapter.rotateMatchObsToken && (
+          <Button
+            disabled={rotate.isPending}
+            onClick={() => {
+              rotate.reset();
+              setConfirm(true);
+            }}
+          >
+            เปลี่ยนลิงก์ OBS
+          </Button>
+        )}
+      </div>
+      {copy.isSuccess && <Notice kind="success">คัดลอกลิงก์ OBS Overlay แล้ว</Notice>}
+      {copy.isError && <Notice kind="warning">คัดลอกไม่สำเร็จ กรุณาคัดลอกจากช่องลิงก์ด้วยตนเอง</Notice>}
+      {rotate.isSuccess && <Notice kind="success">เปลี่ยนลิงก์ OBS แล้ว ลิงก์เดิมใช้ไม่ได้</Notice>}
+      {confirm && (
+        <Modal
+          title="ยืนยันเปลี่ยนลิงก์ OBS"
+          closeDisabled={rotate.isPending}
+          onClose={() => setConfirm(false)}
+        >
+          <div className="grid gap-4">
+            <Notice kind="warning">ลิงก์เดิมจะใช้ไม่ได้ ต้องนำลิงก์ใหม่ไปตั้งค่าใน OBS หลังเปลี่ยน</Notice>
+            {rotate.isError && <ErrorNotice error={rotate.error} />}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                primary
+                disabled={rotate.isPending}
+                onClick={() => {
+                  if (!rotate.isPending) rotate.mutate();
+                }}
+              >
+                {rotate.isPending ? 'กำลังเปลี่ยนลิงก์…' : 'ยืนยันเปลี่ยนลิงก์'}
+              </Button>
+              <Button disabled={rotate.isPending} onClick={() => setConfirm(false)}>
+                ยกเลิก
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </Card>
   );
 }
 

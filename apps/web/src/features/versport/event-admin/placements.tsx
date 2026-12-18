@@ -2,7 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import { Award, Trophy } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuthMode } from '../auth/provider';
 import {
   AdapterError,
@@ -11,7 +11,7 @@ import {
   type PlacementInput,
   type VersportAdapter,
 } from '../contracts';
-import { EmptyPanel, StatusDotBadge, TableCard } from '../control-ui';
+import { EmptyPanel, StatStrip, StatusDotBadge, TableCard } from '../control-ui';
 import { Button, Dialog, FormField, Input, Select } from '../primitives';
 import { MedalTable } from '../public-competition/medals';
 import { eventPath } from '../routes';
@@ -28,7 +28,15 @@ import { isReadonly } from './shell';
 type Placement = ManagementData['placements'][number];
 type DraftRow = PlacementInput & { key: number };
 
-export function ManagePlacements({
+export function ManagePlacements(props: {
+  data: ManagementData;
+  adapter: VersportAdapter;
+  refresh: () => Promise<void>;
+}) {
+  return <PlacementsWorkspace key={props.data.event.slug} {...props} />;
+}
+
+function PlacementsWorkspace({
   data,
   adapter,
   refresh,
@@ -39,18 +47,52 @@ export function ManagePlacements({
 }) {
   const [sportId, setSportId] = useState(data.sports[0]?.id ?? '');
   const [divisionId, setDivisionId] = useState('');
+  const [editing, setEditing] = useState(false);
   const sport = data.sports.find(({ id }) => id === sportId) ?? data.sports[0];
   const divisions = data.divisions.filter(({ sportId }) => sportId === sport?.id);
   const division = divisions.find(({ id }) => id === divisionId) ?? divisions[0];
   const { event } = data;
   return (
     <div className="vs-stack">
+      <p className="max-w-2xl text-sm text-muted-foreground">
+        เลือกรุ่น → ตรวจว่าประกาศผลครบ → จัดอันดับและเหรียญ → ตรวจชุดอันดับก่อนยืนยัน
+        ตารางเหรียญจะอัปเดตหลังบันทึกสำเร็จ
+      </p>
+      <StatStrip
+        label="ภาพรวมอันดับรางวัล"
+        items={[
+          {
+            key: 'divisions',
+            label: 'รุ่นทั้งหมด',
+            value: data.divisions.length,
+            icon: Award,
+            caption: 'ในงานนี้',
+          },
+          {
+            key: 'ready',
+            label: 'รุ่นที่มีผลทางการครบ',
+            value: data.divisions.filter((d) => placementReadiness(data.matches, d.id).ready)
+              .length,
+            icon: Trophy,
+            tone: 'live',
+            caption: 'ตรวจรายการสมัครก่อนจัดอันดับ',
+          },
+          {
+            key: 'saved',
+            label: 'รุ่นที่บันทึกอันดับแล้ว',
+            value: new Set(data.placements.map((p) => p.divisionId)).size,
+            icon: Award,
+            caption: 'มีอันดับรางวัลที่บันทึกในรุ่นแล้ว',
+          },
+        ]}
+      />
       <TableCard className="p-5">
         <div className="vs-stack" aria-label="เลือกรุ่นสำหรับจัดอันดับ">
           {sport ? (
             <div className="vs-form-grid vs-ea-form-grid grid !grid-cols-1 min-[601px]:!grid-cols-2">
               <FormField label="ชนิดกีฬา">
                 <Select
+                  disabled={editing}
                   value={sport.id}
                   onChange={(e) => {
                     setSportId(e.target.value);
@@ -67,7 +109,7 @@ export function ManagePlacements({
               <FormField label="รุ่นการแข่งขัน">
                 <Select
                   value={division?.id ?? ''}
-                  disabled={!divisions.length}
+                  disabled={!divisions.length || editing}
                   onChange={(e) => setDivisionId(e.target.value)}
                 >
                   {!divisions.length && <option value="">ยังไม่มีรุ่นการแข่งขัน</option>}
@@ -87,7 +129,11 @@ export function ManagePlacements({
             />
           )}
           {division && (
-            <DivisionPlacements key={division.id} {...{ division, data, adapter, refresh }} />
+            <DivisionPlacements
+              key={division.id}
+              {...{ division, data, adapter, refresh }}
+              onEditingChange={setEditing}
+            />
           )}
         </div>
       </TableCard>
@@ -122,11 +168,13 @@ function DivisionPlacements({
   data,
   adapter,
   refresh,
+  onEditingChange,
 }: {
   division: ManagementData['divisions'][number];
   data: ManagementData;
   adapter: VersportAdapter;
   refresh: () => Promise<void>;
+  onEditingChange: (value: boolean) => void;
 }) {
   const mode = useAuthMode();
   const [original, setOriginal] = useState<Placement[]>();
@@ -134,6 +182,21 @@ function DivisionPlacements({
   const [validation, setValidation] = useState<AdapterError>();
   const [confirmation, setConfirmation] = useState<PlacementInput[]>();
   const [saved, setSaved] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [discard, setDiscard] = useState(false);
+  const writeLock = useRef(false);
+  useEffect(() => {
+    onEditingChange(Boolean(original));
+  }, [original, onEditingChange]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   const nextKey = useRef(0);
   const editButton = useRef<HTMLButtonElement>(null);
   const entries = data.entries.filter(({ divisionId }) => divisionId === division.id);
@@ -148,6 +211,10 @@ function DivisionPlacements({
   const readonly = isReadonly(event) || event.status === 'pending';
   const canEdit = readiness.ready && !readonly && entries.length > 0;
   const save = useMutation({
+    retry: false,
+    onSettled: () => {
+      writeLock.current = false;
+    },
     mutationFn: (request: { input: PlacementInput[]; original: Placement[] }) =>
       adapter.replacePlacements(event.slug, division.id, request.input, request.original),
     async onSuccess() {
@@ -155,6 +222,7 @@ function DivisionPlacements({
       setConfirmation(undefined);
       setOriginal(undefined);
       setSaved(true);
+      setDirty(false);
       requestAnimationFrame(() => editButton.current?.focus());
     },
   });
@@ -163,6 +231,8 @@ function DivisionPlacements({
   );
 
   function openEditor() {
+    setDirty(false);
+    save.reset();
     setOriginal(current);
     setSaved(false);
     setValidation(undefined);
@@ -178,11 +248,13 @@ function DivisionPlacements({
   }
 
   function updateRow(key: number, patch: Partial<PlacementInput>) {
+    setDirty(true);
     setValidation(undefined);
     setDraft((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   }
 
   function review() {
+    if (!canEdit || save.isPending) return;
     setValidation(undefined);
     try {
       setConfirmation(
@@ -205,7 +277,10 @@ function DivisionPlacements({
   }
 
   function cancelEdit() {
+    if (save.isPending) return;
     setOriginal(undefined);
+    setDirty(false);
+    setDiscard(false);
     requestAnimationFrame(() => editButton.current?.focus());
   }
 
@@ -214,22 +289,28 @@ function DivisionPlacements({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
         <h2 className="text-base font-bold text-foreground">{division.name}</h2>
         <StatusDotBadge status={readiness.ready ? 'live' : 'warning'}>
-          {readiness.ready ? 'พร้อมบันทึกอันดับ' : 'รอรับรองผล'}
+          {readiness.ready ? 'พร้อมบันทึกอันดับ' : 'รอผลอย่างเป็นทางการ'}
         </StatusDotBadge>
       </div>
       <p className="vs-muted">
         {division.thirdPlace === 'shared' ? 'อันดับ 3 ร่วมได้สูงสุด 2 รายการ' : 'อันดับ 3 ได้ 1 รายการ'}
         {' · '}
-        {readiness.official}/{readiness.total} แมตช์รับรองผลแล้ว
+        {readiness.official}/{readiness.total} แมตช์มีผลอย่างเป็นทางการ
       </p>
       {event.status === 'pending' && <Notice kind="warning">งานรออนุมัติ เปิดให้อ่านอย่างเดียว</Notice>}
       {!readiness.ready && (
         <Notice kind="warning">
           {readiness.total
-            ? 'รับรองผลทุกแมตช์ที่ไม่ยกเลิกก่อนบันทึกอันดับ'
+            ? 'ประกาศผลอย่างเป็นทางการให้ครบทุกแมตช์ที่ไม่ยกเลิกก่อนบันทึกอันดับ'
             : 'ต้องมีอย่างน้อยหนึ่งแมตช์ที่ไม่ยกเลิกก่อนบันทึกอันดับ'}
         </Notice>
       )}
+      <div className="flex flex-wrap gap-2">
+        <Action href={eventPath(event.slug, '/manage/results')}>ตรวจและประกาศผลแมตช์</Action>
+        <Action href={eventPath(event.slug, `/manage/bracket/${encodeURIComponent(division.id)}`)}>
+          ดูสายของรุ่นนี้
+        </Action>
+      </div>
       {current.length ? (
         <ul
           className="vs-ea-checklist flex list-none flex-wrap gap-x-5 gap-y-3 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-2.5 [&>li]:gap-y-1.5"
@@ -246,7 +327,7 @@ function DivisionPlacements({
         <EmptyPanel
           icon={Award}
           title="ยังไม่มีอันดับที่บันทึกสำหรับรุ่นนี้"
-          description="เมื่อรับรองผลครบทุกแมตช์แล้ว สามารถกดบันทึกอันดับรางวัลได้ทันที"
+          description="เมื่อมีผลอย่างเป็นทางการครบทุกแมตช์ที่ไม่ยกเลิกแล้ว จึงบันทึกอันดับรางวัลได้"
         />
       )}
       {!entries.length && <EmptyPanel icon={Award} title="ยังไม่มีรายการสมัครในรุ่นนี้" />}
@@ -267,6 +348,10 @@ function DivisionPlacements({
           }}
         >
           <h3>บันทึกอันดับรางวัล</h3>
+          <p className="text-sm text-muted-foreground">
+            ระบบเลือกเหรียญตามอันดับให้ ตรวจทีมและคะแนนให้ครบก่อนยืนยัน หากต้องการเปลี่ยนรุ่น
+            ให้บันทึกหรือยกเลิกแบบร่างนี้ก่อน
+          </p>
           {validation && <ErrorNotice error={validation} />}
           <fieldset
             disabled={!canEdit || save.isPending}
@@ -308,7 +393,10 @@ function DivisionPlacements({
                           max={32}
                           value={Number.isNaN(row.rank) ? '' : row.rank}
                           onChange={(e) =>
-                            updateRow(row.key, { rank: e.currentTarget.valueAsNumber })
+                            updateRow(row.key, {
+                              rank: e.currentTarget.valueAsNumber,
+                              medalType: medalForRank(e.currentTarget.valueAsNumber),
+                            })
                           }
                         />
                       </FormField>
@@ -346,6 +434,7 @@ function DivisionPlacements({
                     <div>
                       <Button
                         onClick={() => {
+                          setDirty(true);
                           setValidation(undefined);
                           setDraft((rows) => rows.filter(({ key }) => key !== row.key));
                         }}
@@ -361,10 +450,13 @@ function DivisionPlacements({
             <div className="vs-actions">
               <Button
                 onClick={() => {
+                  setDirty(true);
+                  let rank = 1;
+                  while (draft.some((row) => row.rank === rank) && rank < 32) rank++;
                   const key = nextKey.current++;
                   setDraft((rows) => [
                     ...rows,
-                    { key, entryId: '', rank: 1, medalType: 'gold', points: 0 },
+                    { key, entryId: '', rank, medalType: medalForRank(rank), points: 0 },
                   ]);
                 }}
                 disabled={draft.length >= 32}
@@ -377,7 +469,12 @@ function DivisionPlacements({
             </div>
           </fieldset>
           <div>
-            <Button onClick={cancelEdit}>ยกเลิก</Button>
+            <Button
+              disabled={save.isPending}
+              onClick={() => (dirty ? setDiscard(true) : cancelEdit())}
+            >
+              ยกเลิก
+            </Button>
           </div>
         </form>
       )}
@@ -387,6 +484,9 @@ function DivisionPlacements({
           closeDisabled={save.isPending}
           onClose={() => setConfirmation(undefined)}
         >
+          <p className="font-semibold">
+            {data.sports.find((s) => s.id === division.sportId)?.name} · {division.name}
+          </p>
           <ul aria-label="อันดับที่จะบันทึก">
             {confirmation.map((row) => (
               <li key={row.entryId}>
@@ -415,13 +515,27 @@ function DivisionPlacements({
             <Button
               primary
               disabled={!canEdit || save.isPending}
-              onClick={() => save.mutate({ input: confirmation, original })}
+              onClick={() => {
+                if (!writeLock.current && canEdit) {
+                  writeLock.current = true;
+                  save.mutate({ input: confirmation, original });
+                }
+              }}
             >
               {save.isPending ? 'กำลังบันทึกอันดับ…' : mode === 'real' ? 'ยืนยันการบันทึก' : 'ยืนยัน (จำลอง)'}
             </Button>
             <Button disabled={save.isPending} onClick={() => setConfirmation(undefined)}>
               กลับไปแก้ไข
             </Button>
+          </div>
+        </Dialog>
+      )}
+      {discard && (
+        <Dialog title="ยังไม่ได้บันทึกอันดับรางวัล" onClose={() => setDiscard(false)}>
+          <p>ชุดอันดับที่แก้ไขจะหายไปหากยกเลิกตอนนี้</p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setDiscard(false)}>แก้ไขต่อ</Button>
+            <Button onClick={cancelEdit}>ทิ้งการแก้ไข</Button>
           </div>
         </Dialog>
       )}

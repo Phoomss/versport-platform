@@ -333,7 +333,10 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
         if (body.slug === 'versport-demo') {
           return apiErrorResponse('CONFLICT_DUPLICATE', 409, 'Event slug already exists');
         }
-        return Response.json({ ...baseEvent, id: clonedEventId, slug: body.slug, name: body.name, status: 'draft' }, { status: 201 });
+        return Response.json(
+          { ...baseEvent, id: clonedEventId, slug: body.slug, name: body.name, status: 'draft' },
+          { status: 201 },
+        );
       }
       if (url === `/api/v1/admin/events/${eventId}/clone` && method === 'POST') {
         return Response.json(
@@ -358,7 +361,15 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
         const body = JSON.parse(String(init?.body));
         return Response.json(
           {
-            user: { ...baseAdminUser, id: user2Id, username: body.username, email: body.email, isActive: false, mustChangePassword: true, passwordChangedAt: null },
+            user: {
+              ...baseAdminUser,
+              id: user2Id,
+              username: body.username,
+              email: body.email,
+              isActive: false,
+              mustChangePassword: true,
+              passwordChangedAt: null,
+            },
             activationEmailQueued: true,
           },
           { status: 201 },
@@ -382,7 +393,10 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
           { status: 201 },
         );
       }
-      if (url === `/api/v1/admin/events/${eventId}/memberships/${membershipId}` && method === 'DELETE') {
+      if (
+        url === `/api/v1/admin/events/${eventId}/memberships/${membershipId}` &&
+        method === 'DELETE'
+      ) {
         return Response.json({ ...baseMembershipItem, isActive: false });
       }
       throw new Error(`Unexpected fetch: ${method} ${url}`);
@@ -480,6 +494,7 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
   test('Event Admin adapter loads full ManagementData and executes all CRUD, scoring, placement, and membership mutations', async () => {
     const idempotencyKeys: string[] = [];
     const uploadedTargets: string[] = [];
+    const memberWrites: { method: string; body: unknown }[] = [];
 
     mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString();
@@ -537,8 +552,26 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
       if (url.startsWith('/api/v1/e/versport-demo/teams?')) {
         return Response.json({
           items: [
-            { id: team1Id, eventId, name: 'ทีมสีแดง', shortName: 'RED', colorHex: '#DC2626', logoUrl: null, createdAt: ts, updatedAt: ts },
-            { id: team2Id, eventId, name: 'ทีมสีน้ำเงิน', shortName: 'BLUE', colorHex: '#2563EB', logoUrl: null, createdAt: ts, updatedAt: ts },
+            {
+              id: team1Id,
+              eventId,
+              name: 'ทีมสีแดง',
+              shortName: 'RED',
+              colorHex: '#DC2626',
+              logoUrl: null,
+              createdAt: ts,
+              updatedAt: ts,
+            },
+            {
+              id: team2Id,
+              eventId,
+              name: 'ทีมสีน้ำเงิน',
+              shortName: 'BLUE',
+              colorHex: '#2563EB',
+              logoUrl: null,
+              createdAt: ts,
+              updatedAt: ts,
+            },
           ],
           pagination: { page: 1, limit: 100, total: 2, totalPages: 1 },
         });
@@ -596,11 +629,36 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
       }
       if (url === `/api/v1/e/versport-demo/divisions/${divisionId}/entries` && method === 'GET') {
         return Response.json([
-          { id: entry1Id, eventId, divisionId, teamId: team1Id, athleteId: null, groupName: null, seedNumber: 1, status: 'active', createdAt: ts, updatedAt: ts },
-          { id: entry2Id, eventId, divisionId, teamId: team2Id, athleteId: null, groupName: null, seedNumber: 2, status: 'active', createdAt: ts, updatedAt: ts },
+          {
+            id: entry1Id,
+            eventId,
+            divisionId,
+            teamId: team1Id,
+            athleteId: null,
+            groupName: null,
+            seedNumber: 1,
+            status: 'active',
+            createdAt: ts,
+            updatedAt: ts,
+          },
+          {
+            id: entry2Id,
+            eventId,
+            divisionId,
+            teamId: team2Id,
+            athleteId: null,
+            groupName: null,
+            seedNumber: 2,
+            status: 'active',
+            createdAt: ts,
+            updatedAt: ts,
+          },
         ]);
       }
-      if (url === `/api/v1/e/versport-demo/divisions/${divisionId}/placements` && method === 'GET') {
+      if (
+        url === `/api/v1/e/versport-demo/divisions/${divisionId}/placements` &&
+        method === 'GET'
+      ) {
         return Response.json([
           {
             id: placementId,
@@ -630,15 +688,22 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
       }
       if (url === '/api/v1/e/versport-demo/settings' && method === 'PATCH') {
         const body = JSON.parse(String(init?.body));
-        expect(body).toMatchObject({ description: 'คำอธิบายใหม่', themeConfig: {
-          schema_version: 1,
-          primary_color: '#059669',
-          background_color: '#0F172A',
-          font_family: 'Sarabun',
-        } });
+        expect(body).toMatchObject({
+          description: 'คำอธิบายใหม่',
+          themeConfig: {
+            schema_version: 1,
+            primary_color: '#059669',
+            background_color: '#0F172A',
+            font_family: 'Sarabun',
+          },
+        });
         expect(body).not.toHaveProperty('logoUrl');
         expect(body).not.toHaveProperty('startDate');
-        return Response.json({ ...baseEvent, ...body, logoUrl: 'http://localhost:9000/versport-public/logo.png' });
+        return Response.json({
+          ...baseEvent,
+          ...body,
+          logoUrl: 'http://localhost:9000/versport-public/logo.png',
+        });
       }
       if (url === '/api/v1/e/versport-demo/matches' && method === 'POST') {
         return apiErrorResponse('CONFLICT_SCHEDULE', 409, 'Venue overlap detected', [
@@ -663,10 +728,17 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
       if (url === `/api/v1/e/versport-demo/matches/${matchId}/unlock` && method === 'POST') {
         return Response.json({
           match: { ...baseMatch, isUnlocked: true, version: 5 },
-          cascadeSummary: { resetDownstreamMatches: 0, removedPlacements: 1, revokedCertificates: 0 },
+          cascadeSummary: {
+            resetDownstreamMatches: 0,
+            removedPlacements: 1,
+            revokedCertificates: 0,
+          },
         });
       }
-      if (url === `/api/v1/e/versport-demo/divisions/${divisionId}/placements` && method === 'PUT') {
+      if (
+        url === `/api/v1/e/versport-demo/divisions/${divisionId}/placements` &&
+        method === 'PUT'
+      ) {
         return Response.json([
           {
             id: placementId,
@@ -696,10 +768,37 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
           },
         });
       }
-      if (url === `/api/v1/e/versport-demo/memberships/${membershipId}/sports` && method === 'PUT') {
+      if (url === '/api/v1/e/versport-demo/memberships' && method === 'POST') {
+        const body = JSON.parse(String(init?.body));
+        memberWrites.push({ method, body });
+        return Response.json({
+          membership: baseMembershipItem,
+          userCreated: Boolean(body.createUser),
+          activationEmailQueued: body.createUser?.username !== 'delivery-failed',
+        });
+      }
+      if (url === `/api/v1/e/versport-demo/memberships/${membershipId}` && method === 'PATCH') {
+        memberWrites.push({ method, body: JSON.parse(String(init?.body)) });
+        return Response.json(baseMembershipItem);
+      }
+      if (
+        url === `/api/v1/e/versport-demo/memberships/${membershipId}/sports` &&
+        method === 'POST'
+      ) {
+        memberWrites.push({ method, body: JSON.parse(String(init?.body)) });
         return Response.json({ membershipId, items: [] });
       }
-      if (url === `/api/v1/e/versport-demo/memberships/${membershipId}/sports/${sportId}` && method === 'DELETE') {
+      if (
+        url === `/api/v1/e/versport-demo/memberships/${membershipId}/sports` &&
+        method === 'PUT'
+      ) {
+        memberWrites.push({ method, body: JSON.parse(String(init?.body)) });
+        return Response.json({ membershipId, items: [] });
+      }
+      if (
+        url === `/api/v1/e/versport-demo/memberships/${membershipId}/sports/${sportId}` &&
+        method === 'DELETE'
+      ) {
         return Response.json({ success: true, membershipId, revokedSportId: sportId });
       }
 
@@ -724,23 +823,27 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
     expect(data.members).toHaveLength(1);
 
     // 2. Save theme uploads data-URL logo via multipart endpoint
-    const updated = await ea.saveTheme('versport-demo', {
-      ...data.event,
-      description: 'คำอธิบายใหม่',
-      teamLabel: 'ทีม',
-      visibility: 'public',
-      theme: {
-        preset: 'Universal',
-        mode: 'dark',
-        font: 'Sarabun',
-        assets: {
-          logo: {
-            name: 'logo.png',
-            src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+8jQAAAAASUVORK5CYII=',
+    const updated = await ea.saveTheme(
+      'versport-demo',
+      {
+        ...data.event,
+        description: 'คำอธิบายใหม่',
+        teamLabel: 'ทีม',
+        visibility: 'public',
+        theme: {
+          preset: 'Universal',
+          mode: 'dark',
+          font: 'Sarabun',
+          assets: {
+            logo: {
+              name: 'logo.png',
+              src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+8jQAAAAASUVORK5CYII=',
+            },
           },
         },
       },
-    }, data.event);
+      data.event,
+    );
     expect(uploadedTargets).toEqual(['logo']);
     expect(updated.theme).toMatchObject({ preset: 'Universal', mode: 'dark', font: 'Sarabun' });
 
@@ -797,10 +900,47 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
     );
     const found = await ea.lookupMember('versport-demo', { email: 'scorekeeper@versport.local' });
     expect(found?.canLink).toBe(true);
+    await expect(
+      ea.createMember('versport-demo', { userId: user2Id, role: 'team_manager', teamId: team1Id }),
+    ).resolves.toEqual({ invitation: 'none' });
+    const createUser = {
+      username: 'new-scorekeeper',
+      email: 'new@example.test',
+      fullName: 'New Scorekeeper',
+    };
+    await expect(
+      ea.createMember('versport-demo', { createUser, role: 'scorekeeper', teamId: null }),
+    ).resolves.toEqual({ invitation: 'simulated' });
+    await expect(
+      ea.createMember('versport-demo', {
+        createUser: { ...createUser, username: 'delivery-failed' },
+        role: 'scorekeeper',
+      }),
+    ).resolves.toEqual({ invitation: 'failed' });
+    await ea.updateMember('versport-demo', membershipId, { role: 'team_manager', teamId: team1Id });
+    await ea.updateMember('versport-demo', membershipId, { isActive: false });
+    await ea.changeMemberSports('versport-demo', membershipId, {
+      kind: 'assign',
+      sportIds: [sportId],
+    });
     await ea.changeMemberSports('versport-demo', membershipId, {
       kind: 'replace',
       sportIds: [sportId],
     });
+    await ea.changeMemberSports('versport-demo', membershipId, { kind: 'replace', sportIds: [] });
+    expect(memberWrites).toEqual([
+      { method: 'POST', body: { userId: user2Id, role: 'team_manager', teamId: team1Id } },
+      { method: 'POST', body: { createUser, role: 'scorekeeper' } },
+      {
+        method: 'POST',
+        body: { createUser: { ...createUser, username: 'delivery-failed' }, role: 'scorekeeper' },
+      },
+      { method: 'PATCH', body: { role: 'team_manager', teamId: team1Id } },
+      { method: 'PATCH', body: { isActive: false } },
+      { method: 'POST', body: { sportIds: [sportId] } },
+      { method: 'PUT', body: { sportIds: [sportId] } },
+      { method: 'PUT', body: { sportIds: [] } },
+    ]);
     await ea.changeMemberSports('versport-demo', membershipId, {
       kind: 'revoke',
       sportId,
@@ -812,19 +952,36 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
 
   test('Event Admin retries the same team after a failed logo upload without creating a duplicate', async () => {
     const path = '/api/v1/e/versport-demo/teams';
-    const dto = { id: team1Id, eventId, name: 'Logo retry', shortName: 'QA', colorHex: '#2563EB', logoUrl: null, createdAt: ts, updatedAt: ts };
+    const dto = {
+      id: team1Id,
+      eventId,
+      name: 'Logo retry',
+      shortName: 'QA',
+      colorHex: '#2563EB',
+      logoUrl: null,
+      createdAt: ts,
+      updatedAt: ts,
+    };
     let creates = 0;
     let patches = 0;
     let uploads = 0;
     mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
       if (url === path && init.method === 'POST') {
         creates += 1;
-        expect(JSON.parse(String(init.body))).toEqual({ name: 'Logo retry', shortName: 'QA', colorHex: '#2563EB' });
+        expect(JSON.parse(String(init.body))).toEqual({
+          name: 'Logo retry',
+          shortName: 'QA',
+          colorHex: '#2563EB',
+        });
         return Response.json(dto);
       }
       if (url === `${path}/${team1Id}` && init.method === 'PATCH') {
         patches += 1;
-        expect(JSON.parse(String(init.body))).toEqual({ name: 'Corrected team', shortName: 'QA', colorHex: '#2563EB' });
+        expect(JSON.parse(String(init.body))).toEqual({
+          name: 'Corrected team',
+          shortName: 'QA',
+          colorHex: '#2563EB',
+        });
         return Response.json({ ...dto, name: 'Corrected team' });
       }
       if (url === `${path}/${team1Id}/logo` && init.method === 'POST') {
@@ -835,11 +992,81 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
       }
       throw new Error(`Unexpected request ${init.method} ${url}`);
     });
-    const adapter = createRealEventAdminAdapter(perform => perform('synthetic-token'));
-    const input = { id: 'local-team-draft', name: 'Logo retry', abbreviation: 'QA', color: '#2563EB', description: '', logoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+8jQAAAAASUVORK5CYII=' };
-    await expect(adapter.saveRecord('versport-demo', 'teams', input)).rejects.toMatchObject({ code: 'VALIDATION' });
+    const adapter = createRealEventAdminAdapter((perform) => perform('synthetic-token'));
+    const input = {
+      id: 'local-team-draft',
+      name: 'Logo retry',
+      abbreviation: 'QA',
+      color: '#2563EB',
+      description: '',
+      logoUrl:
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+8jQAAAAASUVORK5CYII=',
+    };
+    await expect(adapter.saveRecord('versport-demo', 'teams', input)).rejects.toMatchObject({
+      code: 'VALIDATION',
+    });
     await adapter.saveRecord('versport-demo', 'teams', { ...input, name: 'Corrected team' });
     await adapter.saveRecord('versport-demo', 'teams', { ...input, name: 'Corrected team' });
+    expect({ creates, patches, uploads }).toEqual({ creates: 1, patches: 2, uploads: 2 });
+  });
+
+  test('Event Admin retries a venue map upload without creating another venue', async () => {
+    const venue = {
+      id: venueId,
+      eventId,
+      name: 'Retry venue',
+      locationNote: null,
+      mapLat: 0,
+      mapLng: 0,
+      mapImageUrl: null,
+      googleMapsUrl: 'https://www.google.com/maps?q=0,0',
+      qrCodeToken: 'fixture-venue-token',
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    let creates = 0;
+    let patches = 0;
+    let uploads = 0;
+    mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+      if (url === '/api/v1/e/versport-demo/venues' && init.method === 'POST') {
+        creates++;
+        expect(JSON.parse(String(init.body))).toEqual({
+          name: 'Retry venue',
+          locationNote: null,
+          mapLat: 0,
+          mapLng: 0,
+        });
+        return Response.json(venue, { status: 201 });
+      }
+      if (url === `/api/v1/e/versport-demo/venues/${venueId}` && init.method === 'PATCH') {
+        patches++;
+        return Response.json(venue);
+      }
+      if (url === `/api/v1/e/versport-demo/venues/${venueId}/map-image` && init.method === 'POST') {
+        uploads++;
+        expect(init.body).toBeInstanceOf(FormData);
+        if (uploads === 1) return apiErrorResponse('VALIDATION_FAILED', 422, 'Map rejected');
+        return Response.json({
+          ...venue,
+          mapImageUrl: 'http://localhost:9000/versport-public/map.webp',
+        });
+      }
+      throw new Error(`Unexpected ${init.method} ${url}`);
+    });
+    const adapter = createRealEventAdminAdapter((perform) => perform('fixture-token'));
+    const input = {
+      id: 'local-venue-draft',
+      name: 'Retry venue',
+      latitude: 0,
+      longitude: 0,
+      mapUrl:
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+8jQAAAAASUVORK5CYII=',
+    };
+    await expect(adapter.saveRecord('versport-demo', 'venues', input)).rejects.toMatchObject({
+      code: 'VALIDATION',
+    });
+    await adapter.saveRecord('versport-demo', 'venues', input);
+    await adapter.saveRecord('versport-demo', 'venues', input);
     expect({ creates, patches, uploads }).toEqual({ creates: 1, patches: 2, uploads: 2 });
   });
 
@@ -847,12 +1074,27 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
     const path = '/api/v1/e/versport-demo/news';
     const coverUrl = 'http://localhost:9000/versport-public/cover.png';
     const command = {
-      title: 'Competition notice', slug: 'competition-notice', category: 'announcement',
-      content: '**Update**', isPinned: true, status: 'scheduled' as const,
+      title: 'Competition notice',
+      slug: 'competition-notice',
+      category: 'announcement',
+      content: '**Update**',
+      isPinned: true,
+      status: 'scheduled' as const,
       publishedAt: '2027-01-01T03:00:00.000Z',
     };
-    const draft = { ...command, status: 'draft', publishedAt: null, id: newsId, eventId,
-      authorId: userId, coverImage: null, isTicker: false, tickerExpiresAt: null, createdAt: ts, updatedAt: ts };
+    const draft = {
+      ...command,
+      status: 'draft',
+      publishedAt: null,
+      id: newsId,
+      eventId,
+      authorId: userId,
+      coverImage: null,
+      isTicker: false,
+      tickerExpiresAt: null,
+      createdAt: ts,
+      updatedAt: ts,
+    };
     let uploaded = false;
     let created = 0;
     const method = mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
@@ -878,9 +1120,14 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
       throw new Error(`Unexpected request ${init.method} ${url}`);
     });
     const adapter = createRealEventAdminAdapter((perform) => perform('synthetic-token'));
-    const cover = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+8jQAAAAASUVORK5CYII=';
+    const cover =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+8jQAAAAASUVORK5CYII=';
     let savedId: string | undefined;
-    await expect(adapter.saveNews('versport-demo', undefined, command, cover, (id) => { savedId = id; })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(
+      adapter.saveNews('versport-demo', undefined, command, cover, (id) => {
+        savedId = id;
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(savedId).toBe(newsId);
     await adapter.saveNews('versport-demo', savedId, command, cover);
     expect(created).toBe(1);
@@ -917,7 +1164,10 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
           isActive: body.isActive ?? true,
         });
       }
-      if (url === `/api/v1/admin/events/${eventId}/memberships/${membershipId}` && method === 'PATCH') {
+      if (
+        url === `/api/v1/admin/events/${eventId}/memberships/${membershipId}` &&
+        method === 'PATCH'
+      ) {
         const body = JSON.parse(String(init?.body));
         return Response.json({
           ...baseMembershipItem,
@@ -993,7 +1243,10 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
     await loginAsSuperAdmin(auth);
     const sa = createRealSuperAdminAdapter(auth.request);
 
-    const updatedUser = await sa.updateUser!(user2Id, { fullName: 'Staff Updated', isActive: true });
+    const updatedUser = await sa.updateUser!(user2Id, {
+      fullName: 'Staff Updated',
+      isActive: true,
+    });
     expect(updatedUser.fullName).toBe('Staff Updated');
 
     await sa.updateMembership!(eventId, membershipId, {
@@ -1088,7 +1341,10 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
       if (url === `/api/v1/e/versport-demo/venues/${venueId}/rotate-qr` && method === 'POST') {
         return Response.json({ id: venueId, qrCodeToken: 'qr-token-new-123' });
       }
-      if (url === `/api/v1/e/versport-demo/matches/${matchId}/obs-token/rotate` && method === 'POST') {
+      if (
+        url === `/api/v1/e/versport-demo/matches/${matchId}/obs-token/rotate` &&
+        method === 'POST'
+      ) {
         return Response.json({ matchId, obsOverlayToken: 'obs-token-new-456' });
       }
       if (url === `/api/v1/e/versport-demo/divisions/${divisionId}/auto-schedule/preview`) {
@@ -1269,7 +1525,12 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
         });
       }
       if (url === `/api/v1/e/versport-demo/certificates/${certId}/revoke`) {
-        return Response.json({ ...baseCert, status: 'revoked', revokedAt: ts, revokedReason: 'ชื่อสะกดผิด' });
+        return Response.json({
+          ...baseCert,
+          status: 'revoked',
+          revokedAt: ts,
+          revokedReason: 'ชื่อสะกดผิด',
+        });
       }
       if (url.startsWith('/api/v1/e/versport-demo/media') && method === 'GET') {
         return Response.json({
@@ -1416,7 +1677,12 @@ test.describe('Super Admin & Event Admin service-to-client integration', () => {
 
     const roster = await tenantGetMatchRosterApi(token, 'versport-demo', matchId);
     expect(roster.entries[0].athletes[0].fullName).toBe('สมชาย ใจดี');
-    const qrCheck = await tenantVerifyCheckinQrApi(token, 'versport-demo', matchId, 'eid-qr-jwt-sample');
+    const qrCheck = await tenantVerifyCheckinQrApi(
+      token,
+      'versport-demo',
+      matchId,
+      'eid-qr-jwt-sample',
+    );
     expect(qrCheck.eligible).toBe(true);
     const confirmed = await tenantConfirmCheckinApi(token, 'versport-demo', matchId, {
       method: 'qr',

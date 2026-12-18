@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CheckCircle2, QrCode, UserCheck } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
   tenantConfirmCheckinApi,
   tenantGetMatchRosterApi,
@@ -11,9 +11,10 @@ import {
 } from '../../../lib/api-event-admin-extended';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
-import { EmptyPanel, StatusDotBadge, TableCard } from '../control-ui';
-import { Button, FormField, Input, Select } from '../primitives';
-import { ErrorNotice, Notice, timeLabel } from '../ui';
+import { EmptyPanel, SearchField, StatStrip, StatusDotBadge, TableCard } from '../control-ui';
+import { Button, Dialog, FormField, Input, Select } from '../primitives';
+import { Action, dateLabel, ErrorNotice, matchStatusLabels, Notice, timeLabel } from '../ui';
+import { eventPath } from '../routes';
 import { isReadonly } from './shell';
 
 export function MatchCheckinManagement(props: {
@@ -31,11 +32,21 @@ function CheckinWorkspace({
   request: AuthorizedRequestFn;
 }) {
   const slug = data.event.slug;
-  const readOnly = isReadonly(data.event);
   const [matchId, setMatchId] = useState(data.matches[0]?.id ?? '');
+  const activeMatch = data.matches.find((match) => match.id === matchId);
+  const readOnly = isReadonly(data.event) || activeMatch?.matchStatus === 'cancelled';
   const [qrToken, setQrToken] = useState('');
   const [verified, setVerified] = useState<VerifiedQrResultDto | null>(null);
   const [feedback, setFeedback] = useState('');
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [manual, setManual] = useState<{
+    id: string;
+    fullName: string;
+    studentCode: string;
+    teamName: string;
+  }>();
+  const operation = useRef(false);
 
   const teamName = (id: string) => data.teams.find((t) => t.id === id)?.name ?? 'รอคู่แข่งขัน';
 
@@ -49,6 +60,9 @@ function CheckinWorkspace({
     mutationFn: () =>
       request((token) => tenantVerifyCheckinQrApi(token, slug, matchId, qrToken.trim())),
     retry: false,
+    onSettled: () => {
+      operation.current = false;
+    },
     onSuccess: (res) => {
       setVerified(res);
       setFeedback('');
@@ -59,7 +73,11 @@ function CheckinWorkspace({
     mutationFn: (input: { method: 'qr' | 'manual'; token?: string; athleteId?: string }) =>
       request((token) => tenantConfirmCheckinApi(token, slug, matchId, input)),
     retry: false,
+    onSettled: () => {
+      operation.current = false;
+    },
     onSuccess: async (res) => {
+      setManual(undefined);
       setVerified(null);
       setQrToken('');
       setFeedback(`เช็กชื่อ ${res.athlete.fullName} (${res.athlete.teamName}) สำเร็จแล้ว`);
@@ -71,13 +89,16 @@ function CheckinWorkspace({
     e.preventDefault();
     if (
       readOnly ||
-      !qrToken.trim() ||
+      qrToken.trim().length < 10 ||
+      qrToken.trim().length > 2048 ||
+      operation.current ||
       !matchId ||
       verifyQrMutation.isPending ||
       confirmMutation.isPending
     )
       return;
     setVerified(null);
+    operation.current = true;
     verifyQrMutation.mutate();
   }
 
@@ -94,9 +115,33 @@ function CheckinWorkspace({
   }
 
   const roster = rosterQuery.data;
+  const busy = verifyQrMutation.isPending || confirmMutation.isPending;
+  function confirmCheckin(input: { method: 'qr' | 'manual'; token?: string; athleteId?: string }) {
+    if (readOnly || !activeMatch || busy || operation.current) return;
+    operation.current = true;
+    confirmMutation.mutate(input);
+  }
+  const visible = (athlete: { fullName: string; studentCode: string; checkedIn: boolean }) =>
+    `${athlete.fullName} ${athlete.studentCode}`
+      .toLocaleLowerCase('th')
+      .includes(search.trim().toLocaleLowerCase('th')) &&
+    (!status || (status === 'done' ? athlete.checkedIn : !athlete.checkedIn));
 
   return (
     <div className="vs-stack">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          1. เลือกแมตช์ → 2. ตรวจบัตร E-ID หรือค้นหารายชื่อ → 3. ตรวจชื่อและยืนยันเช็กชื่อ
+        </p>
+        <Action href={eventPath(slug, '/manage/athletes')}>จัดการนักกีฬาและ E-ID</Action>
+      </div>
+      {readOnly && (
+        <Notice kind="warning">
+          {activeMatch?.matchStatus === 'cancelled'
+            ? 'แมตช์นี้ยกเลิกแล้ว ไม่สามารถเช็กชื่อได้'
+            : 'งานนี้เปิดให้อ่านข้อมูลอย่างเดียว'}
+        </Notice>
+      )}
       {feedback && <Notice kind="success">{feedback}</Notice>}
 
       <TableCard className="p-5">
@@ -112,15 +157,29 @@ function CheckinWorkspace({
                 verifyQrMutation.reset();
                 confirmMutation.reset();
                 setFeedback('');
+                setManual(undefined);
+                setSearch('');
+                setStatus('');
               }}
             >
               {data.matches.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.round} · {teamName(m.homeId)} — {teamName(m.awayId)}
+                  {m.round} · #{m.matchNumber ?? m.id} · {teamName(m.homeId)} — {teamName(m.awayId)}{' '}
+                  ·{' '}
+                  {m.startsAt
+                    ? `${dateLabel(m.startsAt)} ${timeLabel(m.startsAt)}`
+                    : 'ยังไม่กำหนดเวลา'}
                 </option>
               ))}
             </Select>
           </FormField>
+          {activeMatch && (
+            <p className="text-sm text-muted-foreground">
+              {data.divisions.find((d) => d.id === activeMatch.divisionId)?.name} ·{' '}
+              {data.venues.find((v) => v.id === activeMatch.venueId)?.name ?? 'ยังไม่ระบุสนาม'} ·{' '}
+              {matchStatusLabels[activeMatch.matchStatus]}
+            </p>
+          )}
 
           {!readOnly && (
             <form className="vs-stack border-t border-border pt-4" onSubmit={handleVerify}>
@@ -133,7 +192,11 @@ function CheckinWorkspace({
                 <div className="min-w-0 flex-1">
                   <FormField label="วางโทเคนจาก QR Digital E-ID">
                     <Input
-                      placeholder="eyJhbGciOi..."
+                      placeholder="วางรหัสจากบัตร E-ID ของนักกีฬา"
+                      minLength={10}
+                      maxLength={2048}
+                      autoComplete="off"
+                      spellCheck={false}
                       value={qrToken}
                       disabled={verifyQrMutation.isPending || confirmMutation.isPending}
                       onChange={(e) => {
@@ -149,7 +212,10 @@ function CheckinWorkspace({
                   primary
                   type="submit"
                   disabled={
-                    !qrToken.trim() || verifyQrMutation.isPending || confirmMutation.isPending
+                    qrToken.trim().length < 10 ||
+                    qrToken.trim().length > 2048 ||
+                    verifyQrMutation.isPending ||
+                    confirmMutation.isPending
                   }
                 >
                   <QrCode size={16} aria-hidden="true" />
@@ -175,7 +241,7 @@ function CheckinWorkspace({
                   <Button
                     primary
                     disabled={confirmMutation.isPending || verifyQrMutation.isPending}
-                    onClick={() => confirmMutation.mutate({ method: 'qr', token: qrToken.trim() })}
+                    onClick={() => confirmCheckin({ method: 'qr', token: qrToken.trim() })}
                   >
                     <CheckCircle2 size={16} aria-hidden="true" />
                     ยืนยันเช็กชื่อด้วย QR
@@ -186,16 +252,82 @@ function CheckinWorkspace({
           )}
         </div>
       </TableCard>
+      {roster && !rosterQuery.isError && (
+        <StatStrip
+          label="ภาพรวมการเช็กชื่อแมตช์นี้"
+          items={[
+            {
+              key: 'eligible',
+              label: 'รายชื่อในแมตช์',
+              value: roster.entries.reduce((sum, e) => sum + e.eligibleCount, 0),
+              icon: UserCheck,
+              caption: 'จากรายการสมัครที่เข้าร่วมแมตช์',
+            },
+            {
+              key: 'checked',
+              label: 'เช็กชื่อแล้ว',
+              value: roster.entries.reduce((sum, e) => sum + e.checkedInCount, 0),
+              icon: CheckCircle2,
+              tone: 'live',
+              caption: 'บันทึกโดยระบบแล้ว',
+            },
+          ]}
+        />
+      )}
 
       <TableCard>
         <div className="border-b border-border px-5 py-3.5">
           <h2 className="text-base font-bold text-foreground">รายชื่อผู้มีสิทธิ์ลงแข่งขัน (Match Roster)</h2>
         </div>
         <div className="vs-stack p-5">
+          <div className="flex flex-wrap gap-3">
+            <SearchField
+              label="ค้นหานักกีฬาในแมตช์"
+              placeholder="ชื่อ-นามสกุล หรือรหัสนักกีฬา"
+              value={search}
+              onChange={setSearch}
+            />
+            <Select
+              aria-label="กรองสถานะเช็กชื่อ"
+              className="w-auto min-w-[160px]"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+            >
+              <option value="">ทุกสถานะ</option>
+              <option value="pending">ยังไม่เช็กชื่อ</option>
+              <option value="done">เช็กชื่อแล้ว</option>
+            </Select>
+            {(search || status) && (
+              <Button
+                onClick={() => {
+                  setSearch('');
+                  setStatus('');
+                }}
+              >
+                ล้างตัวกรอง
+              </Button>
+            )}
+          </div>
           {rosterQuery.isPending && <Notice>กำลังโหลดรายชื่อนักกีฬาประจำแมตช์…</Notice>}
-          {rosterQuery.isError && <ErrorNotice error={rosterQuery.error} />}
+          {rosterQuery.isError && (
+            <>
+              <ErrorNotice error={rosterQuery.error} />
+              <Button onClick={() => void rosterQuery.refetch()}>โหลดรายชื่ออีกครั้ง</Button>
+            </>
+          )}
+          {roster &&
+            !rosterQuery.isError &&
+            !roster.entries.some((e) => e.athletes.some(visible)) &&
+            (search || status) && (
+              <EmptyPanel
+                icon={UserCheck}
+                title="ไม่พบนักกีฬาตามตัวกรอง"
+                description="ลองเปลี่ยนคำค้นหาหรือสถานะเช็กชื่อ"
+              />
+            )}
 
           {roster &&
+            !rosterQuery.isError &&
             (roster.entries.length ? (
               roster.entries.map((entry) => (
                 <div
@@ -212,7 +344,7 @@ function CheckinWorkspace({
                   </div>
                   {entry.athletes.length ? (
                     <ul className="divide-y divide-border">
-                      {entry.athletes.map((athlete) => (
+                      {entry.athletes.filter(visible).map((athlete) => (
                         <li
                           key={athlete.athleteId}
                           className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
@@ -229,16 +361,22 @@ function CheckinWorkspace({
                                 ? `เช็กชื่อแล้ว ${athlete.checkedInAt ? timeLabel(athlete.checkedInAt) : ''}`
                                 : 'ยังไม่เช็กชื่อ'}
                             </StatusDotBadge>
+                            {!athlete.isVerified && (
+                              <StatusDotBadge status="warning">ยังไม่รับรองนักกีฬา</StatusDotBadge>
+                            )}
                           </div>
                           {!readOnly && !athlete.checkedIn && athlete.isVerified && (
                             <Button
                               disabled={confirmMutation.isPending || verifyQrMutation.isPending}
-                              onClick={() =>
-                                confirmMutation.mutate({
-                                  method: 'manual',
-                                  athleteId: athlete.athleteId,
-                                })
-                              }
+                              onClick={() => {
+                                confirmMutation.reset();
+                                setManual({
+                                  id: athlete.athleteId,
+                                  fullName: athlete.fullName,
+                                  studentCode: athlete.studentCode,
+                                  teamName: entry.teamName,
+                                });
+                              }}
                             >
                               <UserCheck size={15} aria-hidden="true" />
                               เช็กชื่อด้วยมือ
@@ -263,6 +401,32 @@ function CheckinWorkspace({
             ))}
         </div>
       </TableCard>
+      {manual && !readOnly && (
+        <Dialog title="ยืนยันเช็กชื่อด้วยมือ" closeDisabled={busy} onClose={() => setManual(undefined)}>
+          <div className="grid gap-4">
+            <p className="font-semibold">{manual.fullName}</p>
+            <p>
+              {manual.teamName} · {manual.studentCode}
+            </p>
+            <Notice>
+              ตรวจตัวตนและแมตช์ที่เลือกให้ถูกต้องก่อนยืนยัน การเช็กชื่อด้วยมือบันทึกลงแมตช์เดียวกับการใช้ E-ID
+            </Notice>
+            {confirmMutation.isError && <ErrorNotice error={confirmMutation.error} />}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                primary
+                disabled={busy}
+                onClick={() => confirmCheckin({ method: 'manual', athleteId: manual.id })}
+              >
+                {busy ? 'กำลังบันทึก…' : 'ยืนยันเช็กชื่อ'}
+              </Button>
+              <Button disabled={busy} onClick={() => setManual(undefined)}>
+                กลับไปตรวจรายชื่อ
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }

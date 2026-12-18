@@ -594,7 +594,7 @@ export function ThemeStudio({
                         ...preview.theme.assets,
                         banner: preview.theme.assets?.banner ?? {
                           name: 'ภาพสนามตัวอย่าง',
-                          src: '/images/auth-stadium.jpg',
+                          src: '/images/auth-stadium.webp',
                         },
                       },
                     },

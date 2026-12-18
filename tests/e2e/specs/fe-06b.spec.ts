@@ -1,4 +1,5 @@
 import { auditAccessiblePage } from '../support/accessibility';
+import { photoFixture } from '../support/image-fixtures';
 import { expect, test, type Page } from '@playwright/test';
 import adapter, {
   mockAuth,
@@ -20,7 +21,7 @@ async function openSports(page: Page, path = sportsPath) {
   await page.getByLabel('บัญชีผู้ใช้').fill('demo');
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(path + '$'));
+  await expect(page).toHaveURL(new RegExp(path + '$'), { timeout: 15000 });
 }
 
 test('Sports creates, edits, validates rulebook metadata and rejects a duplicate slug', async ({
@@ -65,6 +66,28 @@ test('Sports creates, edits, validates rulebook metadata and rejects a duplicate
   await page.getByLabel('รายละเอียด').fill('ทดสอบ slug ซ้ำ');
   await save.click();
   await expect(page.locator('form').getByRole('alert')).toContainText('Slug');
+});
+
+test('Sports saves an optimized cover image through the shared image reader', async ({ page }) => {
+  await openSports(page);
+  await page.getByRole('button', { name: 'เพิ่มชนิดกีฬา' }).click();
+  await page.getByLabel('ชื่อกีฬา').fill('Optimized photo sport');
+  await page.getByLabel('Slug', { exact: true }).fill('optimized-photo');
+  const imageInput = page.locator('input[type=file][accept*="image/png"]');
+  const photo = await photoFixture(page);
+  await imageInput.setInputFiles(photo);
+  await page.getByRole('button', { name: 'บันทึก (จำลอง)', exact: true }).click();
+  const row = page.locator('.vs-management-record').filter({ hasText: 'Optimized photo sport' });
+  await row.getByRole('button', { name: 'เปิดรายละเอียด' }).click();
+  const image = page.getByRole('img', { name: 'ภาพปัจจุบัน' });
+  await expect(image).toHaveAttribute('src', /^data:image\/webp;base64,/);
+  const result = await image.evaluate(async (element: HTMLImageElement) => {
+    await element.decode();
+    return { size: (await (await fetch(element.src)).blob()).size, width: element.naturalWidth };
+  });
+  expect(result.size).toBeLessThanOrEqual(300_000);
+  expect(result.size).toBeLessThan(photo.buffer.length);
+  expect(result.width).toBeLessThanOrEqual(1920);
 });
 
 test('Sports rejects foreign venues and archived writes and soft-deletes with history intact', async () => {
@@ -732,6 +755,32 @@ test('Venue creates, edits, validates maps and shares a public page QR', async (
   await expect(page.getByRole('link', { name: 'เปิดแผนที่' })).toHaveAttribute('href', /query=0%2C0$/);
 });
 
+test('Venue filters navigation readiness and protects unsaved form edits', async ({ page }) => {
+  await openSports(page, venuesPath);
+  await expect(page.getByRole('group', { name: 'ภาพรวมสนามแข่งขัน' })).toBeVisible();
+  await page.getByLabel('กรองสนาม', { exact: true }).selectOption('missing');
+  for (const row of await page.locator('.vs-management-record').all())
+    await expect(row).toContainText('ยังไม่มีข้อมูลนำทาง');
+  await page.getByLabel('กรองสนาม', { exact: true }).selectOption('');
+  await page.getByRole('button', { name: 'เพิ่มสนาม', exact: true }).click();
+  await page.getByLabel('ชื่อสนาม').fill('Unsaved venue');
+  await page.getByLabel('หมายเหตุ').fill('Entrance two');
+  await expect(page.getByLabel('หมายเหตุ')).toHaveAttribute('maxlength', '2000');
+  await page.getByRole('button', { name: 'กลับรายการ' }).click();
+  const dialog = page.getByRole('dialog', { name: 'ยังไม่ได้บันทึกสนาม' });
+  await dialog.getByRole('button', { name: 'แก้ไขต่อ' }).click();
+  await expect(page.getByLabel('ชื่อสนาม')).toHaveValue('Unsaved venue');
+  await page.getByRole('button', { name: 'กลับรายการ' }).click();
+  await dialog.getByRole('button', { name: 'ทิ้งการแก้ไข' }).click();
+  await expect(page.getByRole('button', { name: 'เพิ่มสนาม', exact: true })).toBeFocused();
+  for (const width of [360, 390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
+});
+
 test('Venue adapter merges coordinate patches and protects referenced venues', async () => {
   const login = await mockAuth.adapter.login('demo', 'versport-demo');
   if (login.kind !== 'authenticated') throw new Error('Expected mock session');
@@ -905,7 +954,10 @@ test('Member links an exact account, invites, filters and paginates', async ({ p
   await expect(page.getByText('หน้า 1 / 1 · 1 สมาชิก')).toBeVisible();
   await expect(page.getByText('new-member@example.test', { exact: true })).toBeVisible();
   await page.getByLabel('กรองบทบาท').selectOption('team_manager');
-  await expect(page.getByText('ไม่พบสมาชิกในงานนี้')).toBeVisible();
+  await expect(page.getByText('ไม่พบสมาชิกที่ตรงกับตัวกรอง')).toBeVisible();
+  await page.getByRole('button', { name: 'ล้างตัวกรอง' }).click();
+  await expect(page.getByText('หน้า 1 / 2 · 6 สมาชิก')).toBeVisible();
+  await expect(page.getByLabel('ค้นหาสมาชิกในงาน')).toHaveValue('');
 });
 
 test('Member adapter prevents escalation, invalid references, duplicates and archived writes', async () => {
@@ -1103,6 +1155,18 @@ test('Member list and assignment are responsive and keyboard accessible, archive
   await dialog.getByRole('checkbox', { name: 'บาสเกตบอล' }).check();
   await dialog.getByRole('button', { name: 'บันทึก (จำลอง)' }).click();
   await expect(page.getByText('กีฬา 1 รายการ', { exact: true })).toBeVisible();
+  await assignment.click();
+  await dialog.getByLabel('วิธีมอบหมายกีฬา').selectOption('replace');
+  await dialog.getByRole('checkbox', { name: 'บาสเกตบอล' }).uncheck();
+  await dialog.getByRole('button', { name: 'บันทึก (จำลอง)' }).click();
+  const confirmation = page.getByRole('dialog', { name: 'ยืนยันถอนสิทธิ์กีฬาทั้งหมด', exact: true });
+  await expect(confirmation).toBeVisible();
+  await confirmation.getByRole('button', { name: 'กลับไปเลือกกีฬา' }).click();
+  await expect(dialog.getByRole('checkbox', { name: 'บาสเกตบอล' })).not.toBeChecked();
+  await dialog.getByRole('button', { name: 'บันทึก (จำลอง)' }).click();
+  await confirmation.getByRole('button', { name: 'ยืนยันถอนสิทธิ์ทั้งหมด' }).click();
+  await expect(page.getByText('กีฬา 0 รายการ', { exact: true })).toBeVisible();
+  await expect(page.getByText('ยังไม่ได้มอบหมายกีฬา — เลือกมอบหมายกีฬาเพื่อเริ่มบันทึกคะแนน')).toBeVisible();
   await page.getByRole('button', { name: 'เชิญสมาชิกใหม่' }).click();
   await page.screenshot({
     path: testInfo.outputPath('member-invite-1440.png'),

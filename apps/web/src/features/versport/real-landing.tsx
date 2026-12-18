@@ -99,7 +99,7 @@ export function RealLandingPortal() {
           className="relative overflow-hidden rounded-3xl border border-border bg-[#0e140f] p-6 text-white shadow-xl sm:p-10 lg:p-12"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 18% 12%, rgba(198, 244, 50, 0.26), transparent 46%), linear-gradient(180deg, rgba(12, 18, 13, 0.72) 0%, rgba(12, 18, 13, 0.58) 52%, rgba(12, 18, 13, 0.86) 100%), url('/images/auth-stadium.jpg')",
+              "radial-gradient(circle at 18% 12%, rgba(198, 244, 50, 0.26), transparent 46%), linear-gradient(180deg, rgba(12, 18, 13, 0.72) 0%, rgba(12, 18, 13, 0.58) 52%, rgba(12, 18, 13, 0.86) 100%), url('/images/auth-stadium.webp')",
             backgroundSize: 'cover',
             backgroundPosition: 'center',
           }}

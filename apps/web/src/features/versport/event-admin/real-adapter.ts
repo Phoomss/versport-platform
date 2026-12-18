@@ -502,6 +502,7 @@ export type RealEventAdminAdapter = VersportAdapter & {
 export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealEventAdminAdapter {
   const createdSports = new Map<string, { id: string; ruleUrl?: string; imageUrl?: string }>();
   const createdTeams = new Map<string, { id: string; logoUrl?: string }>();
+  const createdVenues = new Map<string, { id: string; mapUrl?: string }>();
 
   const caches = new Map<string, SlugCache>();
   const newsReceipts = new Map<string, NewsStatus | 'deleted'>();
@@ -943,7 +944,9 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
 
         if (kind === 'venues') {
           const venue = record as SetupRecordInput<'venues'>;
-          const exists = cached?.venueIds.has(venue.id) ?? false;
+          const progressKey = `${slug}:${venue.id}`;
+          const progress = createdVenues.get(progressKey);
+          const exists = Boolean(progress || cached?.venueIds.has(venue.id));
           const isUpload = isDataUrl(venue.mapUrl);
           const payload = {
             name: venue.name ?? '',
@@ -953,13 +956,18 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
             ...(!isUpload ? { mapImageUrl: venue.mapUrl || null } : {}),
           };
           const saved = exists
-            ? await request((token) => tenantUpdateVenueApi(token, slug, venue.id, payload))
+            ? await request((token) =>
+                tenantUpdateVenueApi(token, slug, progress?.id ?? venue.id, payload),
+              )
             : await request((token) => tenantCreateVenueApi(token, slug, payload));
-          if (isUpload && venue.mapUrl) {
+          const savedProgress = progress ?? { id: saved.id };
+          createdVenues.set(progressKey, savedProgress);
+          if (isUpload && venue.mapUrl && savedProgress.mapUrl !== venue.mapUrl) {
             const { blob, filename } = dataUrlToBlob(venue.mapUrl, 'venue-map');
             await request((token) =>
               tenantUploadVenueMapImageApi(token, slug, saved.id, blob, filename),
             );
+            savedProgress.mapUrl = venue.mapUrl;
           }
           return;
         }

@@ -12,7 +12,8 @@ import {
   RefreshCw,
   User,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { z } from 'zod';
 import { tenantListAuditLogsApi } from '../../../lib/api-event-admin-extended';
 import { useAuth } from '../auth/provider';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
@@ -43,15 +44,15 @@ const targetTables = [
 ] as const;
 
 const tenantActions = [
-  'SCORE_SUBMITTED',
-  'RESULT_VERIFIED',
-  'RESULT_OFFICIALIZED',
-  'RESULT_UNLOCKED',
-  'DISPUTE_OPENED',
-  'DISPUTE_RESOLVED',
-  'EXPORT_REQUESTED',
-  'MEMBERSHIP_CREATED',
-  'MEMBERSHIP_UPDATED',
+  'MATCH_RESULT_SUBMITTED',
+  'MATCH_RESULT_VERIFIED',
+  'MATCH_RESULT_OFFICIALIZED',
+  'MATCH_UNLOCK_CASCADE',
+  'DISPUTE_SUBMITTED',
+  'DISPUTE_REVIEWED',
+  'OFFICIAL_EXPORT_REQUESTED',
+  'EVENT_MEMBERSHIP_CREATED',
+  'EVENT_MEMBERSHIP_UPDATED',
 ] as const;
 
 function actionTone(action: string): 'live' | 'warning' | 'danger' | 'finished' | 'neutral' {
@@ -68,13 +69,11 @@ function formatBangkokDateOffset(daysAgo: number) {
   return now.toISOString().slice(0, 10);
 }
 
-export function TenantAuditLogs({
-  data,
-  request,
-}: {
-  data: ManagementData;
-  request: AuthorizedRequestFn;
-}) {
+export function TenantAuditLogs(props: { data: ManagementData; request: AuthorizedRequestFn }) {
+  return <AuditWorkspace key={props.data.event.slug} {...props} />;
+}
+
+function AuditWorkspace({ data, request }: { data: ManagementData; request: AuthorizedRequestFn }) {
   const { profile } = useAuth();
   const slug = data.event.slug;
   const [action, setAction] = useState('');
@@ -84,10 +83,19 @@ export function TenantAuditLogs({
   const [toDate, setToDate] = useState('');
   const [datePreset, setDatePreset] = useState<'all' | 'today' | '7d' | '30d' | 'custom'>('all');
   const [page, setPage] = useState(1);
+  const [targetId, setTargetId] = useState('');
+  const [queryAction, setQueryAction] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setQueryAction(action.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [action]);
+  const invalidTarget = Boolean(
+    targetId.trim() && !z.string().uuid().safeParse(targetId.trim()).success,
+  );
 
   const invalidDateRange = Boolean(fromDate && toDate && fromDate > toDate);
   const fromIso = !invalidDateRange && fromDate ? `${fromDate}T00:00:00+07:00` : undefined;
-  const toIso = !invalidDateRange && toDate ? `${toDate}T23:59:59+07:00` : undefined;
+  const toIso = !invalidDateRange && toDate ? `${toDate}T23:59:59.999+07:00` : undefined;
 
   const logsQuery = useQuery({
     queryKey: [
@@ -96,7 +104,8 @@ export function TenantAuditLogs({
       'manage',
       slug,
       'audit-logs',
-      action,
+      queryAction,
+      targetId.trim(),
       targetTable,
       userId,
       fromIso ?? '',
@@ -106,7 +115,8 @@ export function TenantAuditLogs({
     queryFn: () =>
       request((token) =>
         tenantListAuditLogsApi(token, slug, {
-          ...(action.trim() ? { action: action.trim() } : {}),
+          ...(queryAction ? { action: queryAction } : {}),
+          ...(targetId.trim() ? { targetId: targetId.trim() } : {}),
           ...(targetTable ? { targetTable } : {}),
           ...(userId ? { userId } : {}),
           ...(fromIso ? { from: fromIso } : {}),
@@ -115,11 +125,23 @@ export function TenantAuditLogs({
           limit: 20,
         }),
       ),
-    enabled: !invalidDateRange,
+    enabled: !invalidDateRange && !invalidTarget,
   });
 
   const result = logsQuery.data;
-  const hasFilters = Boolean(action.trim() || targetTable || userId || fromDate || toDate);
+  const hasFilters = Boolean(
+    action.trim() || targetTable || targetId || userId || fromDate || toDate,
+  );
+  const actors = new Map(
+    data.members.map((member) => [member.userId, `${member.name} (@${member.username})`]),
+  );
+  for (const log of result?.items ?? [])
+    if (log.userId && !actors.has(log.userId))
+      actors.set(
+        log.userId,
+        log.actor ? `${log.actor.fullName} (@${log.actor.username})` : log.userId,
+      );
+  if (userId && !actors.has(userId)) actors.set(userId, userId);
 
   function applyDatePreset(preset: 'all' | 'today' | '7d' | '30d') {
     setDatePreset(preset);
@@ -144,6 +166,8 @@ export function TenantAuditLogs({
 
   function resetFilters() {
     setAction('');
+    setQueryAction('');
+    setTargetId('');
     setTargetTable('');
     setUserId('');
     setFromDate('');
@@ -154,6 +178,13 @@ export function TenantAuditLogs({
 
   return (
     <div className="vs-stack">
+      <div className="grid gap-2 rounded-xl border border-border bg-card p-4 text-sm">
+        <p className="font-semibold">ประวัติการเปลี่ยนแปลงในงาน {data.event.title}</p>
+        <p className="text-muted-foreground">
+          เลือกช่วงเวลา เหตุการณ์ หรือผู้ดำเนินการ แล้วเปิดรายละเอียดเพื่อเปรียบเทียบข้อมูลก่อนและหลัง
+          บันทึกเหล่านี้อ่านได้อย่างเดียว
+        </p>
+      </div>
       {profile?.isSuperAdmin && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-xs">
           <span className="text-muted-foreground">
@@ -185,9 +216,10 @@ export function TenantAuditLogs({
               key={key}
               type="button"
               onClick={() => applyDatePreset(key)}
+              aria-pressed={datePreset === key}
               className={`inline-flex min-h-[44px] items-center rounded-full border px-3 text-xs font-semibold transition-colors ${
                 datePreset === key
-                  ? 'border-[#86b817] bg-accent text-foreground'
+                  ? 'border-primary bg-accent text-foreground'
                   : 'border-border bg-card text-muted-foreground hover:bg-muted/40'
               }`}
             >
@@ -240,7 +272,8 @@ export function TenantAuditLogs({
         >
           <SearchField
             label="ค้นหา Action"
-            placeholder="รหัส Action เช่น SCORE_SUBMITTED, RESULT_OFFICIALIZED..."
+            placeholder="รหัสเหตุการณ์เต็ม เช่น MATCH_RESULT_VERIFIED"
+            maxLength={128}
             value={action}
             onChange={(value) => {
               setAction(value);
@@ -277,6 +310,9 @@ export function TenantAuditLogs({
                 {label}
               </option>
             ))}
+            {targetTable && !targetTables.some(([value]) => value === targetTable) && (
+              <option value={targetTable}>{targetTable}</option>
+            )}
           </Select>
           <Select
             aria-label="กรองตามผู้ดำเนินการ"
@@ -288,13 +324,32 @@ export function TenantAuditLogs({
             }}
           >
             <option value="">ผู้ดำเนินการ: ทั้งหมด</option>
-            {data.members.map((m) => (
-              <option key={m.userId} value={m.userId}>
-                {m.name} (@{m.username})
+            {[...actors].map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
               </option>
             ))}
           </Select>
-          <Button onClick={() => void logsQuery.refetch()} disabled={logsQuery.isFetching}>
+          <Input
+            aria-label="รหัสรายการที่เปลี่ยนแปลง"
+            placeholder="รหัสรายการ UUID (ไม่บังคับ)"
+            value={targetId}
+            maxLength={36}
+            aria-invalid={invalidTarget}
+            onChange={(e) => {
+              setTargetId(e.target.value);
+              setPage(1);
+            }}
+          />
+          <Button
+            onClick={() => void logsQuery.refetch()}
+            disabled={
+              logsQuery.isFetching ||
+              invalidDateRange ||
+              invalidTarget ||
+              action.trim() !== queryAction
+            }
+          >
             <RefreshCw
               size={15}
               aria-hidden="true"
@@ -303,9 +358,18 @@ export function TenantAuditLogs({
             รีเฟรช
           </Button>
         </TableToolbar>
+        <p className="border-b border-border px-5 py-3 text-xs text-muted-foreground">
+          รหัสเหตุการณ์กรองแบบตรงทั้งรหัส · วันที่และเวลาแสดงตามเวลาไทย · จำนวนรายการนับตามตัวกรองปัจจุบัน
+        </p>
+        {invalidTarget && (
+          <Notice kind="warning">รหัสรายการต้องเป็น UUID ที่ถูกต้อง หรือล้างช่องนี้เพื่อดูทุกรายการ</Notice>
+        )}
 
         {invalidDateRange && (
-          <div className="border-b border-amber-200 bg-amber-50/80 px-5 py-2.5 text-xs font-medium text-amber-950">
+          <div
+            role="alert"
+            className="border-b border-border bg-accent px-5 py-2.5 text-xs font-medium text-accent-foreground"
+          >
             วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด กรุณาปรับช่วงวันที่ให้ถูกต้อง
           </div>
         )}
@@ -318,10 +382,16 @@ export function TenantAuditLogs({
         {logsQuery.isError && (
           <div className="p-5">
             <ErrorNotice error={logsQuery.error} />
+            <Button
+              disabled={invalidDateRange || invalidTarget}
+              onClick={() => void logsQuery.refetch()}
+            >
+              โหลดบันทึกอีกครั้ง
+            </Button>
           </div>
         )}
 
-        {result && !invalidDateRange && (
+        {result && !invalidDateRange && !invalidTarget && !logsQuery.isError && (
           <>
             {result.items.length ? (
               <ul className="divide-y divide-border">
@@ -335,7 +405,7 @@ export function TenantAuditLogs({
                     <li
                       key={log.id}
                       className={`grid gap-2.5 px-4 py-4 transition-colors hover:bg-muted/20 sm:px-5 ${
-                        breakGlass ? 'bg-red-50/35' : ''
+                        breakGlass ? 'bg-destructive/5' : ''
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -355,7 +425,7 @@ export function TenantAuditLogs({
                             </StatusDotBadge>
                           </ShadcnButton>
                           {breakGlass && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-800">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-destructive px-2.5 py-0.5 text-xs font-bold text-destructive-foreground">
                               <AlertTriangle size={12} aria-hidden="true" />
                               Break-Glass
                             </span>
@@ -380,6 +450,20 @@ export function TenantAuditLogs({
                           {dateLabel(log.createdAt)} · {timeLabel(log.createdAt)} น.
                         </time>
                       </div>
+                      {log.targetId && (
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="text-muted-foreground">รหัสรายการ:</span>
+                          <Button
+                            className="max-w-full break-all text-left text-xs"
+                            onClick={() => {
+                              setTargetId(log.targetId!);
+                              setPage(1);
+                            }}
+                          >
+                            {log.targetId}
+                          </Button>
+                        </div>
+                      )}
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         <span className="inline-flex items-center gap-1.5">
@@ -403,7 +487,7 @@ export function TenantAuditLogs({
                       )}
 
                       {log.disputeNote && (
-                        <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2 text-xs text-amber-950">
+                        <div className="rounded-xl border border-border bg-accent px-3.5 py-2 text-xs text-accent-foreground">
                           <strong className="font-semibold">หมายเหตุคำประท้วง:</strong>{' '}
                           {log.disputeNote}
                         </div>
@@ -411,7 +495,7 @@ export function TenantAuditLogs({
 
                       {hasDiff && (
                         <details className="rounded-xl border border-border/80 bg-muted/15 px-3.5 py-2 text-xs">
-                          <summary className="cursor-pointer font-semibold text-foreground/85 hover:text-foreground">
+                          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-foreground/85 hover:text-foreground">
                             ดูรายละเอียดข้อมูลก่อน / หลัง
                           </summary>
                           <div className="mt-3 grid gap-3 md:grid-cols-2">
@@ -420,7 +504,7 @@ export function TenantAuditLogs({
                                 <div className="border-b border-border bg-muted/40 px-3 py-1.5 text-[0.7rem] font-bold uppercase tracking-wider text-muted-foreground">
                                   ค่าเดิม (Old Value)
                                 </div>
-                                <pre className="max-h-60 overflow-auto p-3 font-mono text-[0.72rem] leading-relaxed text-foreground">
+                                <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-[0.72rem] leading-relaxed text-foreground [overflow-wrap:anywhere]">
                                   {JSON.stringify(log.oldValue, null, 2)}
                                 </pre>
                               </div>
@@ -430,7 +514,7 @@ export function TenantAuditLogs({
                                 <div className="border-b border-border bg-accent/40 px-3 py-1.5 text-[0.7rem] font-bold uppercase tracking-wider text-accent-foreground">
                                   ค่าใหม่ (New Value)
                                 </div>
-                                <pre className="max-h-60 overflow-auto p-3 font-mono text-[0.72rem] leading-relaxed text-foreground">
+                                <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-[0.72rem] leading-relaxed text-foreground [overflow-wrap:anywhere]">
                                   {JSON.stringify(log.newValue, null, 2)}
                                 </pre>
                               </div>

@@ -4,8 +4,8 @@ import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
 import { Card } from '@/components/ui/card';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Award, Ban, Download, ExternalLink } from 'lucide-react';
-import { useState } from 'react';
+import { Award, Ban, Download } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import {
   tenantDownloadCertificateApi,
   tenantIssueCertificatesApi,
@@ -14,13 +14,21 @@ import {
   type CertificateItemDto,
 } from '../../../lib/api-event-admin-extended';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
-import type { ManagementData } from '../contracts';
+import { AdapterError, type ManagementData } from '../contracts';
 import { EmptyPanel, StatusDotBadge, TableCard, TableFooter, TableToolbar } from '../control-ui';
 import { Button, Dialog, FormField, Select } from '../primitives';
-import { dateLabel, ErrorNotice, Notice } from '../ui';
+import { Action, dateLabel, ErrorNotice, Notice } from '../ui';
+import { eventPath } from '../routes';
 import { isReadonly } from './shell';
 
-export function CertificatesManagement({
+export function CertificatesManagement(props: {
+  data: ManagementData;
+  request: AuthorizedRequestFn;
+}) {
+  return <CertificatesWorkspace key={props.data.event.slug} {...props} />;
+}
+
+function CertificatesWorkspace({
   data,
   request,
 }: {
@@ -29,7 +37,17 @@ export function CertificatesManagement({
 }) {
   const slug = data.event.slug;
   const readOnly = isReadonly(data.event);
-  const [issueDivisionId, setIssueDivisionId] = useState(data.divisions[0]?.id ?? '');
+  const [issueDivisionId, setIssueDivisionId] = useState('');
+  const [issueConfirm, setIssueConfirm] = useState(false);
+  const [filterTeamId, setFilterTeamId] = useState('');
+  const [download, setDownload] = useState<{ id: string; url: string; expiresAt: number }>();
+  const [now, setNow] = useState(Date.now());
+  const writeLock = useRef(false);
+  useEffect(() => {
+    if (!download) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [download]);
   const [filterDivisionId, setFilterDivisionId] = useState('');
   const [filterStatus, setFilterStatus] = useState<'' | 'active' | 'revoked'>('');
   const [page, setPage] = useState(1);
@@ -46,6 +64,7 @@ export function CertificatesManagement({
       'certificates',
       filterDivisionId,
       filterStatus,
+      filterTeamId,
       page,
     ],
     queryFn: () =>
@@ -53,6 +72,7 @@ export function CertificatesManagement({
         tenantListCertificatesApi(token, slug, {
           ...(filterDivisionId ? { divisionId: filterDivisionId } : {}),
           ...(filterStatus ? { status: filterStatus } : {}),
+          ...(filterTeamId ? { teamId: filterTeamId } : {}),
           page,
           limit: 20,
         }),
@@ -60,24 +80,49 @@ export function CertificatesManagement({
   });
 
   const issueMutation = useMutation({
+    retry: false,
+    onSettled: () => {
+      writeLock.current = false;
+    },
     mutationFn: () => request((token) => tenantIssueCertificatesApi(token, slug, issueDivisionId)),
     onSuccess: async (res) => {
+      setIssueConfirm(false);
       setFeedback(
-        `ออกเกียรติบัตรใหม่ ${res.issuedCount} ฉบับ (ข้ามที่เคยออกแล้ว ${res.skippedExistingCount} ฉบับ) และส่งเข้าคิวสร้าง PDF แล้ว`,
+        res.issuedCount > 0
+          ? `ออกเกียรติบัตรใหม่ ${res.issuedCount} ฉบับ (ข้ามที่เคยออกแล้ว ${res.skippedExistingCount} ฉบับ) และส่งเข้าคิวสร้าง PDF แล้ว`
+          : `ไม่มีเกียรติบัตรฉบับใหม่ ข้ามฉบับที่ยังใช้งานอยู่ ${res.skippedExistingCount} ฉบับ`,
       );
       await listQuery.refetch();
     },
   });
 
   const downloadMutation = useMutation({
-    mutationFn: (certId: string) =>
-      request((token) => tenantDownloadCertificateApi(token, slug, certId)),
+    retry: false,
+    mutationFn: async (certId: string) => {
+      const result = await request((token) => tenantDownloadCertificateApi(token, slug, certId));
+      const url = new URL(result.downloadUrl);
+      if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password)
+        throw new AdapterError('VALIDATION', 'ลิงก์ดาวน์โหลดไม่ถูกต้อง กรุณาขอลิงก์ใหม่');
+      return result;
+    },
     onSuccess: (res) => {
-      window.open(res.downloadUrl, '_blank', 'noopener,noreferrer');
+      const url = new URL(res.downloadUrl);
+      if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return;
+      const time = Date.now();
+      setNow(time);
+      setDownload({
+        id: res.certificateId,
+        url: url.href,
+        expiresAt: time + res.expiresInSeconds * 1000,
+      });
     },
   });
 
   const revokeMutation = useMutation({
+    retry: false,
+    onSettled: () => {
+      writeLock.current = false;
+    },
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
       request((token) => tenantRevokeCertificateApi(token, slug, id, reason)),
     onSuccess: async () => {
@@ -89,10 +134,22 @@ export function CertificatesManagement({
   });
 
   const result = listQuery.data;
+  const busy = issueMutation.isPending || revokeMutation.isPending;
+  const activeDivision = data.divisions.find((div) => div.id === issueDivisionId);
 
   return (
     <div className="vs-stack">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          เลือกรุ่น → ตรวจเงื่อนไข → ยืนยันออกเกียรติบัตร → รอ PDF พร้อม แล้วดาวน์โหลดเอกสาร
+        </p>
+        <Action href={eventPath(slug, '/manage/placements')}>ตรวจอันดับรางวัล</Action>
+      </div>
+      {readOnly && <Notice kind="warning">งานนี้เปิดให้อ่านและดาวน์โหลดเอกสารที่พร้อมแล้วเท่านั้น</Notice>}
       {feedback && <Notice kind="success">{feedback}</Notice>}
+      <Notice>
+        หน้าตรวจสอบเกียรติบัตรสาธารณะยังไม่เปิดให้บริการ สามารถดูรหัสตรวจสอบและดาวน์โหลด PDF ที่พร้อมแล้วจากหน้านี้
+      </Notice>
       {issueMutation.isError && <ErrorNotice error={issueMutation.error} />}
       {downloadMutation.isError && <ErrorNotice error={downloadMutation.error} />}
 
@@ -101,16 +158,19 @@ export function CertificatesManagement({
           <section className="vs-card vs-stack">
             <h2>ออกเกียรติบัตรอิเล็กทรอนิกส์ (E-Certificate)</h2>
             <p className="vs-muted">
-              ออกเกียรติบัตร PDF ฝังรหัสตรวจสอบย้อนกลับสำหรับทุกรายการที่ประกาศอันดับอย่างเป็นทางการแล้ว
+              ต้องบันทึกอันดับรางวัล มีผลทางการครบ ไม่มีข้อพิพาทที่ยังเปิด และมีนักกีฬาในรายการสมัครที่ได้รับรางวัล
+              ระบบจะตรวจข้อมูลล่าสุดก่อนออกเอกสารและข้ามฉบับที่ยังใช้งานอยู่
             </p>
             <div className="vs-sa-filters">
               <FormField label="เลือกรุ่นการแข่งขัน">
                 <Select
                   value={issueDivisionId}
                   onChange={(e) => setIssueDivisionId(e.target.value)}
-                  disabled={!data.divisions.length}
+                  disabled={!data.divisions.length || busy}
                 >
-                  {!data.divisions.length && <option value="">ยังไม่มีรุ่นการแข่งขัน</option>}
+                  <option value="">
+                    {data.divisions.length ? 'เลือกรุ่นที่ต้องการออกเกียรติบัตร' : 'ยังไม่มีรุ่นการแข่งขัน'}
+                  </option>
                   {data.divisions.map((div) => (
                     <option key={div.id} value={div.id}>
                       {data.sports.find((s) => s.id === div.sportId)?.name} · {div.name}
@@ -120,8 +180,11 @@ export function CertificatesManagement({
               </FormField>
               <Button
                 primary
-                disabled={!issueDivisionId || issueMutation.isPending}
-                onClick={() => issueMutation.mutate()}
+                disabled={!issueDivisionId || busy}
+                onClick={() => {
+                  issueMutation.reset();
+                  setIssueConfirm(true);
+                }}
               >
                 <Award size={17} aria-hidden="true" />
                 {issueMutation.isPending ? 'กำลังออกเกียรติบัตร…' : 'ออกเกียรติบัตรทั้งรุ่น'}
@@ -133,6 +196,9 @@ export function CertificatesManagement({
 
       <TableCard>
         <TableToolbar countText={result ? `แสดง ${result.pagination.total} ฉบับ` : undefined}>
+          <Button disabled={listQuery.isFetching || busy} onClick={() => void listQuery.refetch()}>
+            อัปเดตรายการและสถานะ PDF
+          </Button>
           <Select
             aria-label="กรองตามรุ่นการแข่งขัน"
             className="w-auto min-w-[175px]"
@@ -159,9 +225,37 @@ export function CertificatesManagement({
             }}
           >
             <option value="">สถานะ: ทั้งหมด</option>
-            <option value="active">สถานะ: Active</option>
-            <option value="revoked">สถานะ: Revoked</option>
+            <option value="active">สถานะ: ใช้งานอยู่</option>
+            <option value="revoked">สถานะ: เพิกถอนแล้ว</option>
           </Select>
+          <Select
+            aria-label="กรองทีมเจ้าของเกียรติบัตร"
+            className="w-auto min-w-[160px]"
+            value={filterTeamId}
+            onChange={(e) => {
+              setFilterTeamId(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">ทุกทีม</option>
+            {data.teams.map((team) => (
+              <option key={team.id} value={team.id}>
+                {team.name}
+              </option>
+            ))}
+          </Select>
+          {(filterDivisionId || filterStatus || filterTeamId) && (
+            <Button
+              onClick={() => {
+                setFilterDivisionId('');
+                setFilterStatus('');
+                setFilterTeamId('');
+                setPage(1);
+              }}
+            >
+              ล้างตัวกรอง
+            </Button>
+          )}
         </TableToolbar>
 
         {listQuery.isPending && (
@@ -172,10 +266,11 @@ export function CertificatesManagement({
         {listQuery.isError && (
           <div className="p-5">
             <ErrorNotice error={listQuery.error} />
+            <Button onClick={() => void listQuery.refetch()}>โหลดรายการอีกครั้ง</Button>
           </div>
         )}
 
-        {result && (
+        {result && !listQuery.isError && (
           <>
             {result.items.length ? (
               <ul className="divide-y divide-border">
@@ -190,7 +285,7 @@ export function CertificatesManagement({
                           {cert.athleteName ?? cert.teamName ?? cert.verifyCode}
                         </strong>
                         <StatusDotBadge status={cert.status === 'active' ? 'live' : 'danger'}>
-                          {cert.status === 'active' ? 'Active' : 'Revoked'}
+                          {cert.status === 'active' ? 'ใช้งานอยู่' : 'เพิกถอนแล้ว'}
                         </StatusDotBadge>
                         {cert.status === 'active' && (
                           <StatusDotBadge status={cert.pdfReady ? 'finished' : 'warning'}>
@@ -221,18 +316,11 @@ export function CertificatesManagement({
                           ดาวน์โหลด PDF
                         </Button>
                       )}
-                      <a
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-accent/70"
-                        href={`/verify/${encodeURIComponent(cert.verifyCode)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <ExternalLink size={15} aria-hidden="true" />
-                        หน้าตรวจสอบ
-                      </a>
+
                       {!readOnly && cert.status === 'active' && (
                         <Button
                           onClick={() => {
+                            revokeMutation.reset();
                             setRevokeTarget(cert);
                             setRevokeReason('');
                           }}
@@ -249,8 +337,16 @@ export function CertificatesManagement({
               <div className="p-5">
                 <EmptyPanel
                   icon={Award}
-                  title="ยังไม่มีเกียรติบัตรที่ออกในงานนี้"
-                  description="เลือกรุ่นการแข่งขันด้านบนแล้วกด ออกเกียรติบัตรทั้งรุ่น เพื่อสร้าง PDF อัตโนมัติ"
+                  title={
+                    filterDivisionId || filterStatus || filterTeamId
+                      ? 'ไม่พบเกียรติบัตรตามตัวกรอง'
+                      : 'ยังไม่มีเกียรติบัตรที่ออกในงานนี้'
+                  }
+                  description={
+                    readOnly
+                      ? 'งานนี้เปิดให้อ่านข้อมูลอย่างเดียว'
+                      : 'ตรวจอันดับรางวัลแล้วเลือกรุ่นที่ต้องการออกเกียรติบัตรด้านบน'
+                  }
                 />
               </div>
             )}
@@ -267,7 +363,7 @@ export function CertificatesManagement({
         )}
       </TableCard>
 
-      {revokeTarget && (
+      {revokeTarget && !readOnly && (
         <Dialog
           title="ยืนยันเพิกถอนเกียรติบัตร"
           closeDisabled={revokeMutation.isPending}
@@ -277,13 +373,18 @@ export function CertificatesManagement({
             className="vs-stack"
             onSubmit={(e) => {
               e.preventDefault();
-              if (revokeReason.trim().length < 5) return;
-              revokeMutation.mutate({ id: revokeTarget.id, reason: revokeReason });
+              if (readOnly || writeLock.current || busy || revokeReason.trim().length < 5) return;
+              writeLock.current = true;
+              revokeMutation.mutate({ id: revokeTarget.id, reason: revokeReason.trim() });
             }}
           >
             <p>
               รหัสตรวจสอบ: <strong>{revokeTarget.verifyCode}</strong>
             </p>
+            <p className="font-semibold">{revokeTarget.athleteName ?? revokeTarget.teamName}</p>
+            <Notice kind="warning">
+              เอกสารจะมีสถานะเพิกถอนในระบบ และไม่สามารถขอลิงก์ดาวน์โหลดใหม่ได้ โปรดตรวจผู้รับและเหตุผลก่อนยืนยัน
+            </Notice>
             {revokeMutation.isError && <ErrorNotice error={revokeMutation.error} />}
             <FormField label="เหตุผลในการเพิกถอน (บังคับอย่างน้อย 5 ตัวอักษร)">
               <Textarea
@@ -292,6 +393,7 @@ export function CertificatesManagement({
                 minLength={5}
                 maxLength={1000}
                 value={revokeReason}
+                disabled={busy}
                 onChange={(e) => setRevokeReason(e.target.value)}
               />
             </FormField>
@@ -303,9 +405,73 @@ export function CertificatesManagement({
               >
                 {revokeMutation.isPending ? 'กำลังเพิกถอน…' : 'ยืนยันเพิกถอน'}
               </Button>
-              <Button onClick={() => setRevokeTarget(null)}>ยกเลิก</Button>
+              <Button disabled={busy} onClick={() => setRevokeTarget(null)}>
+                ยกเลิก
+              </Button>
             </div>
           </form>
+        </Dialog>
+      )}
+      {issueConfirm && activeDivision && !readOnly && (
+        <Dialog
+          title="ยืนยันออกเกียรติบัตรทั้งรุ่น"
+          closeDisabled={busy}
+          onClose={() => setIssueConfirm(false)}
+        >
+          <div className="grid gap-4">
+            <p className="font-semibold">
+              {data.sports.find((sport) => sport.id === activeDivision.sportId)?.name} ·{' '}
+              {activeDivision.name}
+            </p>
+            <Notice>
+              ออกเอกสารให้นักกีฬาในรายการสมัครที่ได้รับอันดับรางวัล ระบบจะข้ามฉบับที่ยังใช้งานอยู่ และส่งฉบับใหม่เข้าคิวสร้าง
+              PDF
+            </Notice>
+            {issueMutation.isError && <ErrorNotice error={issueMutation.error} />}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                primary
+                disabled={busy}
+                onClick={() => {
+                  if (!writeLock.current && !busy && !readOnly) {
+                    writeLock.current = true;
+                    issueMutation.mutate();
+                  }
+                }}
+              >
+                {busy ? 'กำลังออกเกียรติบัตร…' : 'ยืนยันออกเกียรติบัตร'}
+              </Button>
+              <Button disabled={busy} onClick={() => setIssueConfirm(false)}>
+                กลับไปตรวจรุ่น
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+      {download && (
+        <Dialog title="ดาวน์โหลดเกียรติบัตร PDF" onClose={() => setDownload(undefined)}>
+          <div className="grid gap-4">
+            <Notice>ลิงก์นี้ใช้ได้ชั่วคราว กรุณาเก็บเอกสารไว้กับผู้รับ</Notice>
+            {now < download.expiresAt ? (
+              <a
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground"
+                href={download.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                เปิด PDF เพื่อดาวน์โหลด
+              </a>
+            ) : (
+              <Notice kind="warning">ลิงก์หมดอายุแล้ว กรุณาขอลิงก์ใหม่</Notice>
+            )}
+            <Button
+              disabled={downloadMutation.isPending}
+              onClick={() => downloadMutation.mutate(download.id)}
+            >
+              ขอลิงก์ใหม่
+            </Button>
+            {downloadMutation.isError && <ErrorNotice error={downloadMutation.error} />}
+          </div>
         </Dialog>
       )}
     </div>

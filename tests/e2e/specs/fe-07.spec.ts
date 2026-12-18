@@ -91,7 +91,7 @@ test('FE-07A creates and edits a match, validates fields and updates Dashboard a
   await expect(form.getByLabel('ทีมเหย้า').locator('option')).toHaveCount(3);
   await expect(form.getByLabel('ทีมเหย้า').locator('option[value="hum"]')).toHaveCount(0);
   await form.getByLabel('ทีมเหย้า').selectOption('football-sci');
-  await form.getByLabel('ทีมเยือน').selectOption('football-sci');
+  await expect(form.getByLabel('ทีมเยือน').locator('option[value="football-sci"]')).toBeDisabled();
   const today = bangkokInput(new Date().toISOString()).slice(0, 10);
   await form.getByLabel(startLabel).fill(`${today}T23:48`);
   await form.getByLabel('สนามแข่งขัน').selectOption('venue-01');
@@ -100,8 +100,6 @@ test('FE-07A creates and edits a match, validates fields and updates Dashboard a
   await form.getByRole('button', { name: saveName }).click();
   await expect(form.getByLabel('ระยะเวลา (นาที)')).toBeFocused();
   await form.getByLabel('ระยะเวลา (นาที)').fill('35');
-  await form.getByRole('button', { name: saveName }).click();
-  await expect(form.getByText('เลือกคู่แข่งขันคนละทีม')).toBeVisible();
   await form.getByLabel('ทีมเยือน').selectOption('football-edu');
   await form.getByRole('button', { name: saveName }).click();
   await expect(page.getByText('บันทึกตารางการแข่งขันแล้ว (จำลอง)')).toBeVisible();
@@ -243,6 +241,27 @@ test('FE-07A filters and paginates with keyboard focus and unsaved-changes confi
   await expect(page.getByRole('dialog', { name: 'ละทิ้งการเปลี่ยนแปลงหรือไม่' })).toBeVisible();
   await page.getByRole('button', { name: 'ละทิ้งการเปลี่ยนแปลง', exact: true }).click();
   await expect(page).toHaveURL(manage);
+});
+
+test('FE-07A guided schedule clears filters, prefills division and prevents duplicate participants', async ({
+  page,
+}) => {
+  await login(page);
+  await expect(page.getByRole('group', { name: 'ภาพรวมตารางแข่งขัน' })).toBeVisible();
+  await page.getByLabel('ค้นหาแมตช์').fill('missing-fixture-match');
+  await expect(page.getByText('ไม่พบแมตช์ตามตัวกรอง')).toBeVisible();
+  await page.getByRole('button', { name: 'ล้างตัวกรอง', exact: true }).click();
+  await expect(page.getByLabel('ค้นหาแมตช์')).toHaveValue('');
+  await page.getByLabel('ชนิดกีฬา', { exact: true }).selectOption('football');
+  await page.getByLabel('รุ่นการแข่งขัน', { exact: true }).selectOption('football-open');
+  await page.getByRole('button', { name: 'สร้างแมตช์', exact: true }).click();
+  const form = page.locator('main form');
+  await expect(form.getByLabel('รุ่นการแข่งขัน')).toHaveValue('football-open');
+  await form.getByLabel('ทีมเหย้า').selectOption('football-sci');
+  await expect(form.getByLabel('ทีมเยือน').locator('option[value="football-sci"]')).toBeDisabled();
+  await form.getByLabel(startLabel).fill('2026-12-20T23:30');
+  await form.getByLabel('ระยะเวลา (นาที)').fill('90');
+  await expect(form).toContainText('01:00');
 });
 
 test('FE-07A locked and archived match forms are readonly', async ({ page }) => {
@@ -484,12 +503,37 @@ test('FE-07B selects a division and edits a match from the keyboard round list',
     scale: 'css',
   });
   await invalid.getByRole('button', { name: 'กลับสายแข่งขัน' }).click();
+  await page
+    .getByRole('dialog', { name: 'ยังไม่ได้บันทึกสายแข่งขัน' })
+    .getByRole('button', { name: 'ทิ้งการแก้ไข' })
+    .click();
   await list.getByRole('button', { name: 'เปิดรายละเอียด M01' }).click();
   await expect(page.locator('main form').getByLabel('เลขแมตช์')).toBeDisabled();
   await expect(page.getByRole('button', { name: bracketSave })).toHaveCount(0);
   await login(page, `/e/${archived}/manage/bracket`);
   await expect(page.getByText('พื้นที่นี้เปิดให้อ่านอย่างเดียว')).toBeVisible();
   await expect(page.getByText('ยังไม่มีรุ่นการแข่งขัน')).toBeVisible();
+});
+
+test('FE-07B finds divisions and preserves an unfinished bracket draft', async ({ page }) => {
+  await login(page, `${manage}/bracket`);
+  const search = page.getByRole('searchbox', { name: 'ค้นหารุ่นสำหรับสายแข่งขัน' });
+  await search.fill('nonexistent-division');
+  await expect(page.getByText('ไม่พบรุ่นตามคำค้นหา')).toBeVisible();
+  await page.getByRole('button', { name: 'ล้างคำค้นหา' }).click();
+  await expect(search).toHaveValue('');
+  await page.locator(`a[href="${bracketPath}"]`).click();
+  await expect(page.getByRole('group', { name: 'ภาพรวมสายแข่งขัน' })).toBeVisible();
+  await page.getByRole('button', { name: 'สร้างแมตช์ในสาย' }).click();
+  const form = page.locator('main form');
+  await form.getByLabel('ช่วงการแข่งขัน').fill('Draft final');
+  await form.getByRole('button', { name: 'กลับสายแข่งขัน' }).click();
+  const dialog = page.getByRole('dialog', { name: 'ยังไม่ได้บันทึกสายแข่งขัน' });
+  await dialog.getByRole('button', { name: 'แก้ไขต่อ' }).click();
+  await expect(form.getByLabel('ช่วงการแข่งขัน')).toHaveValue('Draft final');
+  await form.getByRole('button', { name: 'กลับสายแข่งขัน' }).click();
+  await dialog.getByRole('button', { name: 'ทิ้งการแก้ไข' }).click();
+  await expect(page.getByRole('button', { name: 'สร้างแมตช์ในสาย' })).toBeFocused();
 });
 
 test('FE-07B saves manual TBD and Bye matches and projects both into Public Bracket', async ({
@@ -1375,6 +1419,24 @@ test('FE-07C result queue and Admin score review are keyboard accessible and lab
   await expect(page.locator('main')).toContainText('ผลทางการ');
 });
 
+test('FE-07C result queue shows workload and clears the review filters', async ({ page }) => {
+  await login(page, resultsPath);
+  await expect(page.getByRole('group', { name: 'ภาพรวมผลการแข่งขัน' })).toBeVisible();
+  await page
+    .getByRole('group', { name: 'เลือกคิวตรวจผล' })
+    .getByRole('button', { name: 'รอตรวจรับรอง', exact: true })
+    .click();
+  await expect(page.getByLabel('สถานะผล', { exact: true })).toHaveValue('submitted');
+  await page.getByLabel('ค้นหาผลการแข่งขัน').fill('missing-match');
+  await expect(page.getByText('ไม่พบผลการแข่งขันตามตัวกรอง')).toBeVisible();
+  await page.getByRole('button', { name: 'ล้างตัวกรอง', exact: true }).click();
+  await expect(page.getByLabel('สถานะผล', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel('ค้นหาผลการแข่งขัน')).toHaveValue('');
+  await expect(
+    page.getByRole('list', { name: 'รายการผลการแข่งขัน' }).getByRole('listitem'),
+  ).toHaveCount(8);
+});
+
 test('FE-07C Controlled Unlock requires a reason and two explicit confirmations', async ({
   page,
 }, testInfo) => {
@@ -1615,9 +1677,18 @@ test('FE-07D opens, validates, confirms and replaces a division with keyboard an
   await page.keyboard.press('Enter');
   const form = page.locator('main form');
   const add = form.getByRole('button', { name: 'เพิ่มรายการอันดับ' });
+  await expect(page.getByRole('group', { name: 'ภาพรวมอันดับรางวัล' })).toBeVisible();
+  await expect(page.getByLabel('ชนิดกีฬา', { exact: true })).toBeDisabled();
+  await expect(page.getByLabel('รุ่นการแข่งขัน', { exact: true })).toBeDisabled();
   await add.click();
   await form.getByLabel('รายการสมัคร', { exact: true }).first().selectOption('running-sci');
   await form.getByLabel('คะแนน', { exact: true }).first().fill('1001');
+  await form.getByRole('button', { name: 'ยกเลิก', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'ยังไม่ได้บันทึกอันดับรางวัล' })
+    .getByRole('button', { name: 'แก้ไขต่อ' })
+    .click();
+  await expect(form.getByLabel('คะแนน', { exact: true }).first()).toHaveValue('1001');
   const review = form.getByRole('button', { name: 'ตรวจอันดับ (จำลอง)' });
   await review.click();
   await expect(form.getByRole('alert')).toContainText('0–1000');
@@ -1626,6 +1697,7 @@ test('FE-07D opens, validates, confirms and replaces a division with keyboard an
   await add.click();
   await form.getByLabel('รายการสมัคร', { exact: true }).last().selectOption('running-hum');
   await form.getByLabel('อันดับ', { exact: true }).last().fill('2');
+  await expect(form.getByLabel('เหรียญ', { exact: true }).last()).toHaveValue('silver');
   await form.getByLabel('เหรียญ', { exact: true }).last().selectOption('silver');
   for (const width of [360, 390, 430, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
