@@ -1486,7 +1486,6 @@ transport remains disabled. Full Backend integration, standalone
 deployment and Integrated MVP v1.0.0 acceptance remain outside this
 verification.
 
-<<<<<<< HEAD
 ### INT-02A Event Profile & Theme Integration
 
 **Baseline.** `feat/web-int02-public-api` started clean at `07f14c4`, the
@@ -2038,7 +2037,7 @@ owns capability and lifecycle authorization with approved role fixtures.
 INT-02D2 remains blocked on the anonymous directory, populated fixtures,
 cross-event scope and public response minimization/visibility decisions.
 All unresolved FE-OPEN gates stay open, especially FE-OPEN-02/04/10.
-=======
+
 ### Service Auth Integration (Real Auth Client & Seeded Accounts)
 
 **Scope and transport.** On `feat/service-auth-integration`, the authentication
@@ -2070,7 +2069,41 @@ regression (`fe-04.spec.ts`) passed **12/12**. Live browser verification against
 the Docker Compose stack passed **8/8** on both `http://localhost` (Caddy) and
 `http://localhost:3000` (Next.js proxy), and all four seeded accounts verified
 against live `POST /api/v1/auth/login` and `GET /api/v1/users/me/memberships`.
->>>>>>> origin/develop
+
+### V2.0 BL-01 / BL-02 Baseline Recovery
+
+**Local baseline.** `fix/web-v2-baseline-recovery` started at `dev/frontend` merge `7af65bb`, with working-tree changes from the startup repair and an empty index. The merge parents are `83807a2` (frontend INT-03 baseline) and `5d8b025` (develop Admin integration). Their merge base is `3e443c7`. The repository-wide tracked-text audit found 16 conflict hunks in nine files. Each separator was inside a matching conflict pair, including the one in this QA record. A repeat scan of the working tree found no standalone markers.
+
+| Conflicted file | Resolution |
+| --- | --- |
+| `apps/web/src/features/versport/screen-entry.tsx` | Retains environment-gated development fixtures and the Mock bracket route constraint. Real event routes go to the published renderer. The Real landing, authentication, Super Admin, Event Admin and Team Manager go through the existing guarded Real app. |
+| `apps/web/src/features/versport/real-public-event.tsx` | Uses the event-keyed INT-02 query boundary and scoped published profile. The Home, news, sports, teams, venues, schedule, match detail, results, bracket, medals, More and About all retain their published renderers. Home uses the existing pinned news, ticker and match preview. |
+| `apps/web/src/features/versport/layouts.tsx` | Combines the published theme and focus class with the develop header and optional navigation. Published logo requests retain the no-referrer policy. |
+| `apps/web/src/features/versport/ui.tsx` | Combines the published hero image and match status presentation with the shared profile and compact preview props used by Theme Studio and Team Manager. |
+| `apps/web/src/features/versport/public-event-api.ts` | Keeps the event-slug and lifecycle checks and timezone validation. Public news and competition requests use the existing dedicated readers that validate event scope and project public fields. |
+| `apps/web/src/lib/api-client.ts` | Keeps anonymous GET, header restrictions, and path and query validation for the current public controllers. News pagination uses the validated query path already used by the published reader. |
+| `apps/web/src/features/versport/public-supporting/news-content.tsx` | Reconciles plain-text/HTTPS-only rendering with Admin rich-text previews. Published news continues to use its dedicated element allowlist and safe URL renderer. |
+| `apps/web/src/app/globals.css` | Retains the published bottom navigation, focus spacing and accessibility fallbacks. |
+| `docs/documentation/frontend/VERSPORT_FE_QA.md` | Preserves the historical QA entries from both parents and records this recovery. |
+
+Four tests were updated to match the recovered entry points. `tests/e2e/int02a/profile.spec.ts` checks that the Real landing and signed-out management do not fetch public event data, while About reads only the profile. `tests/e2e/specs/int-01-transport.spec.ts` exercises the active readers, retains draft rejection and asserts that author information is stripped. `tests/e2e/specs/fe-03.spec.ts` targets the exact file-input label. `tests/e2e/production/fe-02.spec.ts` scans the configured build output. Its full static scan distinguishes fixture values and the Mock banner from shared Real adapter method names. The original disabled-mode route, loaded-script and HTTP mutation assertions remain.
+
+**Transport evidence.** Development Mock uses fixtures through the development entry. Real Public uses the anonymous, same-origin client and validates event scope and response shape before rendering. Real staff screens reuse the existing memory-only authorization and session recovery, with account and workspace checks. The production default is disabled and the transport contract rejects production Mock. Production builds used `VERSPORT_NEXT_DIST_DIR=.next/baseline-disabled-verified` with transport unset and `VERSPORT_NEXT_DIST_DIR=.next/baseline-real-verified` with `NEXT_PUBLIC_VERSPORT_TRANSPORT=real` and `VERSPORT_API_INTERNAL_ORIGIN=http://api:4000`. Fresh output directories avoided a Windows `EPERM` error when reusing an existing standalone output. The builds used the existing locked dependencies.
+
+| Verification | Result |
+| --- | --- |
+| `pnpm --filter @versport/web lint`, `pnpm --filter @versport/web typecheck`, `pnpm --filter @versport/web build` | PASS for lint, typecheck and both production build configurations. |
+| `pnpm --filter @versport/e2e test --project=desktop-chromium --workers=2 fe-02.spec.ts fe-03.spec.ts fe-04.spec.ts fe-05.spec.ts fe-06a.spec.ts fe-08.spec.ts layout-navigation.spec.ts auth-service-integration.spec.ts admin-service-integration.spec.ts int-01-transport.spec.ts` | 92/92 on the complete rerun after matching the FE-03 file-input label exactly and updating INT-01 to cover the active published-news readers. |
+| `pnpm --filter @versport/e2e test --project=mobile-chrome --workers=2 fe-02.spec.ts fe-03.spec.ts fe-04.spec.ts fe-08.spec.ts` | 43/43, including public navigation, Mock authentication, Team Manager and read-only theme. |
+| `pnpm --filter @versport/e2e test -c playwright.int02a.config.ts profile.spec.ts --workers=2`, `-c playwright.int02b.config.ts content.spec.ts --workers=1`, `-c playwright.int02c.config.ts --grep-invert live --workers=2` | Controlled Real profile 6/6, content 7/7, competition 6/6. A delayed team-list test timed out in the initial concurrent run and passed in the complete content rerun. |
+| `pnpm --filter @versport/e2e test -c playwright.int02a.config.ts .live.spec.ts --workers=1`, then the same command with `playwright.int02b.config.ts` and `playwright.int02c.config.ts`. Set `INT02A_LIVE=1`, `INT02B_LIVE=1` and `INT02C_LIVE=1`. | Live profile 2/2, content 3/3, competition 1/1 against the local Next proxy at `http://localhost:3001`. Caddy parity was not run. |
+| Chromium login smoke with the local seed | Super Admin and Event Admin loaded their guarded data. Team Manager loaded its assigned event's read-only theme. This smoke did not perform administrative writes. |
+| `pnpm --filter @versport/e2e test -c playwright.production.config.ts --workers=1` | 1/1 against the disabled build. Route and bundle assertions found no private fixture values or development UI, and disabled API requests failed closed. The Real static bundle also passed a fixture-marker scan. |
+| Tracked conflict marker search and `git diff --check` | PASS. |
+
+**Remaining integration limits.** Real Team Manager verification covers the existing read-only theme endpoint. Full live Team Manager competition workflows, scorekeeper activation, production Real runtime and deployment parity were not run. The anonymous event directory API remains an open integration gate. The live public smoke used local seed data and the controlled suites supplied filtered and published states. Prior blocked integration gates retain their status.
+
+**Suggested staging.** Stage the eight recovered Web source files above, this QA record and the four named tests. Suggested commit message is `fix(web): resolve committed merge conflicts and restore frontend baseline`.
 
 ## 7. UX / Design System / Accessibility QA
 

@@ -55,21 +55,15 @@ export function PublicLayout({
   event,
   theme = event.theme,
   selected,
-<<<<<<< HEAD
-  published = false,
-=======
   navigation = true,
->>>>>>> origin/develop
+  published = false,
   children,
 }: {
   event: SportEvent;
   theme?: EventTheme;
   selected: string;
-<<<<<<< HEAD
-  published?: boolean;
-=======
   navigation?: boolean;
->>>>>>> origin/develop
+  published?: boolean;
   children: ReactNode;
 }) {
   const { slug, title, shortTitle } = event;
@@ -89,7 +83,6 @@ export function PublicLayout({
       <main id="main-content" className="vs-public">
         <header className="vs-public-header mb-3 grid min-h-12 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 has-[>img]:grid-cols-[auto_auto_minmax(0,1fr)_auto]">
           <Brand />
-<<<<<<< HEAD
           {theme.assets?.logo && (
             <img
               src={theme.assets.logo.src}
@@ -99,14 +92,10 @@ export function PublicLayout({
               referrerPolicy="no-referrer"
             />
           )}
-          <Link className="vs-event-label" href={eventPath(slug)}>
-=======
-          {theme.assets?.logo && <img src={theme.assets.logo.src} width={30} height={30} alt="" />}
           <Link
             className="vs-event-label inline-flex min-h-11 items-center justify-center text-center text-xs font-semibold leading-[1.125rem]"
             href={eventPath(slug)}
           >
->>>>>>> origin/develop
             {shortTitle ?? title}
           </Link>
           {navigation && (

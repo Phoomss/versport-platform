@@ -757,7 +757,6 @@ small {
   inset: 0;
   border-radius: inherit;
 }
-<<<<<<< HEAD
 .vs-public-nav {
   width: min(calc(100% - var(--home-gutter, var(--spacing-16)) * 2), 560px);
   padding: 6px;
@@ -790,8 +789,6 @@ html:has(.vs-published-event) {
     backdrop-filter: blur(12px);
   }
 }
-=======
->>>>>>> origin/develop
 @media (forced-colors: active), (prefers-reduced-transparency: reduce) {
   .vs-art {
     forced-color-adjust: none;

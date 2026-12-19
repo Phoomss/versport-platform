@@ -171,60 +171,37 @@ export function PublicNav({
 
 export function Hero({
   event,
-<<<<<<< HEAD
-  children,
-  published = false,
-}: {
-  event: Pick<SportEvent, 'title' | 'theme'>;
-  children?: ReactNode;
-  published?: boolean;
-}) {
-  const banner = event.theme.assets?.banner?.src;
-=======
   profile,
   profileHeading,
   compact = false,
+  published = false,
   children,
 }: {
   event: Pick<SportEvent, 'title' | 'theme'> & Partial<Pick<SportEvent, 'institution'>>;
   profile?: 'public' | 'preview';
   profileHeading?: 'h1' | 'h2' | 'h3';
   compact?: boolean;
+  published?: boolean;
   children?: ReactNode;
 }) {
   const ProfileHeading = profileHeading ?? (profile === 'public' ? 'h1' : 'h3');
->>>>>>> origin/develop
   return (
     <section className={compact ? 'vs-hero min-h-0 rounded-none' : 'vs-hero'}>
       <span className="vs-art vs-art-speed-lines" aria-hidden="true" />
-<<<<<<< HEAD
-      {banner &&
+      {event.theme.assets?.banner &&
         (published ? (
           <img
             className="vs-hero-image vs-published-banner"
-            src={banner}
+            src={event.theme.assets.banner.src}
             alt=""
             referrerPolicy="no-referrer"
           />
         ) : (
-          <div className="vs-hero-image" style={{ backgroundImage: `url("${banner}")` }} />
+          <div
+            className={compact ? 'vs-hero-image opacity-[0.85]' : 'vs-hero-image'}
+            style={{ backgroundImage: `url("${event.theme.assets.banner.src}")` }}
+          />
         ))}
-      <div className="vs-hero-content">
-        <p className="vs-hero-event" lang={published ? undefined : 'en'}>
-          {event.title}
-        </p>
-        <div className="vs-hero-title" lang="en">
-          <div>GAME ON.</div>
-          <span>PLAY TOGETHER.</span>
-        </div>
-        <p>ทุกการแข่งขัน อยู่ใกล้กว่าที่เคย</p>
-=======
-      {event.theme.assets?.banner && (
-        <div
-          className={compact ? 'vs-hero-image opacity-[0.85]' : 'vs-hero-image'}
-          style={{ backgroundImage: `url("${event.theme.assets.banner.src}")` }}
-        />
-      )}
       <div
         className={
           compact
@@ -241,7 +218,7 @@ export function Hero({
           </>
         ) : (
           <>
-            <p className={compact ? 'hidden' : 'vs-hero-event'} lang="en">
+            <p className={compact ? 'hidden' : 'vs-hero-event'} lang={published ? undefined : 'en'}>
               {event.title}
             </p>
             <div
@@ -258,7 +235,6 @@ export function Hero({
             <p>ทุกการแข่งขัน อยู่ใกล้กว่าที่เคย</p>
           </>
         )}
->>>>>>> origin/develop
         {children}
       </div>
     </section>
@@ -274,10 +250,6 @@ export function MatchCard({
   scorekeeper = false,
   published = false,
 }: {
-<<<<<<< HEAD
-  match: Pick<Match, 'id' | 'divisionId' | 'homeId' | 'awayId' | 'venueId' | 'round' |
-    'startsAt' | 'matchStatus' | 'resultStatus' | 'scoreDisplay' | 'matchNumber'> & Partial<Pick<Match, 'locked' | 'isBye'>>;
-=======
   match: Pick<
     Match,
     | 'id'
@@ -292,8 +264,7 @@ export function MatchCard({
     | 'scoreDisplay'
     | 'matchNumber'
   > &
-    Partial<Pick<Match, 'locked'>>;
->>>>>>> origin/develop
+    Partial<Pick<Match, 'locked' | 'isBye'>>;
   data: {
     teams: Pick<EventData['teams'][number], 'id' | 'name'>[];
     divisions: Pick<EventData['divisions'][number], 'id' | 'sportId'>[];

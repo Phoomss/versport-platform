@@ -106,8 +106,12 @@ test('FE-02–08 production isolates development data and mock mutations', async
   ];
   const fixtureText =
     /NPRU Sport Games|NPRU Games 2568|กำหนดการแข่งขันประจำวัน|ผลทางการ|ผลไม่เป็นทางการ|ทีมมหาวิทยาลัย 01|ข้อมูลจำลอง|2\s*:\s*1|demo@example\.test/;
+  // Real adapters share method names with the mock adapters. The full static
+  // directory can contain real chunks that are unreachable in disabled mode.
+  const privateFixtures =
+    /demo@example\.test|versport-demo|bracket-32-demo|demo-activate-link|demo-reset-link-01|official\.demo|10000000-0000-4000-8000|delivery-failure\.example\.test|limited@example\.test|team-manager@example\.test|football-sci|placement-1|โหมดตัวอย่าง · ข้อมูลจำลอง/;
   const privateClientData =
-    /demo@example\.test|versport-demo|bracket-32-demo|demo-activate-link|demo-reset-link-01|official\.demo|10000000-0000-4000-8000|takeNewsReceipt|delivery-failure\.example\.test|lookupMember|changeMemberSports|limited@example\.test|team-manager@example\.test|football-sci|placement-1|replacePlacements|previewUnlock|saveProvisional|saveAssignedScore|submitAssignedResult|expectedImpactHash/;
+    new RegExp(`${privateFixtures.source}|takeNewsReceipt|lookupMember|changeMemberSports|replacePlacements|previewUnlock|saveProvisional|saveAssignedScore|submitAssignedResult|expectedImpactHash`);
   const routeParameterControls = [
     ['bracket-32-demo', 'production-isolation-event'],
     ['10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000002'],
@@ -160,11 +164,16 @@ test('FE-02–08 production isolates development data and mock mutations', async
     expect(await response.text()).not.toMatch(privateClientData);
   }
 
-  const staticRoot = resolve(__dirname, '../../../apps/web/.next/static');
+  const staticRoot = resolve(
+    __dirname,
+    '../../../apps/web',
+    process.env.VERSPORT_NEXT_DIST_DIR ?? '.next',
+    'static',
+  );
   const clientFiles = await readdir(staticRoot, { recursive: true, withFileTypes: true });
   for (const file of clientFiles.filter((entry) => entry.isFile() && entry.name.endsWith('.js'))) {
     const code = await readFile(resolve(file.parentPath, file.name), 'utf8');
-    expect(code, file.name).not.toMatch(privateClientData);
+    expect(code, file.name).not.toMatch(privateFixtures);
   }
 
   for (const path of [
