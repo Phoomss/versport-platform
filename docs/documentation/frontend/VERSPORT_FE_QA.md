@@ -1840,3 +1840,42 @@ print('Static QA IDs present; no runtime claims')
 Path assumes the repository layout agreed previously. Full source ID/phase/route checks performed during generation are summarized above. Actual CI integration remains proposed. Re-run static comparison whenever SRS/UX/FE changes; do not auto-update requirements to make tests pass.
 
 Revision v0.1.0-RC — consolidated test strategy, 23 P1 functional case groups, 32 screen smoke groups, 20 deferred FR, 14 NFR, 40 supporting AC, 12 joint scenarios and UX/DS/FE reuse, static evidence and release gate. SRS, Excel, UX, DS, FE, Figma and repository unchanged.
+
+### 14.2 Scorekeeper UX and service integration — 2026-12-19
+
+Scope: UX-SK-01/02, UF-05, FR-06.2/13.3/15.1. The user requested an easier Scorekeeper journey and existing-service integration, with Tailwind and shadcn/ui instead of new custom CSS. This request is the reason for refining the existing screens. No stylesheet or dependency changes are included. Figma MCP was unavailable; implementation followed the repository UX specification and semantic design tokens. Pixel comparison with Figma remains NOT RUN.
+
+- Implemented a responsive Scorekeeper workspace, assigned-sport navigation, next-match action, search, status groups, filters, refresh, live-first ordering, separate match/result labels, large score controls, desktop score-entry panels, submission review and success/readonly/loading/error screens. shadcn dialogs protect unsaved navigation and logout. Drafts stay in component memory; this does not enable the Phase 2 offline queue.
+- REAL_API: current-user memberships, matches filtered by assigned sport, match-detail reads, provisional-score PATCH and result-submission POST. Existing bearer-token transport, version and idempotency contracts are reused. Private queries are scoped by event, session epoch and match. Conflicting/uncertain writes require reconciliation and are never retried automatically.
+- CONTRACT_PENDING: Scorekeeper-scoped event branding, sport/division scoring configuration and venue reads for private, pending or suspended events. The existing tenant metadata endpoints are restricted to other roles. Public event/sport/venue GET contracts support published public events; unavailable metadata produces an explicit error, with no mock fallback or inferred scoring type. Backend changes remain outside the authorization granted in this run.
+- Client/service audit fixes: downstream match `live`/`finished` states now inform the readonly UI; absent, invalid or inconsistent set periods preserve the service totals and prevent Scorekeeper edits; malformed match IDs fail before match requests; the final-score validator rejects esports-format draws even without `best_of`. Matches with more than two participants or partial scores show an explicit readonly reason.
+- Complete-journey refinement: Scorekeeper list UI is now isolated in `scorekeeper/match-list.tsx`, with a compatibility export from `competition-screens.tsx`. Added a completed-results view, in-memory filters scoped by transport/event/session epoch, and one shared `ScoreReadout` for submission review, success, readonly results and side-by-side conflict comparison. Readonly totals come directly from service numeric values (`Match.scoreSummary`, a frontend-only view field); missing set periods are never synthesized. Result progress distinguishes submitted, verified and official states, with separate pending labels.
+- Detail reads now first confirm that the match ID occurs in the currently assigned sport-filtered lists, then fetch and validate the latest detail's match/event/sport identity. An unknown/unassigned match ID does not trigger a detail GET. This adds client-side defense, but does not resolve the backend direct-API authorization gate below. The list no longer imports administrative setup screens for date formatting. Offline list copy does not claim an unsaved draft exists; validation errors receive focus.
+
+Service contract audit (actual controllers, DTOs, domain validators and checked-in OpenAPI):
+
+| Client operation | Verified service contract | Integration / remaining gap |
+|---|---|---|
+| Workspace assignment | `GET /api/v1/users/me/memberships` | REAL_API; active Scorekeeper membership and assigned sport IDs |
+| Match list | `GET /api/v1/e/:slug/matches?sportId=...` | REAL_API; client requests assigned sports and filters event/sport IDs |
+| Match details and downstream locks | `GET /api/v1/e/:slug/matches/:matchId` | REAL_API; client checks the current assigned lists before detail GET, validates the returned identity, and reads linked match states before exposing editable controls |
+| In-progress scores | `PATCH .../matches/:matchId/score` | REAL_API; `version`, `client_request_id`, entry UUIDs, numeric values and JSONB score detail; bearer and Idempotency-Key headers |
+| Final submission | `POST .../matches/:matchId/submit` | REAL_API; same score payload, followed by a fresh read; only the server changes match/result status |
+| Event/sport/division/venue metadata | Public event, sports and venues GET routes | REAL_API for published public events; private/non-public Scorekeeper metadata remains CONTRACT_PENDING |
+| Read authorization by assigned sport | `TenantMatchesController` GET handlers, `EventRoleGuard`, `MatchesScoringService.listTenantMatches/getTenantMatchById` | BLOCKED release/security gate: current backend reads enforce event role/tenant, but do not receive or enforce the caller's assigned sport IDs. A supplied `sportId` is a filter, not authorization. Frontend filtering/hiding does not secure direct API requests. Backend owner must enforce assignment scope on both GET routes and review secret-bearing match fields. No backend files were changed. |
+
+Executed verification on Windows with installed Microsoft Edge through Playwright:
+
+| Check | Result / evidence |
+|---|---|
+| Frontend lint and TypeScript | PASS: `pnpm --filter @versport/web lint`, `typecheck` |
+| Verified API transport | PASS: 15 controlled-transport tests in `tests/e2e/specs/scorekeeper-service-integration.spec.ts`; assigned UI scope, empty/revoked membership, payload/idempotency, sets/time/esports round trips, downstream locks, malformed IDs, legacy/invalid set detail and 409/lost responses |
+| Real-mode client journey at `/e/versport-demo/scorekeeper` | PASS: 18 browser tests in `tests/e2e/specs/scorekeeper-real-ui.spec.ts` (9 mobile + 9 desktop), with controlled API responses matching the verified contracts; real auth/adapter/query/UI wiring, save/submit versions 3→4→5, review, persisted list filters on return, completed/official result views, per-set readonly table, unassigned detail hiding, legacy readonly totals, cancelled logout, side-by-side 409 comparison and lost-response reconciliation |
+| Existing assigned-match and scoring regressions | PASS: 10 selected desktop FE-08A/B cases; empty/read-only states, scoping, filters, protected links, points/sets/time entry |
+| Mobile field journey | PASS: 5 selected mobile FE-08A/B/search cases after the responsive redesign; checks at 320–1440px, 64px score controls, keyboard/touch, offline draft retention, review/cancel and submitted state |
+| Search/review/cancel navigation | PASS: dedicated Scorekeeper search/review case on mobile and desktop |
+| Accessibility | PASS for the exercised list, score-entry and review-dialog axe checks; this is not a full WCAG certification |
+| Production build, real transport | Compile, lint/type validation and static generation passed; standalone packaging BLOCKED by Windows `EPERM` creating dependency symlinks |
+| Live backend/DB end-to-end, private-event integration, Figma comparison and field task-success study | NOT RUN / CONTRACT_PENDING; no claim of production readiness or measured 95% task success |
+
+Latest browser evidence is generated under `tests/e2e/test-results/scorekeeper-complete-journey` and `scorekeeper-complete-regressions`; controlled-transport evidence is under `scorekeeper-client-audit-final`. Earlier desktop regression evidence is under `scorekeeper-desktop`. Screenshots of both light and dark views were inspected, including the new submitted-result score readout and progress. These are local, ignored test artifacts. The browser tests use controlled responses; live API/DB verification and the backend read-authorization gate remain outstanding.

@@ -59,8 +59,10 @@ test('Event Admin can publish a news item and scheduling reports an overlapping 
   await expect(conflict).toContainText('14:00–15:00');
   await conflict.getByRole('button', { name: 'กลับแก้ไขเวลา' }).click();
   await form.getByRole('button', { name: 'กลับตาราง' }).click();
-  await page.getByRole('dialog', { name: 'ละทิ้งการเปลี่ยนแปลงหรือไม่' })
-    .getByRole('button', { name: 'ละทิ้งการเปลี่ยนแปลง', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'ละทิ้งการเปลี่ยนแปลงหรือไม่' })
+    .getByRole('button', { name: 'ละทิ้งการเปลี่ยนแปลง', exact: true })
+    .click();
   await open(page, event);
   await open(page, event + '/more');
   await open(page, event + '/news');
@@ -129,6 +131,10 @@ test('protected deep link requires login, then Scorekeeper submits and Admin rev
   const score = page.locator('main form');
   await score.getByRole('spinbutton').first().fill('2');
   await score.getByRole('button', { name: 'ส่งผลจบแมตช์ (จำลอง)' }).click();
+  await page
+    .getByRole('dialog', { name: 'ตรวจทานก่อนส่งผล' })
+    .getByRole('button', { name: 'ยืนยันส่งผล (จำลอง)' })
+    .click();
   await expect(page.getByRole('heading', { name: 'ส่งผลแล้ว (จำลอง)' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'ส่งผลจบแมตช์ (จำลอง)' })).toHaveCount(0);
   await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).click();
@@ -145,8 +151,10 @@ test('protected deep link requires login, then Scorekeeper submits and Admin rev
   await expect(page.getByText('2 : 0', { exact: true })).toBeVisible();
   await expect(page.getByText(/แมตช์: จบการแข่งขัน · ผล: ส่งผลแล้ว · Version 5/)).toBeVisible();
   await page.getByRole('button', { name: 'ตรวจรับรองผล', exact: true }).click();
-  await page.getByRole('dialog', { name: 'ยืนยันการตรวจรับรองผล' })
-    .getByRole('button', { name: 'ยืนยัน (จำลอง)' }).click();
+  await page
+    .getByRole('dialog', { name: 'ยืนยันการตรวจรับรองผล' })
+    .getByRole('button', { name: 'ยืนยัน (จำลอง)' })
+    .click();
   await expect(page.getByText('ตรวจรับรองผลแล้ว (จำลอง)')).toBeVisible();
   await expect(page.getByRole('button', { name: 'ประกาศผลอย่างเป็นทางการ' })).toBeVisible();
 });

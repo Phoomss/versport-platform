@@ -1,7 +1,12 @@
 import { slugSchema, uuidSchema } from '@versport/shared';
 import { z } from 'zod';
 import { apiFetch } from '../../lib/api-client';
-import { newsItemSchema, paginatedNewsSchema, sportItemSchema } from '../../lib/api-event-admin';
+import {
+  newsItemSchema,
+  paginatedNewsSchema,
+  sportItemSchema,
+  venueItemSchema,
+} from '../../lib/api-event-admin';
 import type { SportEvent } from './contracts';
 import { toNewsRecord } from './news-record';
 
@@ -41,6 +46,14 @@ export function getPublicEventProfile(slug: string, signal?: AbortSignal) {
     audience: 'anonymous',
     signal,
     decode: (value) => profile.refine((event) => event.slug === slug).parse(value),
+  });
+}
+
+export function getPublicVenues(slug: string, eventId: string, signal?: AbortSignal) {
+  return apiFetch(`/public/e/${slug}/venues`, {
+    signal,
+    decode: (value) =>
+      z.array(venueItemSchema.refine((venue) => venue.eventId === eventId)).parse(value),
   });
 }
 

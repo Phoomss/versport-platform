@@ -124,7 +124,7 @@ function dataUrlToBlob(dataUrl: string, baseName: string): { blob: Blob; filenam
   };
 }
 
-function toSportRecord(dto: TenantSportItemDto): SetupRecords['sports'] {
+export function toSportRecord(dto: TenantSportItemDto): SetupRecords['sports'] {
   return {
     id: dto.id,
     name: dto.name,
@@ -145,7 +145,7 @@ function toSportRecord(dto: TenantSportItemDto): SetupRecords['sports'] {
   };
 }
 
-function toDivisionRecord(dto: TenantDivisionItemDto): SetupRecords['divisions'] {
+export function toDivisionRecord(dto: TenantDivisionItemDto): SetupRecords['divisions'] {
   const tieParsed = tieBreakerRulesV1Schema.safeParse(dto.tieBreakerRules);
   const scoringParsed = scoringConfigV1Schema.safeParse(dto.scoringConfig);
   const qualParsed = qualificationConfigV1Schema.safeParse(dto.qualificationConfig);
@@ -162,7 +162,7 @@ function toDivisionRecord(dto: TenantDivisionItemDto): SetupRecords['divisions']
   };
 }
 
-function toVenueRecord(dto: TenantVenueItemDto): SetupRecords['venues'] {
+export function toVenueRecord(dto: TenantVenueItemDto): SetupRecords['venues'] {
   return {
     id: dto.id,
     name: dto.name,
@@ -220,20 +220,40 @@ function reconstructScore(
   if (scoreType === 'sets') {
     const hPeriods = homeDetail.success ? (homeDetail.data.periods ?? []) : [];
     const aPeriods = awayDetail.success ? (awayDetail.data.periods ?? []) : [];
-    if (hPeriods.length > 0 && hPeriods.length === aPeriods.length) {
+    const sets = hPeriods.map((period, idx) => ({
+      home: Number(period.value),
+      away: Number(aPeriods[idx]?.value),
+    }));
+    const complete =
+      homeDetail.success &&
+      awayDetail.success &&
+      homeDetail.data.score_type === 'sets' &&
+      awayDetail.data.score_type === 'sets' &&
+      hPeriods.length > 0 &&
+      hPeriods.length === aPeriods.length &&
+      new Set(hPeriods.map((period) => period.label)).size === hPeriods.length &&
+      hPeriods.every(
+        (period, idx) =>
+          period.label === aPeriods[idx]?.label &&
+          String(period.value).trim() !== '' &&
+          String(aPeriods[idx]?.value).trim() !== '',
+      ) &&
+      sets.every((set) =>
+        [set.home, set.away].every((value) => Number.isInteger(value) && value >= 0),
+      ) &&
+      sets.filter((set) => set.home > set.away).length === homeNum &&
+      sets.filter((set) => set.away > set.home).length === awayNum;
+    if (complete) {
       return {
         score: {
           type: 'sets',
-          sets: hPeriods.map((period, idx) => ({
-            home: Number(period.value) || 0,
-            away: Number(aPeriods[idx]?.value) || 0,
-          })),
+          sets,
         },
         scoreDisplay: display,
       };
     }
     return {
-      score: { type: 'sets', sets: [{ home: homeNum, away: awayNum }] },
+      score: null,
       scoreDisplay: display,
     };
   }
@@ -264,7 +284,7 @@ function reconstructScore(
   };
 }
 
-function toMatchRecord(
+export function toMatchRecord(
   dto: TenantMatchItemDto,
   divisionsById: Map<string, SetupRecords['divisions']>,
   membersByUserId: Map<string, SetupRecords['members']>,
@@ -319,6 +339,10 @@ function toMatchRecord(
     resultStatus: dto.resultStatus,
     score,
     scoreDisplay,
+    scoreSummary:
+      home && away && home.scoreNumeric !== null && away.scoreNumeric !== null
+        ? [home.scoreNumeric, away.scoreNumeric]
+        : undefined,
     locked: ['verified', 'official'].includes(dto.resultStatus) && !dto.isUnlocked,
     version: dto.version,
     exception,
@@ -400,7 +424,10 @@ function toMemberRecord(dto: TenantMembershipItemDto): SetupRecords['members'] {
   };
 }
 
-function mapAdapterError(error: unknown, fallback = 'ไม่สามารถดำเนินการได้ในขณะนี้'): AdapterError {
+export function mapAdapterError(
+  error: unknown,
+  fallback = 'ไม่สามารถดำเนินการได้ในขณะนี้',
+): AdapterError {
   if (error instanceof AdapterError) return error;
   if (error instanceof AuthError) {
     if (error.code === 'SESSION_EXPIRED') {

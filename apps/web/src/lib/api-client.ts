@@ -47,8 +47,13 @@ export async function apiFetch<T>(
   if (
     !path.startsWith(publicEventPrefix) ||
     !slugSchema.safeParse(slug).success ||
-    (section !== undefined && section !== 'news' && section !== 'tickers' && section !== 'sports') ||
-    (article !== undefined && (!['news', 'sports'].includes(section ?? '') || !slugSchema.safeParse(article).success)) ||
+    (section !== undefined &&
+      section !== 'news' &&
+      section !== 'tickers' &&
+      section !== 'sports' &&
+      section !== 'venues') ||
+    (article !== undefined &&
+      (!['news', 'sports'].includes(section ?? '') || !slugSchema.safeParse(article).success)) ||
     extra !== undefined ||
     (options.page !== undefined &&
       (!newsList || !Number.isSafeInteger(options.page) || options.page < 1))

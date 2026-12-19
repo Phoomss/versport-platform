@@ -229,7 +229,12 @@ function ScreenData({
         title={route.title}
         scorekeeperActions={<LogoutActions />}
       >
-        <Scorekeeper data={data} />
+        <Scorekeeper
+          data={data}
+          scopeKey={`mock:${data.event.slug}:${epoch}`}
+          refreshing={result.isFetching}
+          refresh={() => void result.refetch()}
+        />
       </ScorekeeperLayout>
     );
   if (route.section === 'theme') return <ThemeStudio {...props} event={screen.data.event} />;

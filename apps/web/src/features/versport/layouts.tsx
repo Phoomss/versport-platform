@@ -210,16 +210,16 @@ export function ScorekeeperLayout({
   children: ReactNode;
 }) {
   return (
-    <ThemeScope className="vs-surface" theme={{ ...event.theme, mode: 'light' }}>
+    <ThemeScope className="min-h-dvh bg-background font-sans text-foreground" theme={event.theme}>
       <main
         id="main-content"
-        className={`vs-public vs-role !max-w-[540px] vs-stack${scoreEntry ? ' vs-score-workspace !px-[clamp(1rem,7vw,1.6875rem)] gap-3 [&>h1]:!my-0 [&>h1]:text-[1.625rem]' : ''}`}
+        className={`mx-auto grid min-w-0 w-full max-w-6xl content-start gap-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] [overflow-wrap:anywhere] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:gap-6 lg:pt-8 [&>*]:min-w-0 [&>h1]:m-0 [&>h1]:text-2xl [&>h1]:font-bold sm:[&>h1]:text-3xl ${scoreEntry ? 'lg:max-w-5xl' : ''}`}
       >
-        <header className="vs-public-header mb-2 flex flex-wrap items-center justify-between gap-2.5">
+        <header className="mb-2 flex flex-wrap items-center justify-between gap-2.5">
           <Brand />
-          {!scorekeeperActions && <Action href="/workspace">เลือกพื้นที่ทำงาน</Action>}
+          <Action href="/workspace">เลือกพื้นที่ทำงาน</Action>
         </header>
-        <p className="vs-muted">
+        <p className="text-sm text-muted-foreground">
           {event.title}
           {scorekeeperActions && ' · ผู้บันทึกคะแนน'}
         </p>
@@ -228,11 +228,13 @@ export function ScorekeeperLayout({
         </h1>
         {children}
         {scorekeeperActions && (
-          <nav className="vs-stack" aria-label="พื้นที่ผู้บันทึกคะแนน">
+          <nav
+            className="mt-4 grid gap-3 border-t pt-4 sm:flex sm:items-center sm:justify-end"
+            aria-label="พื้นที่ผู้บันทึกคะแนน"
+          >
             {event.visibility === 'public' && ['active', 'archived'].includes(event.status) && (
               <Action href={eventPath(event.slug)}>หน้าสาธารณะ</Action>
             )}
-            <Action href="/workspace">เลือกพื้นที่ทำงาน</Action>
             {scorekeeperActions}
           </nav>
         )}

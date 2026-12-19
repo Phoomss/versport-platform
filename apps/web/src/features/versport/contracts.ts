@@ -173,6 +173,7 @@ export interface Match {
   resultStatus: ResultStatus;
   score: ScoreValue | null;
   scoreDisplay: string | null;
+  scoreSummary?: [number, number];
   locked: boolean;
   version: number;
   exception?: 'walkover' | 'forfeit' | 'disqualified' | 'cancelled' | 'postponed';
@@ -184,6 +185,7 @@ export interface Match {
   winnerEntryId?: string;
   loserEntryId?: string;
   obsOverlayToken?: string;
+  scoreEntryBlockedReason?: string;
 }
 
 export interface BracketSlot {
