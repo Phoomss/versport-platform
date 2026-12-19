@@ -2105,6 +2105,51 @@ Four tests were updated to match the recovered entry points. `tests/e2e/int02a/p
 
 **Suggested staging.** Stage the eight recovered Web source files above, this QA record and the four named tests. Suggested commit message is `fix(web): resolve committed merge conflicts and restore frontend baseline`.
 
+### V2.0 BL-03 / BL-04 Develop Sync and Regression Acceptance
+
+**References.** Local recovery `1115be4e32ab647363e351261efecb958fbaccfc` on `fix/web-v2-baseline-recovery`. Incoming fetched `origin/develop` and `MERGE_HEAD` were both `4dbaf4808fe82cd2bc3108d7beec2c688c86c613`. The common base was `5d8b025`. The incoming PR #23 included `57b10e1` (shared event identity in Public Web and Theme Studio) and its root image asset.
+
+**Merge resolution.** The initial index had zero unmerged entries, and its tree matched the recovery commit. The merge message recorded a conflict in `layouts.tsx`. Comparing the incoming commit to the common base showed that the prior resolution omitted all four incoming file changes. The staged resolution includes the following files.
+
+| File | Resolution |
+| --- | --- |
+| `apps/web/src/features/versport/layouts.tsx` | Uses upstream `EventIdentity` for the event-home link. Preserves the platform landing link, optional navigation, published focus spacing, and scoped theme and favicon handling. |
+| `apps/web/src/features/versport/ui.tsx` | Includes upstream `EventIdentity` with its title fallback and logo sizing. Applies the recovered no-referrer policy to that logo. Retains both published and preview Hero behavior. |
+| `apps/web/src/features/versport/event-admin/theme-studio.tsx` | Adopts the upstream identity header in the existing device preview. The draft state, permission checks, save flow and preview controls continue to use the existing implementation. |
+| `image.png` | Retains the image included upstream without adding a runtime reference. |
+| `tests/e2e/int02a/profile.spec.ts` | Checks that the shared identity links home, uses the published logo with no-referrer, and retains the platform landing link. |
+| `docs/documentation/frontend/VERSPORT_FE_QA.md` | Records the merge and acceptance evidence. |
+
+#### Route inventory and readiness
+
+| Surface | Routes and states | Readiness |
+| --- | --- | --- |
+| Public landing | `/` | **MOCK_ONLY** for the fixture event directory. Real renders the existing landing and signed-in workspace entry. An anonymous Real event directory remains **CONTRACT_PENDING**. |
+| Public event | `/e/:slug`, `/more` and `/about` under that event | **REAL_API** for the published profile, permitted theme and Home feeds. More and About navigation render within the verified event scope. Development Mock uses fixtures. |
+| Public content | Event-relative `/news[/:article]`, `/sports[/:sport]`, `/teams[/:team]`, `/venues[/:venue]` | **REAL_API** for published content and active master data. Team and venue detail use scoped lists. Development Mock uses fixtures. |
+| Public competition | Event-relative `/schedule`, `/matches/:match`, `/results`, `/bracket[/:division]`, `/medals` | **REAL_API** for the existing published projections and filters. Mock bracket uses a division detail route. |
+| Team Manager | `/workspace` to `/e/:slug/team-manager` | **REAL_API** for assigned-event access and read-only theme via the settings contract. **MOCK_ONLY** for the team dashboard, match list, match detail, team-scoped medals and team selection demonstrated in FE-08C. Real parity for those workspace views remains **CONTRACT_PENDING**. |
+| Super Admin and Event Admin | `/super-admin/*`, `/e/:slug/manage/*`, including `/manage/theme` | **REAL_API** on existing protected contracts. Seeded sign-in verified representative read screens. Administrative writes were covered by controlled regressions and were not exercised against the live seed. |
+
+Real Public requests use the anonymous same-origin client. Real staff screens rely on the existing session, role and event assignment gates. Production defaults to disabled when transport is unset, and production Mock is rejected. Real failures do not use fixture fallback.
+
+#### Verification and evidence
+
+| Check | Result |
+| --- | --- |
+| `pnpm --filter @versport/web lint` and `pnpm --filter @versport/web typecheck` | PASS. Existing installed, locked dependencies were used. |
+| `pnpm --filter @versport/web build` | PASS in disabled production with `VERSPORT_NEXT_DIST_DIR=.next/bl04-disabled` and transport unset, and in Real production with `VERSPORT_NEXT_DIST_DIR=.next/bl04-real`, `NEXT_PUBLIC_VERSPORT_TRANSPORT=real` and `VERSPORT_API_INTERNAL_ORIGIN=http://api:4000`. |
+| Desktop Playwright command from BL-01/02, covering FE-02/03/04/05/06A/08, layout navigation, authentication, Admin and INT-01 transport | 92/92. |
+| `pnpm --filter @versport/e2e test --project=mobile-chrome --workers=1 fe-08.spec.ts -g 'renders the workspace'` | 1/1. Checked 360, 390, 430, 768, 1280 and 1440 pixels, 44px targets, axe, keyboard and touch navigation, no editable theme controls, and team isolation. |
+| `pnpm --filter @versport/e2e test -c playwright.int02a.config.ts --workers=1` and equivalent commands for INT-02B/C | 8/8 profile, 10/10 content, 7/7 competition, including all six live tests against the local Next proxy at `http://localhost:3001` with the matching live flags. The strengthened branding assertion passed separately with `-g 'maps branding'`. |
+| Public and staff browser smoke | Public event Home → More → About passed in both Mock (`npru-games`) and Real (`versport-demo`) at 390 and 1280 pixels. The seeded Super Admin and Event Admin loaded scoped data. Real Team Manager opened its read-only theme, returned to `/workspace` and reopened the assigned event. |
+| `pnpm --filter @versport/e2e test -c playwright.production.config.ts --workers=1` with the disabled build, plus a Real static fixture-marker scan | PASS. Disabled-mode isolation 1/1. The Real static client chunks contained no known private fixture markers. |
+| Repository-wide tracked marker scan, `git ls-files -u`, `git diff --check`, `git diff --cached --check` | PASS. No conflict markers, unresolved index entries or whitespace errors. |
+
+Local captures are in `%TEMP%/versport-bl04-evidence`, outside the staged changes. They include Public Home in each transport at 390 and 1280 pixels, About, Mock Team Manager workspace/matches/theme, and the Real read-only team theme at 390 pixels.
+
+**Recommendation.** GO for manual review of the recovery PR. Live Admin writes, Real Team Manager competition workspace parity, Real scorekeeper activation, Caddy parity and the production Real runtime were not exercised. Existing integration gates retain their status. The local merge remains open.
+
 ## 7. UX / Design System / Accessibility QA
 
 ### 7.1 Theme and visual verification

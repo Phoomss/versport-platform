@@ -48,7 +48,7 @@ import { useAdminSwitcherEvents } from './admin-events-context';
 import type { EventTheme, Session, SportEvent } from './contracts';
 import { adminSections, eventPath, type ScreenRoute } from './routes';
 import { ThemeScope } from './theme-scope';
-import { Action, Brand, PublicNav } from './ui';
+import { Action, Brand, EventIdentity, PublicNav } from './ui';
 import { useAuth, useAuthMode } from './auth/provider';
 
 export function PublicLayout({
@@ -66,7 +66,7 @@ export function PublicLayout({
   published?: boolean;
   children: ReactNode;
 }) {
-  const { slug, title, shortTitle } = event;
+  const { slug, title } = event;
   const favicon = event.theme.assets?.favicon?.src;
   useEffect(() => {
     if (!favicon) return;
@@ -81,22 +81,13 @@ export function PublicLayout({
   return (
     <ThemeScope theme={theme} className={`vs-surface vs-event-home${published ? ' vs-published-event' : ''}`}>
       <main id="main-content" className="vs-public">
-        <header className="vs-public-header mb-3 grid min-h-12 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 has-[>img]:grid-cols-[auto_auto_minmax(0,1fr)_auto]">
+        <header className="vs-public-header mb-3 grid min-h-12 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
           <Brand />
-          {theme.assets?.logo && (
-            <img
-              src={theme.assets.logo.src}
-              width={30}
-              height={30}
-              alt=""
-              referrerPolicy="no-referrer"
-            />
-          )}
           <Link
-            className="vs-event-label inline-flex min-h-11 items-center justify-center text-center text-xs font-semibold leading-[1.125rem]"
+            className="vs-event-label flex min-h-11 min-w-0 items-center gap-3 text-base font-bold leading-[1.4]"
             href={eventPath(slug)}
           >
-            {shortTitle ?? title}
+            <EventIdentity title={title} theme={theme} />
           </Link>
           {navigation && (
             <Link

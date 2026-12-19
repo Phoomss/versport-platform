@@ -20,7 +20,7 @@ import { Button, FormField, Input, Select } from '../primitives';
 import { eventPath, type ScreenRoute } from '../routes';
 import { onBrandContrast, opaqueHex, presetColors } from '../theme';
 import { ThemeScope } from '../theme-scope';
-import { Action, ErrorNotice, Hero, Modal, Notice, PublicNav } from '../ui';
+import { Action, ErrorNotice, EventIdentity, Hero, Modal, Notice, PublicNav } from '../ui';
 import { ImageField } from './assets';
 import { invalidThemeDates, type ThemeDraft } from './contracts';
 import { fromBangkok, toBangkok } from './dates';
@@ -573,17 +573,11 @@ export function ThemeStudio({
                     </>
                   )}
                 </div>
-                <div className="vs-public-header mb-2 flex flex-wrap items-center justify-between gap-2.5 static min-h-12 justify-start gap-3 border-b border-border bg-card px-3 py-[0.45rem] [&>img]:object-contain">
-                  <span className="vs-brand">
-                    <span className="vs-art vs-art-brand" aria-hidden="true" /> versport
-                  </span>
-                  {preview.theme.assets?.logo && (
-                    <img src={preview.theme.assets.logo.src} alt="" width={30} height={30} />
-                  )}
+                <div className="vs-public-header flex min-h-12 items-center gap-3 border-b border-border bg-card px-3 py-[0.45rem]">
+                  <h3 className="vs-theme-device-title flex min-w-0 items-center gap-3 text-base font-[750] leading-[1.4]">
+                    <EventIdentity title={preview.title} theme={preview.theme} />
+                  </h3>
                 </div>
-                <h3 className="vs-theme-device-title p-3 text-base font-[750] leading-[1.4] [overflow-wrap:anywhere]">
-                  {preview.title || 'ชื่องานกีฬา'}
-                </h3>
                 <Hero
                   compact
                   event={{

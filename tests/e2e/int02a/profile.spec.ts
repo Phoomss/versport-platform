@@ -67,7 +67,12 @@ test('maps branding, lifecycle and Thai calendar dates in Homepage and About', a
   await expect(page.locator('time[datetime="2026-12-14T02:30:00.000Z"]')).toHaveText(
     /13 ธันวาคม 2569.*18:30/,
   );
-  await expect(page.locator('main header img')).toHaveAttribute('src', profile.logoUrl);
+  const header = page.locator('main header');
+  const identity = header.getByRole('link', { name: profile.name, exact: true });
+  await expect(identity).toHaveAttribute('href', home);
+  await expect(identity.locator('img')).toHaveAttribute('src', profile.logoUrl);
+  await expect(identity.locator('img')).toHaveAttribute('referrerpolicy', 'no-referrer');
+  await expect(header.getByRole('link', { name: 'versport' })).toHaveAttribute('href', '/');
   await expect(page.locator('.vs-published-banner')).toHaveAttribute('src', profile.heroBannerUrl);
   await expect(page.locator('link[data-versport-event-icon]')).toHaveAttribute(
     'href',

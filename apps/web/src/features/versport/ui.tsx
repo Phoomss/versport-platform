@@ -61,6 +61,24 @@ export function Brand() {
   );
 }
 
+export function EventIdentity({ title, theme }: Pick<SportEvent, 'title' | 'theme'>) {
+  return (
+    <>
+      {theme.assets?.logo && (
+        <img
+          className="size-10 shrink-0 object-contain"
+          src={theme.assets.logo.src}
+          alt=""
+          width={40}
+          height={40}
+          referrerPolicy="no-referrer"
+        />
+      )}
+      <span className="min-w-0 [overflow-wrap:anywhere]">{title || 'ชื่องานกีฬา'}</span>
+    </>
+  );
+}
+
 export function Action({
   href,
   children,
