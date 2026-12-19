@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import adapter, { mockAuth } from '../../../apps/web/src/features/versport/mock-adapter';
+import { photoFixture } from '../support/image-fixtures';
 
 const event = '/e/npru-games';
 const eventB = '/e/university-cup';
@@ -19,6 +20,7 @@ const png = {
 
 async function login(page: Page, path: string, username = 'demo') {
   await page.goto('/login?returnTo=' + encodeURIComponent(path));
+  await expect(page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true })).toBeEnabled();
   await page.getByLabel('บัญชีผู้ใช้').fill(username);
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
@@ -62,23 +64,23 @@ test('UX-EA-01 requires an Event Admin membership and shows scoped dashboard act
     'href',
     manage + '/members',
   );
-  await expect(main.getByRole('link', { name: 'ตารางแข่งขัน', exact: true })).toHaveAttribute(
+  await expect(main.getByRole('link', { name: /^จัดตารางการแข่งขัน/ })).toHaveAttribute(
     'href',
     `${manage}/schedule`,
   );
-  await expect(main.getByRole('link', { name: 'สายแข่งขัน', exact: true })).toHaveAttribute(
+  await expect(main.getByRole('link', { name: /^สร้างสายการแข่งขัน/ })).toHaveAttribute(
     'href',
     `${manage}/bracket`,
   );
-  await expect(main.getByRole('link', { name: 'ตรวจรับรองผล', exact: true })).toHaveAttribute(
+  await expect(main.getByRole('link', { name: /^ตรวจรับรองผลการแข่งขัน/ })).toHaveAttribute(
     'href',
     `${manage}/results`,
   );
-  await expect(main.getByRole('link', { name: 'อันดับและเหรียญ', exact: true })).toHaveAttribute(
+  await expect(main.getByRole('link', { name: /^อันดับและเหรียญรางวัล/ })).toHaveAttribute(
     'href',
     '/e/npru-games/manage/placements',
   );
-  await expect(main.locator(`a[href="${manage}/schedule"]`)).toHaveCount(1);
+  await expect(main.getByRole('link', { name: /^จัดตารางการแข่งขัน/ })).toHaveCount(1);
   await page.getByRole('link', { name: 'เปิด Theme Studio' }).click();
   await expect(page.getByLabel('ชื่อสถาบัน')).toHaveValue('มหาวิทยาลัยราชภัฏนครปฐม');
 });
@@ -91,6 +93,12 @@ test('UX-EA-02 saves and discards drafts without crossing event or product scope
   await title.fill('Preview only FE06A');
   const preview = page.getByLabel('ตัวอย่างธีม');
   await expect(preview).toContainText('Preview only FE06A');
+  await preview.getByRole('button', { name: 'เว็บไซต์', exact: true }).click();
+  await expect(preview.locator('[data-device="web"]')).toBeVisible();
+  await preview.getByLabel('เวอร์ชันตัวอย่าง').selectOption('saved');
+  await expect(preview).toContainText('NPRU Sport Games');
+  await preview.getByRole('button', { name: 'มือถือ', exact: true }).click();
+  await expect(preview.locator('[data-device="phone"]')).toBeVisible();
   await page.getByRole('button', { name: 'ยกเลิกการแก้ไข' }).click();
   await page.getByRole('button', { name: 'ทิ้งฉบับร่าง' }).click();
   await expect(title).toHaveValue('NPRU Sport Games');
@@ -106,9 +114,9 @@ test('UX-EA-02 saves and discards drafts without crossing event or product scope
   await page.getByLabel('เปิดรับสมัคร (กรุงเทพฯ)', { exact: true }).fill('2027-02-10T10:45');
   await page.getByLabel('ปิดรับสมัคร (กรุงเทพฯ)', { exact: true }).fill('2027-02-10T12:00');
   await page.getByRole('button', { name: 'Future', exact: true }).click();
-  await page.getByLabel('โหมด').selectOption('light');
+  await page.getByRole('button', { name: 'สว่าง', exact: true }).click();
   await page.getByLabel('สีหลัก').fill('#FFFFFF');
-  await expect(page.getByText(/Auto-Contrast · #000000 บน #FFFFFF · 21.00:1/)).toBeVisible();
+  await expect(page.getByText(/ผ่าน WCAG AA · 21.00:1/)).toBeVisible();
   await page.getByLabel('สีหลัก').fill('red');
   await page.getByRole('button', { name: 'บันทึกธีม (จำลอง)' }).click();
   await expect(page.getByRole('main').getByRole('alert')).toContainText('#RRGGBB');
@@ -128,6 +136,42 @@ test('UX-EA-02 saves and discards drafts without crossing event or product scope
   await open(page, eventB);
   await expect(page.getByRole('heading', { name: 'University Cup' })).toBeVisible();
   await expect(page.locator('[data-versport-theme="Sport Tech / Light"]')).toBeVisible();
+});
+
+test('UX-EA-02 compresses theme assets and preserves transparent logos', async ({ page }) => {
+  await login(page, manage + '/theme');
+  const photo = await photoFixture(page);
+  await page.getByLabel('ภาพปก', { exact: true }).setInputFiles(photo);
+  await expect(page.getByText('event-photo.webp', { exact: true })).toBeVisible();
+  await expect(page.getByText(/ลดลง \d+%/)).toBeVisible();
+  const transparent = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 600;
+    canvas.height = 600;
+    const context = canvas.getContext('2d')!;
+    const gradient = context.createLinearGradient(0, 0, 600, 600);
+    gradient.addColorStop(0, '#2255ff');
+    gradient.addColorStop(1, '#aa4422');
+    context.fillStyle = gradient;
+    context.fillRect(100, 100, 400, 400);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  });
+  const logo = page.getByLabel('โลโก้', { exact: true });
+  await logo.setInputFiles({ name: 'transparent-logo.png', mimeType: 'image/png', buffer: Buffer.from(transparent, 'base64') });
+  const thumbnail = page.locator('.vs-theme-asset').filter({ has: logo }).locator('img');
+  await expect(thumbnail).toHaveAttribute('src', /^data:image\//);
+  const alpha = await thumbnail.evaluate(async (element: HTMLImageElement) => {
+    await element.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = element.naturalWidth;
+    canvas.height = element.naturalHeight;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(element, 0, 0);
+    return [context.getImageData(0, 0, 1, 1).data[3], context.getImageData(300, 300, 1, 1).data[3]];
+  });
+  expect(alpha).toEqual([0, 255]);
+  await page.getByRole('button', { name: 'บันทึกธีม (จำลอง)' }).click();
+  await expect(page.getByText('บันทึกธีมในโหมดตัวอย่างแล้ว')).toBeVisible();
 });
 
 test('UX-EA-02 validates images and blocks archived writes', async ({ page }, testInfo) => {
@@ -165,7 +209,7 @@ test('UX-EA-03 creates, edits, pins, schedules and then soft-deletes event news'
   await article(page, 'FE06A Bulletin', 'fe06a-bulletin', 'Brief notice');
   await page.getByRole('button', { name: 'บันทึก (จำลอง)' }).click();
   await expect(page).toHaveURL(/\/manage\/news$/);
-  await expect(page.getByText('บันทึกข่าวแล้ว · Draft (จำลอง)')).toBeVisible();
+  await expect(page.getByText('บันทึกข่าวแล้ว · ฉบับร่าง (จำลอง)')).toBeVisible();
   const pages = page.getByRole('navigation', { name: 'หน้ารายการข่าว' });
   await expect(pages.getByRole('status')).toContainText('หน้า 1 / 2');
   await pages.getByRole('button', { name: 'ถัดไป' }).click();
@@ -194,7 +238,7 @@ test('UX-EA-03 creates, edits, pins, schedules and then soft-deletes event news'
   await page.getByRole('button', { name: 'บันทึก (จำลอง)' }).click();
   await expect(page).toHaveURL(/\/manage\/news$/);
   const row = page.getByRole('listitem').filter({ hasText: 'FE06A Updated Bulletin' });
-  await expect(row).toContainText('Scheduled');
+  await expect(row).toContainText('ตั้งเวลา');
   await expect(row).toContainText('ปักหมุด');
 
   await open(page, event);
@@ -306,7 +350,9 @@ test('FE-06A renders B6 dashboard, theme and news at six widths with keyboard an
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBeLessThanOrEqual(width);
       for (const target of await page
-        .locator('main a:visible, main button:visible, main input:visible, main select:visible')
+        .locator(
+          'main a:visible, main button:visible, main input:visible:not(.sr-only), main select:visible',
+        )
         .all()) {
         const bounds = await target.boundingBox();
         expect(bounds?.height).toBeGreaterThanOrEqual(44);

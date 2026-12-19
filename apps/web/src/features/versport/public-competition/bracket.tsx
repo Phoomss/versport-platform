@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { BracketSlot } from '../contracts';
 import type { CompetitionData, CompetitionMatch } from './view-data';
 import { Button } from '../primitives';
+import { ShadcnButton } from '@/components/ui/button';
 import { eventPath, type ScreenRoute } from '../routes';
 import { Action, Empty, matchStatusLabels, Notice, resultStatusLabels } from '../ui';
 import { FilterSelect, Heading } from './controls';
@@ -59,13 +60,14 @@ function BracketCard({
     </>
   );
   return onSelect ? (
-    <button
-      className="vs-bracket-node vs-bracket-edit-node"
+    <ShadcnButton
+      variant="outline"
+      className="vs-bracket-node vs-bracket-edit-node !grid min-h-[44px] w-full justify-items-start text-start"
       type="button"
       onClick={(event) => onSelect(match.id, event.currentTarget)}
     >
       {content}
-    </button>
+    </ShadcnButton>
   ) : (
     <Link className="vs-bracket-node" href={eventPath(slug, `/matches/${slot.matchId}`)}>
       {content}

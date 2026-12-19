@@ -202,8 +202,8 @@ export function ScoreEntry({
 
   if (accessLost) {
     return (
-      <main id="main-content" className="vs-public vs-role vs-stack">
-        <header className="vs-public-header">
+      <main id="main-content" className="vs-public vs-role !max-w-[540px] vs-stack">
+        <header className="vs-public-header mb-2 flex flex-wrap items-center justify-between gap-2.5">
           <Brand />
         </header>
         <h1>บันทึกคะแนน</h1>

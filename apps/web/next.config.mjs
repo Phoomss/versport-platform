@@ -7,6 +7,8 @@ if (mode === 'real' && process.env.VERSPORT_API_INTERNAL_ORIGIN !== undefined) {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Allow isolated verification builds alongside the local development server.
+  distDir: process.env.VERSPORT_NEXT_DIST_DIR ?? '.next',
   output: 'standalone',
   transpilePackages: ['@versport/shared'],
   async headers() {

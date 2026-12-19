@@ -1,8 +1,10 @@
-﻿'use client';
+'use client';
+
+import { ShadcnButton } from '@/components/ui/button';
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '../auth/provider';
+import { useAuth, useAuthMode } from '../auth/provider';
 import type { SportEvent } from '../contracts';
 import { ManagementLayout } from '../layouts';
 import type { ScreenRoute } from '../routes';
@@ -18,6 +20,8 @@ export function EventAdminShell({
   event,
   heading,
   subtitle,
+  headingMeta,
+  headerActions,
   onNavigate,
   children,
 }: {
@@ -25,26 +29,35 @@ export function EventAdminShell({
   event: SportEvent;
   heading?: string;
   subtitle?: string;
+  headingMeta?: ReactNode;
+  headerActions?: ReactNode;
   onNavigate?: (href: string) => boolean;
   children: ReactNode;
 }) {
   const { logout } = useAuth();
+  const mode = useAuthMode();
   const router = useRouter();
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
   }, [route.section, route.resourceId, route.mode]);
   return (
-    <ThemeScope className="vs-ea-shell" theme={{ preset: 'Athletic', mode: 'light' }}>
+    <ThemeScope
+      className="vs-ea-shell min-h-dvh bg-background text-foreground [overflow-wrap:anywhere]"
+      theme={{ preset: 'Athletic', mode: 'light' }}
+    >
       <ManagementLayout
         route={route}
         title={event.title}
         heading={heading}
         headingRef={headingRef}
         subtitle={subtitle}
+        headingMeta={headingMeta}
+        headerActions={headerActions}
         onNavigate={onNavigate}
         navigationAction={
-          <button
+          <ShadcnButton
+            variant="ghost"
             type="button"
             onClick={() => {
               void logout(false).then(
@@ -53,8 +66,8 @@ export function EventAdminShell({
               );
             }}
           >
-            ออกจากระบบ (จำลอง)
-          </button>
+            {mode === 'real' ? 'ออกจากระบบ' : 'ออกจากระบบ (จำลอง)'}
+          </ShadcnButton>
         }
       >
         {isReadonly(event) && <Notice kind="warning">พื้นที่นี้เปิดให้อ่านอย่างเดียว</Notice>}

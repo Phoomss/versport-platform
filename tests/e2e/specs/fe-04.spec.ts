@@ -253,7 +253,7 @@ test('UX-AUT-03 logout-all invalidates other tabs and discards private draft', a
   await page.goto('/login');
   await submitLogin(page, 'demo');
   await page.locator('a[href="/e/npru-games/manage"]').click();
-  await page.locator('main a[href="/e/npru-games/manage/theme"]').click();
+  await page.locator('main a[href="/e/npru-games/manage/theme"]').first().click();
   await page.getByLabel('ชื่องาน').fill('ชื่อฉบับร่างก่อนออกจากระบบ');
   const other = await context.newPage();
   await other.goto('/login?returnTo=%2Faccount');
@@ -326,7 +326,8 @@ test('FE-04 B6 primary authentication states, responsive and axe', async ({ page
   test.setTimeout(120_000);
   async function capture(name: string, heading: string) {
     await expect(page.getByRole('heading', { name: heading, exact: true, level: 1 })).toBeVisible();
-    await expect(page.locator('.vs-auth-shell')).toBeVisible();
+    // Auth screens use the split auth shell; /workspace and /account live inside the control-panel shell.
+    await expect(page.locator('.vs-auth-shell, .vs-sa-shell').first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: info.outputPath(name + '-390.png'), scale: 'css' });
     const audit = await new AxeBuilder({ page })
@@ -367,6 +368,6 @@ test('FE-04 B6 primary authentication states, responsive and axe', async ({ page
   await capture('AUT-03-workspace', 'เลือกพื้นที่ทำงาน');
   await page.getByRole('link', { name: 'บัญชีของฉัน' }).click();
   await capture('AUT-03-account', 'บัญชีของฉัน');
-  await page.getByRole('link', { name: 'เปลี่ยนรหัสผ่าน' }).click();
+  await page.getByRole('link', { name: 'เปลี่ยนรหัสผ่าน', exact: true }).click();
   await capture('AUT-03-change', 'เปลี่ยนรหัสผ่าน');
 });

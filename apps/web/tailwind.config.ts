@@ -1,22 +1,59 @@
 import type { Config } from 'tailwindcss';
+import tailwindcssAnimate from 'tailwindcss-animate';
 
 const config: Config = {
   content: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
   theme: {
     extend: {
       colors: {
-        // Dynamic CSS Variables Theme Engine (FR-01.3 / SRS-IF-UI-01)
-        primary: 'var(--versport-primary, #1D4ED8)',
-        secondary: 'var(--versport-secondary, #0F172A)',
-        accent: 'var(--versport-accent, #F59E0B)',
-        surface: 'var(--versport-surface, #F8FAFC)',
+        // Unified shadcn/ui + Versport Multi-Tenant CSS Variables Theme Engine
+        background: 'var(--background)',
+        foreground: 'var(--foreground)',
+        card: {
+          DEFAULT: 'var(--card)',
+          foreground: 'var(--foreground)',
+        },
+        popover: {
+          DEFAULT: 'var(--popover)',
+          foreground: 'var(--foreground)',
+        },
+        primary: {
+          DEFAULT: 'var(--primary)',
+          foreground: 'var(--primary-foreground)',
+        },
+        secondary: {
+          DEFAULT: 'var(--muted)',
+          foreground: 'var(--foreground)',
+        },
+        muted: {
+          DEFAULT: 'var(--muted)',
+          foreground: 'var(--muted-foreground)',
+        },
+        accent: {
+          DEFAULT: 'var(--accent)',
+          foreground: 'var(--accent-foreground)',
+        },
+        destructive: {
+          DEFAULT: 'var(--danger-surface)',
+          foreground: 'var(--danger-text)',
+        },
+        border: 'var(--border)',
+        input: 'var(--input)',
+        ring: 'var(--accent-foreground)',
+        surface: 'var(--card)',
+      },
+      borderRadius: {
+        lg: 'var(--radius-16)',
+        md: 'var(--radius-12)',
+        sm: 'var(--radius-8)',
       },
       fontFamily: {
-        sans: ['var(--versport-font, "Prompt")', 'sans-serif'],
+        sans: ['var(--versport-font, "Noto Sans Thai")', 'system-ui', 'sans-serif'],
+        display: ['var(--versport-display, "Barlow Condensed")', 'sans-serif'],
       },
     },
   },
-  plugins: [],
+  plugins: [tailwindcssAnimate],
 };
 
 export default config;

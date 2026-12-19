@@ -57,7 +57,8 @@ export function publicHttpsUrl(value?: string) {
 }
 
 export function publicImageSource(value?: string) {
-  return value && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(value)
+  return value && (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(value) ||
+    /^http:\/\/(localhost|127\.0\.0\.1):9000\/versport-public\//i.test(value))
     ? value
     : publicHttpsUrl(value);
 }

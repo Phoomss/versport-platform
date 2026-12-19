@@ -70,6 +70,22 @@ function retryAfterMs(value: string | null): number | undefined {
   return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
 }
 
+function decodeRetryAfterBodyMs(text: string): number | undefined {
+  try {
+    const parsed = JSON.parse(text) as {
+      retryAfterSeconds?: unknown;
+      error?: { retryAfterSeconds?: unknown };
+    };
+    const sec = parsed?.retryAfterSeconds ?? parsed?.error?.retryAfterSeconds;
+    if (typeof sec === 'number' && Number.isFinite(sec) && sec > 0) {
+      return Math.ceil(sec) * 1000;
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function decodeBackendError(text: string): StandardErrorEnvelope['error'] | undefined {
   try {
     const parsed = backendErrorSchema.safeParse(JSON.parse(text));
@@ -147,7 +163,8 @@ export async function sendApiRequest<T, TBody>(
         backend: json ? decodeBackendError(responseText) : undefined,
         retryAfterMs:
           status === 423 || status === 429 || status === 503
-            ? retryAfterMs(response.headers.get('Retry-After'))
+            ? (retryAfterMs(response.headers.get('Retry-After')) ??
+              (json ? decodeRetryAfterBodyMs(responseText) : undefined))
             : undefined,
         uncertainMutation: mutation && (status === 408 || status >= 500),
       });

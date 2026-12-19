@@ -9,16 +9,16 @@ export const entryStatuses = {
 } as const;
 export const activeEntryLimit = 32;
 
-const mockLogoSchema = z.union([
+const teamLogoSchema = z.union([
   z
     .string()
     .url()
     .max(512)
-    .refine((value) => value.startsWith('https://')),
-  // The mock image picker stores validated local raster files as data URLs.
+    .refine((value) => /^https?:\/\//i.test(value)),
+  // Validated raster drafts stay local until the separate logo upload succeeds.
   z
     .string()
-    .max(2_666_696)
+    .max(4 * Math.ceil((2 * 1024 * 1024) / 3) + 64)
     .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/),
 ]);
 
@@ -27,7 +27,7 @@ const teamSchema = z.object({
   name: z.string().trim().min(1).max(255),
   abbreviation: z.union([z.literal(''), z.string().trim().min(1).max(50)]),
   color: z.union([z.literal(''), colorHexSchema]),
-  logoUrl: mockLogoSchema.optional(),
+  logoUrl: teamLogoSchema.optional(),
 });
 
 const entrySchema = z.object({

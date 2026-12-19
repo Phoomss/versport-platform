@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { auditAccessiblePage } from '../support/accessibility';
 import { expect, test, type Page } from '@playwright/test';
 import { AdapterError, type ScoreValue } from '../../../apps/web/src/features/versport/contracts';
 import { createResultMock } from '../../../apps/web/src/features/versport/event-admin/result-mock';
@@ -40,10 +40,11 @@ test.beforeEach(() => resetCompetitionFixturesForTest());
 
 async function login(page: Page, target = schedule) {
   await page.goto(`/login?returnTo=${encodeURIComponent(target)}`);
+  await expect(page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true })).toBeEnabled();
   await page.getByLabel('บัญชีผู้ใช้').fill('demo');
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
-  await expect(page).toHaveURL(target);
+  await expect(page).toHaveURL(target, { timeout: 15000 });
 }
 
 async function openAdminLink(page: Page, path: string) {
@@ -72,9 +73,15 @@ test('FE-07A creates and edits a match, validates fields and updates Dashboard a
   page,
 }, testInfo) => {
   await login(page, manage);
-  const count = page.locator('.vs-ea-metrics > div', { hasText: 'แมตช์วันนี้' }).locator('dd');
+  const count = page
+    .getByRole('group', { name: 'สรุปข้อมูลภาพรวมงานกีฬา' })
+    .locator('a', { hasText: 'แมตช์วันนี้' })
+    .locator('strong');
   const before = Number(await count.textContent());
-  await page.getByRole('main').getByRole('link', { name: 'ตารางแข่งขัน', exact: true }).click();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /^จัดตารางการแข่งขัน/ })
+    .click();
   await expect(page).toHaveURL(schedule);
   await expect(page.getByRole('link', { name: 'เปิดสายแข่งขัน' })).toHaveAttribute(
     'href',
@@ -84,7 +91,7 @@ test('FE-07A creates and edits a match, validates fields and updates Dashboard a
   await expect(form.getByLabel('ทีมเหย้า').locator('option')).toHaveCount(3);
   await expect(form.getByLabel('ทีมเหย้า').locator('option[value="hum"]')).toHaveCount(0);
   await form.getByLabel('ทีมเหย้า').selectOption('football-sci');
-  await form.getByLabel('ทีมเยือน').selectOption('football-sci');
+  await expect(form.getByLabel('ทีมเยือน').locator('option[value="football-sci"]')).toBeDisabled();
   const today = bangkokInput(new Date().toISOString()).slice(0, 10);
   await form.getByLabel(startLabel).fill(`${today}T23:48`);
   await form.getByLabel('สนามแข่งขัน').selectOption('venue-01');
@@ -93,8 +100,6 @@ test('FE-07A creates and edits a match, validates fields and updates Dashboard a
   await form.getByRole('button', { name: saveName }).click();
   await expect(form.getByLabel('ระยะเวลา (นาที)')).toBeFocused();
   await form.getByLabel('ระยะเวลา (นาที)').fill('35');
-  await form.getByRole('button', { name: saveName }).click();
-  await expect(form.getByText('เลือกคู่แข่งขันคนละทีม')).toBeVisible();
   await form.getByLabel('ทีมเยือน').selectOption('football-edu');
   await form.getByRole('button', { name: saveName }).click();
   await expect(page.getByText('บันทึกตารางการแข่งขันแล้ว (จำลอง)')).toBeVisible();
@@ -153,7 +158,7 @@ test('FE-07A blocks venue and team collisions and retains the editor on conflict
   await expect(dialog.getByText('M09', { exact: true })).toBeVisible();
   await expect(dialog.getByText(/^ทีม:/)).toHaveCount(3);
   await expect(dialog.getByRole('button', { name: /Override|ยืนยันบันทึก/i })).toHaveCount(0);
-  await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+  await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
   await page.screenshot({ path: testInfo.outputPath('schedule-conflict.png'), fullPage: true });
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
@@ -189,7 +194,7 @@ test('FE-07A filters and paginates with keyboard focus and unsaved-changes confi
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({
       path: testInfo.outputPath(`schedule-list-${width}.png`),
       fullPage: true,
@@ -204,7 +209,7 @@ test('FE-07A filters and paginates with keyboard focus and unsaved-changes confi
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({
       path: testInfo.outputPath(`schedule-form-${width}.png`),
       fullPage: true,
@@ -227,13 +232,36 @@ test('FE-07A filters and paginates with keyboard focus and unsaved-changes confi
   await expect(rows).toContainText('M02');
   await rows.getByRole('button').click();
   await page.locator('main form').getByLabel('เลขแมตช์').fill('22');
-  const dashboard = page.getByRole('link', { name: 'ภาพรวม', exact: true });
+  const dashboard = page
+    .getByRole('navigation', { name: 'เมนูจัดการงาน' })
+    .getByRole('link', { name: 'ภาพรวม', exact: true });
   if (!(await dashboard.isVisible()))
     await page.getByRole('button', { name: 'เปิดเมนูจัดการงาน' }).click();
   await dashboard.click();
   await expect(page.getByRole('dialog', { name: 'ละทิ้งการเปลี่ยนแปลงหรือไม่' })).toBeVisible();
   await page.getByRole('button', { name: 'ละทิ้งการเปลี่ยนแปลง', exact: true }).click();
   await expect(page).toHaveURL(manage);
+});
+
+test('FE-07A guided schedule clears filters, prefills division and prevents duplicate participants', async ({
+  page,
+}) => {
+  await login(page);
+  await expect(page.getByRole('group', { name: 'ภาพรวมตารางแข่งขัน' })).toBeVisible();
+  await page.getByLabel('ค้นหาแมตช์').fill('missing-fixture-match');
+  await expect(page.getByText('ไม่พบแมตช์ตามตัวกรอง')).toBeVisible();
+  await page.getByRole('button', { name: 'ล้างตัวกรอง', exact: true }).click();
+  await expect(page.getByLabel('ค้นหาแมตช์')).toHaveValue('');
+  await page.getByLabel('ชนิดกีฬา', { exact: true }).selectOption('football');
+  await page.getByLabel('รุ่นการแข่งขัน', { exact: true }).selectOption('football-open');
+  await page.getByRole('button', { name: 'สร้างแมตช์', exact: true }).click();
+  const form = page.locator('main form');
+  await expect(form.getByLabel('รุ่นการแข่งขัน')).toHaveValue('football-open');
+  await form.getByLabel('ทีมเหย้า').selectOption('football-sci');
+  await expect(form.getByLabel('ทีมเยือน').locator('option[value="football-sci"]')).toBeDisabled();
+  await form.getByLabel(startLabel).fill('2026-12-20T23:30');
+  await form.getByLabel('ระยะเวลา (นาที)').fill('90');
+  await expect(form).toContainText('01:00');
 });
 
 test('FE-07A locked and archived match forms are readonly', async ({ page }) => {
@@ -418,7 +446,10 @@ test('FE-07B selects a division and edits a match from the keyboard round list',
 }, testInfo) => {
   test.setTimeout(120_000);
   await login(page, manage);
-  await page.getByRole('main').getByRole('link', { name: 'สายแข่งขัน', exact: true }).click();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /^สร้างสายการแข่งขัน/ })
+    .click();
   await page.locator(`main a[href="${bracketPath}"]`).click();
   await expect(page).toHaveURL(bracketPath);
   const diagram = page.getByLabel('สายการแข่งขันตามรอบ', { exact: true });
@@ -437,7 +468,7 @@ test('FE-07B selects a division and edits a match from the keyboard round list',
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({
       path: testInfo.outputPath(`bracket-list-${width}.png`),
       fullPage: true,
@@ -451,7 +482,7 @@ test('FE-07B selects a division and edits a match from the keyboard round list',
     await expect(form.getByLabel('รอบการแข่งขัน')).toBeFocused();
     await expect(form.getByLabel('แมตช์ถัดไปของผู้ชนะ')).toHaveValue('M03');
     await expect(form.getByLabel('รายการสมัครช่อง A').getByText('Seed 1 · วิทยาศาสตร์')).toHaveCount(1);
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({
       path: testInfo.outputPath(`bracket-form-${width}.png`),
       fullPage: true,
@@ -472,12 +503,37 @@ test('FE-07B selects a division and edits a match from the keyboard round list',
     scale: 'css',
   });
   await invalid.getByRole('button', { name: 'กลับสายแข่งขัน' }).click();
+  await page
+    .getByRole('dialog', { name: 'ยังไม่ได้บันทึกสายแข่งขัน' })
+    .getByRole('button', { name: 'ทิ้งการแก้ไข' })
+    .click();
   await list.getByRole('button', { name: 'เปิดรายละเอียด M01' }).click();
   await expect(page.locator('main form').getByLabel('เลขแมตช์')).toBeDisabled();
   await expect(page.getByRole('button', { name: bracketSave })).toHaveCount(0);
   await login(page, `/e/${archived}/manage/bracket`);
   await expect(page.getByText('พื้นที่นี้เปิดให้อ่านอย่างเดียว')).toBeVisible();
   await expect(page.getByText('ยังไม่มีรุ่นการแข่งขัน')).toBeVisible();
+});
+
+test('FE-07B finds divisions and preserves an unfinished bracket draft', async ({ page }) => {
+  await login(page, `${manage}/bracket`);
+  const search = page.getByRole('searchbox', { name: 'ค้นหารุ่นสำหรับสายแข่งขัน' });
+  await search.fill('nonexistent-division');
+  await expect(page.getByText('ไม่พบรุ่นตามคำค้นหา')).toBeVisible();
+  await page.getByRole('button', { name: 'ล้างคำค้นหา' }).click();
+  await expect(search).toHaveValue('');
+  await page.locator(`a[href="${bracketPath}"]`).click();
+  await expect(page.getByRole('group', { name: 'ภาพรวมสายแข่งขัน' })).toBeVisible();
+  await page.getByRole('button', { name: 'สร้างแมตช์ในสาย' }).click();
+  const form = page.locator('main form');
+  await form.getByLabel('ช่วงการแข่งขัน').fill('Draft final');
+  await form.getByRole('button', { name: 'กลับสายแข่งขัน' }).click();
+  const dialog = page.getByRole('dialog', { name: 'ยังไม่ได้บันทึกสายแข่งขัน' });
+  await dialog.getByRole('button', { name: 'แก้ไขต่อ' }).click();
+  await expect(form.getByLabel('ช่วงการแข่งขัน')).toHaveValue('Draft final');
+  await form.getByRole('button', { name: 'กลับสายแข่งขัน' }).click();
+  await dialog.getByRole('button', { name: 'ทิ้งการแก้ไข' }).click();
+  await expect(page.getByRole('button', { name: 'สร้างแมตช์ในสาย' })).toBeFocused();
 });
 
 test('FE-07B saves manual TBD and Bye matches and projects both into Public Bracket', async ({
@@ -742,24 +798,34 @@ test('FE-07E carries Master Data through competition, public awards and Controll
   const divisionId = 'fe07e-acceptance';
   const division = before.divisions.find(({ id }) => id === 'football-open')!;
   await adapter.saveRecord(slug, 'divisions', {
-    ...division, id: divisionId, name: 'Acceptance division',
+    ...division,
+    id: divisionId,
+    name: 'Acceptance division',
   });
   const entries = ['sci', 'edu'].map((teamId, index) => ({
-    entryId: `${divisionId}-${teamId}`, teamId, slot: index + 1,
+    entryId: `${divisionId}-${teamId}`,
+    teamId,
+    slot: index + 1,
   }));
   for (const { entryId, teamId } of entries) {
     await adapter.saveRecord(slug, 'entries', { id: entryId, divisionId, teamId, name: teamId });
   }
   await adapter.createScheduleMatch(slug, {
-    divisionId, matchNumber: 970, roundNumber: 1, venueId: 'venue-01',
-    startAt: '2028-01-25T10:00:00+07:00', durationMinutes: 30,
+    divisionId,
+    matchNumber: 970,
+    roundNumber: 1,
+    venueId: 'venue-01',
+    startAt: '2028-01-25T10:00:00+07:00',
+    durationMinutes: 30,
     entries: entries.map(({ entryId, slot }) => ({ entryId, slot })),
   });
   const scheduled = (await adapter.management(slug)).matches.find(
     (match) => match.divisionId === divisionId && match.matchNumber === 970,
   )!;
   const final = await newBracketMatch(971, {
-    divisionId, roundNumber: 2, entries: [{ entryId: entries[1]!.entryId, slot: 2 }],
+    divisionId,
+    roundNumber: 2,
+    entries: [{ entryId: entries[1]!.entryId, slot: 2 }],
   });
   await adapter.updateBracketMatch(slug, scheduled.id, { nextMatchId: final.id, nextSlot: 1 });
   expect((await adapter.publicEvent(slug)).bracket).toContainEqual(
@@ -773,8 +839,9 @@ test('FE-07E carries Master Data through competition, public awards and Controll
   };
   await officialize(scheduled.id);
   const award = { entryId: entries[0]!.entryId, rank: 1, medalType: 'gold', points: 10 } as const;
-  await expect(adapter.replacePlacements(slug, divisionId, [award], []))
-    .rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(adapter.replacePlacements(slug, divisionId, [award], [])).rejects.toMatchObject({
+    code: 'CONFLICT',
+  });
   expect(await reviewMatch(final.id)).toMatchObject({ homeId: 'sci', awayId: 'edu' });
   await officialize(final.id);
   await adapter.replacePlacements(slug, divisionId, [award], []);
@@ -787,14 +854,20 @@ test('FE-07E carries Master Data through competition, public awards and Controll
   expect(preview.affectedPlacements).toMatchObject([award]);
   expect(preview.downstreamMatches.map(({ id }) => id)).toEqual([final.id]);
   await adapter.unlock(slug, scheduled.id, {
-    version: preview.version, expectedImpactHash: preview.impactHash,
-    confirmCascade: true, reason: 'Verify acceptance rollback and projection refresh',
+    version: preview.version,
+    expectedImpactHash: preview.impactHash,
+    confirmCascade: true,
+    reason: 'Verify acceptance rollback and projection refresh',
   });
   const unlocked = await adapter.management(slug);
   expect(unlocked.placements).toEqual(before.placements);
-  expect(unlocked.matches.filter((match) => match.divisionId !== divisionId)).toEqual(before.matches);
+  expect(unlocked.matches.filter((match) => match.divisionId !== divisionId)).toEqual(
+    before.matches,
+  );
   expect(unlocked.matches.find(({ id }) => id === final.id)).toMatchObject({
-    homeId: '', score: null, resultStatus: 'pending',
+    homeId: '',
+    score: null,
+    resultStatus: 'pending',
   });
   expect((await adapter.publicEvent(slug)).medals).toEqual(baseline.medals);
 });
@@ -1250,7 +1323,10 @@ test('FE-07C result queue and Admin score review are keyboard accessible and lab
 }, testInfo) => {
   test.setTimeout(120_000);
   await login(page, manage);
-  await page.getByRole('main').getByRole('link', { name: 'ตรวจรับรองผล', exact: true }).click();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /^ตรวจรับรองผลการแข่งขัน/ })
+    .click();
   const search = page.getByLabel('ค้นหาผลการแข่งขัน');
   const rows = page.getByRole('list', { name: 'รายการผลการแข่งขัน' }).getByRole('listitem');
   await expect(rows).toHaveCount(8);
@@ -1264,7 +1340,7 @@ test('FE-07C result queue and Admin score review are keyboard accessible and lab
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({
       path: testInfo.outputPath(`result-queue-${width}.png`),
       fullPage: true,
@@ -1283,7 +1359,7 @@ test('FE-07C result queue and Admin score review are keyboard accessible and lab
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
     await page.screenshot({
       path: testInfo.outputPath(`result-detail-${width}.png`),
       fullPage: true,
@@ -1295,7 +1371,7 @@ test('FE-07C result queue and Admin score review are keyboard accessible and lab
   await form.getByRole('button', { name: 'บันทึกคะแนนชั่วคราว' }).click();
   await expect(page.getByText('บันทึกคะแนนชั่วคราวแล้ว (จำลอง)')).toBeVisible();
   await expect(form.getByRole('spinbutton').first()).toHaveValue('0');
-  await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+  await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
   await page.screenshot({
     path: testInfo.outputPath('admin-result-score.png'),
     fullPage: true,
@@ -1321,7 +1397,11 @@ test('FE-07C result queue and Admin score review are keyboard accessible and lab
   await review.getByRole('button', { name: 'ยืนยัน (จำลอง)' }).click();
   await expect(page.getByText('ตรวจรับรองผลแล้ว (จำลอง)')).toBeVisible();
   await expect(page.getByText('ผลอย่างเป็นทางการ', { exact: true })).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath('result-verified.png'), fullPage: true, scale: 'css' });
+  await page.screenshot({
+    path: testInfo.outputPath('result-verified.png'),
+    fullPage: true,
+    scale: 'css',
+  });
   await page.getByRole('button', { name: 'ประกาศผลอย่างเป็นทางการ' }).click();
   await page
     .getByRole('dialog', { name: 'ยืนยันการประกาศผลอย่างเป็นทางการ' })
@@ -1329,10 +1409,32 @@ test('FE-07C result queue and Admin score review are keyboard accessible and lab
     .click();
   await expect(page.getByText('ประกาศผลอย่างเป็นทางการแล้ว (จำลอง)')).toBeVisible();
   await expect(form.getByRole('spinbutton')).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath('result-official.png'), fullPage: true, scale: 'css' });
+  await page.screenshot({
+    path: testInfo.outputPath('result-official.png'),
+    fullPage: true,
+    scale: 'css',
+  });
   await page.getByRole('link', { name: 'ดูผลสาธารณะ' }).click();
   await expect(page.locator('main')).toContainText('0 : 2');
   await expect(page.locator('main')).toContainText('ผลทางการ');
+});
+
+test('FE-07C result queue shows workload and clears the review filters', async ({ page }) => {
+  await login(page, resultsPath);
+  await expect(page.getByRole('group', { name: 'ภาพรวมผลการแข่งขัน' })).toBeVisible();
+  await page
+    .getByRole('group', { name: 'เลือกคิวตรวจผล' })
+    .getByRole('button', { name: 'รอตรวจรับรอง', exact: true })
+    .click();
+  await expect(page.getByLabel('สถานะผล', { exact: true })).toHaveValue('submitted');
+  await page.getByLabel('ค้นหาผลการแข่งขัน').fill('missing-match');
+  await expect(page.getByText('ไม่พบผลการแข่งขันตามตัวกรอง')).toBeVisible();
+  await page.getByRole('button', { name: 'ล้างตัวกรอง', exact: true }).click();
+  await expect(page.getByLabel('สถานะผล', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel('ค้นหาผลการแข่งขัน')).toHaveValue('');
+  await expect(
+    page.getByRole('list', { name: 'รายการผลการแข่งขัน' }).getByRole('listitem'),
+  ).toHaveCount(8);
 });
 
 test('FE-07C Controlled Unlock requires a reason and two explicit confirmations', async ({
@@ -1347,7 +1449,7 @@ test('FE-07C Controlled Unlock requires a reason and two explicit confirmations'
   await reason.fill('x');
   await expect(first.getByRole('button', { name: 'ยืนยันขั้นที่ 1' })).toBeDisabled();
   await reason.fill('ตรวจสอบคะแนนจากรายงานกรรมการ');
-  await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+  await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
   await page.screenshot({
     path: testInfo.outputPath('unlock-impact.png'),
     fullPage: true,
@@ -1388,8 +1490,12 @@ test('FE-07D needs non-cancelled official matches and enforces event and divisio
     });
     await expect(write()).rejects.toMatchObject({ code: 'CONFLICT' });
     setCompetitionStateForTest(slug, { matches: official });
-    await expect(adapter.replacePlacements('university-cup', running, input, [])).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(adapter.replacePlacements(slug, running, [{ ...input[0], entryId: 'football-sci' }], [])).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(
+      adapter.replacePlacements('university-cup', running, input, []),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      adapter.replacePlacements(slug, running, [{ ...input[0], entryId: 'football-sci' }], []),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
     for (const status of ['pending', 'suspended', 'archived'] as const) {
       setCompetitionStateForTest(slug, { status });
       expect((await adapter.management(slug)).event.status).toBe(status);
@@ -1408,20 +1514,28 @@ test('FE-07D validates and atomically replaces placements, then recalculates pub
   const before = await adapter.management(slug);
   const divisionId = 'football-open';
   const initial = before.placements.filter((row) => row.divisionId === divisionId);
-  const matches = before.matches.map((match): Match => match.divisionId === divisionId
-    ? { ...match, resultStatus: 'official', matchStatus: 'finished', locked: true }
-    : match);
+  const matches = before.matches.map((match): Match =>
+    match.divisionId === divisionId
+      ? { ...match, resultStatus: 'official', matchStatus: 'finished', locked: true }
+      : match,
+  );
   if (matches.every(({ id }) => id !== 'M01')) throw new Error('Missing official match fixture');
   setCompetitionStateForTest(slug, { matches, placements: initial });
   const gold = { entryId: 'football-sci', rank: 1, medalType: 'gold', points: 0 } as const;
   const bronze = { entryId: 'football-hum', rank: 3, medalType: 'bronze', points: 7 } as const;
   const shared = { ...bronze, entryId: 'football-mgt' };
-  const write = (rows: PlacementInput[]) => adapter.replacePlacements(slug, divisionId, rows, initial);
+  const write = (rows: PlacementInput[]) =>
+    adapter.replacePlacements(slug, divisionId, rows, initial);
   try {
     const invalid: PlacementInput[][] = [
-      [], [{ ...gold, rank: 0 }], [{ ...gold, rank: 33 }], [{ ...gold, rank: 1.5 }],
-      [{ ...gold, medalType: 'silver' }], [{ ...gold, points: -1 }],
-      [{ ...gold, points: 1001 }], [{ ...gold, points: 0.5 }],
+      [],
+      [{ ...gold, rank: 0 }],
+      [{ ...gold, rank: 33 }],
+      [{ ...gold, rank: 1.5 }],
+      [{ ...gold, medalType: 'silver' }],
+      [{ ...gold, points: -1 }],
+      [{ ...gold, points: 1001 }],
+      [{ ...gold, points: 0.5 }],
       [gold, { ...gold, entryId: 'football-edu' }],
       [bronze, shared, { ...bronze, entryId: 'football-edu' }],
     ];
@@ -1435,18 +1549,35 @@ test('FE-07D validates and atomically replaces placements, then recalculates pub
     const saved = await adapter.management(slug);
     const published = await adapter.publicEvent(slug);
     expect(saved.matches).toEqual(matches);
-    expect(published.placementsByDivision?.[divisionId]).toEqual(saved.placements.filter((row) => row.divisionId === divisionId));
+    expect(published.placementsByDivision?.[divisionId]).toEqual(
+      saved.placements.filter((row) => row.divisionId === divisionId),
+    );
     expect(published.medals).toEqual(saved.medals);
     expect(published.medals.slice(0, 4).map(({ teamId, rank }) => [teamId, rank])).toEqual([
-      ['sci', 1], ['hum', 2], ['mgt', 2], ['edu', 4],
+      ['sci', 1],
+      ['hum', 2],
+      ['mgt', 2],
+      ['edu', 4],
     ]);
-    expect(published.medals).toEqual(expect.arrayContaining([
-      expect.objectContaining({ teamId: 'edu', gold: 0, silver: 0, bronze: 0, totalPoints: 1000 }),
-    ]));
+    expect(published.medals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          teamId: 'edu',
+          gold: 0,
+          silver: 0,
+          bronze: 0,
+          totalPoints: 1000,
+        }),
+      ]),
+    );
     await expect(write([gold])).rejects.toMatchObject({ code: 'CONFLICT' });
     expect((await adapter.management(slug)).placements).toEqual(saved.placements);
-    await adapter.replacePlacements(slug, divisionId, [gold, bronze, { ...shared, points: 8 }],
-      saved.placements.filter((row) => row.divisionId === divisionId));
+    await adapter.replacePlacements(
+      slug,
+      divisionId,
+      [gold, bronze, { ...shared, points: 8 }],
+      saved.placements.filter((row) => row.divisionId === divisionId),
+    );
     const replaced = await adapter.publicEvent(slug);
     expect(replaced.placementsByDivision?.[divisionId]?.map(({ id }) => id)).toEqual(
       saved.placements.filter(({ entryId }) => entryId !== none.entryId).map(({ id }) => id),
@@ -1455,7 +1586,12 @@ test('FE-07D validates and atomically replaces placements, then recalculates pub
       replaced.medals
         .filter(({ teamId }) => ['sci', 'mgt', 'hum', 'edu'].includes(teamId))
         .map(({ teamId, rank, totalPoints }) => [teamId, rank, totalPoints]),
-    ).toEqual([['sci', 1, 0], ['mgt', 2, 8], ['hum', 3, 7], ['edu', 4, 0]]);
+    ).toEqual([
+      ['sci', 1, 0],
+      ['mgt', 2, 8],
+      ['hum', 3, 7],
+      ['edu', 4, 0],
+    ]);
     const preview = await adapter.previewUnlock(slug, 'M01');
     await adapter.unlock(slug, 'M01', {
       version: preview.version,
@@ -1465,9 +1601,12 @@ test('FE-07D validates and atomically replaces placements, then recalculates pub
     });
     const unlocked = await adapter.publicEvent(slug);
     expect(unlocked.placementsByDivision?.[divisionId]).toEqual([]);
-    expect(unlocked.medals.every(({ rank, totalPoints, gold, silver, bronze }) =>
-      rank === 1 && totalPoints === 0 && gold === 0 && silver === 0 && bronze === 0,
-    )).toBe(true);
+    expect(
+      unlocked.medals.every(
+        ({ rank, totalPoints, gold, silver, bronze }) =>
+          rank === 1 && totalPoints === 0 && gold === 0 && silver === 0 && bronze === 0,
+      ),
+    ).toBe(true);
   } finally {
     setCompetitionStateForTest(slug, { matches: before.matches, placements: before.placements });
   }
@@ -1477,16 +1616,24 @@ test('FE-07D uses the single-third rule and blocks duplicate bronze placements',
   await adapterLogin();
   const { matches, placements } = await adapter.management(slug);
   setCompetitionStateForTest(slug, {
-    matches: matches.map((match): Match => match.id === 'M05'
-      ? { ...match, resultStatus: 'official', locked: true } : match),
+    matches: matches.map((match): Match =>
+      match.id === 'M05' ? { ...match, resultStatus: 'official', locked: true } : match,
+    ),
   });
   const third = { entryId: 'running-sci', rank: 3, medalType: 'bronze' } as const;
   try {
-    await expect(adapter.replacePlacements(slug, 'running-open', [third, { ...third, entryId: 'running-hum' }], []))
-      .rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(
+      adapter.replacePlacements(
+        slug,
+        'running-open',
+        [third, { ...third, entryId: 'running-hum' }],
+        [],
+      ),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
     await adapter.replacePlacements(slug, 'running-open', [third], []);
-    expect((await adapter.publicEvent(slug)).medalsByDivision?.['running-open'])
-      .toMatchObject([{ teamId: 'sci', bronze: 1, totalPoints: 0 }]);
+    expect((await adapter.publicEvent(slug)).medalsByDivision?.['running-open']).toMatchObject([
+      { teamId: 'sci', bronze: 1, totalPoints: 0 },
+    ]);
   } finally {
     setCompetitionStateForTest(slug, { matches, placements });
   }
@@ -1498,7 +1645,10 @@ test('FE-07D opens, validates, confirms and replaces a division with keyboard an
   test.setTimeout(120_000);
   const placementsPath = `${manage}/placements`;
   await login(page, manage);
-  await page.getByRole('main').getByRole('link', { name: 'อันดับและเหรียญ', exact: true }).click();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /^อันดับและเหรียญรางวัล/ })
+    .click();
   const start = page.getByRole('button', { name: 'บันทึกอันดับรางวัล' });
   await expect(start).toBeDisabled();
   await expect(page.getByText('อันดับ 3 ร่วมได้สูงสุด 2 รายการ')).toBeVisible();
@@ -1508,10 +1658,16 @@ test('FE-07D opens, validates, confirms and replaces a division with keyboard an
   await search.fill('M05');
   await page.getByRole('link', { name: 'เปิดรายละเอียด M05' }).click();
   await page.getByRole('button', { name: 'ตรวจรับรองผล', exact: true }).click();
-  await page.getByRole('dialog', { name: 'ยืนยันการตรวจรับรองผล' }).getByRole('button', { name: 'ยืนยัน (จำลอง)' }).click();
+  await page
+    .getByRole('dialog', { name: 'ยืนยันการตรวจรับรองผล' })
+    .getByRole('button', { name: 'ยืนยัน (จำลอง)' })
+    .click();
   await expect(page.getByText('ตรวจรับรองผลแล้ว (จำลอง)')).toBeVisible();
   await page.getByRole('button', { name: 'ประกาศผลอย่างเป็นทางการ' }).click();
-  await page.getByRole('dialog', { name: 'ยืนยันการประกาศผลอย่างเป็นทางการ' }).getByRole('button', { name: 'ยืนยัน (จำลอง)' }).click();
+  await page
+    .getByRole('dialog', { name: 'ยืนยันการประกาศผลอย่างเป็นทางการ' })
+    .getByRole('button', { name: 'ยืนยัน (จำลอง)' })
+    .click();
   await expect(page.getByText('ประกาศผลอย่างเป็นทางการแล้ว (จำลอง)')).toBeVisible();
   await openAdminLink(page, placementsPath);
   await page.getByLabel('ชนิดกีฬา').selectOption('running');
@@ -1521,9 +1677,18 @@ test('FE-07D opens, validates, confirms and replaces a division with keyboard an
   await page.keyboard.press('Enter');
   const form = page.locator('main form');
   const add = form.getByRole('button', { name: 'เพิ่มรายการอันดับ' });
+  await expect(page.getByRole('group', { name: 'ภาพรวมอันดับรางวัล' })).toBeVisible();
+  await expect(page.getByLabel('ชนิดกีฬา', { exact: true })).toBeDisabled();
+  await expect(page.getByLabel('รุ่นการแข่งขัน', { exact: true })).toBeDisabled();
   await add.click();
   await form.getByLabel('รายการสมัคร', { exact: true }).first().selectOption('running-sci');
   await form.getByLabel('คะแนน', { exact: true }).first().fill('1001');
+  await form.getByRole('button', { name: 'ยกเลิก', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'ยังไม่ได้บันทึกอันดับรางวัล' })
+    .getByRole('button', { name: 'แก้ไขต่อ' })
+    .click();
+  await expect(form.getByLabel('คะแนน', { exact: true }).first()).toHaveValue('1001');
   const review = form.getByRole('button', { name: 'ตรวจอันดับ (จำลอง)' });
   await review.click();
   await expect(form.getByRole('alert')).toContainText('0–1000');
@@ -1532,12 +1697,18 @@ test('FE-07D opens, validates, confirms and replaces a division with keyboard an
   await add.click();
   await form.getByLabel('รายการสมัคร', { exact: true }).last().selectOption('running-hum');
   await form.getByLabel('อันดับ', { exact: true }).last().fill('2');
+  await expect(form.getByLabel('เหรียญ', { exact: true }).last()).toHaveValue('silver');
   await form.getByLabel('เหรียญ', { exact: true }).last().selectOption('silver');
   for (const width of [360, 390, 430, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
-    await page.screenshot({ path: testInfo.outputPath(`placements-editor-${width}.png`), fullPage: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
+    await page.screenshot({
+      path: testInfo.outputPath(`placements-editor-${width}.png`),
+      fullPage: true,
+    });
   }
   await review.click();
   const confirmation = page.getByRole('dialog', { name: 'ยืนยันอันดับรางวัล' });
@@ -1554,14 +1725,24 @@ test('FE-07D opens, validates, confirms and replaces a division with keyboard an
   await review.click();
   await expect(confirmation).toContainText('อันดับเดิมที่จะถูกนำออก');
   await expect(confirmation).toContainText('2 · มนุษยศาสตร์');
-  await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
-  await page.screenshot({ path: testInfo.outputPath('placements-confirmation.png'), fullPage: true });
+  await expect(auditAccessiblePage(page)).resolves.toMatchObject({ violations: [] });
+  await page.screenshot({
+    path: testInfo.outputPath('placements-confirmation.png'),
+    fullPage: true,
+  });
   await confirm.click();
-  await expect(page.getByRole('list', { name: 'อันดับที่บันทึกแล้ว' }).getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByRole('list', { name: 'อันดับที่บันทึกแล้ว' }).getByRole('listitem')).toHaveCount(
+    1,
+  );
   await openAdminLink(page, manage);
-  await expect(page.getByText('บันทึกอันดับแล้ว 2 รุ่น')).toBeVisible();
+  await expect(page.getByText('บันทึกแล้ว 2 รุ่น', { exact: true })).toBeVisible();
   await openAdminLink(page, placementsPath);
   await page.getByRole('link', { name: 'ดูตารางเหรียญสาธารณะ' }).click();
   await expect(page).toHaveURL(`${event}/medals`);
-  await expect(page.getByRole('row', { name: /วิทยาศาสตร์/ }).getByRole('cell').nth(1)).toHaveText('2');
+  await expect(
+    page
+      .getByRole('row', { name: /วิทยาศาสตร์/ })
+      .getByRole('cell')
+      .nth(1),
+  ).toHaveText('2');
 });

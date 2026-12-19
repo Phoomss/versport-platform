@@ -9,7 +9,15 @@ import { Action, dateLabel, Empty, Share } from '../ui';
 import { MissingDetail, PublicImage, publicImageSource } from './components';
 import { NewsContent } from './news-content';
 
-export function News({ data, resourceId }: { data: EventData; resourceId?: string }) {
+export function News({
+  data,
+  resourceId,
+  real = false,
+}: {
+  data: Pick<EventData, 'event' | 'news'>;
+  resourceId?: string;
+  real?: boolean;
+}) {
   const params = useSearchParams();
   const base = eventPath(data.event.slug, '/news');
   const category = params.get('category') ?? '';
@@ -18,24 +26,27 @@ export function News({ data, resourceId }: { data: EventData; resourceId?: strin
     const news = data.news.find((item) => item.slug === resourceId);
     return (
       <>
-        <Heading title="ข่าวสาร">
+        <Heading title={news?.name ?? 'ข่าวสาร'}>
           {news && [news.category, news.pinned && 'ปักหมุด'].filter(Boolean).join(' · ')}
         </Heading>
         {news ? (
           <>
             <article className="vs-card vs-supporting-panel">
-              <h2 className="vs-news-title">{news.name}</h2>
-              <time dateTime={news.publishedAt}>
-                {dateLabel(news.publishedAt, 'long')} · เผยแพร่แล้ว
-              </time>
+              {news.publishedAt && (
+                <time dateTime={news.publishedAt}>
+                  {dateLabel(news.publishedAt, 'long')} · เผยแพร่แล้ว
+                </time>
+              )}
               <PublicImage
                 key={news.coverUrl}
                 src={publicImageSource(news.coverUrl)}
                 className="vs-cover"
               />
-              <NewsContent body={news.body} />
+              <NewsContent body={news.body} serviceHtml={real} />
             </article>
-            <Action href={eventPath(data.event.slug, '/schedule')}>ดูตารางการแข่งขัน</Action>
+            {!real && (
+              <Action href={eventPath(data.event.slug, '/schedule')}>ดูตารางการแข่งขัน</Action>
+            )}
             <Action href={list}>กลับข่าวสาร</Action>
             <Share path={`${base}/${encodeURIComponent(news.slug)}`} label="แชร์ข่าว / QR" />
           </>
@@ -102,7 +113,10 @@ export function News({ data, resourceId }: { data: EventData; resourceId?: strin
             {item.pinned && ' · ปักหมุด'}
           </span>
           <strong>{item.name}</strong>
-          <time dateTime={item.publishedAt}>{dateLabel(item.publishedAt, 'long')}</time>
+          {item.summary && <p className="line-clamp-2 text-sm">{item.summary}</p>}
+          {item.publishedAt && (
+            <time dateTime={item.publishedAt}>{dateLabel(item.publishedAt, 'long')}</time>
+          )}
         </Link>
       ))}
     </>

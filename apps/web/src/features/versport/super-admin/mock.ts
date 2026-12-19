@@ -1,15 +1,19 @@
 ﻿import type { SessionStore } from '../auth/session';
 import {
+  accountStatus,
+  mockEventTransitions as eventTransitions,
+  pendingActivation,
   PlatformError,
   type CloneSummary,
   type CreateEventInput,
   type EventStatus,
   type PlatformEvent,
   type PlatformSnapshot,
-  type PlatformUser,
   type SuperAdminAdapter,
 } from './contracts';
 import { eventInput, userInput } from './validation';
+
+export { accountStatus, eventTransitions };
 
 const institutionName = 'มหาวิทยาลัยราชภัฏนครปฐม';
 const pendingUserId = '20000000-0000-4000-8000-000000000002';
@@ -32,20 +36,6 @@ const institutionEvent = (
   themeConfig: { preset: 'Athletic', mode: 'light' },
   counts: { venues: 3, sports: 5, divisions: 7, teams: 12, matches: 28 },
 });
-
-const pendingActivation = (user: PlatformUser) =>
-  !user.isActive && user.mustChangePassword && user.passwordChangedAt === null;
-
-export function accountStatus(user: PlatformUser) {
-  if (user.isActive) return 'Active';
-  return pendingActivation(user) ? 'Pending' : 'Suspended';
-}
-
-export const eventTransitions: Record<EventStatus, readonly EventStatus[]> = {
-  draft: ['active', 'archived'],
-  active: ['archived'],
-  archived: [],
-};
 
 function seed(actor: string): PlatformSnapshot {
   const events = [

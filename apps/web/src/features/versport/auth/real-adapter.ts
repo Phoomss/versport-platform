@@ -12,6 +12,7 @@ import {
   authSetupMfaApi,
   authVerifyMfaApi,
   readCsrfCookie,
+  usersMeApi,
   usersMyMembershipsApi,
   usersUpdateMeApi,
   type AuthSessionDto,
@@ -30,7 +31,14 @@ import {
 import { createSessionStore } from './session';
 
 type ErrorContext =
-  'login' | 'mfa' | 'refresh' | 'redeem' | 'change-password' | 'profile' | 'mfa-manage';
+  | 'login'
+  | 'forgot-password'
+  | 'mfa'
+  | 'refresh'
+  | 'redeem'
+  | 'change-password'
+  | 'profile'
+  | 'mfa-manage';
 
 const roleLabels: Record<UserEventMembershipDto['role'], string> = {
   event_admin: 'แอดมินงานกีฬา',
@@ -76,6 +84,11 @@ function toWorkspaces(
       slug: membership.eventSlug,
       audience,
       label: `${membership.eventName} · ${roleLabels[membership.role]}${teamSuffix}`,
+      eventName: membership.eventName,
+      institutionName: membership.institutionName,
+      eventStatus: membership.eventStatus,
+      teamName: membership.team?.name ?? null,
+      assignedSports: membership.assignedSports.map((sport) => sport.sportName),
     });
   }
 
@@ -140,6 +153,9 @@ function mapApiError(error: unknown, context: ErrorContext): AuthError {
   if (status === 422 || code === 'VALIDATION_FAILED') {
     if (context === 'redeem' || context === 'change-password') {
       return new AuthError('PASSWORD_POLICY');
+    }
+    if (context === 'forgot-password') {
+      return new AuthError('INVALID_EMAIL');
     }
     if (context === 'profile') {
       return new AuthError('INVALID_PROFILE');
@@ -209,6 +225,8 @@ export function createRealAuth() {
       mustChangePassword: sessionDto.user.mustChangePassword,
       mfaEnabled: sessionDto.user.mfaEnabled,
       isSuperAdmin: sessionDto.user.isSuperAdmin,
+      lastLoginAt: sessionDto.user.lastLoginAt,
+      passwordChangedAt: sessionDto.user.passwordChangedAt,
       workspaces: toWorkspaces(sessionDto.user.isSuperAdmin, memberships),
     };
 
@@ -335,15 +353,21 @@ export function createRealAuth() {
     },
 
     async revoke(all: boolean): Promise<void> {
+      if (all && accessToken) {
+        try {
+          await withBearer('refresh', (validToken) => authLogoutAllApi(validToken));
+        } catch (error) {
+          throw mapApiError(error, 'refresh');
+        } finally {
+          discard();
+        }
+        return;
+      }
       const token = accessToken;
       const csrf = resolveCsrfToken();
       discard();
       try {
-        if (all && token) {
-          await authLogoutAllApi(token);
-        } else {
-          await authLogoutApi({ csrfToken: csrf, accessToken: token });
-        }
+        await authLogoutApi({ csrfToken: csrf, accessToken: token });
       } catch (error) {
         throw mapApiError(error, 'refresh');
       }
@@ -359,7 +383,7 @@ export function createRealAuth() {
       try {
         await authForgotPasswordApi({ email });
       } catch (error) {
-        throw mapApiError(error, 'login');
+        throw mapApiError(error, 'forgot-password');
       }
     },
 
@@ -400,6 +424,20 @@ export function createRealAuth() {
       return { name: updated.fullName };
     },
 
+    async refreshWorkspaces() {
+      const [me, memberships] = await withBearer('refresh', (token) =>
+        Promise.all([usersMeApi(token), usersMyMembershipsApi(token)]),
+      );
+      return {
+        name: me.fullName,
+        isSuperAdmin: me.isSuperAdmin,
+        mfaEnabled: me.mfaEnabled,
+        lastLoginAt: me.lastLoginAt,
+        passwordChangedAt: me.passwordChangedAt,
+        workspaces: toWorkspaces(me.isSuperAdmin, memberships.items),
+      };
+    },
+
     async setupMfa() {
       return withBearer('mfa-manage', (token) => authSetupMfaApi(token));
     },
@@ -418,12 +456,68 @@ export function createRealAuth() {
     },
   };
 
+  const session = createSessionStore(adapter);
+
+  async function authorizedRequest<T>(operation: (token: string) => Promise<T>): Promise<T> {
+    const current = accessToken;
+    if (!current) {
+      session.invalidate();
+      throw new AuthError('SESSION_EXPIRED');
+    }
+    try {
+      return await operation(current);
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.kind === 'http' &&
+        error.status === 401 &&
+        error.failure.backend?.code === 'TOKEN_EXPIRED'
+      ) {
+        let nextToken: string;
+        try {
+          nextToken = await refreshTokensOnly();
+        } catch (refreshError) {
+          session.invalidate();
+          throw refreshError;
+        }
+        try {
+          return await operation(nextToken);
+        } catch (retryError) {
+          if (
+            retryError instanceof ApiError &&
+            retryError.kind === 'http' &&
+            (retryError.status === 401 || retryError.failure.backend?.code === 'ACCOUNT_SUSPENDED')
+          ) {
+            session.invalidate();
+          }
+          throw retryError;
+        }
+      }
+      if (
+        error instanceof ApiError &&
+        error.kind === 'http' &&
+        (error.failure.backend?.code === 'TOKEN_REVOKED' ||
+          error.failure.backend?.code === 'TOKEN_REUSE_DETECTED' ||
+          error.failure.backend?.code === 'ACCOUNT_SUSPENDED' ||
+          (error.status === 401 && error.failure.backend?.code === 'UNAUTHORIZED'))
+      ) {
+        discard();
+        session.invalidate();
+      }
+      throw error;
+    }
+  }
+
   return {
     adapter,
-    session: createSessionStore(adapter),
+    session,
     getAccessToken: () => accessToken,
+    request: authorizedRequest,
   };
 }
+
+export type RealAuthRuntime = ReturnType<typeof createRealAuth>;
+export type AuthorizedRequestFn = RealAuthRuntime['request'];
 
 let browserAuthSingleton: ReturnType<typeof createRealAuth> | undefined;
 

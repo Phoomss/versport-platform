@@ -8,6 +8,14 @@ import { resolveScreen } from './routes';
 
 const DevelopmentScreen =
   process.env.NODE_ENV !== 'production' ? dynamic(() => import('./demo-app')) : null;
+<<<<<<< HEAD
+=======
+const RealAuthScreen =
+  process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT === 'real'
+    ? dynamic(() => import('./real-auth-app'))
+    : null;
+const RealPublicEvent = dynamic(() => import('./real-public-event'));
+>>>>>>> origin/develop
 
 export function ScreenEntry({ parts }: { parts: string[] }) {
   const route = resolveScreen(parts);
@@ -17,16 +25,31 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
   if (DevelopmentScreen && mode === 'mock') {
     return <DevelopmentScreen route={route} />;
   }
+<<<<<<< HEAD
   if (mode === 'real' && route.audience === 'public' && route.slug) {
     return <RealPublicEvent key={route.slug} route={{ ...route, slug: route.slug }} />;
   }
   if (mode === 'real' && route.audience === 'auth') {
+=======
+  if (mode === 'real' && route.audience === 'public' && ['home', 'news', 'sports'].includes(route.section) && route.slug) {
+    return <RealPublicEvent key={`${route.slug}:${route.section}:${route.resourceId ?? ''}`} route={route} slug={route.slug} />;
+  }
+  if (
+    RealAuthScreen &&
+    mode === 'real' &&
+    (route.id === 'UX-PUB-01' ||
+      route.audience === 'auth' ||
+      route.audience === 'super-admin' ||
+      route.audience === 'team-manager' ||
+      route.audience === 'manage')
+  ) {
+>>>>>>> origin/develop
     return <RealAuthScreen route={route} />;
   }
   const realDirectory = mode === 'real' && route.id === 'UX-PUB-01';
   return (
     <main id="main-content" className="vs-public vs-stack">
-      <header className="vs-public-header">
+      <header className="vs-public-header mb-2 flex flex-wrap items-center justify-between gap-2.5">
         <Link href="/" className="vs-brand">
           <span aria-hidden="true">V</span> versport
         </Link>

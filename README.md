@@ -104,6 +104,17 @@ pnpm docker:up
 | Mailpit Web UI / SMTP                   | `http://localhost:8025` / `localhost:1025`        |
 | PostgreSQL 16 / Redis 7                 | `localhost:5432` / `localhost:6379`               |
 
+### บัญชีผู้ใช้เริ่มต้นในระบบ (`pnpm db:seed` / Real Auth Mode)
+
+สร้างอัตโนมัติผ่าน [`packages/database/prisma/seed.ts`](./packages/database/prisma/seed.ts) สำหรับงานตัวอย่าง `versport-demo` และเข้าสู่ระบบได้ที่ `http://localhost/login` หรือ `http://localhost:3000/login` (สามารถเปลี่ยนรหัสผ่านตั้งต้นผ่าน `SEED_ADMIN_PASSWORD` และ `SEED_STAFF_PASSWORD` ใน `.env`):
+
+| บทบาท        | Username      | Email                      | Password            | สิทธิ์ / ขอบเขต                                      |
+| ------------ | ------------- | -------------------------- | ------------------- | -------------------------------------------------- |
+| Super Admin  | `superadmin`  | `admin@versport.local`     | `Admin@Versport2026!` | Platform Super Admin + Event Admin (`versport-demo`) |
+| Event Admin  | `eventadmin`  | `eventadmin@versport.local` | `Staff@Versport2026!` | Event Admin (`versport-demo`)                      |
+| Scorekeeper  | `scorekeeper` | `scorekeeper@versport.local` | `Staff@Versport2026!` | Scorekeeper (`versport-demo`, กีฬา `football`)      |
+| Team Manager | `teammanager` | `teammanager@versport.local` | `Staff@Versport2026!` | Team Manager (`versport-demo`, `ทีมสีแดง`)           |
+
 ## คำสั่งหลัก (Workspace Scripts)
 
 | คำสั่ง                                      | หน้าที่                                                                      |

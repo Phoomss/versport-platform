@@ -1,30 +1,91 @@
-﻿'use client';
+'use client';
+
+import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
+
+import { ShadcnButton } from '@/components/ui/button';
 
 import Link from 'next/link';
+import {
+  Archive,
+  ArrowRight,
+  Building2,
+  Calendar,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  ExternalLink,
+  FileDown,
+  FileEdit,
+  Globe,
+  Layers,
+  Lock,
+  MapPin,
+  Palette,
+  PauseCircle,
+  Plus,
+  Settings,
+  ShieldAlert,
+  Sparkles,
+  Tag,
+  Trophy,
+  UserCog,
+  Users,
+  Wand2,
+} from 'lucide-react';
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, FormField, Input, Select, StatusChip } from '../primitives';
-import { Action, dateLabel, Empty, ErrorNotice, Notice } from '../ui';
+import { useAuthMode } from '../auth/provider';
 import {
+  EmptyPanel,
+  SearchField,
+  StatStrip,
+  StatusDotBadge,
+  TableCard,
+  TableFooter,
+  TableToolbar,
+} from '../control-ui';
+import { Button, FormField, Input, Select } from '../primitives';
+import { eventPath as tenantEventPath } from '../routes';
+import { Action, dateLabel, ErrorNotice, Notice } from '../ui';
+import {
+  mockEventTransitions,
   PlatformError,
+  realEventTransitions,
   type EventStatus,
   type PlatformEvent,
   type PlatformSnapshot,
   type SuperAdminAdapter,
 } from './contracts';
-import {
-  ConfirmChange,
-  Filter,
-  formText,
-  Pagination,
-  usePlatformSubmission,
-  useRecordList,
-} from './controls';
-import { eventTransitions } from './mock';
+import { ConfirmChange, formText, usePlatformSubmission, useRecordList } from './controls';
 
 const eventsPath = '/super-admin/events';
 const eventPath = (id: string) => `${eventsPath}/${encodeURIComponent(id)}`;
-const statusLabels = { draft: 'Draft', active: 'Active', archived: 'Archived' };
+const statusLabels: Record<EventStatus, string> = {
+  draft: 'Draft',
+  pending: 'Pending',
+  active: 'Active',
+  suspended: 'Suspended',
+  archived: 'Archived',
+};
+const statusThaiLabels: Record<EventStatus, string> = {
+  draft: 'ฉบับร่าง',
+  pending: 'รออนุมัติ',
+  active: 'เปิดใช้งาน',
+  suspended: 'ถูกระงับ',
+  archived: 'เก็บถาวร',
+};
+export const eventStatusTones: Record<
+  EventStatus,
+  'neutral' | 'warning' | 'live' | 'danger' | 'finished'
+> = {
+  draft: 'neutral',
+  pending: 'warning',
+  active: 'live',
+  suspended: 'danger',
+  archived: 'finished',
+};
 const visibilityLabel = (event: PlatformEvent) => (event.isPublic ? 'สาธารณะ' : 'ภายใน');
 const quantity = (event: PlatformEvent) =>
   [
@@ -35,6 +96,8 @@ const quantity = (event: PlatformEvent) =>
     ['แมตช์', event.counts.matches],
   ] as const;
 
+const teamLabelPresets = ['ทีม', 'คณะสี', 'โรงเรียน', 'สโมสร', 'คณะ'] as const;
+
 function administrators(data: PlatformSnapshot, eventId: string) {
   return data.users.filter((user) =>
     user.memberships.some(
@@ -43,97 +106,428 @@ function administrators(data: PlatformSnapshot, eventId: string) {
   );
 }
 
-export function EventList({ data, onClone }: { data: PlatformSnapshot; onClone: () => void }) {
+function dateRangeLabel(start?: string | null, end?: string | null) {
+  if (!start && !end) return 'ยังไม่กำหนดวันจัดงาน';
+  if (start && end) return `${dateLabel(start)} – ${dateLabel(end)}`;
+  if (start) return `เริ่ม ${dateLabel(start)}`;
+  return `ถึง ${dateLabel(end ?? null)}`;
+}
+
+function suggestSlug(name: string) {
+  return name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9\s-]/g, '')
+    .trim()
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+}
+
+function durationDays(start: string, end: string) {
+  if (!start || !end) return null;
+  const s = Date.parse(start);
+  const e = Date.parse(end);
+  if (Number.isNaN(s) || Number.isNaN(e)) return null;
+  const diff = Math.round((e - s) / (1000 * 60 * 60 * 24));
+  return diff + 1;
+}
+
+export function EventList({
+  data,
+  onClone,
+}: {
+  data: PlatformSnapshot;
+  onClone?: (sourceEventId?: string) => void;
+}) {
+  const mode = useAuthMode();
+  const [sortBy, setSortBy] = useState<'default' | 'name' | 'matches'>('default');
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const visibleStatuses =
+    mode === 'real'
+      ? Object.entries(statusLabels)
+      : (['draft', 'active', 'archived'] as const).map((key) => [key, statusLabels[key]] as const);
+
+  const sortedEvents =
+    sortBy === 'name'
+      ? [...data.events].sort((a, b) => a.name.localeCompare(b.name, 'th'))
+      : sortBy === 'matches'
+        ? [...data.events].sort((a, b) => b.counts.matches - a.counts.matches)
+        : data.events;
+
   const list = useRecordList(
-    data.events,
+    sortedEvents,
     (event, search, [status, visibility]) =>
       (!status || event.status === status) &&
       (!visibility || String(event.isPublic) === visibility) &&
       [event.name, event.slug, event.institutionName].some((value) =>
         value.toLowerCase().includes(search),
       ),
+    mode === 'real' ? 10 : 3,
   );
+  const activeStatusFilter = list.filters[0] ?? '';
+  const hasFilters = Boolean(list.search || list.filters[0] || list.filters[1]);
+  const pendingCount = data.events.filter((e) => e.status === 'pending').length;
+  const suspendedCount = data.events.filter((e) => e.status === 'suspended').length;
+
+  function copyPublicLink(slug: string) {
+    const url =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${tenantEventPath(slug)}`
+        : tenantEventPath(slug);
+    void navigator.clipboard?.writeText(url);
+    setCopiedSlug(slug);
+    window.setTimeout(() => setCopiedSlug((prev) => (prev === slug ? null : prev)), 2000);
+  }
+
   return (
     <>
-      <div className="vs-actions vs-sa-actions">
-        <Action primary href={eventsPath + '/new'}>
-          สร้างงานใหม่
-        </Action>
-        <Button onClick={onClone} disabled={!data.events.length}>
-          โคลนงานเดิม
-        </Button>
-      </div>
-      <section className="vs-card vs-stack vs-sa-list-card">
-        <div className="vs-sa-filters">
-          <FormField label="ค้นหางานกีฬา">
-            <Input
-              type="search"
-              maxLength={100}
-              value={list.search}
-              onChange={(event) => list.changeSearch(event.target.value)}
-            />
-          </FormField>
-          <Filter
-            label="สถานะงาน"
-            options={Object.entries(statusLabels)}
-            value={list.filters[0] ?? ''}
-            onChange={(value) => list.changeFilter(0, value)}
-          />
-          <Filter
-            label="การมองเห็น"
-            options={[
-              ['true', 'สาธารณะ'],
-              ['false', 'ภายใน'],
-            ]}
-            value={list.filters[1] ?? ''}
-            onChange={(value) => list.changeFilter(1, value)}
-          />
+      <StatStrip
+        label="สรุปจำนวนงานกีฬาตามสถานะ"
+        items={[
+          {
+            key: 'all',
+            label: 'งานกีฬาทั้งหมด',
+            value: data.events.length,
+            caption: 'รายการทั้งหมด',
+            icon: Trophy,
+            tone: 'default',
+            active: activeStatusFilter === '',
+            onClick: () => list.changeFilter(0, ''),
+          },
+          {
+            key: 'active',
+            label: 'เปิดใช้งานอยู่',
+            value: data.events.filter((e) => e.status === 'active').length,
+            caption: 'Active',
+            icon: CheckCircle2,
+            tone: 'live',
+            active: activeStatusFilter === 'active',
+            onClick: () => list.changeFilter(0, activeStatusFilter === 'active' ? '' : 'active'),
+          },
+          {
+            key: 'draft',
+            label: 'ฉบับร่าง',
+            value: data.events.filter((e) => e.status === 'draft').length,
+            caption: 'Draft',
+            icon: FileEdit,
+            tone: 'default',
+            active: activeStatusFilter === 'draft',
+            onClick: () => list.changeFilter(0, activeStatusFilter === 'draft' ? '' : 'draft'),
+          },
+          {
+            key: 'archived',
+            label: 'เก็บถาวร',
+            value: data.events.filter((e) => e.status === 'archived').length,
+            caption: 'Archived',
+            icon: Archive,
+            tone: 'finished',
+            active: activeStatusFilter === 'archived',
+            onClick: () =>
+              list.changeFilter(0, activeStatusFilter === 'archived' ? '' : 'archived'),
+          },
+        ]}
+      />
+
+      {mode === 'real' && (pendingCount > 0 || suspendedCount > 0) && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-950">
+          <span className="font-semibold">รายการที่ควรตรวจสอบ:</span>
+          {pendingCount > 0 && (
+            <ShadcnButton
+              variant="ghost"
+              type="button"
+              onClick={() =>
+                list.changeFilter(0, activeStatusFilter === 'pending' ? '' : 'pending')
+              }
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-amber-300 bg-white px-3 font-semibold text-amber-900 transition-colors hover:bg-amber-100"
+            >
+              <Clock size={13} aria-hidden="true" />
+              รออนุมัติ ({pendingCount})
+            </ShadcnButton>
+          )}
+          {suspendedCount > 0 && (
+            <ShadcnButton
+              variant="ghost"
+              type="button"
+              onClick={() =>
+                list.changeFilter(0, activeStatusFilter === 'suspended' ? '' : 'suspended')
+              }
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-red-200 bg-white px-3 font-semibold text-red-800 transition-colors hover:bg-red-50"
+            >
+              <PauseCircle size={13} aria-hidden="true" />
+              ถูกระงับ ({suspendedCount})
+            </ShadcnButton>
+          )}
         </div>
+      )}
+
+      <TableCard>
+        <TableToolbar
+          countText={
+            <span className="flex items-center gap-2.5">
+              <span>แสดง {list.total} รายการ</span>
+              {hasFilters && (
+                <ShadcnButton
+                  variant="ghost"
+                  type="button"
+                  className="text-xs font-semibold text-accent-foreground underline underline-offset-4 hover:opacity-80"
+                  onClick={() => {
+                    list.changeSearch('');
+                    list.changeFilter(0, '');
+                    list.changeFilter(1, '');
+                  }}
+                >
+                  ล้างตัวกรอง
+                </ShadcnButton>
+              )}
+            </span>
+          }
+        >
+          <SearchField
+            label="ค้นหางานกีฬา"
+            placeholder="ค้นหางานกีฬา... (ชื่องาน, slug หรือสถาบัน...)"
+            value={list.search}
+            onChange={list.changeSearch}
+          />
+          <Select
+            aria-label="สถานะงาน"
+            className="w-auto min-w-[144px]"
+            value={list.filters[0] ?? ''}
+            onChange={(e) => list.changeFilter(0, e.target.value)}
+          >
+            <option value="">สถานะ: ทั้งหมด</option>
+            {visibleStatuses.map(([key, label]) => (
+              <option key={key} value={key}>
+                สถานะ: {label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="การมองเห็น"
+            className="w-auto min-w-[152px]"
+            value={list.filters[1] ?? ''}
+            onChange={(e) => list.changeFilter(1, e.target.value)}
+          >
+            <option value="">การมองเห็น: ทั้งหมด</option>
+            <option value="true">การมองเห็น: สาธารณะ</option>
+            <option value="false">การมองเห็น: ภายใน</option>
+          </Select>
+          <Select
+            aria-label="เรียงลำดับงานกีฬา"
+            className="w-auto min-w-[146px]"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as 'default' | 'name' | 'matches')}
+          >
+            <option value="default">เรียง: ค่าเริ่มต้น</option>
+            <option value="name">เรียง: ชื่องาน ก–ฮ</option>
+            <option value="matches">เรียง: แมตช์มากสุด</option>
+          </Select>
+        </TableToolbar>
+
         {list.rows.length ? (
-          <div className="vs-sa-records">
-            <div className="vs-sa-record vs-sa-columns" aria-hidden="true">
-              <span>งาน / Slug</span>
-              <span>สถาบัน / ผู้ดูแล</span>
+          <div className="divide-y divide-border">
+            <div
+              className="hidden grid-cols-[minmax(0,1.9fr)_minmax(0,1.4fr)_140px_auto] items-center gap-4 bg-muted/30 px-5 py-3 text-xs font-semibold text-muted-foreground lg:grid"
+              aria-hidden="true"
+            >
+              <span>งานกีฬา / Slug & กำหนดการ</span>
+              <span>สถาบัน / ผู้ดูแล & ข้อมูลในงาน</span>
               <span>สถานะ</span>
-              <span>การดำเนินการ</span>
+              <span className="text-right">การดำเนินการ</span>
             </div>
-            <ul>
-              {list.rows.map((event) => (
-                <li className="vs-sa-record" key={event.id}>
-                  <div>
-                    <strong>{event.name}</strong>
-                    <small>{event.slug}</small>
-                  </div>
-                  <div>
-                    <span>{event.institutionName}</span>
-                    <small>
-                      {event.status === 'archived'
-                        ? 'อ่านอย่างเดียว'
-                        : administrators(data, event.id)
-                            .map((user) => user.username)
-                            .join(', ') || 'ยังไม่มี Event Admin'}
-                    </small>
-                  </div>
-                  <div>
-                    <StatusChip>{statusLabels[event.status]}</StatusChip>
-                    <small>{visibilityLabel(event)}</small>
-                  </div>
-                  <Link
-                    className="vs-sa-link"
-                    href={eventPath(event.id)}
-                    aria-label={`ดูรายละเอียด ${event.name}`}
+            <ul className="divide-y divide-border">
+              {list.rows.map((event) => {
+                const eventAdmins = administrators(data, event.id);
+                const canPreviewPublic =
+                  event.isPublic && ['active', 'archived'].includes(event.status);
+                return (
+                  <li
+                    className="grid grid-cols-1 gap-3.5 px-4 py-4 transition-colors hover:bg-muted/20 sm:px-5 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1.4fr)_140px_auto] lg:items-center lg:gap-4"
+                    key={event.id}
                   >
-                    ดูรายละเอียด
-                  </Link>
-                </li>
-              ))}
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span
+                        className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/80 text-accent-foreground"
+                        aria-hidden="true"
+                      >
+                        <Trophy size={18} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          href={eventPath(event.id)}
+                          className="flex min-h-[44px] items-center truncate text-[0.96rem] font-bold text-foreground transition-colors hover:text-accent-foreground hover:underline"
+                        >
+                          {event.name}
+                        </Link>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-[0.73rem] text-foreground/80">
+                            {event.slug}
+                          </span>
+                          {mode === 'real' && (
+                            <ShadcnButton
+                              variant="ghost"
+                              type="button"
+                              onClick={() => copyPublicLink(event.slug)}
+                              className="inline-flex items-center gap-1 text-[0.72rem] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                              title="คัดลอกลิงก์หน้างานกีฬา"
+                            >
+                              {copiedSlug === event.slug ? (
+                                <>
+                                  <Check
+                                    size={12}
+                                    className="text-emerald-600"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="text-emerald-700">คัดลอกแล้ว</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy size={12} aria-hidden="true" />
+                                  <span>คัดลอกลิงก์</span>
+                                </>
+                              )}
+                            </ShadcnButton>
+                          )}
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar size={12} aria-hidden="true" />
+                            {dateRangeLabel(event.startDate, event.endDate)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="truncate text-sm font-medium text-foreground">
+                        {event.institutionName}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {event.status === 'archived' ? (
+                          <span>อ่านอย่างเดียว</span>
+                        ) : eventAdmins.length > 0 ? (
+                          <span>ผู้ดูแล: {eventAdmins.map((u) => u.username).join(', ')}</span>
+                        ) : (
+                          <span className="font-medium text-amber-700">ยังไม่มี Event Admin</span>
+                        )}
+                      </div>
+                      {mode === 'real' && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          <span className="rounded-md bg-muted/50 px-2 py-0.5 text-[0.7rem] font-medium text-muted-foreground">
+                            กีฬา {event.counts.sports}
+                          </span>
+                          <span className="rounded-md bg-muted/50 px-2 py-0.5 text-[0.7rem] font-medium text-muted-foreground">
+                            ทีม {event.counts.teams}
+                          </span>
+                          <span className="rounded-md bg-muted/50 px-2 py-0.5 text-[0.7rem] font-medium text-muted-foreground">
+                            แมตช์ {event.counts.matches}
+                          </span>
+                          <span className="rounded-md bg-muted/50 px-2 py-0.5 text-[0.7rem] font-medium text-muted-foreground">
+                            สนาม {event.counts.venues}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-start lg:gap-1">
+                      <StatusDotBadge status={eventStatusTones[event.status]}>
+                        {statusLabels[event.status]}
+                      </StatusDotBadge>
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                        {event.isPublic ? (
+                          <Globe size={12} aria-hidden="true" />
+                        ) : (
+                          <Lock size={12} aria-hidden="true" />
+                        )}
+                        {visibilityLabel(event)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                      <Link
+                        className="inline-flex min-h-[44px] items-center rounded-xl border border-transparent px-3 text-xs font-semibold text-foreground/85 transition-colors hover:border-border hover:bg-muted/50 hover:text-foreground"
+                        href={eventPath(event.id)}
+                        aria-label={`ดูรายละเอียด ${event.name}`}
+                      >
+                        ดูรายละเอียด
+                      </Link>
+                      {onClone && (
+                        <ShadcnButton
+                          variant="ghost"
+                          type="button"
+                          onClick={() => onClone(event.id)}
+                          aria-label={`โคลนงาน ${event.name}`}
+                          title="โคลนโครงสร้างจากงานนี้"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground/85 transition-colors hover:bg-muted/50 hover:text-foreground"
+                        >
+                          <Copy size={13} aria-hidden="true" />
+                          <span>โคลน</span>
+                        </ShadcnButton>
+                      )}
+                      {canPreviewPublic && mode === 'real' && (
+                        <Link
+                          href={tenantEventPath(event.slug)}
+                          aria-label={`ดูหน้าสาธารณะ ${event.name}`}
+                          title="เปิดหน้าสาธารณะของงานกีฬา"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                        >
+                          <ExternalLink size={14} aria-hidden="true" />
+                        </Link>
+                      )}
+                      {mode === 'real' && (
+                        <Link
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-accent-foreground/30 bg-accent px-3.5 text-xs font-bold text-accent-foreground transition-colors hover:bg-accent"
+                          href={tenantEventPath(event.slug, '/manage')}
+                          aria-label={`จัดการงาน ${event.name}`}
+                        >
+                          <Settings size={14} aria-hidden="true" />
+                          จัดการ
+                        </Link>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ) : (
-          <Empty>ไม่พบงานกีฬาตามตัวกรอง</Empty>
+          <div className="p-5">
+            <EmptyPanel
+              icon={Trophy}
+              title={data.events.length ? 'ไม่พบงานกีฬาตามตัวกรอง' : 'ยังไม่มีงานกีฬาในแพลตฟอร์ม'}
+              description={
+                data.events.length
+                  ? 'ลองเปลี่ยนคำค้นหาหรือล้างตัวกรองสถานะเพื่อดูรายการทั้งหมด'
+                  : 'เริ่มต้นสร้างงานกีฬาใหม่เพื่อตั้งค่าสนาม ชนิดกีฬา และมอบหมายผู้ดูแลงาน'
+              }
+              action={
+                data.events.length ? (
+                  <Button
+                    onClick={() => {
+                      list.changeSearch('');
+                      list.changeFilter(0, '');
+                      list.changeFilter(1, '');
+                    }}
+                  >
+                    ล้างตัวกรองทั้งหมด
+                  </Button>
+                ) : (
+                  <Action primary href={`${eventsPath}/new`} className="vs-btn-dark">
+                    <Plus size={16} aria-hidden="true" />
+                    สร้างงานใหม่
+                  </Action>
+                )
+              }
+            />
+          </div>
         )}
-        <Pagination {...list} />
-      </section>
+
+        <TableFooter
+          page={list.page}
+          totalPages={list.totalPages}
+          totalItems={list.total}
+          onPrev={() => list.setPage(Math.max(1, list.page - 1))}
+          onNext={() => list.setPage(Math.min(list.totalPages, list.page + 1))}
+        />
+      </TableCard>
     </>
   );
 }
@@ -149,19 +543,48 @@ export function EventForm({
   adapter,
   refresh,
   clone,
+  initialSourceId,
   onCancel,
 }: EventProps & {
   clone: boolean;
+  initialSourceId?: string;
   onCancel?: () => void;
 }) {
   const router = useRouter();
+  const mode = useAuthMode();
   const submission = usePlatformSubmission();
-  const [sourceId, setSourceId] = useState(data.events[0]?.id ?? '');
+  const defaultSourceId =
+    (initialSourceId && data.events.some((e) => e.id === initialSourceId)
+      ? initialSourceId
+      : data.events[0]?.id) ?? '';
+  const [sourceId, setSourceId] = useState(defaultSourceId);
   const source = clone ? data.events.find((event) => event.id === sourceId) : undefined;
-  const fields = (name: string, label: string, child: ReactElement) => (
+
+  const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
+  const [institutionName, setInstitutionName] = useState(source?.institutionName ?? '');
+  const [teamLabel, setTeamLabel] = useState(source?.teamLabel ?? 'ทีม');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [visibility, setVisibility] = useState<'private' | 'public'>(
+    source?.isPublic ? 'public' : 'private',
+  );
+  const [adminUserId, setAdminUserId] = useState('');
+
+  const handleSourceChange = (nextId: string) => {
+    setSourceId(nextId);
+    const picked = data.events.find((e) => e.id === nextId);
+    if (picked) {
+      setInstitutionName(picked.institutionName);
+      setTeamLabel(picked.teamLabel || 'ทีม');
+      setVisibility(picked.isPublic ? 'public' : 'private');
+    }
+  };
+
+  const fields = (fieldName: string, label: string, child: ReactElement) => (
     <FormField
       label={label}
-      error={submission.error?.field === name ? submission.error.message : undefined}
+      error={submission.error?.field === fieldName ? submission.error.message : undefined}
     >
       {child}
     </FormField>
@@ -175,6 +598,7 @@ export function EventForm({
       name: formText(form, 'name'),
       slug: formText(form, 'slug'),
       institutionName: formText(form, 'institutionName'),
+      ...(mode === 'real' ? { description: formText(form, 'description') || null } : {}),
       teamLabel: formText(form, 'teamLabel'),
       isPublic: form.get('visibility') === 'public',
       startDate: formText(form, 'startDate') || null,
@@ -209,118 +633,473 @@ export function EventForm({
     );
   }
 
+  const days = durationDays(startDate, endDate);
+  const suggested = suggestSlug(name);
+  const activeUsers = data.users.filter((user) => user.isActive);
+  const selectedAdmin = activeUsers.find((u) => u.id === adminUserId);
+
   return (
-    <form className="vs-card vs-stack" onSubmit={submit} noValidate>
-      {submission.error && <ErrorNotice error={submission.error} />}
-      <fieldset className="vs-sa-fieldset vs-stack" disabled={submission.pending}>
-        {clone &&
-          fields(
-            'eventId',
-            'งานต้นแบบ',
-            <Select
-              className="vs-sa-single-input"
-              value={sourceId}
-              onChange={(event) => setSourceId(event.target.value)}
-              required
-            >
-              <option value="" disabled>
-                เลือกงานต้นแบบ
-              </option>
-              {data.events.map((event) => (
-                <option key={event.id} value={event.id}>
-                  {event.name}
-                </option>
-              ))}
-            </Select>,
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
+      <form className="vs-stack" onSubmit={submit} noValidate>
+        {submission.error && <ErrorNotice error={submission.error} />}
+        <fieldset
+          className="vs-sa-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+          disabled={submission.pending}
+        >
+          {clone && (
+            <TableCard className="p-5">
+              <div className="vs-stack">
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                    <Copy size={16} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h2 className="text-base font-bold text-foreground">
+                      1. เลือกงานต้นแบบและโครงสร้างที่ต้องการคัดลอก
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      ระบบจะคัดลอกเฉพาะโครงสร้างที่คุณเลือก โดยไม่คัดลอกนักกีฬา คะแนน หรือสมาชิกเดิม
+                    </p>
+                  </div>
+                </div>
+
+                {fields(
+                  'eventId',
+                  'งานต้นแบบ',
+                  <Select
+                    value={sourceId}
+                    onChange={(event) => handleSourceChange(event.target.value)}
+                    required
+                  >
+                    <option value="" disabled>
+                      เลือกงานต้นแบบ
+                    </option>
+                    {data.events.map((event) => (
+                      <option key={event.id} value={event.id}>
+                        {event.name}
+                      </option>
+                    ))}
+                  </Select>,
+                )}
+
+                {source && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/25 px-3.5 py-2.5 text-xs text-muted-foreground">
+                    <span className="font-semibold text-foreground">ข้อมูลในต้นแบบ:</span>
+                    <span>สนาม {source.counts.venues}</span>
+                    <span>·</span>
+                    <span>กีฬา {source.counts.sports}</span>
+                    <span>·</span>
+                    <span>รุ่นการแข่งขัน {source.counts.divisions}</span>
+                  </div>
+                )}
+
+                <fieldset className="vs-sa-fieldset m-0 min-w-0 border-0 p-0 space-y-2.5 pt-1">
+                  <legend className="text-xs font-semibold text-foreground">
+                    โครงสร้างที่ต้องการคัดลอก
+                  </legend>
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors hover:bg-muted/30">
+                      <Input
+                        type="checkbox"
+                        name="includeVenues"
+                        defaultChecked
+                        className="mt-0.5 h-4 w-4 accent-accent-foreground"
+                      />
+                      <span className="text-xs font-semibold text-foreground">สนาม</span>
+                    </label>
+                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors hover:bg-muted/30">
+                      <Input
+                        type="checkbox"
+                        name="includeSportsAndDivisions"
+                        defaultChecked
+                        className="mt-0.5 h-4 w-4 accent-accent-foreground"
+                      />
+                      <span className="text-xs font-semibold text-foreground">กีฬา รุ่น และกติกา</span>
+                    </label>
+                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors hover:bg-muted/30">
+                      <Input
+                        type="checkbox"
+                        name="includeTheme"
+                        defaultChecked
+                        className="mt-0.5 h-4 w-4 accent-accent-foreground"
+                      />
+                      <span className="text-xs font-semibold text-foreground">ธีมงาน</span>
+                    </label>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    งานใหม่จะเริ่มโดยไม่มีนักกีฬา ผลการแข่งขัน คะแนน หรือสมาชิกจากงานต้นแบบ
+                  </p>
+                </fieldset>
+              </div>
+            </TableCard>
           )}
-        <div className="vs-form-grid vs-sa-form-grid">
-          {fields('name', 'ชื่องาน', <Input name="name" required maxLength={255} />)}
-          {fields(
-            'slug',
-            'Slug',
-            <Input name="slug" required maxLength={64} autoCapitalize="none" spellCheck={false} />,
-          )}
-          {fields(
-            'institutionName',
-            'ชื่อสถาบัน',
-            <Input
-              name="institutionName"
-              defaultValue={source?.institutionName}
-              key={sourceId}
-              required
-              maxLength={255}
-            />,
-          )}
-          {fields(
-            'teamLabel',
-            'คำเรียกทีม',
-            <Input
-              name="teamLabel"
-              defaultValue={source?.teamLabel ?? 'ทีม'}
-              key={sourceId}
-              required
-              maxLength={100}
-            />,
-          )}
-          {fields('startDate', 'วันเริ่มต้น', <Input name="startDate" type="date" />)}
-          {fields('endDate', 'วันสิ้นสุด', <Input name="endDate" type="date" />)}
-          <FormField label="การมองเห็น">
-            <Select
-              name="visibility"
-              defaultValue={source?.isPublic ? 'public' : 'private'}
-              key={sourceId}
-            >
-              <option value="private">ภายใน</option>
-              <option value="public">สาธารณะ</option>
-            </Select>
-          </FormField>
-          {fields(
-            'initialEventAdminUserId',
-            'Event Admin เริ่มต้น',
-            <Select name="initialEventAdminUserId" required={!clone}>
-              <option value="">{clone ? 'ยังไม่แต่งตั้ง' : 'เลือกบัญชีที่เปิดใช้งานแล้ว'}</option>
-              {data.users
-                .filter((user) => user.isActive)
-                .map((user) => (
-                  <option value={user.id} key={user.id}>
-                    {user.email}
-                  </option>
-                ))}
-            </Select>,
-          )}
-        </div>
-        {clone && (
-          <fieldset className="vs-sa-fieldset vs-sa-options">
-            <legend>โครงสร้างที่ต้องการคัดลอก</legend>
-            <label>
-              <Input type="checkbox" name="includeVenues" defaultChecked /> สนาม
-            </label>
-            <label>
-              <Input type="checkbox" name="includeSportsAndDivisions" defaultChecked /> กีฬา รุ่น
-              และกติกา
-            </label>
-            <label>
-              <Input type="checkbox" name="includeTheme" defaultChecked /> ธีมงาน
-            </label>
-            <p className="vs-muted">งานใหม่จะเริ่มโดยไม่มีนักกีฬา ผลการแข่งขัน คะแนน หรือสมาชิกจากงานต้นแบบ</p>
-          </fieldset>
-        )}
-        <div className="vs-actions vs-sa-actions">
-          <Button primary type="submit">
-            {submission.pending ? 'กำลังบันทึก…' : clone ? 'โคลนงาน (จำลอง)' : 'สร้างงาน (จำลอง)'}
-          </Button>
-          {onCancel ? (
-            <Button onClick={onCancel}>ยกเลิก</Button>
-          ) : (
-            <Action href={eventsPath}>ยกเลิก</Action>
-          )}
-        </div>
-      </fieldset>
-    </form>
+
+          <TableCard className="p-5">
+            <div className="vs-stack">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                  <Trophy size={16} aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="text-base font-bold text-foreground">
+                    {clone ? '2. ข้อมูลพื้นฐานของงานใหม่' : '1. ข้อมูลพื้นฐานของงานกีฬา'}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    กำหนดชื่องาน ลิงก์ URL (Slug) สถาบันเจ้าภาพ และคำเรียกผู้เข้าแข่งขัน
+                  </p>
+                </div>
+              </div>
+
+              <div className="vs-form-grid vs-sa-form-grid grid max-w-[690px] grid-cols-1 gap-4 min-[601px]:grid-cols-2">
+                {fields(
+                  'name',
+                  'ชื่องาน',
+                  <Input
+                    name="name"
+                    required
+                    maxLength={255}
+                    placeholder="เช่น กีฬามหาวิทยาลัยประจำปี 2569"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />,
+                )}
+                <div className="space-y-1.5">
+                  {fields(
+                    'slug',
+                    'Slug',
+                    <Input
+                      name="slug"
+                      required
+                      maxLength={64}
+                      placeholder="เช่น npru-games-2569"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      value={slug}
+                      onChange={(e) => setSlug(e.target.value)}
+                    />,
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[0.75rem]">
+                    <span className="truncate font-mono text-muted-foreground">
+                      ลิงก์: /e/{slug.trim() || 'your-event-slug'}
+                    </span>
+                    {suggested && suggested !== slug && (
+                      <ShadcnButton
+                        variant="ghost"
+                        type="button"
+                        onClick={() => setSlug(suggested)}
+                        className="inline-flex items-center gap-1 font-semibold text-accent-foreground hover:underline"
+                      >
+                        <Wand2 size={12} aria-hidden="true" />
+                        ใช้ &quot;{suggested}&quot;
+                      </ShadcnButton>
+                    )}
+                  </div>
+                </div>
+                {fields(
+                  'institutionName',
+                  'ชื่อสถาบัน',
+                  <Input
+                    name="institutionName"
+                    value={institutionName}
+                    onChange={(e) => setInstitutionName(e.target.value)}
+                    required
+                    maxLength={255}
+                    placeholder="เช่น มหาวิทยาลัยราชภัฏนครปฐม"
+                  />,
+                )}
+                <div className="space-y-1.5">
+                  {fields(
+                    'teamLabel',
+                    'คำเรียกทีม',
+                    <Input
+                      name="teamLabel"
+                      value={teamLabel}
+                      onChange={(e) => setTeamLabel(e.target.value)}
+                      required
+                      maxLength={100}
+                    />,
+                  )}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {teamLabelPresets.map((preset) => (
+                      <ShadcnButton
+                        variant="ghost"
+                        key={preset}
+                        type="button"
+                        onClick={() => setTeamLabel(preset)}
+                        className={`min-w-[44px] rounded-full border px-2.5 py-0.5 text-[0.72rem] font-medium transition-colors ${
+                          teamLabel === preset
+                            ? 'border-accent-foreground/40 bg-accent text-accent-foreground'
+                            : 'border-border bg-muted/30 text-muted-foreground hover:bg-muted/70'
+                        }`}
+                      >
+                        {preset}
+                      </ShadcnButton>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {mode === 'real' && (
+                <FormField label="คำอธิบายงานกีฬา (ไม่บังคับ)">
+                  <Textarea
+                    name="description"
+                    rows={2}
+                    maxLength={5000}
+                    placeholder="รายละเอียดเพิ่มเติมเกี่ยวกับการแข่งขัน สถานที่ หรือข้อมูลติดต่อ"
+                    className="flex w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground transition-colors placeholder:text-muted-foreground/80 focus-visible:border-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  />
+                </FormField>
+              )}
+            </div>
+          </TableCard>
+
+          <TableCard className="p-5">
+            <div className="vs-stack">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                  <CalendarDays size={16} aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="text-base font-bold text-foreground">
+                    {clone ? '3. กำหนดการ การมองเห็น และผู้ดูแล' : '2. กำหนดการ การมองเห็น และผู้ดูแล'}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    ตั้งช่วงวันจัดงาน การเข้าชมสาธารณะ และมอบหมาย Event Admin เริ่มต้น
+                  </p>
+                </div>
+              </div>
+
+              <div className="vs-form-grid vs-sa-form-grid grid max-w-[690px] grid-cols-1 gap-4 min-[601px]:grid-cols-2">
+                {fields(
+                  'startDate',
+                  'วันเริ่มต้น',
+                  <Input
+                    name="startDate"
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                  />,
+                )}
+                {fields(
+                  'endDate',
+                  'วันสิ้นสุด',
+                  <Input
+                    name="endDate"
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                  />,
+                )}
+              </div>
+
+              {days !== null && (
+                <div
+                  className={`rounded-xl px-3.5 py-2 text-xs font-medium ${
+                    days < 1
+                      ? 'border border-amber-200 bg-amber-50 text-amber-900'
+                      : 'border border-border bg-muted/30 text-muted-foreground'
+                  }`}
+                >
+                  {days < 1
+                    ? 'คำแนะนำ: วันสิ้นสุดควรอยู่หลังหรือตรงกับวันเริ่มต้น'
+                    : `ระยะเวลาจัดงานรวม ${days} วัน (${dateRangeLabel(startDate, endDate)})`}
+                </div>
+              )}
+
+              <div className="vs-form-grid vs-sa-form-grid grid max-w-[690px] grid-cols-1 gap-4 min-[601px]:grid-cols-2">
+                <div className="space-y-1.5">
+                  <FormField label="การมองเห็น">
+                    <Select
+                      name="visibility"
+                      value={visibility}
+                      onChange={(e) => setVisibility(e.target.value as 'private' | 'public')}
+                    >
+                      <option value="private">ภายใน</option>
+                      <option value="public">สาธารณะ</option>
+                    </Select>
+                  </FormField>
+                  <p className="text-xs text-muted-foreground">
+                    {visibility === 'public'
+                      ? 'สาธารณะ: ผู้ชมทั่วไปเข้าดูได้เมื่อเปิดใช้งาน (Active)'
+                      : 'ภายใน: เฉพาะเจ้าหน้าที่และผู้มีสิทธิ์ในงานเข้าชมได้'}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  {fields(
+                    'initialEventAdminUserId',
+                    'Event Admin เริ่มต้น',
+                    <Select
+                      name="initialEventAdminUserId"
+                      required={!clone}
+                      value={adminUserId}
+                      onChange={(e) => setAdminUserId(e.target.value)}
+                    >
+                      <option value="">{clone ? 'ยังไม่แต่งตั้ง' : 'เลือกบัญชีที่เปิดใช้งานแล้ว'}</option>
+                      {activeUsers.map((user) => (
+                        <option value={user.id} key={user.id}>
+                          {user.email}
+                        </option>
+                      ))}
+                    </Select>,
+                  )}
+                  <Link
+                    href="/super-admin/accounts"
+                    className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-accent-foreground hover:underline"
+                  >
+                    <UserCog size={12} aria-hidden="true" />
+                    ต้องการสร้างบัญชีผู้ใช้ใหม่? ไปที่บัญชีผู้ใช้
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </TableCard>
+
+          <div className="flex flex-wrap items-center justify-end gap-2.5 rounded-2xl border border-border bg-card px-5 py-4 shadow-sm">
+            {onCancel ? (
+              <Button onClick={onCancel}>ยกเลิก</Button>
+            ) : (
+              <Action href={eventsPath}>ยกเลิก</Action>
+            )}
+            <Button primary type="submit" className="vs-btn-dark">
+              {submission.pending
+                ? 'กำลังบันทึก…'
+                : mode === 'real'
+                  ? clone
+                    ? 'โคลนงาน'
+                    : 'สร้างงาน'
+                  : clone
+                    ? 'โคลนงาน (จำลอง)'
+                    : 'สร้างงาน (จำลอง)'}
+            </Button>
+          </div>
+        </fieldset>
+      </form>
+
+      <aside className="space-y-4 lg:sticky lg:top-20" aria-label="ตัวอย่างและขั้นตอนถัดไป">
+        <TableCard className="p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              ตัวอย่างการ์ดงานกีฬา
+            </span>
+            <StatusDotBadge status="neutral">Draft</StatusDotBadge>
+          </div>
+          <div className="rounded-xl border border-border bg-muted/20 p-4">
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                <Trophy size={18} aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <strong className="block truncate text-sm font-bold text-foreground">
+                  {name.trim() || 'ชื่องานกีฬาของคุณ'}
+                </strong>
+                <span className="mt-0.5 block truncate font-mono text-xs text-muted-foreground">
+                  /e/{slug.trim() || 'event-slug'}
+                </span>
+              </div>
+            </div>
+            <div className="mt-3 space-y-1.5 border-t border-border pt-3 text-xs text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <Building2 size={13} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">{institutionName.trim() || 'ยังไม่ระบุสถาบัน'}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Calendar size={13} className="shrink-0" aria-hidden="true" />
+                <span>{dateRangeLabel(startDate || null, endDate || null)}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Tag size={13} className="shrink-0" aria-hidden="true" />
+                <span>คำเรียกทีม: {teamLabel.trim() || 'ทีม'}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {visibility === 'public' ? (
+                  <Globe size={13} className="shrink-0" aria-hidden="true" />
+                ) : (
+                  <Lock size={13} className="shrink-0" aria-hidden="true" />
+                )}
+                <span>การมองเห็น: {visibility === 'public' ? 'สาธารณะ' : 'ภายใน'}</span>
+              </div>
+              {selectedAdmin && (
+                <div className="flex items-center gap-2">
+                  <UserCog size={13} className="shrink-0" aria-hidden="true" />
+                  <span className="truncate">ผู้ดูแล: {selectedAdmin.email}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </TableCard>
+
+        <TableCard className="p-5">
+          <div className="mb-3 flex items-center gap-2">
+            <Sparkles size={15} className="text-accent-foreground" aria-hidden="true" />
+            <h3 className="text-sm font-bold text-foreground">ขั้นตอนเปิดใช้งานงานกีฬา</h3>
+          </div>
+          <ol className="space-y-3 text-xs">
+            <li className="flex items-start gap-2.5">
+              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[0.7rem] font-bold text-white">
+                1
+              </span>
+              <div>
+                <strong className="block text-foreground">สร้างงานกีฬา (Draft)</strong>
+                <span className="text-muted-foreground">กำหนดข้อมูลหลักและผู้ดูแลเริ่มต้น</span>
+              </div>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[0.7rem] font-bold text-muted-foreground">
+                2
+              </span>
+              <div>
+                <strong className="block text-foreground">ตั้งค่าในพื้นที่ Event Admin</strong>
+                <span className="text-muted-foreground">กำหนดธีม สนาม ชนิดกีฬา รุ่น และลงทะเบียนทีม</span>
+              </div>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[0.7rem] font-bold text-muted-foreground">
+                3
+              </span>
+              <div>
+                <strong className="block text-foreground">เปิดใช้งานจริง (Active)</strong>
+                <span className="text-muted-foreground">
+                  เปลี่ยนสถานะงานกีฬาเพื่อให้ผู้ชมและเจ้าหน้าที่ใช้งานได้เต็มรูปแบบ
+                </span>
+              </div>
+            </li>
+          </ol>
+        </TableCard>
+      </aside>
+    </div>
   );
 }
 
-const changeLabels = { active: 'เปิดใช้งานงานกีฬา', archived: 'เก็บถาวรงานกีฬา' };
+const changeLabels: Record<EventStatus, string> = {
+  draft: 'ส่งกลับเป็นฉบับร่าง',
+  pending: 'ส่งรออนุมัติ',
+  active: 'เปิดใช้งานงานกีฬา',
+  suspended: 'ระงับงานชั่วคราว',
+  archived: 'เก็บถาวรงานกีฬา',
+};
+const changeSuccessLabels: Record<EventStatus, string> = {
+  draft: 'ส่งกลับเป็นฉบับร่างแล้ว',
+  pending: 'เปลี่ยนสถานะเป็นรออนุมัติแล้ว',
+  active: 'เปิดใช้งานงานกีฬาแล้ว',
+  suspended: 'ระงับงานกีฬาชั่วคราวแล้ว',
+  archived: 'เก็บถาวรงานกีฬาแล้ว',
+};
+const changeWarnings: Record<EventStatus, string> = {
+  draft: 'งานจะกลับเป็นฉบับร่างและยังไม่เปิดให้เข้าชมสาธารณะ',
+  pending: 'งานจะอยู่ในสถานะรออนุมัติและเปิดให้อ่านอย่างเดียวจนกว่าจะเปิดใช้งาน',
+  active: 'งานจะเปิดให้เข้าชมตามการมองเห็นที่ตั้งไว้',
+  suspended: 'งานจะถูกระงับชั่วคราว ผู้ดูแลงานไม่สามารถแก้ไขข้อมูลได้จนกว่าจะเปิดใช้งานอีกครั้ง',
+  archived: 'งานจะเป็นแบบอ่านอย่างเดียวถาวร ข้อมูลการแข่งขันจะยังอยู่',
+};
+
+const lifecycleSteps: readonly { key: EventStatus; label: string; caption: string }[] = [
+  { key: 'draft', label: 'Draft', caption: 'ฉบับร่าง' },
+  { key: 'pending', label: 'Pending', caption: 'รออนุมัติ' },
+  { key: 'active', label: 'Active', caption: 'เปิดใช้งาน' },
+  { key: 'archived', label: 'Archived', caption: 'เก็บถาวร' },
+];
+
 export function EventDetail({
   data,
   adapter,
@@ -331,80 +1110,482 @@ export function EventDetail({
   event: PlatformEvent;
   created: boolean;
 }) {
-  const [next, setNext] = useState<'active' | 'archived'>();
+  const mode = useAuthMode();
+  const [next, setNext] = useState<EventStatus>();
   const [success, setSuccess] = useState('');
+  const [copiedSlug, setCopiedSlug] = useState(false);
   const summary = data.cloneSummaries[event.id];
   const admins = administrators(data, event.id);
+  const transitions = (mode === 'real' ? realEventTransitions : mockEventTransitions)[event.status];
+
+  const activeStepIndex =
+    event.status === 'suspended'
+      ? 2
+      : Math.max(
+          0,
+          lifecycleSteps.findIndex((s) => s.key === event.status),
+        );
+
+  function copySlugUrl() {
+    const url =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${tenantEventPath(event.slug)}`
+        : tenantEventPath(event.slug);
+    void navigator.clipboard?.writeText(url);
+    setCopiedSlug(true);
+    window.setTimeout(() => setCopiedSlug(false), 2000);
+  }
+
   return (
-    <section className="vs-card vs-stack">
+    <div className="vs-stack">
       {(success || created) && (
-        <Notice kind="success">
-          {success || (summary ? 'โคลนงานสำเร็จ (จำลอง)' : 'สร้างงานสำเร็จ (จำลอง)')}
-        </Notice>
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 text-emerald-950">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2
+                size={18}
+                className="mt-0.5 shrink-0 text-emerald-600"
+                aria-hidden="true"
+              />
+              <div>
+                <strong className="block text-sm font-bold">
+                  {success ||
+                    (mode === 'real'
+                      ? summary
+                        ? 'โคลนงานสำเร็จ'
+                        : 'สร้างงานสำเร็จ'
+                      : summary
+                        ? 'โคลนงานสำเร็จ (จำลอง)'
+                        : 'สร้างงานสำเร็จ (จำลอง)')}
+                </strong>
+                {created && (
+                  <p className="mt-0.5 text-xs text-emerald-900/80">
+                    คุณสามารถเข้าสู่พื้นที่จัดการงานเพื่อตั้งค่าธีม สนาม และกีฬา หรือกดเปิดใช้งานงานกีฬาได้ทันที
+                  </p>
+                )}
+              </div>
+            </div>
+            {created && mode === 'real' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Action primary href={tenantEventPath(event.slug, '/manage')}>
+                  <Settings size={15} aria-hidden="true" />
+                  เริ่มตั้งค่างานกีฬา
+                </Action>
+              </div>
+            )}
+          </div>
+        </div>
       )}
+
       {event.status === 'archived' && (
         <Notice kind="warning">
           อ่านอย่างเดียว · เก็บข้อมูลการแข่งขันไว้ การแสดงผลสาธารณะขึ้นกับการมองเห็นของงาน
         </Notice>
       )}
-      <h2>ข้อมูลงานกีฬา</h2>
-      <dl className="vs-sa-details">
-        <div>
-          <dt>Slug</dt>
-          <dd>{event.slug}</dd>
-        </div>
-        <div>
-          <dt>สถาบัน</dt>
-          <dd>{event.institutionName}</dd>
-        </div>
-        <div>
-          <dt>คำเรียกทีม</dt>
-          <dd>{event.teamLabel}</dd>
-        </div>
-        <div>
-          <dt>การมองเห็น</dt>
-          <dd>{visibilityLabel(event)}</dd>
-        </div>
-        <div>
-          <dt>วันเริ่มต้น</dt>
-          <dd>{dateLabel(event.startDate)}</dd>
-        </div>
-        <div>
-          <dt>วันสิ้นสุด</dt>
-          <dd>{dateLabel(event.endDate)}</dd>
-        </div>
-        <div>
-          <dt>Event Admin</dt>
-          <dd>{admins.map((user) => user.email).join(', ') || 'ยังไม่มีผู้ดูแล'}</dd>
-        </div>
-      </dl>
-      {summary && (
-        <section className="vs-stack" aria-label="สรุปการโคลน">
-          <h2>สรุปการโคลน</h2>
-          <p>งานต้นแบบ {data.events.find((item) => item.id === summary.sourceEventId)?.name}</p>
-          <ul className="vs-sa-counts">
-            {quantity(event).map(([label, count]) => (
-              <li key={label}>
-                {label} {count}
-              </li>
-            ))}
-            <li>ธีมงาน: {summary.themeCopied ? 'คัดลอกแล้ว' : 'ใช้ธีมเริ่มต้น'}</li>
-          </ul>
-          <p>นักกีฬา ผลการแข่งขัน คะแนน และสมาชิกจากงานต้นแบบไม่ถูกคัดลอก</p>
-        </section>
+      {event.status === 'suspended' && (
+        <Notice kind="warning">งานนี้ถูกระงับชั่วคราว · พื้นที่จัดการเปิดให้อ่านอย่างเดียว</Notice>
       )}
       {event.status === 'draft' && <Notice kind="warning">งานฉบับร่างยังไม่เปิดให้เข้าชมสาธารณะ</Notice>}
-      <div className="vs-actions vs-sa-actions">
-        {eventTransitions[event.status].map(
-          (status: EventStatus) =>
-            status !== 'draft' && (
-              <Button key={status} primary={status === 'active'} onClick={() => setNext(status)}>
-                {changeLabels[status]}
-              </Button>
-            ),
+
+      <TableCard className="p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              สถานะวงจรชีวิตงานกีฬา
+            </span>
+            <StatusDotBadge status={eventStatusTones[event.status]}>
+              {statusLabels[event.status]} · {statusThaiLabels[event.status]}
+            </StatusDotBadge>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            {event.isPublic ? (
+              <Globe size={13} aria-hidden="true" />
+            ) : (
+              <Lock size={13} aria-hidden="true" />
+            )}
+            การมองเห็น: {visibilityLabel(event)}
+          </span>
+        </div>
+        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {lifecycleSteps.map((step, idx) => {
+            const isCurrent = event.status === step.key;
+            const isPast = idx < activeStepIndex;
+            return (
+              <li
+                key={step.key}
+                className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs ${
+                  isCurrent
+                    ? 'border-accent-foreground bg-accent/80 text-foreground'
+                    : isPast
+                      ? 'border-border bg-muted/35 text-foreground/80'
+                      : 'border-border/70 bg-card text-muted-foreground'
+                }`}
+              >
+                <span
+                  className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.7rem] font-bold ${
+                    isCurrent
+                      ? 'bg-accent text-accent-foreground'
+                      : isPast
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-muted text-muted-foreground'
+                  }`}
+                >
+                  {isPast ? <Check size={12} aria-hidden="true" /> : idx + 1}
+                </span>
+                <div className="min-w-0">
+                  <strong className="block truncate font-semibold">{step.label}</strong>
+                  <span className="block truncate text-[0.7rem] text-muted-foreground">
+                    {step.caption}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </TableCard>
+
+      {mode === 'real' && (
+        <StatStrip
+          label="สถิติข้อมูลในงาน"
+          items={[
+            {
+              key: 'venues',
+              label: 'สนามแข่งขัน',
+              value: event.counts.venues,
+              caption: 'จัดการสนาม',
+              icon: MapPin,
+              href: tenantEventPath(event.slug, '/manage/venues'),
+            },
+            {
+              key: 'sports',
+              label: 'ชนิดกีฬา',
+              value: event.counts.sports,
+              caption: 'จัดการกีฬา',
+              icon: Trophy,
+              href: tenantEventPath(event.slug, '/manage/sports'),
+            },
+            {
+              key: 'divisions',
+              label: 'รุ่นการแข่งขัน',
+              value: event.counts.divisions,
+              caption: 'จัดการรุ่น',
+              icon: Layers,
+              href: tenantEventPath(event.slug, '/manage/divisions'),
+            },
+            {
+              key: 'teams',
+              label: event.teamLabel || 'ทีม',
+              value: event.counts.teams,
+              caption: 'จัดการทีม',
+              icon: Users,
+              href: tenantEventPath(event.slug, '/manage/teams'),
+            },
+            {
+              key: 'matches',
+              label: 'แมตช์ทั้งหมด',
+              value: event.counts.matches,
+              caption: 'ตารางแข่งขัน',
+              icon: CalendarDays,
+              tone: event.counts.matches > 0 ? 'live' : 'default',
+              href: tenantEventPath(event.slug, '/manage/schedule'),
+            },
+          ]}
+        />
+      )}
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <div className="vs-stack">
+          <TableCard className="p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-foreground">ข้อมูลงานกีฬา</h2>
+              {mode === 'real' && (
+                <ShadcnButton
+                  variant="ghost"
+                  type="button"
+                  onClick={copySlugUrl}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                >
+                  {copiedSlug ? (
+                    <>
+                      <Check size={13} className="text-emerald-600" aria-hidden="true" />
+                      <span className="text-emerald-700">คัดลอกลิงก์แล้ว</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={13} aria-hidden="true" />
+                      <span>คัดลอกลิงก์งาน</span>
+                    </>
+                  )}
+                </ShadcnButton>
+              )}
+            </div>
+            <dl className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
+                <dt className="text-xs font-medium text-muted-foreground">Slug</dt>
+                <dd className="mt-1 font-mono text-sm font-semibold text-foreground">
+                  {event.slug}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
+                <dt className="text-xs font-medium text-muted-foreground">สถาบัน</dt>
+                <dd className="mt-1 text-sm font-semibold text-foreground">
+                  {event.institutionName}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
+                <dt className="text-xs font-medium text-muted-foreground">คำเรียกทีม</dt>
+                <dd className="mt-1 text-sm font-semibold text-foreground">{event.teamLabel}</dd>
+              </div>
+              <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
+                <dt className="text-xs font-medium text-muted-foreground">การมองเห็น</dt>
+                <dd className="mt-1 text-sm font-semibold text-foreground">
+                  {visibilityLabel(event)}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
+                <dt className="text-xs font-medium text-muted-foreground">วันเริ่มต้น</dt>
+                <dd className="mt-1 text-sm font-semibold text-foreground">
+                  {dateLabel(event.startDate)}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
+                <dt className="text-xs font-medium text-muted-foreground">วันสิ้นสุด</dt>
+                <dd className="mt-1 text-sm font-semibold text-foreground">
+                  {dateLabel(event.endDate)}
+                </dd>
+              </div>
+              {event.description && (
+                <div className="rounded-xl border border-border/80 bg-muted/20 p-3 sm:col-span-2">
+                  <dt className="text-xs font-medium text-muted-foreground">คำอธิบาย</dt>
+                  <dd className="mt-1 text-sm text-foreground">{event.description}</dd>
+                </div>
+              )}
+            </dl>
+          </TableCard>
+
+          <TableCard className="p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-foreground">ผู้ดูแลงานกีฬา (Event Admin)</h2>
+                <p className="text-xs text-muted-foreground">บัญชีที่มีสิทธิ์จัดการข้อมูลการแข่งขันภายในงานนี้</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {mode === 'real' && (
+                  <Link
+                    href={tenantEventPath(event.slug, '/manage/members')}
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50"
+                  >
+                    จัดการสมาชิกในงาน
+                  </Link>
+                )}
+                <Link
+                  href={`/super-admin/accounts?assignEvent=${encodeURIComponent(event.id)}`}
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50"
+                >
+                  แต่งตั้งผู้ดูแลเพิ่ม
+                </Link>
+              </div>
+            </div>
+            {admins.length > 0 ? (
+              <ul className="divide-y divide-border rounded-xl border border-border">
+                {admins.map((admin) => (
+                  <li
+                    key={admin.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-foreground">
+                        {(admin.fullName || admin.username).slice(0, 2).toUpperCase()}
+                      </span>
+                      <div className="min-w-0">
+                        <strong className="block truncate text-sm font-semibold text-foreground">
+                          {admin.fullName || admin.username}
+                        </strong>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {admin.email}
+                        </span>
+                      </div>
+                    </div>
+                    <StatusDotBadge status="live">Event Admin</StatusDotBadge>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyPanel
+                icon={UserCog}
+                title="ยังไม่มีผู้ดูแลงานกีฬา (Event Admin)"
+                description="แต่งตั้ง Event Admin จากหน้าบัญชีผู้ใช้เพื่อให้ผู้ดูแลเริ่มตั้งค่างานกีฬาได้"
+                action={<Action href="/super-admin/accounts">ไปที่บัญชีผู้ใช้เพื่อแต่งตั้ง</Action>}
+              />
+            )}
+          </TableCard>
+
+          {summary && (
+            <section
+              className="overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-sm"
+              aria-label="สรุปการโคลน"
+            >
+              <div className="vs-stack">
+                <h2 className="text-base font-bold text-foreground">สรุปการโคลน</h2>
+                <p className="text-sm text-foreground">
+                  งานต้นแบบ{' '}
+                  <strong>
+                    {data.events.find((item) => item.id === summary.sourceEventId)?.name}
+                  </strong>
+                </p>
+                <ul className="flex flex-wrap gap-2">
+                  {quantity(event).map(([label, count]) => (
+                    <li
+                      key={label}
+                      className="rounded-lg border border-border bg-muted/30 px-3 py-1.5 text-xs font-semibold text-foreground"
+                    >
+                      {label} {count}
+                    </li>
+                  ))}
+                  <li className="rounded-lg border border-border bg-muted/30 px-3 py-1.5 text-xs font-semibold text-foreground">
+                    ธีมงาน: {summary.themeCopied ? 'คัดลอกแล้ว' : 'ใช้ธีมเริ่มต้น'}
+                  </li>
+                </ul>
+                <p className="text-xs text-muted-foreground">
+                  นักกีฬา ผลการแข่งขัน คะแนน และสมาชิกจากงานต้นแบบไม่ถูกคัดลอก
+                </p>
+              </div>
+            </section>
+          )}
+        </div>
+
+        <div className="vs-stack">
+          <TableCard className="p-5">
+            <div className="mb-3 flex items-center gap-2">
+              <ShieldAlert size={16} className="text-accent-foreground" aria-hidden="true" />
+              <h2 className="text-base font-bold text-foreground">ควบคุมสถานะงานกีฬา</h2>
+            </div>
+            {transitions.length > 0 ? (
+              <div className="space-y-3">
+                {transitions.map((status: EventStatus) => {
+                  const isDanger = status === 'suspended' || status === 'archived';
+                  return (
+                    <div
+                      key={status}
+                      className={`rounded-xl border p-3.5 ${
+                        status === 'active'
+                          ? 'border-accent-foreground/30 bg-accent/35'
+                          : isDanger
+                            ? 'border-red-200/80 bg-red-50/35'
+                            : 'border-border bg-muted/20'
+                      }`}
+                    >
+                      <p className="mb-2.5 text-xs text-muted-foreground">
+                        {changeWarnings[status]}
+                      </p>
+                      <Button
+                        primary={status === 'active'}
+                        onClick={() => setNext(status)}
+                        className={
+                          isDanger
+                            ? 'w-full justify-center border-red-200 text-red-800 hover:bg-red-50'
+                            : 'w-full justify-center'
+                        }
+                      >
+                        {changeLabels[status]}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-border bg-muted/20 p-4 text-xs text-muted-foreground">
+                งานนี้อยู่ในสถานะเก็บถาวร (Archived) แล้ว ไม่สามารถเปลี่ยนสถานะได้อีก
+              </p>
+            )}
+          </TableCard>
+
+          {mode === 'real' && (
+            <TableCard className="p-5">
+              <h2 className="mb-3 text-base font-bold text-foreground">ทางลัดเข้าจัดการงาน</h2>
+              <div className="divide-y divide-border rounded-xl border border-border">
+                {[
+                  {
+                    href: tenantEventPath(event.slug, '/manage'),
+                    icon: Settings,
+                    title: 'ภาพรวมงานกีฬา',
+                    desc: 'เช็กลิสต์ความพร้อมและแดชบอร์ด',
+                  },
+                  {
+                    href: tenantEventPath(event.slug, '/manage/theme'),
+                    icon: Palette,
+                    title: 'อัตลักษณ์และธีม',
+                    desc: 'โลโก้ สีประจำงาน แบนเนอร์ และฟอนต์',
+                  },
+                  {
+                    href: tenantEventPath(event.slug, '/manage/sports'),
+                    icon: Trophy,
+                    title: 'ชนิดกีฬาและรุ่น',
+                    desc: 'ตั้งค่าชนิดกีฬา กติกา และทีมสมัคร',
+                  },
+                  {
+                    href: tenantEventPath(event.slug, '/manage/schedule'),
+                    icon: CalendarDays,
+                    title: 'ตารางแข่งขัน',
+                    desc: 'จัดวัน เวลา สนาม และสายแข่งขัน',
+                  },
+                  {
+                    href: tenantEventPath(event.slug, '/manage/exports'),
+                    icon: FileDown,
+                    title: 'ส่งออกรายงานทางการ',
+                    desc: 'ไฟล์สรุปผล Excel / PDF',
+                  },
+                  {
+                    href: `/super-admin/audit-logs?eventId=${encodeURIComponent(event.id)}`,
+                    icon: Clock,
+                    title: 'บันทึกเหตุการณ์ของงานนี้',
+                    desc: 'ตรวจสอบประวัติการแก้ไขทั้งหมด',
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="flex items-center justify-between gap-3 px-3.5 py-3 transition-colors hover:bg-muted/35"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/80">
+                          <Icon size={15} aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <strong className="block truncate text-xs font-bold text-foreground">
+                            {item.title}
+                          </strong>
+                          <span className="block truncate text-[0.72rem] text-muted-foreground">
+                            {item.desc}
+                          </span>
+                        </div>
+                      </div>
+                      <ArrowRight
+                        size={14}
+                        className="shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  );
+                })}
+              </div>
+            </TableCard>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        {mode === 'real' && (
+          <Action primary href={tenantEventPath(event.slug, '/manage')}>
+            <Settings size={15} aria-hidden="true" />
+            เปิดพื้นที่จัดการงาน
+          </Action>
         )}
         <Action href={eventsPath}>กลับรายการงาน</Action>
       </div>
+
       {next && (
         <ConfirmChange
           title={`ยืนยัน${changeLabels[next]}`}
@@ -415,21 +1596,17 @@ export function EventDetail({
             await refresh();
           }}
           onSuccess={() => {
-            setSuccess(next === 'active' ? 'เปิดใช้งานงานกีฬาแล้ว' : 'เก็บถาวรงานกีฬาแล้ว');
+            setSuccess(changeSuccessLabels[next]);
             setNext(undefined);
           }}
         >
           <p>
             {event.name} · {statusLabels[event.status]} → {statusLabels[next]}
           </p>
-          <Notice kind="warning">
-            {next === 'active'
-              ? 'งานจะเปิดให้เข้าชมตามการมองเห็นที่ตั้งไว้'
-              : 'งานจะเป็นแบบอ่านอย่างเดียวถาวร ข้อมูลการแข่งขันจะยังอยู่'}
-          </Notice>
+          <Notice kind="warning">{changeWarnings[next]}</Notice>
         </ConfirmChange>
       )}
-    </section>
+    </div>
   );
 }
 

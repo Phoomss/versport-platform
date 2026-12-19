@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Dialog, FormField, Input, Select } from '../primitives';
@@ -121,10 +121,11 @@ export function Filter({
   );
 }
 
-const pageSize = 3;
+const defaultPageSize = 3;
 export function useRecordList<T>(
   records: T[],
   matches: (item: T, search: string, filters: string[]) => boolean,
+  pageSize = defaultPageSize,
 ) {
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<string[]>([]);
@@ -163,7 +164,10 @@ export function Pagination({
   setPage: (page: number) => void;
 }) {
   return (
-    <nav className="vs-sa-pagination" aria-label="หน้ารายการ">
+    <nav
+      className="vs-sa-pagination flex flex-wrap items-center justify-between gap-2 text-sm min-[601px]:justify-end [&_span]:text-muted-foreground"
+      aria-label="หน้ารายการ"
+    >
       <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
         ก่อนหน้า
       </Button>
