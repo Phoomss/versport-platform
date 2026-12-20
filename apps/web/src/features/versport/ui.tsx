@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { ShadcnButton } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { CalendarDays, ChevronRight, Ellipsis, House, Trophy } from 'lucide-react';
@@ -255,6 +257,7 @@ export function MatchCard({
   featured = false,
   scoreOnly = false,
   scorekeeper = false,
+  readOnly = false,
 }: {
   match: Pick<
     Match,
@@ -282,6 +285,7 @@ export function MatchCard({
   featured?: boolean;
   scoreOnly?: boolean;
   scorekeeper?: boolean;
+  readOnly?: boolean;
 }) {
   const division = data.divisions.find((row) => row.id === match.divisionId);
   const sport = data.sports.find((row) => row.id === division?.sportId);
@@ -289,31 +293,67 @@ export function MatchCard({
     data.teams.find((row) => row.id === id)?.name ?? data.opponentNames?.[id] ?? 'รอคู่แข่งขัน';
   const venue = data.venues.find((row) => row.id === match.venueId)?.name ?? 'รอยืนยันสนาม';
   if (scorekeeper) {
+    const readonly =
+      readOnly ||
+      match.locked ||
+      ['submitted', 'verified', 'official', 'disputed'].includes(match.resultStatus) ||
+      ['postponed', 'cancelled'].includes(match.matchStatus);
+    const actionLabel = readonly
+      ? 'ดูผลและสถานะ'
+      : match.matchStatus === 'live'
+        ? 'บันทึกคะแนนต่อ'
+        : 'เปิดบันทึกคะแนน';
     return (
-      <article className="vs-card vs-stack vs-scorekeeper-card">
-        <h2>
-          {match.id} · {sport?.name}
-        </h2>
-        <p>
-          {team(match.homeId)} — {team(match.awayId)}
-        </p>
-        <p className="vs-muted">
-          {dateLabel(match.startsAt, 'long')} · {timeLabel(match.startsAt)} · {venue}
-          {match.matchNumber !== undefined && ` · แมตช์ที่ ${match.matchNumber}`}
-        </p>
-        <div className="vs-match-head">
-          <span className={`vs-badge vs-match-${match.matchStatus}`}>
-            {matchStatusLabels[match.matchStatus]}
-          </span>
-          <StatusChip>{resultStatusLabels[match.resultStatus]}</StatusChip>
-          {match.locked && <StatusChip>ล็อกผล</StatusChip>}
-        </div>
-        {href && (
-          <Link className="vs-match-link" href={href} aria-label={`เปิดแมตช์ ${match.id}`}>
-            เปิดแมตช์
-          </Link>
-        )}
-      </article>
+      <Card asChild>
+        <article className="grid min-w-0 gap-3 p-4 [overflow-wrap:anywhere] sm:p-5">
+          <h2 className="text-lg font-semibold">
+            {sport?.name} ·{' '}
+            {match.matchNumber !== undefined ? `แมตช์ที่ ${match.matchNumber}` : match.id}
+          </h2>
+          <p>
+            {team(match.homeId)} — {team(match.awayId)}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {dateLabel(match.startsAt, 'long')} · {timeLabel(match.startsAt)} · {venue}
+            {match.matchNumber !== undefined && ` · แมตช์ที่ ${match.matchNumber}`}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant={
+                match.matchStatus === 'live'
+                  ? 'live'
+                  : match.matchStatus === 'cancelled'
+                    ? 'danger'
+                    : match.matchStatus === 'postponed'
+                      ? 'warning'
+                      : match.matchStatus === 'finished'
+                        ? 'finished'
+                        : 'neutral'
+              }
+            >
+              {matchStatusLabels[match.matchStatus]}
+            </Badge>
+            <StatusChip>{resultStatusLabels[match.resultStatus]}</StatusChip>
+            {match.locked && <StatusChip>ล็อกผล</StatusChip>}
+          </div>
+          <p className="flex flex-wrap items-center justify-between gap-2">
+            <span>คะแนนล่าสุด</span>
+            <strong className="min-w-0 text-3xl font-bold tabular-nums [overflow-wrap:anywhere]">
+              {match.scoreDisplay ?? '–'}
+            </strong>
+          </p>
+          {href && (
+            <Link
+              className={buttonClass(!readonly)}
+              href={href}
+              aria-label={`เปิดแมตช์ ${match.id} · ${actionLabel}`}
+            >
+              {actionLabel}
+              <ChevronRight size={18} aria-hidden="true" />
+            </Link>
+          )}
+        </article>
+      </Card>
     );
   }
   return (

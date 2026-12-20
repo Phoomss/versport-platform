@@ -19,8 +19,19 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
   if (DevelopmentScreen && mode === 'mock') {
     return <DevelopmentScreen route={route} />;
   }
-  if (mode === 'real' && route.audience === 'public' && ['home', 'news', 'sports'].includes(route.section) && route.slug) {
-    return <RealPublicEvent key={`${route.slug}:${route.section}:${route.resourceId ?? ''}`} route={route} slug={route.slug} />;
+  if (
+    mode === 'real' &&
+    route.audience === 'public' &&
+    ['home', 'news', 'sports'].includes(route.section) &&
+    route.slug
+  ) {
+    return (
+      <RealPublicEvent
+        key={`${route.slug}:${route.section}:${route.resourceId ?? ''}`}
+        route={route}
+        slug={route.slug}
+      />
+    );
   }
   if (
     RealAuthScreen &&
@@ -29,6 +40,7 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
       route.audience === 'auth' ||
       route.audience === 'super-admin' ||
       route.audience === 'team-manager' ||
+      route.audience === 'scorekeeper' ||
       route.audience === 'manage')
   ) {
     return <RealAuthScreen route={route} />;
