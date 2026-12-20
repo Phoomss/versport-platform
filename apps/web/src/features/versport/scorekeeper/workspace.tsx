@@ -9,6 +9,7 @@ import type { ScreenRoute } from '../routes';
 import { ScoreEntry } from '../score-entry';
 import { eventPath } from '../routes';
 import { ScorekeeperFeedback } from './feedback';
+import { ScorekeeperRefreshButton } from './header-actions';
 import type { ScorekeeperAdapter } from './real-adapter';
 
 export function RealScorekeeperWorkspace({
@@ -63,12 +64,19 @@ export function RealScorekeeperWorkspace({
       event={data.event}
       title="แมตช์ที่ได้รับมอบหมาย"
       scorekeeperActions={<LogoutActions />}
+      headerActions={
+        <ScorekeeperRefreshButton
+          onRefresh={() => void result.refetch()}
+          refreshing={result.isFetching}
+        />
+      }
     >
       <Scorekeeper
         data={data}
         scopeKey={`real:${slug}:${epoch}`}
         refreshing={result.isFetching}
         refresh={() => void result.refetch()}
+        refreshedAt={result.dataUpdatedAt}
       />
     </ScorekeeperLayout>
   );

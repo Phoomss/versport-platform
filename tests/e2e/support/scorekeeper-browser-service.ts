@@ -10,6 +10,7 @@ import {
   timestamp,
   venue,
 } from './scorekeeper-fixtures';
+const workspace = '/e/versport-demo/scorekeeper';
 
 export async function setupScorekeeperService(
   page: Page,
@@ -20,8 +21,9 @@ export async function setupScorekeeperService(
     | 'unassigned'
     | 'legacy-sets'
     | 'full-sets'
+    | 'empty'
     | 'official' = 'normal',
-  options: { longLabels?: boolean } = {},
+  options: { longLabels?: boolean; twoMatches?: boolean } = {},
 ) {
   let current = structuredClone(match);
   if (mode === 'legacy-sets' || mode === 'full-sets' || mode === 'official')
@@ -151,7 +153,24 @@ export async function setupScorekeeperService(
     if (request.method() === 'GET' && path === '/api/v1/e/versport-demo/matches') {
       expect(url.searchParams.get('sportId')).toBe(sportId);
       reads.push(path);
-      return json([wireMatch()]);
+      return json(
+        mode === 'empty'
+          ? []
+          : [
+              wireMatch(),
+              ...(options.twoMatches
+                ? [
+                    {
+                      ...wireMatch(),
+                      id: id(94),
+                      matchNumber: 2,
+                      status: 'scheduled',
+                      startAt: '2026-12-19T02:00:00.000Z',
+                    },
+                  ]
+                : []),
+            ],
+      );
     }
     if (request.method() === 'GET' && path === `/api/v1/e/versport-demo/matches/${matchId}`) {
       reads.push(path);

@@ -1879,3 +1879,25 @@ Executed verification on Windows with installed Microsoft Edge through Playwrigh
 | Live backend/DB end-to-end, private-event integration, Figma comparison and field task-success study | NOT RUN / CONTRACT_PENDING; no claim of production readiness or measured 95% task success |
 
 Latest browser evidence is generated under `tests/e2e/test-results/scorekeeper-complete-journey` and `scorekeeper-complete-regressions`; controlled-transport evidence is under `scorekeeper-client-audit-final`. Earlier desktop regression evidence is under `scorekeeper-desktop`. Screenshots of both light and dark views were inspected, including the new submitted-result score readout and progress. These are local, ignored test artifacts. The browser tests use controlled responses; live API/DB verification and the backend read-authorization gate remain outstanding.
+
+### 14.3 Scorekeeper screenshot reference redesign — 2026-12-20
+
+The user explicitly requested a redesign of `/e/versport-demo/scorekeeper` using their attached screenshot, retaining Tailwind and shadcn/ui and supporting desktop/mobile. This is the documented reason for changing the existing list design. Figma MCP remains unavailable; visual comparison used the supplied screenshot and repository semantic tokens. No new dependencies, stylesheets, backend routes or shared contract changes were introduced.
+
+- Reworked the assigned-match list into a green three-step welcome panel, joined status tabs with real counts, assigned-sport sidebar, responsive toolbar and distinct assignment/filter empty states. Search, status/date/sport filters, refresh and live/time/sport sorting operate on the existing query data. List choices remain scoped to transport/event/session when returning from a match.
+- Added a header refresh action, actual query-update time, network indicator, authenticated account disclosure with outside-click/Escape handling and existing logout actions. The help dialog explains checking the fixture, recording scores and reviewing before submission. Mobile moves the sidebar into the content flow and replaces the long guide with a help action.
+- Retained the real adapter, draft protection, review/submission, readonly and conflict flows. The client/service audit and backend authorization/private-event metadata limitations in §14.2 remain applicable. Controlled responses verify client integration; they do not establish live backend/DB correctness.
+
+Executed locally with installed Microsoft Edge through Playwright:
+
+| Check | Result / evidence |
+|---|---|
+| Frontend lint, TypeScript and changed-source formatting | PASS; ESLint, `tsc --noEmit` and Prettier |
+| Service contract regressions | PASS: 15 tests, `scorekeeper-service-integration.spec.ts`; output `scorekeeper-reference-contracts` |
+| Client journey and reference UI | PASS: 22 tests (11 mobile + 11 desktop), `scorekeeper-real-ui.spec.ts` and `scorekeeper-reference-ui.spec.ts`; output `scorekeeper-reference-journey`; includes refresh reads, account/help interaction, sorting/filter reset, score save/review/submit, conflict/uncertain-response reconciliation and exercised axe checks |
+| Responsive journey | PASS: 17 desktop-engine tests; 15 viewport sizes from 280×653 to 2560×1080 including landscape/tablet, 200% text and reduced viewport height, plus readonly set tables; output `scorekeeper-reference-responsive-final` |
+| Mobile touch journey | PASS: 1 mobile-engine test, scoring/review with touch; output `scorekeeper-reference-touch` |
+| Visual inspection | Desktop and mobile list/empty screenshots inspected against the user reference; images are in `scorekeeper-reference-journey` under ignored `tests/e2e/test-results/` |
+| Production build, real transport | Compilation, lint/type validation and static generation PASS; standalone packaging remains BLOCKED by Windows `EPERM` when creating dependency symlinks; output `.next/scorekeeper-reference-production` |
+
+The 55 automated cases above use controlled API responses. Physical-device/browser coverage, live backend/DB end-to-end and user task-success measurement remain NOT RUN. This record does not close the release gates in §14.2.

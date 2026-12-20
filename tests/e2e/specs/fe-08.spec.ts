@@ -45,7 +45,7 @@ test('FE-08A closeout renders distinct empty states for no matches and no assign
   setCompetitionStateForTest(slug, { matches: [] });
   await session('limited');
   await renderAssignedState(page);
-  await expect(page.getByText('ยังไม่มีแมตช์ที่ได้รับมอบหมาย', { exact: true })).toBeVisible();
+  await expect(page.getByText('ยังไม่มีแมตช์ที่ได้รับมอบหมายในขณะนี้', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'กรองแมตช์', exact: true })).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(0);
 

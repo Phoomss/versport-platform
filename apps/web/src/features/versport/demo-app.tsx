@@ -26,6 +26,7 @@ import { Dashboard } from './event-admin/dashboard';
 import { ManagePlacements } from './event-admin/placements';
 import { EventAdminShell } from './event-admin/shell';
 import { ScorekeeperLayout } from './layouts';
+import { ScorekeeperRefreshButton } from './scorekeeper/header-actions';
 import { Button, Skeleton } from './primitives';
 import { Action, Brand, ErrorNotice } from './ui';
 
@@ -228,12 +229,19 @@ function ScreenData({
         event={data.event}
         title={route.title}
         scorekeeperActions={<LogoutActions />}
+        headerActions={
+          <ScorekeeperRefreshButton
+            onRefresh={() => void result.refetch()}
+            refreshing={result.isFetching}
+          />
+        }
       >
         <Scorekeeper
           data={data}
           scopeKey={`mock:${data.event.slug}:${epoch}`}
           refreshing={result.isFetching}
           refresh={() => void result.refetch()}
+          refreshedAt={result.dataUpdatedAt}
         />
       </ScorekeeperLayout>
     );

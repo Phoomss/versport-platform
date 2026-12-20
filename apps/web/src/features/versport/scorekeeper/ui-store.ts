@@ -4,12 +4,14 @@ export interface ScorekeeperListState {
   filters: { date: string; sport: string; status: string };
   search: string;
   view: string;
+  sort: 'live' | 'time' | 'sport';
 }
 
 export const initialListState: ScorekeeperListState = {
   filters: { date: '', sport: '', status: '' },
   search: '',
   view: 'all',
+  sort: 'live',
 };
 
 // In-memory UI state only. Scope keys include transport, event and session epoch.

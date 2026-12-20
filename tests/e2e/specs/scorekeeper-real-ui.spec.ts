@@ -117,7 +117,7 @@ test('Scorekeeper keeps sport, search and task filters when returning from a mat
   await service(page);
   await page.getByLabel('ค้นหาแมตช์ ทีม หรือสนาม').fill('ทีมแดง');
   await page.getByRole('button', { name: /^รอบันทึก/ }).click();
-  await page.getByRole('button', { name: 'ฟุตบอล', exact: true }).click();
+  await page.getByRole('button', { name: /^ฟุตบอล\s*1 แมตช์/ }).click();
   await page.getByRole('region', { name: 'รายการแมตช์ที่ได้รับมอบหมาย' }).getByRole('link').click();
   await page.getByRole('link', { name: 'กลับแมตช์ที่ได้รับมอบหมาย', exact: true }).click();
   await expect(page).toHaveURL(workspace);
@@ -126,7 +126,7 @@ test('Scorekeeper keeps sport, search and task filters when returning from a mat
     'aria-pressed',
     'true',
   );
-  await expect(page.getByRole('button', { name: 'ฟุตบอล', exact: true })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: /^ฟุตบอล\s*1 แมตช์/ })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
