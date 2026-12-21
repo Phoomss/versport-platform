@@ -16,7 +16,8 @@ import type { TeamWorkspaceData, ThemeMode } from './contracts';
 import { Button, FormField, Select } from './primitives';
 import { MedalTable } from './public-competition/medals';
 import { eventPath } from './routes';
-import { TeamCrest, TeamMatchCard } from './team-match';
+import { TeamCrest } from './team-crest';
+import { matchTeamIdentity, TeamMatchCard } from './team-match';
 import styles from './team-workspace.module.css';
 import { opaqueHex } from './theme';
 import { ThemeScope } from './theme-scope';
@@ -170,19 +171,24 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
             </h1>
           </div>
           <div className={`ml-auto flex items-end gap-2 ${canSelectTeam ? 'w-full flex-wrap sm:w-auto' : 'shrink-0'}`}>
-            {canSelectTeam && (
-              <div className="min-w-0 flex-1 sm:max-w-64">
-                <FormField label="ทีมที่ได้รับมอบหมาย">
-                  <Select
-                    className={styles.raisedControl}
-                    value={team?.id ?? ''}
-                    onChange={(event) => router.replace(
-                      `${publicPath}/team-manager?${new URLSearchParams({ team: event.target.value })}`,
-                    )}
-                  >
-                    {data.teamOptions.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-                  </Select>
-                </FormField>
+            {canSelectTeam && team && (
+              <div className="flex min-w-0 flex-1 items-end gap-2 sm:max-w-64">
+                <div className="flex min-h-11 items-center">
+                  <TeamCrest name={team.name} logoUrl={team.logoUrl} size="sm" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <FormField label="ทีมที่ได้รับมอบหมาย">
+                    <Select
+                      className={styles.raisedControl}
+                      value={team.id}
+                      onChange={(event) => router.replace(
+                        `${publicPath}/team-manager?${new URLSearchParams({ team: event.target.value })}`,
+                      )}
+                    >
+                      {data.teamOptions.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                    </Select>
+                  </FormField>
+                </div>
               </div>
             )}
             <ShadcnButton
@@ -210,7 +216,7 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
                 <div className="grid items-center gap-5 sm:grid-cols-[minmax(0,1fr)_auto]">
                   <div className="min-w-0">
                     <div className="flex items-center gap-3">
-                      <TeamCrest team={team} highlighted />
+                      <TeamCrest name={team.name} logoUrl={team.logoUrl} size="lg" highlighted />
                       <div className="min-w-0 [overflow-wrap:anywhere]">
                         <p className="text-xs font-semibold text-accent-foreground">
                           ทีมที่ได้รับมอบหมาย · ผู้จัดการทีม
@@ -270,8 +276,15 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
                           <ul className="divide-y divide-border px-3 sm:px-4">
                             {upcoming.filter(({ id }) => id !== featured.id).slice(0, 2).map((item) => (
                               <li key={item.id} className="py-1.5">
-                                <ShadcnButton variant="ghost" onClick={() => openMatch(item.id)} className="w-full justify-between px-1 text-left">
-                                  <span className="min-w-0 [overflow-wrap:anywhere]">{item.id} · {label(item.divisionId)}</span>
+                                <ShadcnButton variant="ghost" onClick={() => openMatch(item.id)} className="h-auto w-full justify-between gap-2 whitespace-normal px-1 text-left">
+                                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                                    <span className="flex shrink-0 gap-1">
+                                      {[item.homeId, item.awayId].map((id, slot) => (
+                                        <TeamCrest key={slot} {...matchTeamIdentity(data, id)} size="sm" />
+                                      ))}
+                                    </span>
+                                    <span className="min-w-0 [overflow-wrap:anywhere]">{item.id} · {label(item.divisionId)}</span>
+                                  </span>
                                   <span className="shrink-0 text-xs text-muted-foreground">{matchStatusLabels[item.matchStatus]}</span>
                                   <ChevronRight size={16} aria-hidden="true" />
                                 </ShadcnButton>

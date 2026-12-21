@@ -1,9 +1,9 @@
-import { CalendarDays, ChevronRight, MapPin, Shield, Trophy } from 'lucide-react';
+import { CalendarDays, ChevronRight, MapPin, Trophy } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { ShadcnButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import type { TeamWorkspaceData } from './contracts';
-import { TeamLogo } from './public-supporting/teams';
+import { TeamCrest } from './team-crest';
 import { dateLabel, matchStatusLabels, resultStatusLabels, timeLabel } from './ui';
 import styles from './team-workspace.module.css';
 
@@ -24,18 +24,8 @@ const resultVariants = {
   disputed: 'warning',
 } as const;
 
-export function TeamCrest({
-  team,
-  highlighted = false,
-}: {
-  team?: TeamWorkspaceData['teams'][number];
-  highlighted?: boolean;
-}) {
-  return (
-    <span className={`grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl [&_img]:size-10 [&_img]:object-contain ${team ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'} ${highlighted ? styles.crestHighlight : ''}`}>
-      {team?.logoUrl ? <TeamLogo team={team} detail /> : <Shield size={23} aria-hidden="true" />}
-    </span>
-  );
+export function matchTeamIdentity(data: TeamWorkspaceData, id: string): TeamWorkspaceData['opponents'][string] {
+  return data.teams.find((team) => team.id === id) ?? data.opponents[id] ?? { name: 'รอคู่แข่งขัน' };
 }
 
 export function TeamMatchCard({
@@ -78,14 +68,18 @@ export function TeamMatchCard({
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-center sm:gap-4">
           {[match.homeId, match.awayId].map((id, slot) => {
-            const own = team?.id === id ? team : undefined;
-            const name = own?.name ?? data.opponentNames[id] ?? 'รอคู่แข่งขัน';
+            const { name, logoUrl } = matchTeamIdentity(data, id);
             return (
               <div
                 key={slot}
                 className={`grid min-w-0 justify-items-center gap-2 ${slot === 0 ? 'col-start-1' : 'col-start-3'} row-start-1`}
               >
-                <TeamCrest team={own} highlighted={emphasis && Boolean(own)} />
+                <TeamCrest
+                  name={name}
+                  logoUrl={logoUrl}
+                  size={emphasis ? 'lg' : 'md'}
+                  highlighted={emphasis && team?.id === id}
+                />
                 <p className={`min-w-0 max-w-full font-semibold [overflow-wrap:anywhere] ${emphasis ? 'text-sm sm:text-base' : 'text-sm'}`}>
                   {name}
                 </p>

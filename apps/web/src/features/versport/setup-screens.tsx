@@ -1292,7 +1292,7 @@ export function SetupScreen({
                 ],
                 summarize: (v) => v.abbreviation,
                 parse: (v, previous) => ({
-                  ...validateTeam({ ...v, logoUrl: textValue(v, 'logoUrl') || undefined }),
+                  ...validateTeam({ ...v, logoUrl: textValue(v, 'logoUrl') || undefined }, mode),
                   description: textValue(previous, 'description'),
                 }),
               }}

@@ -22,12 +22,20 @@ const teamLogoSchema = z.union([
     .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/),
 ]);
 
+export function isFacultyLogoPath(value: string) {
+  return /^\/logoBranchFaculty\/[a-z0-9_-]+(?:%20[a-z0-9_-]+)*\.(?:png|jpe?g|webp)$/i.test(value);
+}
+
 const teamSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1).max(255),
   abbreviation: z.union([z.literal(''), z.string().trim().min(1).max(50)]),
   color: z.union([z.literal(''), colorHexSchema]),
   logoUrl: teamLogoSchema.optional(),
+});
+
+const mockTeamSchema = teamSchema.extend({
+  logoUrl: teamLogoSchema.or(z.string().refine(isFacultyLogoPath)).optional(),
 });
 
 const entrySchema = z.object({
@@ -39,8 +47,8 @@ const entrySchema = z.object({
   status: z.enum(['active', 'withdrawn', 'disqualified']).optional(),
 });
 
-export function validateTeam(record: unknown) {
-  const result = teamSchema.safeParse(record);
+export function validateTeam(record: unknown, mode: 'mock' | 'real' = 'real') {
+  const result = (mode === 'mock' ? mockTeamSchema : teamSchema).safeParse(record);
   if (!result.success)
     throw new AdapterError(
       'VALIDATION',

@@ -901,7 +901,7 @@ test('FE-08C limits private fields and denies unassigned reads and administrativ
     'event',
     'matches',
     'medals',
-    'opponentNames',
+    'opponents',
     'placements',
     'sports',
     'teamOptions',
@@ -918,6 +918,7 @@ test('FE-08C limits private fields and denies unassigned reads and administrativ
   ]);
   expect(data.teamOptions).toEqual([{ id: 'sci', name: 'วิทยาศาสตร์' }]);
   expect(data.teams.map(({ id }) => id)).toEqual(['sci']);
+  expect(data.teams[0]?.logoUrl).toBe('/logoBranchFaculty/Science%20and%20Technology.jpg');
   expect(data.entries).toEqual(
     admin.entries
       .filter(({ teamId, status }) => teamId === 'sci' && status === 'active')
@@ -947,7 +948,11 @@ test('FE-08C limits private fields and denies unassigned reads and administrativ
   expect(data.medals).toMatchObject([{ teamId: 'sci', gold: 1 }]);
   expect(Object.keys(data.venues[0]!).sort()).toEqual(['id', 'name']);
   expect(Object.keys(data.sports[0]!).sort()).toEqual(['id', 'name']);
-  expect(Object.keys(data.opponentNames).sort()).toEqual(['edu', 'hum', 'mgt']);
+  expect(data.opponents).toEqual({
+    edu: { name: 'ครุศาสตร์', logoUrl: '/logoBranchFaculty/education.png' },
+    hum: { name: 'มนุษยศาสตร์', logoUrl: '/logoBranchFaculty/Humanities.jpg' },
+    mgt: { name: 'วิทยาการจัดการ', logoUrl: '/logoBranchFaculty/Management%20Science.jpg' },
+  });
   await expect(adapter.ownTeam(slug, 'edu')).rejects.toMatchObject({ code: 'NOT_FOUND' });
   await expect(adapter.ownTeam('university-cup', 'sci')).rejects.toMatchObject({
     code: 'FORBIDDEN',
@@ -1084,6 +1089,11 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   await expect(page.getByRole('table', { name: 'สรุปเหรียญตามทีม' })).toBeVisible();
   await expect(navigation.getByRole('button', { name: 'ภาพรวมทีม' })).toHaveAttribute('aria-current', 'page');
   await expect(upcoming.getByRole('button', { name: /\bM02\b/ })).toHaveCount(0);
+  const compactMatch = upcoming.getByRole('button', { name: /\bM08\b/ });
+  await expect(compactMatch.getByRole('img', { name: 'วิทยาศาสตร์' }).locator('img'))
+    .toHaveAttribute('src', '/logoBranchFaculty/Science%20and%20Technology.jpg');
+  await expect(compactMatch.getByRole('img', { name: 'วิทยาการจัดการ' }).locator('img'))
+    .toHaveAttribute('src', '/logoBranchFaculty/Management%20Science.jpg');
   for (const width of [320, 360, 390, 430, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -1114,11 +1124,21 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   });
   await page.getByRole('button', { name: 'ดูรายละเอียด M01', exact: true }).click();
   await expect(page.getByText('สถานะผล ตรวจรับรองแล้ว')).toBeVisible();
+  const scoreboard = page.getByRole('article');
+  await expect(scoreboard.getByRole('img', { name: 'วิทยาศาสตร์', exact: true }).locator('img'))
+    .toHaveAttribute('src', '/logoBranchFaculty/Science%20and%20Technology.jpg');
+  await expect(scoreboard.getByRole('img', { name: 'ครุศาสตร์', exact: true }).locator('img'))
+    .toHaveAttribute('src', '/logoBranchFaculty/education.png');
   await page.screenshot({
     path: testInfo.outputPath('team-match.png'),
     fullPage: true,
     scale: 'css',
   });
+  await page.getByRole('button', { name: 'กลับรายการแข่งขันของทีม' }).click();
+  await page.getByRole('button', { name: 'ดูรายละเอียด B01', exact: true }).click();
+  const unassignedCrest = scoreboard.getByRole('img', { name: 'รอคู่แข่งขัน', exact: true });
+  await expect(unassignedCrest.locator('svg')).toBeVisible();
+  await expect(unassignedCrest.locator('img')).toHaveCount(0);
   await page.getByRole('button', { name: 'กลับรายการแข่งขันของทีม' }).click();
   await page.getByRole('button', { name: 'กลับพื้นที่ทีม' }).click();
   const shell = page.getByRole('main').locator('..');
@@ -1250,6 +1270,18 @@ test('FE-08C filters the match center and captures every view in both workspace 
     expect(await page.getByRole('main').evaluate((element) =>
       getComputedStyle(element).getPropertyValue('--tm-ambient').trim(),
     )).toBe(customColor);
+    const upcomingCard = page.getByRole('article').filter({
+      has: page.getByRole('button', { name: 'ดูรายละเอียด M04', exact: true }),
+    });
+    const recent = page.getByRole('region', { name: 'ผลการแข่งขันล่าสุด' });
+    for (const image of await upcomingCard.locator('img[src^="/logoBranchFaculty/"]').all()) {
+      await expect.poll(() => image.evaluate((element: HTMLImageElement) =>
+        element.complete && element.naturalWidth > 0,
+      )).toBe(true);
+      await expect(image).toHaveCSS('object-fit', 'contain');
+    }
+    await expect(upcomingCard.locator('img[src^="/logoBranchFaculty/"]')).toHaveCount(2);
+    await expect(recent.getByRole('article').first().locator('img[src^="/logoBranchFaculty/"]')).toHaveCount(2);
     await capture('dashboard', mode);
     await page.getByRole('button', { name: 'ดูการแข่งขันของทีม', exact: true }).click();
     const upcoming = page.getByRole('region', { name: 'ตารางแข่งขันของทีม' });
@@ -1346,8 +1378,56 @@ test('FE-08C selects a second authorized team without showing the first team rec
   await select.selectOption('edu');
   await expect(page).toHaveURL(`${teamWorkspace}?team=edu`);
   await expect(page.getByRole('heading', { name: 'ครุศาสตร์', exact: true })).toBeVisible();
+  await expect(select.locator('..').locator('../..').getByRole('img', { name: 'ครุศาสตร์', exact: true }).locator('img'))
+    .toHaveAttribute('src', '/logoBranchFaculty/education.png');
   await expect(page.getByRole('table').getByRole('rowheader', { name: 'วิทยาศาสตร์' })).toHaveCount(
     0,
   );
   await expect(page.getByRole('table').getByRole('rowheader', { name: 'ครุศาสตร์' })).toBeVisible();
+});
+
+test('FE-08C shows Mock Event Admin logo replacements and falls back when an opponent image fails', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.route('**/logoBranchFaculty/education.png', (route) => route.abort());
+  const adminTeams = `/e/${slug}/manage/teams`;
+  await page.goto(`/login?returnTo=${encodeURIComponent(adminTeams)}`);
+  async function signIn(username: string) {
+    await page.getByLabel('บัญชีผู้ใช้').fill(username);
+    await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
+    await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
+  }
+  await signIn('demo');
+  await expect(page).toHaveURL(adminTeams);
+  const science = page.locator('#teams .vs-management-record').filter({
+    has: page.getByText('วิทยาศาสตร์', { exact: true }),
+  });
+  await science.getByRole('button', { name: 'เปิดรายละเอียด' }).click();
+  const upload = page.getByLabel('โลโก้ทีม', { exact: true });
+  const save = page.getByRole('button', { name: 'บันทึก (จำลอง)', exact: true });
+  await save.click();
+  await expect(science.locator('img')).toHaveAttribute('src', '/logoBranchFaculty/Science%20and%20Technology.jpg');
+  await science.getByRole('button', { name: 'เปิดรายละเอียด' }).click();
+  await upload.setInputFiles(resolve(__dirname, '../../../apps/web/public/logoBranchFaculty/Science and Technology.jpg'));
+  await save.click();
+  await expect(science.locator('img')).toHaveAttribute('src', /^data:image\/(jpeg|webp);base64,/);
+  const updatedLogo = await science.locator('img').getAttribute('src');
+
+  const menu = page.getByRole('button', { name: 'เปิดเมนูจัดการงาน' });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole('button', { name: 'ออกจากระบบ (จำลอง)' }).click();
+  await expect(page).toHaveURL('/login');
+  await signIn('team-manager');
+  await expect(page).toHaveURL('/workspace');
+  await page.locator(`a[href="${teamWorkspace}"]`).click();
+  await expect(page).toHaveURL(teamWorkspace);
+  const currentTeamLogo = page.getByRole('img', { name: 'วิทยาศาสตร์', exact: true }).first().locator('img');
+  expect(await currentTeamLogo.getAttribute('src')).toBe(updatedLogo);
+  const featured = page.getByRole('article').filter({
+    has: page.getByRole('button', { name: 'ดูรายละเอียด M04', exact: true }),
+  });
+  const opposingCrest = featured.getByRole('img', { name: 'ครุศาสตร์', exact: true });
+  await expect(opposingCrest.locator('svg')).toBeVisible();
+  await expect(opposingCrest.locator('img')).toHaveCount(0);
 });

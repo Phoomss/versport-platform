@@ -83,6 +83,10 @@ test('Team logo validation accepts the service 2 MiB boundary and rejects larger
   const stored = 'http://localhost:9000/versport-public/teams/logos/team.webp';
   expect(validateTeam({ ...input, logoUrl: stored }).logoUrl).toBe(stored);
   expect(() => validateTeam({ ...input, logoUrl: 'javascript:alert(1)' })).toThrow();
+  const facultyLogo = '/logoBranchFaculty/Science%20and%20Technology.jpg';
+  expect(validateTeam({ ...input, logoUrl: facultyLogo }, 'mock').logoUrl).toBe(facultyLogo);
+  expect(() => validateTeam({ ...input, logoUrl: facultyLogo }, 'real')).toThrow();
+  expect(() => validateTeam({ ...input, logoUrl: '/logoBranchFaculty/../image.png' }, 'mock')).toThrow();
   await expect(
     validateDemoFile(
       new File([bytes, new Uint8Array([0])], 'large.png', { type: 'image/png' }),

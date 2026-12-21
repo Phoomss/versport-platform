@@ -227,6 +227,7 @@ const seeds: { [K in SetupKind]: SetupRecords[K][] } = {
       abbreviation: 'SCI',
       description: 'คณะวิทยาศาสตร์และเทคโนโลยี',
       color: '#366CF0',
+      logoUrl: '/logoBranchFaculty/Science%20and%20Technology.jpg',
     },
     {
       id: 'edu',
@@ -234,6 +235,7 @@ const seeds: { [K in SetupKind]: SetupRecords[K][] } = {
       abbreviation: 'EDU',
       description: 'คณะครุศาสตร์',
       color: '#D83D48',
+      logoUrl: '/logoBranchFaculty/education.png',
     },
     {
       id: 'hum',
@@ -241,6 +243,7 @@ const seeds: { [K in SetupKind]: SetupRecords[K][] } = {
       abbreviation: 'HUM',
       description: 'คณะมนุษยศาสตร์และสังคมศาสตร์',
       color: '#9770DF',
+      logoUrl: '/logoBranchFaculty/Humanities.jpg',
     },
     {
       id: 'mgt',
@@ -248,6 +251,7 @@ const seeds: { [K in SetupKind]: SetupRecords[K][] } = {
       abbreviation: 'MGT',
       description: 'คณะวิทยาการจัดการ',
       color: '#007752',
+      logoUrl: '/logoBranchFaculty/Management%20Science.jpg',
     },
   ],
   venues: [
@@ -1274,8 +1278,10 @@ const adapter: VersportAdapter = {
         .map(({ id, name }) => ({ id, name })),
       venues: venues.filter(({ id }) => venueIds.has(id)).map(({ id, name }) => ({ id, name })),
       matches: ownMatches,
-      opponentNames: Object.fromEntries(
-        teams.filter(({ id }) => id !== teamId && opponents.has(id)).map(({ id, name }) => [id, name]),
+      opponents: Object.fromEntries(
+        teams
+          .filter(({ id }) => id !== teamId && opponents.has(id))
+          .map(({ id, name, logoUrl }) => [id, { name, logoUrl }]),
       ),
       placements: ownPlacements,
       medals: ownPlacements.length ? tallyPlacements(placements, teams).filter((row) => row.teamId === teamId) : [],
@@ -1418,7 +1424,7 @@ const adapter: VersportAdapter = {
       return;
     }
     if (kind === 'teams') {
-      const team = validateTeam(record);
+      const team = validateTeam(record, 'mock');
       const teams = source.records.teams;
       const existing = teams.find(({ id }) => id === team.id);
       if (!existing && existsInAnotherEvent(source, kind, team.id))
