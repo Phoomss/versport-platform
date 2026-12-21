@@ -20,6 +20,7 @@ import {
 } from './forms';
 import { LogoutActions } from './logout-actions';
 import { PlatformLayout } from './platform-layout';
+import styles from './platform-layout.module.css';
 import { useAuth } from './provider';
 
 export { LogoutActions } from './logout-actions';
@@ -101,7 +102,7 @@ export function Account({ profile }: { profile: Session }) {
   if (!change) return <AccountOverview profile={profile} />;
 
   const passwordForm = (
-    <TableCard className="p-5 sm:p-6">
+    <TableCard className={`${profile.mustChangePassword ? '' : styles.surface} p-5 sm:p-6`}>
       <form
         method="post"
         className="vs-stack vs-auth-form [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none gap-4"
@@ -160,7 +161,6 @@ export function Account({ profile }: { profile: Session }) {
 
   return (
     <PlatformLayout
-      section="account"
       heading="เปลี่ยนรหัสผ่าน"
       subtitle="หลังเปลี่ยนรหัสผ่าน ระบบจะออกจากระบบทุกอุปกรณ์เพื่อให้คุณเข้าสู่ระบบใหม่"
       actions={
@@ -172,7 +172,7 @@ export function Account({ profile }: { profile: Session }) {
     >
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.3fr)_320px]">
         {passwordForm}
-        <TableCard className="p-5">
+        <TableCard className={`${styles.surface} p-5`}>
           <div className="mb-3 flex items-center gap-2">
             <ShieldCheck size={15} className="text-accent-foreground" aria-hidden="true" />
             <h2 className="text-sm font-bold text-foreground">ข้อกำหนดความปลอดภัย</h2>

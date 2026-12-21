@@ -36,7 +36,7 @@ type EventWorkspaces = {
 function EventWorkspaceCard({ event }: { event: EventWorkspaces }) {
   const eventDates = [event.startDate, event.endDate].flatMap((date) => date ? [dateLabel(date)] : []);
   return (
-    <TableCard className={`flex min-w-0 flex-col overflow-visible ${styles.eventCard}`}>
+    <TableCard className={`flex min-w-0 flex-col overflow-visible ${styles.surface} ${styles.eventCard}`}>
       <div className="flex items-start gap-3 p-4 sm:p-5">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
           <Trophy size={21} aria-hidden="true" />
@@ -203,14 +203,13 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
 
   return (
     <PlatformLayout
-      section="workspace"
       heading="เลือกพื้นที่ทำงาน"
       greeting={`สวัสดี ${profile.name.trim() || profile.email}`}
       subtitle="เปิดพื้นที่งานกีฬาตามสิทธิ์ของคุณ"
       actions={<ConfirmedLogoutActions />}
     >
       {hasPlatformControl && (
-        <TableCard className="overflow-visible p-4 sm:p-5">
+        <TableCard className={`${styles.surface} overflow-visible p-4 sm:p-5`}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
@@ -260,7 +259,7 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
           </p>
         )}
         {events.length > 0 && (
-          <TableCard className="overflow-visible">
+          <TableCard className={`${styles.surface} overflow-visible`}>
             <TableToolbar className="border-b-0" countText={`แสดง ${filteredEvents.length} จาก ${events.length} งาน`}>
               <SearchField
                 label="ค้นหาพื้นที่ทำงาน"
@@ -291,7 +290,7 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
             {filteredEvents.map((event) => <EventWorkspaceCard key={event.slug} event={event} />)}
           </div>
         ) : (events.length > 0 || (!directory.loading && !directory.error)) && (
-          <TableCard className="p-4">
+          <TableCard className={`${styles.surface} p-4`}>
             <EmptyPanel
               icon={Trophy}
               title={events.length ? 'ไม่พบพื้นที่ทำงานตามเงื่อนไขที่เลือก' : 'ยังไม่มีพื้นที่ทำงานที่ได้รับมอบหมาย'}

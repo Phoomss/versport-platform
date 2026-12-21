@@ -2,6 +2,7 @@
 
 import { ExternalLink, LayoutGrid, Moon, Sun, UserRound } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { Button } from '../primitives';
 import { ThemeScope } from '../theme-scope';
@@ -64,20 +65,17 @@ export function AppearanceOptions() {
 }
 
 const navigation = [
-  { section: 'workspace', href: '/workspace', label: 'เลือกพื้นที่ทำงาน', Icon: LayoutGrid },
-  { section: 'account', href: '/account', label: 'บัญชีของฉัน', Icon: UserRound },
-  { section: 'public', href: '/', label: 'เว็บไซต์สาธารณะ', Icon: ExternalLink },
+  { href: '/workspace', label: 'เลือกพื้นที่ทำงาน', Icon: LayoutGrid },
+  { href: '/account', label: 'บัญชีของฉัน', Icon: UserRound },
 ] as const;
 
 export function PlatformLayout({
-  section,
   heading,
   subtitle,
   greeting,
   actions,
   children,
 }: {
-  section: 'workspace' | 'account';
   heading: string;
   subtitle?: string;
   greeting?: string;
@@ -85,17 +83,26 @@ export function PlatformLayout({
   children: ReactNode;
 }) {
   const appearance = usePlatformAppearance();
+  const pathname = usePathname();
   return (
-    <ThemeScope theme={{ preset: 'Athletic', mode: appearance }} className={styles.shell}>
+    <ThemeScope
+      theme={{ preset: 'Athletic', mode: appearance }}
+      className={`${styles.palette} ${styles.shell}`}
+      data-platform-appearance={appearance}
+    >
       <header className={styles.header}>
         <div className={styles.headerContent}>
           <Brand />
-          <nav aria-label="เมนูแพลตฟอร์ม" className={styles.nav}>
-            {navigation.map(({ section: key, href, label, Icon }) => (
+          <nav
+            aria-label="เมนูแพลตฟอร์ม"
+            className={styles.nav}
+            data-active-path={pathname}
+          >
+            {navigation.map(({ href, label, Icon }) => (
               <Link
-                key={key}
+                key={href}
                 href={href}
-                aria-current={section === key ? 'page' : undefined}
+                aria-current={pathname === href ? 'page' : undefined}
                 className={styles.navLink}
               >
                 <Icon size={17} aria-hidden="true" />
@@ -103,6 +110,10 @@ export function PlatformLayout({
               </Link>
             ))}
           </nav>
+          <Link href="/" className={styles.publicLink}>
+            <ExternalLink size={17} aria-hidden="true" />
+            เว็บไซต์สาธารณะ
+          </Link>
         </div>
       </header>
       <main id="main-content" className={styles.main}>

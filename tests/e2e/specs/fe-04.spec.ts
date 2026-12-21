@@ -334,11 +334,14 @@ test('FE-04 B6 primary authentication states, responsive and axe', async ({ page
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   async function capture(name: string, heading: string) {
+    const isPlatformOverview = /^AUT-03-(workspace|account)(-dark)?$/.test(name);
     await expect(page.getByRole('heading', { name: heading, exact: true, level: 1 })).toBeVisible();
     await expect(page.locator('.vs-auth-shell').or(page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' }))).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: info.outputPath(name + '-390.png'), scale: 'css' });
+    if (!isPlatformOverview) {
+      await page.screenshot({ path: info.outputPath(name + '-390.png'), scale: 'css' });
+    }
     const audit = await new AxeBuilder({ page })
       .include('main')
       .include('nav[aria-label="เมนูแพลตฟอร์ม"]')
@@ -353,6 +356,19 @@ test('FE-04 B6 primary authentication states, responsive and axe', async ({ page
     ).toEqual([]);
     for (const width of [360, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 844 });
+      if (isPlatformOverview) {
+        const navigation = page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' });
+        await expect(navigation.getByRole('link', { name: heading, exact: true }))
+          .toHaveAttribute('aria-current', 'page');
+        await expect(navigation).toHaveCSS('position', width < 1280 ? 'fixed' : 'static');
+        await expect(page.locator('main').locator('..')).toHaveCSS(
+          'background-color', name.endsWith('-dark') ? 'rgb(8, 8, 8)' : 'rgb(255, 255, 255)',
+        );
+        if ([390, 768, 1440].includes(width)) {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.screenshot({ path: info.outputPath(`${name}-${width}.png`), scale: 'css' });
+        }
+      }
       expect(
         await page.locator('main').evaluate((main) => ({
           overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,

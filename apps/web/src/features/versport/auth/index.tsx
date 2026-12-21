@@ -37,7 +37,7 @@ export function AuthScreen({ route }: { route: ScreenRoute }) {
   if (route.section === 'workspace' || route.section === 'account') {
     if (state.status === 'recovering') {
       return (
-        <PlatformLayout section={route.section} heading="กำลังตรวจสอบเซสชัน">
+        <PlatformLayout heading="กำลังตรวจสอบเซสชัน">
           <div role="status" className="grid gap-4 rounded-2xl border border-border bg-card p-5">
             <AuthSpinner label="กำลังยืนยันสิทธิ์การเข้าใช้งาน…" />
             <Skeleton />

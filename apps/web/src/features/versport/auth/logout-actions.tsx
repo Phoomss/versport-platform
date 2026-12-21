@@ -13,6 +13,7 @@ import {
 import { Button } from '../primitives';
 import { AuthSpinner } from './forms';
 import { usePlatformAppearance } from './platform-layout';
+import styles from './platform-layout.module.css';
 import { useAuth } from './provider';
 
 export function LogoutActions({
@@ -77,7 +78,8 @@ export function ConfirmedLogoutActions({ allDevices }: { allDevices?: boolean })
       }}>
         <ShadcnDialogContent
           data-versport-theme={appearance === 'dark' ? 'Athletic / Dark' : 'Athletic / Light'}
-          className="bg-popover motion-reduce:animate-none"
+          data-platform-appearance={appearance}
+          className={`${styles.palette} bg-popover motion-reduce:animate-none`}
           hideClose
           onCloseAutoFocus={(event) => {
             event.preventDefault();

@@ -1070,7 +1070,7 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   page,
 }, testInfo) => {
   test.setTimeout(90_000);
-  await page.emulateMedia({ colorScheme: 'light' });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.goto(`/login?returnTo=${encodeURIComponent(teamWorkspace)}`);
   await page.getByLabel('บัญชีผู้ใช้').fill('team-manager');
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
@@ -1143,7 +1143,10 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   await expect(platformNav).toBeVisible();
   await expect(page.locator('[data-workspace-mode]')).toHaveCount(0);
   await expect(page.locator('[data-versport-theme="Athletic / Light"]')).toBeVisible();
-  await expect(page.locator('html')).toHaveCSS('scroll-padding-bottom', 'auto');
+  await expect(page.locator('html')).toHaveCSS('scroll-padding-bottom', '100px');
+  expect(await page.locator('html').evaluate((element) =>
+    getComputedStyle(element).getPropertyValue('--tm-nav-clearance'),
+  )).toBe('');
   await platformNav.getByRole('link', { name: 'บัญชีของฉัน' }).click();
   await expect(page).toHaveURL('/account');
   await page.getByRole('button', { name: 'มืด', exact: true }).click();

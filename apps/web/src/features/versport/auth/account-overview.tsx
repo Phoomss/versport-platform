@@ -11,6 +11,7 @@ import { MfaManagementSection, ProfileNameEditor } from './account-security';
 import { ConfirmedLogoutActions } from './logout-actions';
 import { workspacePath } from './membership';
 import { AppearanceOptions, PlatformLayout } from './platform-layout';
+import styles from './platform-layout.module.css';
 import { eventStatusLabel, eventStatusTone, roleMeta, workspaceDisplayTitle } from './workspace-display';
 
 function AccountPanel({ id, title, icon, children }: {
@@ -20,7 +21,7 @@ function AccountPanel({ id, title, icon, children }: {
   children: ReactNode;
 }) {
   return (
-    <TableCard className="min-w-0 overflow-visible p-4 sm:p-6">
+    <TableCard className={`${styles.surface} min-w-0 overflow-visible p-4 sm:p-6`}>
       <div role="region" aria-labelledby={id} className="grid min-w-0 gap-4">
         <h2 id={id} className="flex items-center gap-2.5 font-bold">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
@@ -53,7 +54,6 @@ export function AccountOverview({ profile }: { profile: Session }) {
 
   return (
     <PlatformLayout
-      section="account"
       heading="บัญชีของฉัน"
       subtitle="จัดการโปรไฟล์ ดูสิทธิ์ และตั้งค่าความปลอดภัยของบัญชี"
     >
