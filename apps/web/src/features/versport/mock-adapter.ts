@@ -521,6 +521,16 @@ const matches: Match[] = [
     startsAt: null,
     matchStatus: 'scheduled',
   },
+  {
+    ...commonMatch,
+    id: 'M10',
+    divisionId: 'basketball-open',
+    venueId: 'venue-03',
+    homeId: 'sci',
+    awayId: 'edu',
+    startsAt: '2026-12-06T08:00:00Z',
+    matchStatus: 'cancelled',
+  },
 ];
 
 const bracket: BracketSlot[] = [

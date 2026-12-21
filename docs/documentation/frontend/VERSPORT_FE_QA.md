@@ -969,6 +969,25 @@ for review**. The mock retains a two-slot score model and in-memory drafts.
 Full regression, production build and production isolation are reserved for
 FE-08D.
 
+### V2.1.1 Team Manager Sports UI — UX-TM-01
+
+V2.1 brought schedules, divisions and placements onto the dashboard. Its match list and
+detail still used public-style cards, which gave the schedule, score and result status
+similar visual weight. The Sports Command Center refinement gives those items distinct
+positions across the dashboard, filtered Match Center and read-only scoreboard. The
+workspace palette and mode are scoped to Team Manager. The preview displays the event's
+saved mode, brand colors and assets in its separate theme scope.
+
+The source references are the approved Team Manager workspace, matches, detail and
+preview frames linked below. The requested V2.1.1 concept supplies the desktop visual
+direction. The redesign uses the existing team-scoped development fixtures and adds a
+cancelled match to demonstrate its status. The real competition contract remains pending.
+
+FE-08C passed 12 checks across mobile and desktop Chromium, including keyboard and
+touch, match filters, team selection, authorization and the saved custom event color
+in both workspace modes. All four views were captured in light and dark at 390, 768
+and 1440 px. The captures are in `tests/e2e/test-results/tm011-review/`.
+
 ### V2.1 Team Manager dashboard — UX-TM-01
 
 The approved [workspace frame 79:9562](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9562)
