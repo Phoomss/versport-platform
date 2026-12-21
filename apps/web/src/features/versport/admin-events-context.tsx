@@ -13,10 +13,18 @@ export interface SwitcherEventOption {
   endDate?: string | null;
 }
 
-const AdminEventsContext = createContext<readonly SwitcherEventOption[]>([]);
+const AdminEventsContext = createContext<{
+  events: readonly SwitcherEventOption[];
+  loading?: boolean;
+  error?: boolean;
+}>({ events: [] });
 
 export const AdminEventsProvider = AdminEventsContext.Provider;
 
 export function useAdminSwitcherEvents(): readonly SwitcherEventOption[] {
+  return useAdminEventDirectory().events;
+}
+
+export function useAdminEventDirectory() {
   return useContext(AdminEventsContext);
 }

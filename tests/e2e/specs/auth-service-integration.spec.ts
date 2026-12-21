@@ -154,6 +154,7 @@ test.describe('Auth service-to-client integration (controlled transport)', () =>
       name: 'Versport Super Administrator',
       email: 'admin@versport.local',
       username: 'superadmin',
+      isActive: true,
       mustChangePassword: false,
       mfaEnabled: false,
       isSuperAdmin: true,
@@ -457,6 +458,7 @@ test.describe('Auth service-to-client integration (controlled transport)', () =>
     await auth.adapter.login('superadmin', 'Admin@Versport2026!');
     const updated = await auth.adapter.refreshWorkspaces?.();
     expect(updated?.name).toBe('Updated Admin Name');
+    expect(updated?.isActive).toBe(true);
     expect(updated?.mfaEnabled).toBe(true);
     expect(updated?.workspaces).toHaveLength(3);
     expect(updated?.workspaces[1]?.eventName).toBe('กีฬาสาธิต Versport');

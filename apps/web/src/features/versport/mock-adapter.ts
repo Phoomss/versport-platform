@@ -647,7 +647,15 @@ export const mockAuth = createMockAuth(allowed, (username, baseline) => {
         });
     }
   }
-  return workspaces;
+  return workspaces.map((workspace) => {
+    const event = fixtures.get(workspace.slug)?.event;
+    return event ? {
+      ...workspace,
+      eventName: event.title,
+      institutionName: event.institution,
+      eventStatus: event.status,
+    } : workspace;
+  });
 });
 const newsReceipts = new Map<string, NewsStatus | 'deleted'>();
 let receiptEpoch = mockAuth.session.getSnapshot().epoch;

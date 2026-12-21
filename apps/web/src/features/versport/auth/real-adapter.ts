@@ -222,6 +222,7 @@ export function createRealAuth() {
       name: sessionDto.user.fullName,
       email: sessionDto.user.email,
       username: sessionDto.user.username,
+      isActive: sessionDto.user.isActive,
       mustChangePassword: sessionDto.user.mustChangePassword,
       mfaEnabled: sessionDto.user.mfaEnabled,
       isSuperAdmin: sessionDto.user.isSuperAdmin,
@@ -430,6 +431,7 @@ export function createRealAuth() {
       );
       return {
         name: me.fullName,
+        isActive: me.isActive,
         isSuperAdmin: me.isSuperAdmin,
         mfaEnabled: me.mfaEnabled,
         lastLoginAt: me.lastLoginAt,

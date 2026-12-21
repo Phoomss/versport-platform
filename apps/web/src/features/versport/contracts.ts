@@ -263,6 +263,7 @@ export interface Session {
   name: string;
   email: string;
   username?: string;
+  isActive?: boolean;
   mustChangePassword?: boolean;
   mfaEnabled?: boolean;
   isSuperAdmin?: boolean;

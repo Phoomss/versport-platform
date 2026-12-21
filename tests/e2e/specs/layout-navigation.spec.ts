@@ -19,6 +19,33 @@ for (const [persona, path, platform] of [
     await expect(page).toHaveURL(path, { timeout: 15000 });
     await expect(page.locator('main h1')).toBeVisible();
 
+    if (persona === 'limited') {
+      const navigation = page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' });
+      for (const width of [360, 390, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(navigation.getByRole('link', { name: 'เลือกพื้นที่ทำงาน' }))
+          .toHaveAttribute('aria-current', 'page');
+        await expect(navigation.getByRole('link', { name: 'เว็บไซต์สาธารณะ' })).toHaveAttribute('href', '/');
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        for (const link of await navigation.getByRole('link').all()) {
+          const bounds = await link.boundingBox();
+          expect(bounds?.width).toBeGreaterThanOrEqual(44);
+          expect(bounds?.height).toBeGreaterThanOrEqual(44);
+        }
+      }
+      await expect(page.locator('a[href^="/super-admin/"], a[href$="/manage"]')).toHaveCount(0);
+      const account = navigation.getByRole('link', { name: 'บัญชีของฉัน' });
+      await navigation.getByRole('link', { name: 'เลือกพื้นที่ทำงาน' }).focus();
+      await page.keyboard.press('Tab');
+      await expect(account).toBeFocused();
+      expect(await account.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL('/account');
+      await expect(account).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator('a[href^="/super-admin/"], a[href$="/manage"]')).toHaveCount(0);
+      return;
+    }
+
     for (const width of [390, 768, 900, 901, 1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await expect

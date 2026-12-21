@@ -206,6 +206,9 @@ test('workspace, account recovery and platform navigation', async ({ page }) => 
   await open(page, event + '/team-manager');
   await expect(page.getByRole('heading', { name: 'วิทยาศาสตร์' })).toBeVisible();
   await open(page, '/workspace');
+  await expect(page.getByRole('heading', { name: 'NPRU Sport Games', exact: true })).toBeVisible();
+  await expect(page.locator('main a[href="/e/npru-games/team-manager"]')).toBeVisible();
+  await expect(page.locator('main a[href$="/manage"], main a[href$="/scorekeeper"], main a[href^="/super-admin/"]')).toHaveCount(0);
   await login(page);
   await open(page, '/super-admin/events');
   await open(page, '/super-admin/events/new');
@@ -223,6 +226,9 @@ test('workspace, account recovery and platform navigation', async ({ page }) => 
   await page
     .getByLabel('รหัสผ่านและเซสชัน')
     .getByRole('button', { name: 'ออกจากระบบ', exact: true })
+    .click();
+  await page.getByRole('dialog', { name: 'ออกจากระบบ', exact: true })
+    .getByRole('button', { name: 'ยืนยันการออกจากระบบ' })
     .click();
   await expect(page).toHaveURL(/\/login$/);
 });
