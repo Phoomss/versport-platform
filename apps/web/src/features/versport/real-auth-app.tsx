@@ -138,7 +138,17 @@ function RealSwitcherEventsBoundary({
     return fromWorkspaces;
   }, [isSuperAdmin, superAdminEvents.data, profile]);
 
-  return <AdminEventsProvider value={options}>{children}</AdminEventsProvider>;
+  return (
+    <AdminEventsProvider
+      value={{
+        events: options,
+        loading: isSuperAdmin && superAdminEvents.isPending,
+        error: isSuperAdmin && superAdminEvents.isError,
+      }}
+    >
+      {children}
+    </AdminEventsProvider>
+  );
 }
 
 function RealScreen({

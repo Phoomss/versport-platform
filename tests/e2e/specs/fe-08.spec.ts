@@ -901,7 +901,7 @@ test('FE-08C limits private fields and denies unassigned reads and administrativ
     'event',
     'matches',
     'medals',
-    'opponentNames',
+    'opponents',
     'placements',
     'sports',
     'teamOptions',
@@ -918,6 +918,7 @@ test('FE-08C limits private fields and denies unassigned reads and administrativ
   ]);
   expect(data.teamOptions).toEqual([{ id: 'sci', name: 'วิทยาศาสตร์' }]);
   expect(data.teams.map(({ id }) => id)).toEqual(['sci']);
+  expect(data.teams[0]?.logoUrl).toBe('/logoBranchFaculty/Science%20and%20Technology.jpg');
   expect(data.entries).toEqual(
     admin.entries
       .filter(({ teamId, status }) => teamId === 'sci' && status === 'active')
@@ -947,7 +948,11 @@ test('FE-08C limits private fields and denies unassigned reads and administrativ
   expect(data.medals).toMatchObject([{ teamId: 'sci', gold: 1 }]);
   expect(Object.keys(data.venues[0]!).sort()).toEqual(['id', 'name']);
   expect(Object.keys(data.sports[0]!).sort()).toEqual(['id', 'name']);
-  expect(Object.keys(data.opponentNames).sort()).toEqual(['edu', 'hum', 'mgt']);
+  expect(data.opponents).toEqual({
+    edu: { name: 'ครุศาสตร์', logoUrl: '/logoBranchFaculty/education.png' },
+    hum: { name: 'มนุษยศาสตร์', logoUrl: '/logoBranchFaculty/Humanities.jpg' },
+    mgt: { name: 'วิทยาการจัดการ', logoUrl: '/logoBranchFaculty/Management%20Science.jpg' },
+  });
   await expect(adapter.ownTeam(slug, 'edu')).rejects.toMatchObject({ code: 'NOT_FOUND' });
   await expect(adapter.ownTeam('university-cup', 'sci')).rejects.toMatchObject({
     code: 'FORBIDDEN',
@@ -1069,6 +1074,8 @@ test('FE-08C reflects Schedule, result transitions, Controlled Unlock and readon
 test('FE-08C renders the workspace, matches and readonly theme with keyboard and touch', async ({
   page,
 }, testInfo) => {
+  test.setTimeout(90_000);
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.goto(`/login?returnTo=${encodeURIComponent(teamWorkspace)}`);
   await page.getByLabel('บัญชีผู้ใช้').fill('team-manager');
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
@@ -1076,9 +1083,18 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   await expect(page).toHaveURL(teamWorkspace);
   const matches = page.getByRole('button', { name: 'ดูการแข่งขันของทีม' });
   const theme = page.getByRole('button', { name: 'ดูตัวอย่างธีม (อ่านอย่างเดียว)' });
+  const navigation = page.getByRole('navigation', { name: 'เมนูผู้จัดการทีม' });
+  const upcoming = page.getByRole('region', { name: 'แมตช์ถัดไปและกำลังแข่งขัน' });
   await expect(page.getByRole('heading', { name: 'วิทยาศาสตร์' })).toBeVisible();
   await expect(page.getByRole('table', { name: 'สรุปเหรียญตามทีม' })).toBeVisible();
-  for (const width of [360, 390, 430, 768, 1280, 1440]) {
+  await expect(navigation.getByRole('button', { name: 'ภาพรวมทีม' })).toHaveAttribute('aria-current', 'page');
+  await expect(upcoming.getByRole('button', { name: /\bM02\b/ })).toHaveCount(0);
+  const compactMatch = upcoming.getByRole('button', { name: /\bM08\b/ });
+  await expect(compactMatch.getByRole('img', { name: 'วิทยาศาสตร์' }).locator('img'))
+    .toHaveAttribute('src', '/logoBranchFaculty/Science%20and%20Technology.jpg');
+  await expect(compactMatch.getByRole('img', { name: 'วิทยาการจัดการ' }).locator('img'))
+    .toHaveAttribute('src', '/logoBranchFaculty/Management%20Science.jpg');
+  for (const width of [320, 360, 390, 430, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
@@ -1093,6 +1109,11 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
     });
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  await upcoming.getByRole('button', { name: 'ดูรายละเอียด M04', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'รายละเอียดแมตช์ของทีม', exact: true })).toBeFocused();
+  await expect(page.getByText('สถานะผล คะแนนระหว่างแข่งขัน')).toBeVisible();
+  await expect(navigation.getByRole('button', { name: 'ตารางและผล' })).toHaveAttribute('aria-current', 'page');
+  await navigation.getByRole('button', { name: 'ภาพรวมทีม' }).click();
   await matches.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'การแข่งขันของทีม', exact: true })).toBeFocused();
@@ -1103,11 +1124,21 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   });
   await page.getByRole('button', { name: 'ดูรายละเอียด M01', exact: true }).click();
   await expect(page.getByText('สถานะผล ตรวจรับรองแล้ว')).toBeVisible();
+  const scoreboard = page.getByRole('article');
+  await expect(scoreboard.getByRole('img', { name: 'วิทยาศาสตร์', exact: true }).locator('img'))
+    .toHaveAttribute('src', '/logoBranchFaculty/Science%20and%20Technology.jpg');
+  await expect(scoreboard.getByRole('img', { name: 'ครุศาสตร์', exact: true }).locator('img'))
+    .toHaveAttribute('src', '/logoBranchFaculty/education.png');
   await page.screenshot({
     path: testInfo.outputPath('team-match.png'),
     fullPage: true,
     scale: 'css',
   });
+  await page.getByRole('button', { name: 'กลับรายการแข่งขันของทีม' }).click();
+  await page.getByRole('button', { name: 'ดูรายละเอียด B01', exact: true }).click();
+  const unassignedCrest = scoreboard.getByRole('img', { name: 'รอคู่แข่งขัน', exact: true });
+  await expect(unassignedCrest.locator('svg')).toBeVisible();
+  await expect(unassignedCrest.locator('img')).toHaveCount(0);
   await page.getByRole('button', { name: 'กลับรายการแข่งขันของทีม' }).click();
   await page.getByRole('button', { name: 'กลับพื้นที่ทีม' }).click();
   const shell = page.getByRole('main').locator('..');
@@ -1124,10 +1155,28 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
     scale: 'css',
   });
   await page.getByRole('button', { name: 'กลับพื้นที่ทีม' }).click();
+  await page.getByRole('button', { name: 'โหมดมืด', exact: true }).click();
+  await expect(shell).toHaveAttribute('data-workspace-mode', 'dark');
   await page.getByRole('link', { name: 'เลือกพื้นที่ทำงาน' }).click();
   await expect(page).toHaveURL('/workspace');
+  const platformNav = page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' });
+  await expect(platformNav).toBeVisible();
+  await expect(page.locator('[data-workspace-mode]')).toHaveCount(0);
+  await expect(page.locator('[data-versport-theme="Athletic / Light"]')).toBeVisible();
+  await expect(page.locator('html')).toHaveCSS('scroll-padding-bottom', '100px');
+  expect(await page.locator('html').evaluate((element) =>
+    getComputedStyle(element).getPropertyValue('--tm-nav-clearance'),
+  )).toBe('');
+  await platformNav.getByRole('link', { name: 'บัญชีของฉัน' }).click();
+  await expect(page).toHaveURL('/account');
+  await page.getByRole('button', { name: 'มืด', exact: true }).click();
+  await expect(page.locator('[data-versport-theme="Athletic / Dark"]')).toBeVisible();
+  await expect(navigation).toHaveCount(0);
+  await platformNav.getByRole('link', { name: 'เลือกพื้นที่ทำงาน' }).click();
+  await expect(page.locator('[data-versport-theme="Athletic / Dark"]')).toBeVisible();
   await page.locator(`a[href="${teamWorkspace}"]`).click();
   await expect(page).toHaveURL(teamWorkspace);
+  await expect(shell).toHaveAttribute('data-workspace-mode', 'light');
   await expect(matches).toBeVisible();
   await page.evaluate((url) => history.pushState(null, '', url), `${teamWorkspace}?team=edu`);
   await expect(page.getByRole('main').getByRole('alert')).toContainText(
@@ -1137,6 +1186,163 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   await page.getByRole('link', { name: 'กลับพื้นที่ทีม' }).click();
   await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).click();
   await expect(page).toHaveURL('/login');
+});
+
+test('FE-08C filters the match center and captures every view in both workspace modes', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  await page.emulateMedia({ colorScheme: 'light' });
+  const adminTheme = `/e/${slug}/manage/theme`;
+  await page.goto(`/login?returnTo=${encodeURIComponent(adminTheme)}`);
+  await page.getByLabel('บัญชีผู้ใช้').fill('demo');
+  await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
+  await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
+  await expect(page).toHaveURL(adminTheme);
+  const customColor = '#EFB15C';
+  await page.getByLabel('สีหลัก').fill(customColor);
+  await page.getByRole('button', { name: 'บันทึกธีม (จำลอง)' }).click();
+  await expect(page.getByText('บันทึกธีมในโหมดตัวอย่างแล้ว')).toBeVisible();
+  const menu = page.getByRole('button', { name: 'เปิดเมนูจัดการงาน' });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole('button', { name: 'ออกจากระบบ (จำลอง)' }).click();
+  await expect(page).toHaveURL('/login');
+  await page.getByLabel('บัญชีผู้ใช้').fill('team-manager');
+  await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
+  await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
+  await expect(page).toHaveURL('/workspace');
+  await page.locator(`a[href="${teamWorkspace}"]`).click();
+  await expect(page).toHaveURL(teamWorkspace);
+
+  const shell = page.locator('[data-workspace-mode]');
+  const navigation = page.getByRole('navigation', { name: 'เมนูผู้จัดการทีม' });
+  const preview = page.locator('[data-theme-preview]');
+  const widths = testInfo.project.name === 'mobile-chrome' ? [390] : [768, 1440];
+  async function capture(view: string, mode: string) {
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(navigation).toHaveCSS('position', width < 1280 ? 'fixed' : 'static');
+      await expect(navigation.locator('[aria-current="page"]')).toHaveCount(1);
+      if (width < 1280) {
+        const navBox = (await navigation.boundingBox())!;
+        expect(navBox.y + navBox.height).toBeLessThanOrEqual(884);
+        expect(navBox.x).toBeGreaterThanOrEqual(16);
+        expect(navBox.x + navBox.width).toBeLessThanOrEqual(width - 16);
+        const targetHeights = await navigation.getByRole('button').evaluateAll((buttons) =>
+          buttons.map((button) => button.getBoundingClientRect().height),
+        );
+        expect(targetHeights).toHaveLength(3);
+        expect(Math.min(...targetHeights)).toBeGreaterThanOrEqual(44);
+        await expect(navigation).toHaveCSS('backdrop-filter', 'blur(12px)');
+        if (view === 'dashboard') {
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          const logout = (await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).boundingBox())!;
+          expect(logout.y + logout.height).toBeLessThan(navBox.y);
+          expect(await page.locator('html').evaluate((element) =>
+            parseFloat(getComputedStyle(element).scrollPaddingBottom),
+          )).toBeGreaterThan(navBox.height);
+          await page.evaluate(() => window.scrollTo(0, 0));
+        }
+      }
+      await page.screenshot({
+        path: testInfo.outputPath(`${view}-${mode}-${width}.png`),
+        fullPage: true,
+        scale: 'css',
+      });
+      if (view === 'dashboard') {
+        await page.screenshot({
+          path: testInfo.outputPath(`navigation-${mode}-${width}.png`),
+          scale: 'css',
+        });
+      }
+    }
+    const scan = await new AxeBuilder({ page }).analyze();
+    expect(scan.violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(({ target }) => target) }))).toEqual([]);
+  }
+
+  let eventAppearance: { name: string | null; primary: string; background: string } | undefined;
+  for (const mode of ['light', 'dark']) {
+    if (mode === 'dark') await page.getByRole('button', { name: 'โหมดมืด' }).click();
+    await expect(shell).toHaveAttribute('data-workspace-mode', mode);
+    await expect(shell).toHaveCSS('background-color', mode === 'dark' ? 'rgb(17, 17, 19)' : 'rgb(255, 255, 255)');
+    expect(await page.getByRole('main').evaluate((element) =>
+      getComputedStyle(element).getPropertyValue('--tm-ambient').trim(),
+    )).toBe(customColor);
+    const upcomingCard = page.getByRole('article').filter({
+      has: page.getByRole('button', { name: 'ดูรายละเอียด M04', exact: true }),
+    });
+    const recent = page.getByRole('region', { name: 'ผลการแข่งขันล่าสุด' });
+    for (const image of await upcomingCard.locator('img[src^="/logoBranchFaculty/"]').all()) {
+      await expect.poll(() => image.evaluate((element: HTMLImageElement) =>
+        element.complete && element.naturalWidth > 0,
+      )).toBe(true);
+      await expect(image).toHaveCSS('object-fit', 'contain');
+    }
+    await expect(upcomingCard.locator('img[src^="/logoBranchFaculty/"]')).toHaveCount(2);
+    await expect(recent.getByRole('article').first().locator('img[src^="/logoBranchFaculty/"]')).toHaveCount(2);
+    await capture('dashboard', mode);
+    await page.getByRole('button', { name: 'ดูการแข่งขันของทีม', exact: true }).click();
+    const upcoming = page.getByRole('region', { name: 'ตารางแข่งขันของทีม' });
+    const results = page.getByRole('region', { name: 'ผลการแข่งขันของทีม' });
+    await page.getByRole('tab', { name: 'ตารางแข่ง', exact: true }).click();
+    await expect(upcoming).toBeVisible();
+    await expect(results).toHaveCount(0);
+    await page.getByRole('tab', { name: 'ผลการแข่งขัน', exact: true }).click();
+    await expect(upcoming).toHaveCount(0);
+    await expect(results.getByRole('button', { name: 'ดูรายละเอียด M10', exact: true })).toBeVisible();
+    await expect(results.getByText('ยกเลิก', { exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: 'ทั้งหมด', exact: true }).click();
+    await capture('match-center', mode);
+    await results.getByRole('button', { name: 'ดูรายละเอียด M07', exact: true }).click();
+    expect(await page.getByRole('article').evaluate((element) =>
+      getComputedStyle(element).backgroundImage,
+    )).toContain('radial-gradient');
+    await expect(navigation.getByRole('button', { name: 'ตารางและผล' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByText('สถานะผล ผลทางการ', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'ดูผลสาธารณะ' })).toHaveAttribute(
+      'href',
+      '/e/npru-games/matches/M07',
+    );
+    await capture('match-detail', mode);
+    await navigation.getByRole('button', { name: 'ดูตัวอย่างธีม (อ่านอย่างเดียว)' }).click();
+    await expect(preview).toBeVisible();
+    const appearance = await preview.evaluate((element) => ({
+      name: element.getAttribute('data-versport-theme'),
+      primary: getComputedStyle(element).getPropertyValue('--primary').trim(),
+      background: getComputedStyle(element).backgroundColor,
+    }));
+    expect(appearance.primary).toBe(customColor);
+    expect(await shell.evaluate((element) =>
+      getComputedStyle(element).getPropertyValue('--primary').trim(),
+    )).toBe('#a3e635');
+    if (eventAppearance) expect(appearance).toEqual(eventAppearance);
+    else eventAppearance = appearance;
+    await expect(shell).toHaveAttribute('data-workspace-mode', mode);
+    await capture('theme-preview', mode);
+    await navigation.getByRole('button', { name: 'ภาพรวมทีม' }).click();
+  }
+
+  await page.setViewportSize({ width: widths[0]!, height: 900 });
+  await navigation.getByRole('button', { name: 'ภาพรวมทีม' }).focus();
+  await page.keyboard.press('Tab');
+  const matchNav = navigation.getByRole('button', { name: 'ตารางและผล' });
+  await expect(matchNav).toBeFocused();
+  await expect(matchNav).toHaveCSS('outline-style', 'solid');
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+  });
+  await expect(navigation).toHaveCSS('backdrop-filter', 'none');
+  await expect(navigation).toHaveCSS('background-color', 'rgb(28, 28, 31)');
+  await expect(navigation).toHaveCSS('background-image', 'none');
+  await cdp.detach();
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await expect(navigation).toHaveCSS('backdrop-filter', 'none');
+  await expect(navigation).toHaveCSS('box-shadow', 'none');
+  await expect(matchNav).toHaveCSS('transition-duration', '0s');
 });
 
 test('FE-08C selects a second authorized team without showing the first team records', async ({
@@ -1172,8 +1378,56 @@ test('FE-08C selects a second authorized team without showing the first team rec
   await select.selectOption('edu');
   await expect(page).toHaveURL(`${teamWorkspace}?team=edu`);
   await expect(page.getByRole('heading', { name: 'ครุศาสตร์', exact: true })).toBeVisible();
+  await expect(select.locator('..').locator('../..').getByRole('img', { name: 'ครุศาสตร์', exact: true }).locator('img'))
+    .toHaveAttribute('src', '/logoBranchFaculty/education.png');
   await expect(page.getByRole('table').getByRole('rowheader', { name: 'วิทยาศาสตร์' })).toHaveCount(
     0,
   );
   await expect(page.getByRole('table').getByRole('rowheader', { name: 'ครุศาสตร์' })).toBeVisible();
+});
+
+test('FE-08C shows Mock Event Admin logo replacements and falls back when an opponent image fails', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.route('**/logoBranchFaculty/education.png', (route) => route.abort());
+  const adminTeams = `/e/${slug}/manage/teams`;
+  await page.goto(`/login?returnTo=${encodeURIComponent(adminTeams)}`);
+  async function signIn(username: string) {
+    await page.getByLabel('บัญชีผู้ใช้').fill(username);
+    await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
+    await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
+  }
+  await signIn('demo');
+  await expect(page).toHaveURL(adminTeams);
+  const science = page.locator('#teams .vs-management-record').filter({
+    has: page.getByText('วิทยาศาสตร์', { exact: true }),
+  });
+  await science.getByRole('button', { name: 'เปิดรายละเอียด' }).click();
+  const upload = page.getByLabel('โลโก้ทีม', { exact: true });
+  const save = page.getByRole('button', { name: 'บันทึก (จำลอง)', exact: true });
+  await save.click();
+  await expect(science.locator('img')).toHaveAttribute('src', '/logoBranchFaculty/Science%20and%20Technology.jpg');
+  await science.getByRole('button', { name: 'เปิดรายละเอียด' }).click();
+  await upload.setInputFiles(resolve(__dirname, '../../../apps/web/public/logoBranchFaculty/Science and Technology.jpg'));
+  await save.click();
+  await expect(science.locator('img')).toHaveAttribute('src', /^data:image\/(jpeg|webp);base64,/);
+  const updatedLogo = await science.locator('img').getAttribute('src');
+
+  const menu = page.getByRole('button', { name: 'เปิดเมนูจัดการงาน' });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole('button', { name: 'ออกจากระบบ (จำลอง)' }).click();
+  await expect(page).toHaveURL('/login');
+  await signIn('team-manager');
+  await expect(page).toHaveURL('/workspace');
+  await page.locator(`a[href="${teamWorkspace}"]`).click();
+  await expect(page).toHaveURL(teamWorkspace);
+  const currentTeamLogo = page.getByRole('img', { name: 'วิทยาศาสตร์', exact: true }).first().locator('img');
+  expect(await currentTeamLogo.getAttribute('src')).toBe(updatedLogo);
+  const featured = page.getByRole('article').filter({
+    has: page.getByRole('button', { name: 'ดูรายละเอียด M04', exact: true }),
+  });
+  const opposingCrest = featured.getByRole('img', { name: 'ครุศาสตร์', exact: true });
+  await expect(opposingCrest.locator('svg')).toBeVisible();
+  await expect(opposingCrest.locator('img')).toHaveCount(0);
 });

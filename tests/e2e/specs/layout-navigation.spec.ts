@@ -19,6 +19,65 @@ for (const [persona, path, platform] of [
     await expect(page).toHaveURL(path, { timeout: 15000 });
     await expect(page.locator('main h1')).toBeVisible();
 
+    if (persona === 'limited') {
+      const navigation = page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' });
+      const workspace = navigation.getByRole('link', { name: 'เลือกพื้นที่ทำงาน' });
+      const account = navigation.getByRole('link', { name: 'บัญชีของฉัน' });
+      await expect(page.getByRole('link', { name: 'เว็บไซต์สาธารณะ' })).toHaveAttribute('href', '/');
+      for (const width of [360, 390, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(workspace).toHaveAttribute('aria-current', 'page');
+        await expect(navigation.getByRole('link')).toHaveCount(2);
+        await expect(navigation.locator('[aria-current="page"]')).toHaveCount(1);
+        await expect(navigation).toHaveCSS('position', width < 1280 ? 'fixed' : 'static');
+        await expect(navigation).toHaveCSS('backdrop-filter', width < 1280 ? 'blur(12px)' : 'none');
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        for (const link of await navigation.getByRole('link').all()) {
+          const bounds = await link.boundingBox();
+          expect(bounds?.width).toBeGreaterThanOrEqual(44);
+          expect(bounds?.height).toBeGreaterThanOrEqual(44);
+        }
+      }
+      await expect(page.locator('a[href^="/super-admin/"], a[href$="/manage"]')).toHaveCount(0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', {
+        insets: { left: 22, right: 26, bottom: 36 },
+      });
+      await expect(navigation).toHaveCSS('left', '22px');
+      await expect(navigation).toHaveCSS('right', '26px');
+      await expect(navigation).toHaveCSS('bottom', '36px');
+      await expect(page.locator('html')).toHaveCSS('scroll-padding-bottom', '120px');
+      await workspace.focus();
+      await page.keyboard.press('Tab');
+      await expect(account).toBeFocused();
+      expect(await account.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL('/account');
+      await expect(account).toHaveAttribute('aria-current', 'page');
+      await expect(navigation).toHaveCSS('bottom', '36px');
+      await expect.poll(() => navigation.evaluate((element) =>
+        getComputedStyle(element, '::before').animationName,
+      )).toContain('select-account');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await expect.poll(() => navigation.evaluate((element) =>
+        getComputedStyle(element, '::before').animationName,
+      )).toBe('none');
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect.poll(async () => {
+        const content = await page.locator('main > :last-child').boundingBox();
+        const nav = await navigation.boundingBox();
+        return Boolean(content && nav && content.y + content.height < nav.y);
+      }).toBe(true);
+      await page.goBack();
+      await expect(workspace).toHaveAttribute('aria-current', 'page');
+      await page.goForward();
+      await expect(account).toHaveAttribute('aria-current', 'page');
+      await cdp.detach();
+      await expect(page.locator('a[href^="/super-admin/"], a[href$="/manage"]')).toHaveCount(0);
+      return;
+    }
+
     for (const width of [390, 768, 900, 901, 1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await expect

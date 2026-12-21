@@ -9,6 +9,7 @@ import { Button, Input } from '../primitives';
 import { Field, Notice } from '../ui';
 import { AuthError, validTotp, type MfaSetup } from './contracts';
 import { AuthFeedback, AuthSpinner, PasswordField, useSubmission } from './forms';
+import styles from './platform-layout.module.css';
 import { useAuth } from './provider';
 
 export function ProfileNameEditor({ profile }: { profile: Session }) {
@@ -150,7 +151,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
   }
 
   return (
-    <TableCard className="p-5">
+    <TableCard className={`${styles.surface} p-5`}>
       <div className="vs-stack" aria-label="การยืนยันตัวตนสองชั้น">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-start gap-2.5">

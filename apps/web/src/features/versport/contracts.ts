@@ -241,7 +241,7 @@ export type TeamWorkspaceData = {
   divisions: Pick<SetupRecords['divisions'], 'id' | 'name' | 'sportId'>[];
   sports: Entity[];
   venues: Entity[];
-  opponentNames: Record<string, string>;
+  opponents: Record<string, Pick<SetupRecords['teams'], 'name' | 'logoUrl'>>;
   matches: Pick<Match, 'id' | 'divisionId' | 'homeId' | 'awayId' | 'venueId' | 'round' |
     'startsAt' | 'matchStatus' | 'resultStatus' | 'scoreDisplay'>[];
   placements: Pick<SetupRecords['placements'], 'id' | 'divisionId' | 'rank' | 'medalType'>[];
@@ -263,6 +263,7 @@ export interface Session {
   name: string;
   email: string;
   username?: string;
+  isActive?: boolean;
   mustChangePassword?: boolean;
   mfaEnabled?: boolean;
   isSuperAdmin?: boolean;

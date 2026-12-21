@@ -258,7 +258,15 @@ test('UX-AUT-03 logout-all invalidates other tabs and discards private draft', a
   const other = await context.newPage();
   await other.goto('/login?returnTo=%2Faccount');
   await submitLogin(other, 'demo');
-  await other.getByRole('button', { name: 'ออกจากระบบทุกอุปกรณ์', exact: true }).click();
+  const logoutAll = other.getByRole('button', { name: 'ออกจากระบบทุกอุปกรณ์', exact: true });
+  await logoutAll.click();
+  const confirmation = other.getByRole('dialog', { name: 'ออกจากระบบทุกอุปกรณ์' });
+  await expect(confirmation).toBeVisible();
+  await other.keyboard.press('Escape');
+  await expect(confirmation).toBeHidden();
+  await expect(logoutAll).toBeFocused();
+  await logoutAll.click();
+  await confirmation.getByRole('button', { name: 'ยืนยันการออกจากระบบ' }).click();
   await expect(other).toHaveURL(/\/login$/);
   await expect(page.locator('main').getByRole('alert')).toContainText('กรุณาเข้าสู่ระบบ');
   await expect(page.getByLabel('ชื่องาน')).toHaveCount(0);
@@ -324,22 +332,43 @@ test('UX-AUT-03 concurrent refresh shares one request and ignores late completio
 
 test('FE-04 B6 primary authentication states, responsive and axe', async ({ page }, info) => {
   test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   async function capture(name: string, heading: string) {
+    const isPlatformOverview = /^AUT-03-(workspace|account)(-dark)?$/.test(name);
     await expect(page.getByRole('heading', { name: heading, exact: true, level: 1 })).toBeVisible();
-    // Auth screens use the split auth shell; /workspace and /account live inside the control-panel shell.
-    await expect(page.locator('.vs-auth-shell, .vs-sa-shell').first()).toBeVisible();
+    await expect(page.locator('.vs-auth-shell').or(page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' }))).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: info.outputPath(name + '-390.png'), scale: 'css' });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    if (!isPlatformOverview) {
+      await page.screenshot({ path: info.outputPath(name + '-390.png'), scale: 'css' });
+    }
     const audit = await new AxeBuilder({ page })
       .include('main')
+      .include('nav[aria-label="เมนูแพลตฟอร์ม"]')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
     expect(
-      audit.violations.map((item) => item.id),
+      audit.violations.map(({ id, nodes }) => ({
+        id,
+        nodes: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })),
+      })),
       name,
     ).toEqual([]);
-    for (const width of [360, 390, 430, 768, 1280, 1440]) {
+    for (const width of [360, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 844 });
+      if (isPlatformOverview) {
+        const navigation = page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' });
+        await expect(navigation.getByRole('link', { name: heading, exact: true }))
+          .toHaveAttribute('aria-current', 'page');
+        await expect(navigation).toHaveCSS('position', width < 1280 ? 'fixed' : 'static');
+        await expect(page.locator('main').locator('..')).toHaveCSS(
+          'background-color', name.endsWith('-dark') ? 'rgb(8, 8, 8)' : 'rgb(255, 255, 255)',
+        );
+        if ([390, 768, 1440].includes(width)) {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.screenshot({ path: info.outputPath(`${name}-${width}.png`), scale: 'css' });
+        }
+      }
       expect(
         await page.locator('main').evaluate((main) => ({
           overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -368,6 +397,13 @@ test('FE-04 B6 primary authentication states, responsive and axe', async ({ page
   await capture('AUT-03-workspace', 'เลือกพื้นที่ทำงาน');
   await page.getByRole('link', { name: 'บัญชีของฉัน' }).click();
   await capture('AUT-03-account', 'บัญชีของฉัน');
+  await page.getByRole('button', { name: 'มืด', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'มืด', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await capture('AUT-03-account-dark', 'บัญชีของฉัน');
+  await page.getByRole('link', { name: 'เลือกพื้นที่ทำงาน', exact: true }).click();
+  await expect(page.locator('[data-versport-theme="Athletic / Dark"]')).toBeVisible();
+  await capture('AUT-03-workspace-dark', 'เลือกพื้นที่ทำงาน');
+  await page.getByRole('link', { name: 'บัญชีของฉัน' }).click();
   await page.getByRole('link', { name: 'เปลี่ยนรหัสผ่าน', exact: true }).click();
   await capture('AUT-03-change', 'เปลี่ยนรหัสผ่าน');
 });

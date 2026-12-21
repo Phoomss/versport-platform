@@ -109,7 +109,7 @@ test('FE-02–08 production isolates development data and mock mutations', async
   // Real adapters share method names with the mock adapters. The full static
   // directory can contain real chunks that are unreachable in disabled mode.
   const privateFixtures =
-    /demo@example\.test|versport-demo|bracket-32-demo|demo-activate-link|demo-reset-link-01|official\.demo|10000000-0000-4000-8000|delivery-failure\.example\.test|limited@example\.test|team-manager@example\.test|football-sci|placement-1|โหมดตัวอย่าง · ข้อมูลจำลอง/;
+    /demo@example\.test|versport-demo|bracket-32-demo|demo-activate-link|demo-reset-link-01|official\.demo|10000000-0000-4000-8000|delivery-failure\.example\.test|limited@example\.test|team-manager@example\.test|football-sci|placement-1|โหมดตัวอย่าง · ข้อมูลจำลอง|logoBranchFaculty\/(?:education\.png|Humanities\.jpg|Management%20Science\.jpg|Science%20and%20Technology\.jpg)/;
   const privateClientData =
     new RegExp(`${privateFixtures.source}|takeNewsReceipt|lookupMember|changeMemberSports|replacePlacements|previewUnlock|saveProvisional|saveAssignedScore|submitAssignedResult|expectedImpactHash`);
   const routeParameterControls = [
