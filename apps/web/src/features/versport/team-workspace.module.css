@@ -1,59 +1,80 @@
 .workspace[data-versport-theme] {
-  --color-background: #f4f6f3;
+  --color-background: #ffffff;
   --color-surface: #ffffff;
   --color-surface-raised: #ffffff;
-  --color-text: #101210;
-  --color-muted: #505d52;
-  --color-muted-surface: #eef2ec;
-  --color-border: #d8e0d6;
-  --color-control-border: #707e70;
+  --color-text: #171719;
+  --color-muted: #525258;
+  --color-muted-surface: #f3f3f5;
+  --color-border: #e3e3e7;
+  --color-control-border: #76767e;
   --color-accent-surface: #e5efd9;
   --color-accent: #355718;
   --color-brand: #a3e635;
   --color-on-brand: #101210;
-  --color-status-neutral-bg: #eef2ec;
-  --color-status-neutral-fg: #435345;
-  --color-status-finished-bg: #e7ede4;
-  --color-status-finished-fg: #394c3d;
+  --color-status-neutral-bg: #f0f0f2;
+  --color-status-neutral-fg: #48484f;
+  --color-status-finished-bg: #ebebee;
+  --color-status-finished-fg: #404047;
   --color-status-verified-bg: #dceecb;
   --color-status-verified-fg: #28501b;
-  --tm-rail: #101210;
-  --tm-field: #18221b;
+  --tm-rail: #111113;
+  --tm-field: #1f1f22;
   --tm-field-text: #ffffff;
-  --tm-field-muted: #c2cec0;
-  --tm-field-line: #364637;
-  --tm-lime: #a3e635;
+  --tm-field-muted: #c9c9d0;
+  --tm-field-line: #38383d;
+  --tm-lime: var(--primary);
+  --tm-ambient: var(--color-hero-accent, var(--primary));
+  --tm-ambient-strength: 15%;
+  --tm-reflection-strength: 9%;
+  --tm-feature-base: #f8f8fa;
+  --tm-edge: color-mix(in srgb, var(--foreground) 8%, var(--card));
+  --tm-edge-light: color-mix(in srgb, var(--color-white) 65%, transparent);
+  --tm-shadow-control: 0 1px 2px color-mix(in srgb, var(--color-focus-outer) 7%, transparent);
+  --tm-shadow-card:
+    var(--tm-shadow-control),
+    0 7px 20px color-mix(in srgb, var(--color-focus-outer) 5%, transparent);
+  --tm-shadow-feature:
+    var(--tm-shadow-card),
+    0 14px 30px -14px color-mix(in srgb, var(--color-focus-outer) 24%, transparent);
+  --tm-shadow-floating:
+    0 2px 8px color-mix(in srgb, var(--color-focus-outer) 10%, transparent),
+    0 12px 32px color-mix(in srgb, var(--color-focus-outer) 14%, transparent);
   --tm-gold-bg: #fbefd1;
   --tm-gold-ink: #725012;
-  --tm-silver-bg: #e8ede8;
-  --tm-silver-ink: #44534a;
+  --tm-silver-bg: #ebebee;
+  --tm-silver-ink: #48484f;
   --tm-bronze-bg: #f5e4d8;
   --tm-bronze-ink: #7b452b;
 }
 
 .workspace[data-workspace-mode='dark'] {
-  --color-background: #101210;
-  --color-surface: #18221b;
-  --color-surface-raised: #202c23;
-  --color-text: #f4f6f3;
-  --color-muted: #b9c7b9;
-  --color-muted-surface: #243127;
-  --color-border: #374639;
-  --color-control-border: #889889;
+  --color-background: #111113;
+  --color-surface: #1c1c1f;
+  --color-surface-raised: #252528;
+  --color-text: #f5f5f7;
+  --color-muted: #c1c1c8;
+  --color-muted-surface: #29292d;
+  --color-border: #38383e;
+  --color-control-border: #85858e;
   --color-accent-surface: #293b24;
   --color-accent: #b6ec75;
-  --color-status-neutral-bg: #263429;
-  --color-status-neutral-fg: #c6d3c7;
-  --color-status-finished-bg: #2b382e;
-  --color-status-finished-fg: #c6d3c7;
+  --color-status-neutral-bg: #2c2c31;
+  --color-status-neutral-fg: #d1d1d8;
+  --color-status-finished-bg: #343439;
+  --color-status-finished-fg: #d7d7dd;
   --color-status-verified-bg: #2c4324;
   --color-status-verified-fg: #c9f3a6;
   --tm-gold-bg: #433618;
   --tm-gold-ink: #f6db88;
-  --tm-silver-bg: #303b35;
-  --tm-silver-ink: #d1ddd6;
+  --tm-silver-bg: #333339;
+  --tm-silver-ink: #d7d7dd;
   --tm-bronze-bg: #472e22;
   --tm-bronze-ink: #ffc4a0;
+  --tm-ambient-strength: 19%;
+  --tm-reflection-strength: 10%;
+  --tm-feature-base: #202023;
+  --tm-edge-light: color-mix(in srgb, var(--color-white) 9%, transparent);
+  --tm-shadow-control: 0 1px 2px color-mix(in srgb, var(--color-focus-outer) 24%, transparent);
 }
 
 .rail {
@@ -71,6 +92,172 @@
   color: var(--tm-lime);
 }
 
+.workspace .surface {
+  border-color: var(--tm-edge);
+  box-shadow: inset 0 1px var(--tm-edge-light), var(--tm-shadow-card);
+}
+
+.workspace .feature {
+  --tm-pitch-line: color-mix(in srgb, var(--tm-ambient) 28%, var(--tm-edge));
+  background-color: var(--tm-feature-base);
+  background-image:
+    radial-gradient(ellipse at 80% -36%, color-mix(in srgb, var(--tm-ambient) var(--tm-ambient-strength), transparent), transparent 72%),
+    radial-gradient(ellipse at 5% 118%, color-mix(in srgb, var(--tm-ambient) var(--tm-reflection-strength), transparent), transparent 62%),
+    linear-gradient(160deg, var(--tm-edge-light), transparent 52%);
+  box-shadow: inset 0 1px var(--tm-edge-light), var(--tm-shadow-feature);
+}
+
+.workspace .crestHighlight,
+.workspace .scoreHighlight {
+  box-shadow:
+    inset 0 1px var(--tm-edge-light),
+    0 4px 14px color-mix(in srgb, var(--tm-ambient) 14%, transparent);
+}
+
+.workspace .scoreHighlight {
+  background-color: var(--popover);
+  box-shadow:
+    inset 0 0 0 1px var(--tm-edge),
+    inset 0 1px var(--tm-edge-light),
+    0 4px 14px color-mix(in srgb, var(--tm-ambient) 14%, transparent);
+}
+
+.workspace .raisedControl {
+  background-color: var(--popover);
+  box-shadow: inset 0 1px var(--tm-edge-light), var(--tm-shadow-control);
+}
+
+.workspace :is(main, .viewNav) :is(button, a[href], select):not([data-theme-preview] *) {
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+.workspace :is(main, .viewNav) :is(button, a[href]):not([data-theme-preview] *):active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .workspace .matchAction {
+    transition: box-shadow 160ms ease-out, transform 160ms ease-out;
+  }
+
+  .workspace .matchAction:has(button:hover) {
+    box-shadow: inset 0 1px var(--tm-edge-light), var(--tm-shadow-feature);
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace :is(main, .viewNav) :is(button, a[href], select):not([data-theme-preview] *) {
+    transition: none;
+  }
+
+  .workspace :is(main, .viewNav) :is(button, a[href]):not([data-theme-preview] *):active {
+    transform: none;
+  }
+}
+
+/* Match the workspace sidebar breakpoint (Tailwind xl). */
+@media (width < 1280px) {
+  :global(html):has(.viewNav) {
+    --tm-nav-bottom: max(var(--spacing-16), env(safe-area-inset-bottom));
+    --tm-nav-clearance: calc(5.25rem + var(--tm-nav-bottom));
+    scroll-padding-bottom: var(--tm-nav-clearance);
+  }
+
+  .workspace {
+    padding-block-end: var(--tm-nav-clearance);
+  }
+
+  .viewNav {
+    --tm-nav-solid: var(--color-surface);
+    --tm-nav-active: var(--color-accent-surface);
+    --tm-nav-ink: var(--color-text);
+    --tm-nav-accent: var(--color-accent);
+    position: fixed;
+    z-index: 30;
+    inset-inline-start: max(var(--spacing-16), env(safe-area-inset-left));
+    inset-inline-end: max(var(--spacing-16), env(safe-area-inset-right));
+    inset-block-end: var(--tm-nav-bottom);
+    max-inline-size: 35rem;
+    margin-inline: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--spacing-4);
+    padding: 6px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-40);
+    background: var(--tm-nav-solid);
+    box-shadow: inset 0 1px var(--tm-edge-light), var(--tm-shadow-floating);
+  }
+
+  .viewNav > button {
+    display: grid;
+    min-block-size: 3.6875rem;
+    align-content: center;
+    justify-items: center;
+    gap: 3px;
+    padding: 4px;
+    border-radius: inherit;
+    font-size: 0.75rem;
+    color: var(--tm-nav-ink);
+  }
+
+  .viewNav > button:hover,
+  .viewNav > button[aria-current='page'] {
+    color: var(--tm-nav-accent);
+    background: var(--tm-nav-active);
+  }
+
+  .viewNav > button[aria-current='page'] {
+    border-color: var(--color-border);
+    box-shadow: inset 0 1px var(--tm-edge-light), var(--tm-shadow-control);
+  }
+
+  .viewNav > button:focus-visible {
+    outline: 2px solid var(--tm-nav-accent);
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+
+  @supports (backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px)) {
+    .viewNav {
+      background: linear-gradient(165deg, var(--tm-edge-light), transparent 48%)
+        color-mix(in srgb, var(--tm-nav-solid) 88%, transparent);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .viewNav {
+      background: var(--tm-nav-solid);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .viewNav {
+      border-color: CanvasText;
+      background: Canvas;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      box-shadow: none;
+    }
+
+    .viewNav > button[aria-current='page'] {
+      border-color: Highlight;
+      color: LinkText;
+      box-shadow: inset 0 -2px Highlight;
+    }
+
+    .viewNav > button:focus-visible {
+      outline-color: Highlight;
+    }
+  }
+}
+
 .pitch::before,
 .pitch::after {
   content: '';
@@ -82,7 +269,7 @@
   rotate: -19deg;
   width: 23rem;
   height: 21rem;
-  border: 1px solid var(--tm-field-line);
+  border: 1px solid var(--tm-pitch-line);
   border-radius: 1.5rem;
 }
 

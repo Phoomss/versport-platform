@@ -969,6 +969,13 @@ for review**. The mock retains a two-slot score model and in-memory drafts.
 Full regression, production build and production isolation are reserved for
 FE-08D.
 
+### Team Manager Dynamic Sports Glass — UX-TM-01
+
+Neutral surfaces give match data and status labels a consistent background across event
+presets. The workspace uses the event accent for the team banner and featured scoreboards,
+with a separate theme scope for the read-only event preview. Layered shadows distinguish
+standard cards, featured cards and the floating navigation within the existing layout.
+
 ### V2.1.1 Team Manager Sports UI — UX-TM-01
 
 V2.1 brought schedules, divisions and placements onto the dashboard. Its match list and

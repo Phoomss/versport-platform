@@ -1183,11 +1183,40 @@ test('FE-08C filters the match center and captures every view in both workspace 
       await page.setViewportSize({ width, height: 900 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(navigation).toHaveCSS('position', width < 1280 ? 'fixed' : 'static');
+      await expect(navigation.locator('[aria-current="page"]')).toHaveCount(1);
+      if (width < 1280) {
+        const navBox = (await navigation.boundingBox())!;
+        expect(navBox.y + navBox.height).toBeLessThanOrEqual(884);
+        expect(navBox.x).toBeGreaterThanOrEqual(16);
+        expect(navBox.x + navBox.width).toBeLessThanOrEqual(width - 16);
+        const targetHeights = await navigation.getByRole('button').evaluateAll((buttons) =>
+          buttons.map((button) => button.getBoundingClientRect().height),
+        );
+        expect(targetHeights).toHaveLength(3);
+        expect(Math.min(...targetHeights)).toBeGreaterThanOrEqual(44);
+        await expect(navigation).toHaveCSS('backdrop-filter', 'blur(12px)');
+        if (view === 'dashboard') {
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          const logout = (await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).boundingBox())!;
+          expect(logout.y + logout.height).toBeLessThan(navBox.y);
+          expect(await page.locator('html').evaluate((element) =>
+            parseFloat(getComputedStyle(element).scrollPaddingBottom),
+          )).toBeGreaterThan(navBox.height);
+          await page.evaluate(() => window.scrollTo(0, 0));
+        }
+      }
       await page.screenshot({
         path: testInfo.outputPath(`${view}-${mode}-${width}.png`),
         fullPage: true,
         scale: 'css',
       });
+      if (view === 'dashboard') {
+        await page.screenshot({
+          path: testInfo.outputPath(`navigation-${mode}-${width}.png`),
+          scale: 'css',
+        });
+      }
     }
     const scan = await new AxeBuilder({ page }).analyze();
     expect(scan.violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(({ target }) => target) }))).toEqual([]);
@@ -1197,6 +1226,10 @@ test('FE-08C filters the match center and captures every view in both workspace 
   for (const mode of ['light', 'dark']) {
     if (mode === 'dark') await page.getByRole('button', { name: 'โหมดมืด' }).click();
     await expect(shell).toHaveAttribute('data-workspace-mode', mode);
+    await expect(shell).toHaveCSS('background-color', mode === 'dark' ? 'rgb(17, 17, 19)' : 'rgb(255, 255, 255)');
+    expect(await page.getByRole('main').evaluate((element) =>
+      getComputedStyle(element).getPropertyValue('--tm-ambient').trim(),
+    )).toBe(customColor);
     await capture('dashboard', mode);
     await page.getByRole('button', { name: 'ดูการแข่งขันของทีม', exact: true }).click();
     const upcoming = page.getByRole('region', { name: 'ตารางแข่งขันของทีม' });
@@ -1211,6 +1244,10 @@ test('FE-08C filters the match center and captures every view in both workspace 
     await page.getByRole('tab', { name: 'ทั้งหมด', exact: true }).click();
     await capture('match-center', mode);
     await results.getByRole('button', { name: 'ดูรายละเอียด M07', exact: true }).click();
+    expect(await page.getByRole('article').evaluate((element) =>
+      getComputedStyle(element).backgroundImage,
+    )).toContain('radial-gradient');
+    await expect(navigation.getByRole('button', { name: 'ตารางและผล' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByText('สถานะผล ผลทางการ', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'ดูผลสาธารณะ' })).toHaveAttribute(
       'href',
@@ -1234,6 +1271,26 @@ test('FE-08C filters the match center and captures every view in both workspace 
     await capture('theme-preview', mode);
     await navigation.getByRole('button', { name: 'ภาพรวมทีม' }).click();
   }
+
+  await page.setViewportSize({ width: widths[0]!, height: 900 });
+  await navigation.getByRole('button', { name: 'ภาพรวมทีม' }).focus();
+  await page.keyboard.press('Tab');
+  const matchNav = navigation.getByRole('button', { name: 'ตารางและผล' });
+  await expect(matchNav).toBeFocused();
+  await expect(matchNav).toHaveCSS('outline-style', 'solid');
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+  });
+  await expect(navigation).toHaveCSS('backdrop-filter', 'none');
+  await expect(navigation).toHaveCSS('background-color', 'rgb(28, 28, 31)');
+  await expect(navigation).toHaveCSS('background-image', 'none');
+  await cdp.detach();
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await expect(navigation).toHaveCSS('backdrop-filter', 'none');
+  await expect(navigation).toHaveCSS('box-shadow', 'none');
+  await expect(matchNav).toHaveCSS('transition-duration', '0s');
 });
 
 test('FE-08C selects a second authorized team without showing the first team records', async ({
