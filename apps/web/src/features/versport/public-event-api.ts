@@ -1,9 +1,8 @@
 import { slugSchema, uuidSchema } from '@versport/shared';
 import { z } from 'zod';
 import { apiFetch } from '../../lib/api-client';
-import { newsItemSchema, paginatedNewsSchema, sportItemSchema } from '../../lib/api-event-admin';
+import { sportItemSchema } from '../../lib/api-event-admin';
 import type { SportEvent } from './contracts';
-import { toNewsRecord } from './news-record';
 
 const publicStatus = ['active', 'archived'] as const satisfies readonly SportEvent['status'][];
 
@@ -51,65 +50,11 @@ export function getPublicEventProfile(slug: string, signal?: AbortSignal) {
   });
 }
 
-<<<<<<< HEAD
 export type PublicEventProfile = z.infer<typeof profile>;
-=======
-export async function getPublicNews(
-  slug: string,
-  eventId: string,
-  article?: string,
-  signal?: AbortSignal,
-) {
-  const path = `/public/e/${slug}/news` as const;
-  const published = newsItemSchema.refine(
-    (item) => item.eventId === eventId && item.status === 'published',
-  );
-  if (article) {
-    const item = await apiFetch(`${path}/${article}`, {
-      signal,
-      decode: (value) => published.refine((news) => news.slug === article).parse(value),
-    });
-    return [toNewsRecord(item)];
-  }
 
-  const items = new Map<string, ReturnType<typeof toNewsRecord>>();
-  const schema = paginatedNewsSchema.extend({ items: z.array(published) });
-  for (let page = 1; ; page += 1) {
-    const result = await apiFetch(path, { page, signal, decode: (value) => schema.parse(value) });
-    for (const item of result.items) items.set(item.id, toNewsRecord(item));
-    if (page >= result.pagination.totalPages) return [...items.values()];
-  }
-}
-
-export function getPublicTickers(slug: string, eventId: string, signal?: AbortSignal) {
-  return apiFetch(`/public/e/${slug}/tickers`, {
-    signal,
-    decode: (value) =>
-      z
-        .array(
-          newsItemSchema.refine(
-            (item) => item.eventId === eventId && item.isTicker && item.status === 'published',
-          ),
-        )
-        .parse(value),
-  });
-}
-
-export function getPublicSports(
-  slug: string,
-  eventId: string,
-  sportSlug?: string,
-  signal?: AbortSignal,
-) {
+export function getPublicSports(slug: string, eventId: string) {
   const schema = sportItemSchema.refine((sport) => sport.eventId === eventId && sport.isActive);
-  if (sportSlug)
-    return apiFetch(`/public/e/${slug}/sports/${sportSlug}`, {
-      signal,
-      decode: (value) => [schema.refine((sport) => sport.slug === sportSlug).parse(value)],
-    });
   return apiFetch(`/public/e/${slug}/sports`, {
-    signal,
     decode: (value) => z.array(schema).parse(value),
   });
 }
->>>>>>> origin/develop

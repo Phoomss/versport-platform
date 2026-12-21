@@ -38,6 +38,8 @@ import { SuperAdminWorkspace } from './super-admin';
 import type { SuperAdminAdapter } from './super-admin/contracts';
 import { createRealSuperAdminAdapter } from './super-admin/real-adapter';
 import { ThemeScope } from './theme-scope';
+import { createRealScorekeeperAdapter } from './scorekeeper/real-adapter';
+import { RealScorekeeperWorkspace } from './scorekeeper/workspace';
 import { Action, Brand, ErrorNotice, Hero } from './ui';
 
 function Loading() {
@@ -152,6 +154,7 @@ function RealScreen({
 }) {
   const { profile, state } = useAuth();
   const pathname = usePathname();
+  const scorekeeperAdapter = useMemo(() => createRealScorekeeperAdapter(request), [request]);
 
   if (route.id === 'UX-PUB-01') {
     return <RealLandingPortal />;
@@ -181,6 +184,25 @@ function RealScreen({
         route={route}
         epoch={state.epoch}
         adapter={superAdminAdapter}
+      />
+    );
+  }
+
+  if (route.audience === 'scorekeeper') {
+    if (
+      !route.slug ||
+      !profile.workspaces.some(
+        (item) => item.slug === route.slug && item.audience === 'scorekeeper',
+      )
+    ) {
+      return <SessionGate pathname={pathname} forbidden />;
+    }
+    return (
+      <RealScorekeeperWorkspace
+        key={`${route.slug}:${state.epoch}`}
+        route={route}
+        adapter={scorekeeperAdapter}
+        epoch={state.epoch}
       />
     );
   }

@@ -31,9 +31,6 @@ function inline(text: string, httpsOnly: boolean) {
     });
 }
 
-<<<<<<< HEAD
-export function NewsContent({ body, httpsOnly = false }: { body: string; httpsOnly?: boolean }) {
-=======
 const richTags = new Set([
   'p',
   'br',
@@ -57,20 +54,20 @@ const richTags = new Set([
   'a',
 ]);
 
-function renderRichNodes(nodes: NodeListOf<ChildNode>): ReactNode[] {
+function renderRichNodes(nodes: NodeListOf<ChildNode>, httpsOnly: boolean): ReactNode[] {
   return Array.from(nodes, (node, key) => {
     if (node.nodeType === Node.TEXT_NODE)
-      return <Fragment key={key}>{inline(node.textContent ?? '')}</Fragment>;
+      return <Fragment key={key}>{inline(node.textContent ?? '', httpsOnly)}</Fragment>;
     if (node.nodeType !== Node.ELEMENT_NODE) return null;
     const element = node as Element;
     const tag = element.localName;
-    const children = renderRichNodes(node.childNodes);
+    const children = renderRichNodes(node.childNodes, httpsOnly);
     if (!richTags.has(tag)) return <Fragment key={key}>{children}</Fragment>;
     if (tag === 'br' || tag === 'hr') return createElement(tag, { key });
     if (tag !== 'a') return createElement(tag, { key }, children);
     const href = element.getAttribute('href');
     const label = element.textContent;
-    return href && /^https?:\/\//i.test(href) ? (
+    return href && (httpsOnly ? /^https:\/\//i.test(href) : /^https?:\/\//i.test(href)) ? (
       <a key={key} href={href}>
         {label}
       </a>
@@ -84,18 +81,20 @@ export function NewsContent({
   body,
   serviceHtml = false,
   draft = false,
+  httpsOnly = false,
 }: {
   body: string;
   serviceHtml?: boolean;
   draft?: boolean;
+  httpsOnly?: boolean;
 }) {
   const [rich, setRich] = useState<{ source: string; nodes: ReactNode[] }>();
   useEffect(() => {
     if (!serviceHtml || !/<\/?[a-z]/i.test(body)) return;
     const template = document.createElement('template');
     template.innerHTML = draft ? sanitizeRichHtml(body) : body;
-    setRich({ source: body, nodes: renderRichNodes(template.content.childNodes) });
-  }, [body, draft, serviceHtml]);
+    setRich({ source: body, nodes: renderRichNodes(template.content.childNodes, httpsOnly) });
+  }, [body, draft, serviceHtml, httpsOnly]);
 
   if (serviceHtml && rich?.source === body)
     return (
@@ -103,7 +102,6 @@ export function NewsContent({
         {rich.nodes}
       </div>
     );
->>>>>>> origin/develop
   const blocks: { list: boolean; lines: string[] }[] = [];
   for (const line of body.split(/\r?\n/)) {
     const list = line.startsWith('- ');

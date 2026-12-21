@@ -196,18 +196,28 @@ export function SessionGate({ pathname, forbidden }: { pathname: string; forbidd
   );
 }
 
-export function LogoutActions({ allDevices }: { allDevices?: boolean }) {
+export function LogoutActions({
+  allDevices,
+  onRequestLogout,
+}: {
+  allDevices?: boolean;
+  onRequestLogout?: (proceed: () => void) => void;
+}) {
   const { logout } = useAuth();
   const router = useRouter();
   const [pending, setPending] = useState<'current' | 'all' | null>(null);
 
-  function end(all: boolean) {
+  function perform(all: boolean) {
     if (pending) return;
     setPending(all ? 'all' : 'current');
     void logout(all).then(
       () => router.replace('/login'),
       () => router.replace('/login?logout=unconfirmed'),
     );
+  }
+  function end(all: boolean) {
+    if (onRequestLogout) onRequestLogout(() => perform(all));
+    else perform(all);
   }
 
   return (

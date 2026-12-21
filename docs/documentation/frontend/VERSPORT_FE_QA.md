@@ -1486,7 +1486,6 @@ transport remains disabled. Full Backend integration, standalone
 deployment and Integrated MVP v1.0.0 acceptance remain outside this
 verification.
 
-<<<<<<< HEAD
 ### INT-02A Event Profile & Theme Integration
 
 **Baseline.** `feat/web-int02-public-api` started clean at `07f14c4`, the
@@ -2038,7 +2037,7 @@ owns capability and lifecycle authorization with approved role fixtures.
 INT-02D2 remains blocked on the anonymous directory, populated fixtures,
 cross-event scope and public response minimization/visibility decisions.
 All unresolved FE-OPEN gates stay open, especially FE-OPEN-02/04/10.
-=======
+
 ### Service Auth Integration (Real Auth Client & Seeded Accounts)
 
 **Scope and transport.** On `feat/service-auth-integration`, the authentication
@@ -2070,7 +2069,112 @@ regression (`fe-04.spec.ts`) passed **12/12**. Live browser verification against
 the Docker Compose stack passed **8/8** on both `http://localhost` (Caddy) and
 `http://localhost:3000` (Next.js proxy), and all four seeded accounts verified
 against live `POST /api/v1/auth/login` and `GET /api/v1/users/me/memberships`.
->>>>>>> origin/develop
+
+### V2.0 BL-01 / BL-02 Baseline Recovery
+
+**Local baseline.** `fix/web-v2-baseline-recovery` started at `dev/frontend` merge `7af65bb`, with working-tree changes from the startup repair and an empty index. The merge parents are `83807a2` (frontend INT-03 baseline) and `5d8b025` (develop Admin integration). Their merge base is `3e443c7`. The repository-wide tracked-text audit found 16 conflict hunks in nine files. Each separator was inside a matching conflict pair, including the one in this QA record. A repeat scan of the working tree found no standalone markers.
+
+| Conflicted file | Resolution |
+| --- | --- |
+| `apps/web/src/features/versport/screen-entry.tsx` | Retains environment-gated development fixtures and the Mock bracket route constraint. Real event routes go to the published renderer. The Real landing, authentication, Super Admin, Event Admin and Team Manager go through the existing guarded Real app. |
+| `apps/web/src/features/versport/real-public-event.tsx` | Uses the event-keyed INT-02 query boundary and scoped published profile. The Home, news, sports, teams, venues, schedule, match detail, results, bracket, medals, More and About all retain their published renderers. Home uses the existing pinned news, ticker and match preview. |
+| `apps/web/src/features/versport/layouts.tsx` | Combines the published theme and focus class with the develop header and optional navigation. Published logo requests retain the no-referrer policy. |
+| `apps/web/src/features/versport/ui.tsx` | Combines the published hero image and match status presentation with the shared profile and compact preview props used by Theme Studio and Team Manager. |
+| `apps/web/src/features/versport/public-event-api.ts` | Keeps the event-slug and lifecycle checks and timezone validation. Public news and competition requests use the existing dedicated readers that validate event scope and project public fields. |
+| `apps/web/src/lib/api-client.ts` | Keeps anonymous GET, header restrictions, and path and query validation for the current public controllers. News pagination uses the validated query path already used by the published reader. |
+| `apps/web/src/features/versport/public-supporting/news-content.tsx` | Reconciles plain-text/HTTPS-only rendering with Admin rich-text previews. Published news continues to use its dedicated element allowlist and safe URL renderer. |
+| `apps/web/src/app/globals.css` | Retains the published bottom navigation, focus spacing and accessibility fallbacks. |
+| `docs/documentation/frontend/VERSPORT_FE_QA.md` | Preserves the historical QA entries from both parents and records this recovery. |
+
+Four tests were updated to match the recovered entry points. `tests/e2e/int02a/profile.spec.ts` checks that the Real landing and signed-out management do not fetch public event data, while About reads only the profile. `tests/e2e/specs/int-01-transport.spec.ts` exercises the active readers, retains draft rejection and asserts that author information is stripped. `tests/e2e/specs/fe-03.spec.ts` targets the exact file-input label. `tests/e2e/production/fe-02.spec.ts` scans the configured build output. Its full static scan distinguishes fixture values and the Mock banner from shared Real adapter method names. The original disabled-mode route, loaded-script and HTTP mutation assertions remain.
+
+**Transport evidence.** Development Mock uses fixtures through the development entry. Real Public uses the anonymous, same-origin client and validates event scope and response shape before rendering. Real staff screens reuse the existing memory-only authorization and session recovery, with account and workspace checks. The production default is disabled and the transport contract rejects production Mock. Production builds used `VERSPORT_NEXT_DIST_DIR=.next/baseline-disabled-verified` with transport unset and `VERSPORT_NEXT_DIST_DIR=.next/baseline-real-verified` with `NEXT_PUBLIC_VERSPORT_TRANSPORT=real` and `VERSPORT_API_INTERNAL_ORIGIN=http://api:4000`. Fresh output directories avoided a Windows `EPERM` error when reusing an existing standalone output. The builds used the existing locked dependencies.
+
+| Verification | Result |
+| --- | --- |
+| `pnpm --filter @versport/web lint`, `pnpm --filter @versport/web typecheck`, `pnpm --filter @versport/web build` | PASS for lint, typecheck and both production build configurations. |
+| `pnpm --filter @versport/e2e test --project=desktop-chromium --workers=2 fe-02.spec.ts fe-03.spec.ts fe-04.spec.ts fe-05.spec.ts fe-06a.spec.ts fe-08.spec.ts layout-navigation.spec.ts auth-service-integration.spec.ts admin-service-integration.spec.ts int-01-transport.spec.ts` | 92/92 on the complete rerun after matching the FE-03 file-input label exactly and updating INT-01 to cover the active published-news readers. |
+| `pnpm --filter @versport/e2e test --project=mobile-chrome --workers=2 fe-02.spec.ts fe-03.spec.ts fe-04.spec.ts fe-08.spec.ts` | 43/43, including public navigation, Mock authentication, Team Manager and read-only theme. |
+| `pnpm --filter @versport/e2e test -c playwright.int02a.config.ts profile.spec.ts --workers=2`, `-c playwright.int02b.config.ts content.spec.ts --workers=1`, `-c playwright.int02c.config.ts --grep-invert live --workers=2` | Controlled Real profile 6/6, content 7/7, competition 6/6. A delayed team-list test timed out in the initial concurrent run and passed in the complete content rerun. |
+| `pnpm --filter @versport/e2e test -c playwright.int02a.config.ts .live.spec.ts --workers=1`, then the same command with `playwright.int02b.config.ts` and `playwright.int02c.config.ts`. Set `INT02A_LIVE=1`, `INT02B_LIVE=1` and `INT02C_LIVE=1`. | Live profile 2/2, content 3/3, competition 1/1 against the local Next proxy at `http://localhost:3001`. Caddy parity was not run. |
+| Chromium login smoke with the local seed | Super Admin and Event Admin loaded their guarded data. Team Manager loaded its assigned event's read-only theme. This smoke did not perform administrative writes. |
+| `pnpm --filter @versport/e2e test -c playwright.production.config.ts --workers=1` | 1/1 against the disabled build. Route and bundle assertions found no private fixture values or development UI, and disabled API requests failed closed. The Real static bundle also passed a fixture-marker scan. |
+| Tracked conflict marker search and `git diff --check` | PASS. |
+
+**Remaining integration limits.** Real Team Manager verification covers the existing read-only theme endpoint. Full live Team Manager competition workflows, scorekeeper activation, production Real runtime and deployment parity were not run. The anonymous event directory API remains an open integration gate. The live public smoke used local seed data and the controlled suites supplied filtered and published states. Prior blocked integration gates retain their status.
+
+**Suggested staging.** Stage the eight recovered Web source files above, this QA record and the four named tests. Suggested commit message is `fix(web): resolve committed merge conflicts and restore frontend baseline`.
+
+### V2.0 BL-03 / BL-04 Develop Sync and Regression Acceptance
+
+**References.** Local recovery `1115be4e32ab647363e351261efecb958fbaccfc` on `fix/web-v2-baseline-recovery`. Incoming fetched `origin/develop` and `MERGE_HEAD` were both `4dbaf4808fe82cd2bc3108d7beec2c688c86c613`. The common base was `5d8b025`. The incoming PR #23 included `57b10e1` (shared event identity in Public Web and Theme Studio) and its root image asset.
+
+**Merge resolution.** The initial index had zero unmerged entries, and its tree matched the recovery commit. The merge message recorded a conflict in `layouts.tsx`. Comparing the incoming commit to the common base showed that the prior resolution omitted all four incoming file changes. The staged resolution includes the following files.
+
+| File | Resolution |
+| --- | --- |
+| `apps/web/src/features/versport/layouts.tsx` | Uses upstream `EventIdentity` for the event-home link. Preserves the platform landing link, optional navigation, published focus spacing, and scoped theme and favicon handling. |
+| `apps/web/src/features/versport/ui.tsx` | Includes upstream `EventIdentity` with its title fallback and logo sizing. Applies the recovered no-referrer policy to that logo. Retains both published and preview Hero behavior. |
+| `apps/web/src/features/versport/event-admin/theme-studio.tsx` | Adopts the upstream identity header in the existing device preview. The draft state, permission checks, save flow and preview controls continue to use the existing implementation. |
+| `image.png` | Retains the image included upstream without adding a runtime reference. |
+| `tests/e2e/int02a/profile.spec.ts` | Checks that the shared identity links home, uses the published logo with no-referrer, and retains the platform landing link. |
+| `docs/documentation/frontend/VERSPORT_FE_QA.md` | Records the merge and acceptance evidence. |
+
+#### Route inventory and readiness
+
+| Surface | Routes and states | Readiness |
+| --- | --- | --- |
+| Public landing | `/` | **MOCK_ONLY** for the fixture event directory. Real renders the existing landing and signed-in workspace entry. An anonymous Real event directory remains **CONTRACT_PENDING**. |
+| Public event | `/e/:slug`, `/more` and `/about` under that event | **REAL_API** for the published profile, permitted theme and Home feeds. More and About navigation render within the verified event scope. Development Mock uses fixtures. |
+| Public content | Event-relative `/news[/:article]`, `/sports[/:sport]`, `/teams[/:team]`, `/venues[/:venue]` | **REAL_API** for published content and active master data. Team and venue detail use scoped lists. Development Mock uses fixtures. |
+| Public competition | Event-relative `/schedule`, `/matches/:match`, `/results`, `/bracket[/:division]`, `/medals` | **REAL_API** for the existing published projections and filters. Mock bracket uses a division detail route. |
+| Team Manager | `/workspace` to `/e/:slug/team-manager` | **REAL_API** for assigned-event access and read-only theme via the settings contract. **MOCK_ONLY** for the team dashboard, match list, match detail, team-scoped medals and team selection demonstrated in FE-08C. Real parity for those workspace views remains **CONTRACT_PENDING**. |
+| Super Admin and Event Admin | `/super-admin/*`, `/e/:slug/manage/*`, including `/manage/theme` | **REAL_API** on existing protected contracts. Seeded sign-in verified representative read screens. Administrative writes were covered by controlled regressions and were not exercised against the live seed. |
+
+Real Public requests use the anonymous same-origin client. Real staff screens rely on the existing session, role and event assignment gates. Production defaults to disabled when transport is unset, and production Mock is rejected. Real failures do not use fixture fallback.
+
+#### Verification and evidence
+
+| Check | Result |
+| --- | --- |
+| `pnpm --filter @versport/web lint` and `pnpm --filter @versport/web typecheck` | PASS. Existing installed, locked dependencies were used. |
+| `pnpm --filter @versport/web build` | PASS in disabled production with `VERSPORT_NEXT_DIST_DIR=.next/bl04-disabled` and transport unset, and in Real production with `VERSPORT_NEXT_DIST_DIR=.next/bl04-real`, `NEXT_PUBLIC_VERSPORT_TRANSPORT=real` and `VERSPORT_API_INTERNAL_ORIGIN=http://api:4000`. |
+| Desktop Playwright command from BL-01/02, covering FE-02/03/04/05/06A/08, layout navigation, authentication, Admin and INT-01 transport | 92/92. |
+| `pnpm --filter @versport/e2e test --project=mobile-chrome --workers=1 fe-08.spec.ts -g 'renders the workspace'` | 1/1. Checked 360, 390, 430, 768, 1280 and 1440 pixels, 44px targets, axe, keyboard and touch navigation, no editable theme controls, and team isolation. |
+| `pnpm --filter @versport/e2e test -c playwright.int02a.config.ts --workers=1` and equivalent commands for INT-02B/C | 8/8 profile, 10/10 content, 7/7 competition, including all six live tests against the local Next proxy at `http://localhost:3001` with the matching live flags. The strengthened branding assertion passed separately with `-g 'maps branding'`. |
+| Public and staff browser smoke | Public event Home → More → About passed in both Mock (`npru-games`) and Real (`versport-demo`) at 390 and 1280 pixels. The seeded Super Admin and Event Admin loaded scoped data. Real Team Manager opened its read-only theme, returned to `/workspace` and reopened the assigned event. |
+| `pnpm --filter @versport/e2e test -c playwright.production.config.ts --workers=1` with the disabled build, plus a Real static fixture-marker scan | PASS. Disabled-mode isolation 1/1. The Real static client chunks contained no known private fixture markers. |
+| Repository-wide tracked marker scan, `git ls-files -u`, `git diff --check`, `git diff --cached --check` | PASS. No conflict markers, unresolved index entries or whitespace errors. |
+
+Local captures are in `%TEMP%/versport-bl04-evidence`, outside the staged changes. They include Public Home in each transport at 390 and 1280 pixels, About, Mock Team Manager workspace/matches/theme, and the Real read-only team theme at 390 pixels.
+
+**Recommendation.** GO for manual review of the recovery PR. Live Admin writes, Real Team Manager competition workspace parity, Real scorekeeper activation, Caddy parity and the production Real runtime were not exercised. Existing integration gates retain their status. The local merge remains open.
+
+### V2.0 BL-05 Incremental Develop Sync and Regression
+
+`fix/web-v2-baseline-recovery` started at `f54732f8334364f6d3a62abc3ce91c2e2836390c`, matching its remote-tracking ref. The worktree had four unmerged files and incoming changes already staged. The previous integrated develop and merge base was `4dbaf4808fe82cd2bc3108d7beec2c688c86c613`. `git fetch origin develop` confirmed `origin/develop` and the existing `MERGE_HEAD` at `58a5129f2a5ae6b3eddc84345912a563a0b97691` (PR #24, `218643c` and `cb52fc4`).
+
+The incoming change adds the Real Scorekeeper workspace, assigned-match reads, score save and submission, responsive match and score screens, shared scoring controls, and service and browser tests. The merge retains those changes in both transport modes. `screen-entry.tsx` keeps all recovered Real Public routes and adds Scorekeeper to the existing authenticated dispatch. `ui.tsx` combines published bye labels with Scorekeeper read-only actions. `public-event-api.ts` keeps the recovered profile and adds the event-scoped sport reader for scoring metadata. Scorekeeper reuses the projected public venue reader, which drops QR tokens. `api-client.ts` keeps the recovered anonymous path, query and header validation, which already supports both metadata routes. The cross-role smoke checks version 5 on Scorekeeper, checks the submitted state on Event Admin, and targets the current Super Admin accounts heading and account-panel logout.
+
+Commands below use `pnpm.cmd` on Windows. Mock browser runs used `APP_BASE_URL=http://127.0.0.1:3120` with `NEXT_PUBLIC_VERSPORT_TRANSPORT=mock` and `VERSPORT_NEXT_DIST_DIR=.next/bl05-mock-dev`. Real controlled browser runs used `APP_BASE_URL` or `SCOREKEEPER_REAL_BASE_URL` set to `http://127.0.0.1:3121` with transport `real` and `VERSPORT_NEXT_DIST_DIR=.next/bl05-real-dev`. Each dev server used `pnpm.cmd --filter @versport/web exec next dev -H 127.0.0.1 -p <port>`.
+
+| Command and configuration | Outcome |
+| --- | --- |
+| `pnpm.cmd --filter @versport/web lint` and `pnpm.cmd --filter @versport/web typecheck` | PASS. |
+| `pnpm.cmd --filter @versport/web build` with `NODE_ENV=production` | PASS twice. Disabled used transport unset and `VERSPORT_NEXT_DIST_DIR=.next/bl05-disabled`. Real used `NEXT_PUBLIC_VERSPORT_TRANSPORT=real`, `VERSPORT_API_INTERNAL_ORIGIN=http://api:4000` and `VERSPORT_NEXT_DIST_DIR=.next/bl05-real`. |
+| `pnpm.cmd --filter @versport/e2e test -c playwright.int02a.config.ts --workers=1 --reporter=list`, then the same command with `playwright.int02b.config.ts` and `playwright.int02c.config.ts` | PASS, controlled profile 6/6, content 7/7 and competition 6/6. Profile passed on rerun after a cold-start navigation timeout. Six live cases skipped. |
+| `pnpm.cmd --filter @versport/e2e test --project=desktop-chromium --workers=2 --reporter=list --output=test-results/bl05-mock-rerun fe-02.spec.ts fe-03.spec.ts fe-04.spec.ts fe-05.spec.ts fe-06a.spec.ts fe-08.spec.ts layout-navigation.spec.ts versport.spec.ts` | 69 passed and two failed before the final targeted reruns. One login navigation timed out under load, and the account journey found two logout controls. |
+| `pnpm.cmd --filter @versport/e2e test --project=desktop-chromium --workers=1 --reporter=list --output=test-results/bl05-mock-final versport.spec.ts` and `pnpm.cmd --filter @versport/e2e test --project=desktop-chromium --workers=1 --reporter=list --output=test-results/bl05-elapsed-time fe-08.spec.ts -g 'enters elapsed time'` | PASS 8/8 journeys and 1/1 elapsed-time flow. The final Mock evidence covers all 71 distinct desktop cases across the broad run and targeted reruns. |
+| `pnpm.cmd --filter @versport/e2e test --project=desktop-chromium --workers=1 --reporter=list --output=test-results/bl05-admin-results fe-07.spec.ts -g 'FE-07[CE]'` | PASS 9/9 for shared Admin scoring, result verification and Controlled Unlock. |
+| `pnpm.cmd --filter @versport/e2e test --project=mobile-chrome --workers=1 --reporter=list --output=test-results/bl05-team-mobile fe-08.spec.ts -g 'renders the workspace'` | PASS 1/1 for Team Manager workspace, matches, read-only theme and touch. |
+| `pnpm.cmd --filter @versport/e2e test --project=desktop-chromium --workers=2 --reporter=list --output=test-results/bl05-desktop scorekeeper-real-ui.spec.ts scorekeeper-reference-ui.spec.ts scorekeeper-responsive.spec.ts scorekeeper-service-integration.spec.ts auth-service-integration.spec.ts admin-service-integration.spec.ts int-01-transport.spec.ts` | PASS 73/73 applicable, including assigned-sport filtering, stale and uncertain score writes, auth/session handling, Admin, and transport isolation. The desktop touch skip was covered by the next run. |
+| `pnpm.cmd --filter @versport/e2e test --project=mobile-chrome --workers=1 --reporter=list --output=test-results/bl05-sk-mobile scorekeeper-responsive.spec.ts -g 'touch controls'` | PASS 1/1. |
+| `pnpm.cmd --filter @versport/e2e test -c playwright.production.config.ts --workers=1 --reporter=list` with `.next/bl05-disabled`. `rg --no-ignore -l -g '*.js' $fixturePattern apps/web/.next/bl05-real/static` used `privateFixtures` from `tests/e2e/production/fe-02.spec.ts`. | PASS 1/1 for disabled runtime isolation. The Real scan found zero fixture matches in 31 JavaScript files. |
+| `git ls-files -u`, `git diff --check` and `git diff --cached --check` | PASS. No unmerged entries or whitespace errors. Staged changes are confined to Web, frontend tests and this record. |
+
+`git grep -n -I -E '^(<{7} |\|{7} |={7}$|>{7} )' -- .` returned no conflict markers across tracked files.
+
+**BL-05 recommendation — NO-GO for final acceptance.** The server-side assigned-sport read authorization and match-payload review in §14.2 remain open. Private-event Scorekeeper metadata still needs an approved contract. Live Public, Auth, Admin, Team Manager and Scorekeeper checks through the seeded API and Caddy are **BLOCKED** because the local integration stack was unavailable. The separate production Real runtime smoke is **NOT RUN** because the command runner rejected its `next start` launch. Real Team Manager competition parity remains **CONTRACT_PENDING**. The resolved merge is staged locally for manual review.
 
 ## 7. UX / Design System / Accessibility QA
 
@@ -2394,3 +2498,64 @@ print('Static QA IDs present; no runtime claims')
 Path assumes the repository layout agreed previously. Full source ID/phase/route checks performed during generation are summarized above. Actual CI integration remains proposed. Re-run static comparison whenever SRS/UX/FE changes; do not auto-update requirements to make tests pass.
 
 Revision v0.1.0-RC — consolidated test strategy, 23 P1 functional case groups, 32 screen smoke groups, 20 deferred FR, 14 NFR, 40 supporting AC, 12 joint scenarios and UX/DS/FE reuse, static evidence and release gate. SRS, Excel, UX, DS, FE, Figma and repository unchanged.
+
+### 14.2 Scorekeeper UX and service integration — 2026-12-19
+
+Scope: UX-SK-01/02, UF-05, FR-06.2/13.3/15.1. The user requested an easier Scorekeeper journey and existing-service integration, with Tailwind and shadcn/ui instead of new custom CSS. This request is the reason for refining the existing screens. No stylesheet or dependency changes are included. Figma MCP was unavailable; implementation followed the repository UX specification and semantic design tokens. Pixel comparison with Figma remains NOT RUN.
+
+- Implemented a responsive Scorekeeper workspace, assigned-sport navigation, next-match action, search, status groups, filters, refresh, live-first ordering, separate match/result labels, large score controls, desktop score-entry panels, submission review and success/readonly/loading/error screens. shadcn dialogs protect unsaved navigation and logout. Drafts stay in component memory; this does not enable the Phase 2 offline queue.
+- REAL_API: current-user memberships, matches filtered by assigned sport, match-detail reads, provisional-score PATCH and result-submission POST. Existing bearer-token transport, version and idempotency contracts are reused. Private queries are scoped by event, session epoch and match. Conflicting/uncertain writes require reconciliation and are never retried automatically.
+- CONTRACT_PENDING: Scorekeeper-scoped event branding, sport/division scoring configuration and venue reads for private, pending or suspended events. The existing tenant metadata endpoints are restricted to other roles. Public event/sport/venue GET contracts support published public events; unavailable metadata produces an explicit error, with no mock fallback or inferred scoring type. Backend changes remain outside the authorization granted in this run.
+- Client/service audit fixes: downstream match `live`/`finished` states now inform the readonly UI; absent, invalid or inconsistent set periods preserve the service totals and prevent Scorekeeper edits; malformed match IDs fail before match requests; the final-score validator rejects esports-format draws even without `best_of`. Matches with more than two participants or partial scores show an explicit readonly reason.
+- Complete-journey refinement: Scorekeeper list UI is now isolated in `scorekeeper/match-list.tsx`, with a compatibility export from `competition-screens.tsx`. Added a completed-results view, in-memory filters scoped by transport/event/session epoch, and one shared `ScoreReadout` for submission review, success, readonly results and side-by-side conflict comparison. Readonly totals come directly from service numeric values (`Match.scoreSummary`, a frontend-only view field); missing set periods are never synthesized. Result progress distinguishes submitted, verified and official states, with separate pending labels.
+- Detail reads now first confirm that the match ID occurs in the currently assigned sport-filtered lists, then fetch and validate the latest detail's match/event/sport identity. An unknown/unassigned match ID does not trigger a detail GET. This adds client-side defense, but does not resolve the backend direct-API authorization gate below. The list no longer imports administrative setup screens for date formatting. Offline list copy does not claim an unsaved draft exists; validation errors receive focus.
+
+Service contract audit (actual controllers, DTOs, domain validators and checked-in OpenAPI):
+
+| Client operation | Verified service contract | Integration / remaining gap |
+|---|---|---|
+| Workspace assignment | `GET /api/v1/users/me/memberships` | REAL_API; active Scorekeeper membership and assigned sport IDs |
+| Match list | `GET /api/v1/e/:slug/matches?sportId=...` | REAL_API; client requests assigned sports and filters event/sport IDs |
+| Match details and downstream locks | `GET /api/v1/e/:slug/matches/:matchId` | REAL_API; client checks the current assigned lists before detail GET, validates the returned identity, and reads linked match states before exposing editable controls |
+| In-progress scores | `PATCH .../matches/:matchId/score` | REAL_API; `version`, `client_request_id`, entry UUIDs, numeric values and JSONB score detail; bearer and Idempotency-Key headers |
+| Final submission | `POST .../matches/:matchId/submit` | REAL_API; same score payload, followed by a fresh read; only the server changes match/result status |
+| Event/sport/division/venue metadata | Public event, sports and venues GET routes | REAL_API for published public events; private/non-public Scorekeeper metadata remains CONTRACT_PENDING |
+| Read authorization by assigned sport | `TenantMatchesController` GET handlers, `EventRoleGuard`, `MatchesScoringService.listTenantMatches/getTenantMatchById` | BLOCKED release/security gate: current backend reads enforce event role/tenant, but do not receive or enforce the caller's assigned sport IDs. A supplied `sportId` is a filter, not authorization. Frontend filtering/hiding does not secure direct API requests. Backend owner must enforce assignment scope on both GET routes and review secret-bearing match fields. No backend files were changed. |
+
+Executed verification on Windows with installed Microsoft Edge through Playwright:
+
+| Check | Result / evidence |
+|---|---|
+| Frontend lint and TypeScript | PASS: `pnpm --filter @versport/web lint`, `typecheck` |
+| Verified API transport | PASS: 15 controlled-transport tests in `tests/e2e/specs/scorekeeper-service-integration.spec.ts`; assigned UI scope, empty/revoked membership, payload/idempotency, sets/time/esports round trips, downstream locks, malformed IDs, legacy/invalid set detail and 409/lost responses |
+| Real-mode client journey at `/e/versport-demo/scorekeeper` | PASS: 18 browser tests in `tests/e2e/specs/scorekeeper-real-ui.spec.ts` (9 mobile + 9 desktop), with controlled API responses matching the verified contracts; real auth/adapter/query/UI wiring, save/submit versions 3→4→5, review, persisted list filters on return, completed/official result views, per-set readonly table, unassigned detail hiding, legacy readonly totals, cancelled logout, side-by-side 409 comparison and lost-response reconciliation |
+| Existing assigned-match and scoring regressions | PASS: 10 selected desktop FE-08A/B cases; empty/read-only states, scoping, filters, protected links, points/sets/time entry |
+| Mobile field journey | PASS: 5 selected mobile FE-08A/B/search cases after the responsive redesign; checks at 320–1440px, 64px score controls, keyboard/touch, offline draft retention, review/cancel and submitted state |
+| Search/review/cancel navigation | PASS: dedicated Scorekeeper search/review case on mobile and desktop |
+| Accessibility | PASS for the exercised list, score-entry and review-dialog axe checks; this is not a full WCAG certification |
+| Production build, real transport | Compile, lint/type validation and static generation passed; standalone packaging BLOCKED by Windows `EPERM` creating dependency symlinks |
+| Live backend/DB end-to-end, private-event integration, Figma comparison and field task-success study | NOT RUN / CONTRACT_PENDING; no claim of production readiness or measured 95% task success |
+
+Latest browser evidence is generated under `tests/e2e/test-results/scorekeeper-complete-journey` and `scorekeeper-complete-regressions`; controlled-transport evidence is under `scorekeeper-client-audit-final`. Earlier desktop regression evidence is under `scorekeeper-desktop`. Screenshots of both light and dark views were inspected, including the new submitted-result score readout and progress. These are local, ignored test artifacts. The browser tests use controlled responses; live API/DB verification and the backend read-authorization gate remain outstanding.
+
+### 14.3 Scorekeeper screenshot reference redesign — 2026-12-20
+
+The user explicitly requested a redesign of `/e/versport-demo/scorekeeper` using their attached screenshot, retaining Tailwind and shadcn/ui and supporting desktop/mobile. This is the documented reason for changing the existing list design. Figma MCP remains unavailable; visual comparison used the supplied screenshot and repository semantic tokens. No new dependencies, stylesheets, backend routes or shared contract changes were introduced.
+
+- Reworked the assigned-match list into a green three-step welcome panel, joined status tabs with real counts, assigned-sport sidebar, responsive toolbar and distinct assignment/filter empty states. Search, status/date/sport filters, refresh and live/time/sport sorting operate on the existing query data. List choices remain scoped to transport/event/session when returning from a match.
+- Added a header refresh action, actual query-update time, network indicator, authenticated account disclosure with outside-click/Escape handling and existing logout actions. The help dialog explains checking the fixture, recording scores and reviewing before submission. Mobile moves the sidebar into the content flow and replaces the long guide with a help action.
+- Retained the real adapter, draft protection, review/submission, readonly and conflict flows. The client/service audit and backend authorization/private-event metadata limitations in §14.2 remain applicable. Controlled responses verify client integration; they do not establish live backend/DB correctness.
+
+Executed locally with installed Microsoft Edge through Playwright:
+
+| Check | Result / evidence |
+|---|---|
+| Frontend lint, TypeScript and changed-source formatting | PASS; ESLint, `tsc --noEmit` and Prettier |
+| Service contract regressions | PASS: 15 tests, `scorekeeper-service-integration.spec.ts`; output `scorekeeper-reference-contracts` |
+| Client journey and reference UI | PASS: 22 tests (11 mobile + 11 desktop), `scorekeeper-real-ui.spec.ts` and `scorekeeper-reference-ui.spec.ts`; output `scorekeeper-reference-journey`; includes refresh reads, account/help interaction, sorting/filter reset, score save/review/submit, conflict/uncertain-response reconciliation and exercised axe checks |
+| Responsive journey | PASS: 17 desktop-engine tests; 15 viewport sizes from 280×653 to 2560×1080 including landscape/tablet, 200% text and reduced viewport height, plus readonly set tables; output `scorekeeper-reference-responsive-final` |
+| Mobile touch journey | PASS: 1 mobile-engine test, scoring/review with touch; output `scorekeeper-reference-touch` |
+| Visual inspection | Desktop and mobile list/empty screenshots inspected against the user reference; images are in `scorekeeper-reference-journey` under ignored `tests/e2e/test-results/` |
+| Production build, real transport | Compilation, lint/type validation and static generation PASS; standalone packaging remains BLOCKED by Windows `EPERM` when creating dependency symlinks; output `.next/scorekeeper-reference-production` |
+
+The 55 automated cases above use controlled API responses. Physical-device/browser coverage, live backend/DB end-to-end and user task-success measurement remain NOT RUN. This record does not close the release gates in §14.2.

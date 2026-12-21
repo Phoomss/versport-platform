@@ -210,11 +210,13 @@ export function Dialog({
   title,
   onClose,
   closeDisabled = false,
+  className,
   children,
 }: {
   title: string;
   onClose: () => void;
   closeDisabled?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -226,6 +228,7 @@ export function Dialog({
       }}
     >
       <ShadcnDialogContent
+        className={className}
         closeDisabled={closeDisabled}
         closeLabel="ปิด"
         aria-describedby={undefined}

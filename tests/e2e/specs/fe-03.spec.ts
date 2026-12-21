@@ -84,7 +84,7 @@ test('UX-PUB-03 rich text is rendered as text and uploaded cover loads', async (
   await page.getByLabel('หมวดหมู่').fill('ประกาศ');
   const body = '<strong>ตัวอย่างข้อความ</strong>';
   await page.getByLabel('เนื้อหา').fill(body);
-  await page.getByLabel('ภาพปกข่าว').setInputFiles({
+  await page.getByLabel('ภาพปกข่าว', { exact: true }).setInputFiles({
     name: 'cover.png',
     mimeType: 'image/png',
     buffer: Buffer.from(

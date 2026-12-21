@@ -67,7 +67,12 @@ test('maps branding, lifecycle and Thai calendar dates in Homepage and About', a
   await expect(page.locator('time[datetime="2026-12-14T02:30:00.000Z"]')).toHaveText(
     /13 ธันวาคม 2569.*18:30/,
   );
-  await expect(page.locator('main header img')).toHaveAttribute('src', profile.logoUrl);
+  const header = page.locator('main header');
+  const identity = header.getByRole('link', { name: profile.name, exact: true });
+  await expect(identity).toHaveAttribute('href', home);
+  await expect(identity.locator('img')).toHaveAttribute('src', profile.logoUrl);
+  await expect(identity.locator('img')).toHaveAttribute('referrerpolicy', 'no-referrer');
+  await expect(header.getByRole('link', { name: 'versport' })).toHaveAttribute('href', '/');
   await expect(page.locator('.vs-published-banner')).toHaveAttribute('src', profile.heroBannerUrl);
   await expect(page.locator('link[data-versport-event-icon]')).toHaveAttribute(
     'href',
@@ -262,23 +267,25 @@ test('isolates event data and theme when a prior slug responds after navigation'
   );
 });
 
-test('directory and protected sections never read public competition resources', async ({ page }) => {
+test('real landing and signed-out management never read public event resources', async ({ page }) => {
   const apiPaths: string[] = [];
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
     if (path.startsWith('/api/')) apiPaths.push(path);
   });
   await setupAssets(page);
+  await page.route('**/api/v1/auth/refresh', (route) => route.fulfill({ status: 401, json: {} }));
   await page.route(api + slug, (route) => route.fulfill({ json: profile }));
   await page.goto('/');
-  await expect(page.getByRole('status')).toContainText('รายการงานกีฬายังไม่เปิดให้บริการ');
-  expect(apiPaths).toEqual([]);
+  await expect(page.getByRole('heading', { name: 'เข้าใช้งานระบบจัดการแข่งขัน' })).toBeVisible();
+  expect(apiPaths.filter((path) => path !== '/api/v1/auth/refresh')).toEqual([]);
+  apiPaths.length = 0;
   await page.goto(`${home}/about`);
   await expect(page.getByRole('heading', { name: 'เกี่ยวกับผู้พัฒนา' })).toBeVisible();
   expect(apiPaths.length).toBeGreaterThan(0);
   expect([...new Set(apiPaths)]).toEqual([`/api/v1/public/e/${slug}`]);
   const priorRequests = [...apiPaths];
   await page.goto(`${home}/manage`);
-  await expect(page.getByRole('status')).toHaveText('ส่วนนี้ยังไม่เปิดใช้งาน');
-  expect(apiPaths).toEqual(priorRequests);
+  await expect(page.getByRole('heading', { name: 'กรุณาเข้าสู่ระบบ' })).toBeVisible();
+  expect(apiPaths.filter((path) => path !== '/api/v1/auth/refresh')).toEqual(priorRequests);
 });

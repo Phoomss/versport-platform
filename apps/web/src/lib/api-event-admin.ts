@@ -19,7 +19,13 @@ import { ApiError, sendApiRequest } from './api-http';
 const eventStatusSchema = z.enum(['draft', 'pending', 'active', 'suspended', 'archived']);
 const newsStatusSchema = z.enum(['draft', 'scheduled', 'published', 'archived']);
 const sportCategorySchema = z.enum(['team', 'individual']);
-const divisionFormatSchema = z.enum(['knockout', 'round_robin', 'group_knockout', 'ranking', 'esports']);
+const divisionFormatSchema = z.enum([
+  'knockout',
+  'round_robin',
+  'group_knockout',
+  'ranking',
+  'esports',
+]);
 const thirdPlaceRuleSchema = z.enum(['single', 'shared']);
 const scoreTypeSchema = z.enum(['points', 'sets', 'time', 'esports']);
 const entryStatusSchema = z.enum(['active', 'withdrawn', 'disqualified']);
@@ -1496,14 +1502,35 @@ export async function tenantListMatchesApi(
   accessToken: string,
   slug: string,
   signal?: AbortSignal,
+  filters?: { sportId: string },
 ): Promise<TenantMatchItemDto[]> {
-  return sendApiRequest((init) => fetch(`${eventPrefix(slug)}/matches`, init), {
+  const query = filters
+    ? `?${new URLSearchParams({ sportId: uuidSchema.parse(filters.sportId) })}`
+    : '';
+  return sendApiRequest((init) => fetch(`${eventPrefix(slug)}/matches${query}`, init), {
     method: 'GET',
     credentials: 'omit',
     headers: bearerHeaders(accessToken),
     signal,
     decode: (payload) => z.array(matchItemSchema).parse(payload),
   });
+}
+
+export async function tenantGetMatchApi(
+  accessToken: string,
+  slug: string,
+  matchId: string,
+): Promise<TenantMatchItemDto> {
+  return sendApiRequest(
+    (init) =>
+      fetch(`${eventPrefix(slug)}/matches/${encodeURIComponent(uuidSchema.parse(matchId))}`, init),
+    {
+      method: 'GET',
+      credentials: 'omit',
+      headers: bearerHeaders(accessToken),
+      decode: (payload) => matchItemSchema.parse(payload),
+    },
+  );
 }
 
 export async function tenantCreateMatchApi(
@@ -1920,11 +1947,7 @@ export async function tenantReplacePlacementsApi(
   );
 }
 
-export async function tenantGetMedalsApi(
-  accessToken: string,
-  slug: string,
-  signal?: AbortSignal,
-) {
+export async function tenantGetMedalsApi(accessToken: string, slug: string, signal?: AbortSignal) {
   return sendApiRequest((init) => fetch(`${eventPrefix(slug)}/medals`, init), {
     method: 'GET',
     credentials: 'omit',
