@@ -969,6 +969,48 @@ for review**. The mock retains a two-slot score model and in-memory drafts.
 Full regression, production build and production isolation are reserved for
 FE-08D.
 
+### Team Manager Dynamic Sports Glass — UX-TM-01
+
+Neutral surfaces give match data and status labels a consistent background across event
+presets. The workspace uses the event accent for the team banner and featured scoreboards,
+with a separate theme scope for the read-only event preview. Layered shadows distinguish
+standard cards, featured cards and the floating navigation within the existing layout.
+
+### V2.1.1 Team Manager Sports UI — UX-TM-01
+
+V2.1 brought schedules, divisions and placements onto the dashboard. Its match list and
+detail still used public-style cards, which gave the schedule, score and result status
+similar visual weight. The Sports Command Center refinement gives those items distinct
+positions across the dashboard, filtered Match Center and read-only scoreboard. The
+workspace palette and mode are scoped to Team Manager. The preview displays the event's
+saved mode, brand colors and assets in its separate theme scope.
+
+The source references are the approved Team Manager workspace, matches, detail and
+preview frames linked below. The requested V2.1.1 concept supplies the desktop visual
+direction. The redesign uses the existing team-scoped development fixtures and adds a
+cancelled match to demonstrate its status. The real competition contract remains pending.
+
+FE-08C passed 12 checks across mobile and desktop Chromium, including keyboard and
+touch, match filters, team selection, authorization and the saved custom event color
+in both workspace modes. All four views were captured in light and dark at 390, 768
+and 1440 px. The captures are in `tests/e2e/test-results/tm011-review/`.
+
+### V2.1 Team Manager dashboard — UX-TM-01
+
+The approved [workspace frame 79:9562](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9562)
+was designed around a 390 px mobile layout with a team card and stacked destination buttons.
+The scoped workspace now supplies schedules, entries and placements, which need to be easy to
+scan without scrolling past navigation and account actions. V2.1 makes the selected team and
+upcoming matches the first dashboard sections, groups divisions and results into dedicated
+cards, and uses the available width for a desktop navigation rail and dashboard columns.
+The original match list, match detail and read-only theme preview remain available from the
+workspace. Contract readiness follows the existing Team Manager integration record.
+
+FE-08C/D passed 12 checks across mobile and desktop Chromium. The dashboard regression
+checks team-scoped match navigation, keyboard and touch, 44 px targets, theme isolation,
+and reflow and axe at 320, 360, 390, 430, 768, 1280 and 1440 px. Captures are in
+`tests/e2e/test-results/tm01-v21/`.
+
 ### FE-08C Team Manager Workspace — UX-TM-01
 
 Started on clean `feat/web-fe08-staff` at `88a082f`, with FE-08A/B, FE-07
