@@ -1,6 +1,7 @@
 import { slugSchema, uuidSchema } from '@versport/shared';
 import { z } from 'zod';
 import { apiFetch } from '../../lib/api-client';
+import { sportItemSchema } from '../../lib/api-event-admin';
 import type { SportEvent } from './contracts';
 
 const publicStatus = ['active', 'archived'] as const satisfies readonly SportEvent['status'][];
@@ -50,3 +51,10 @@ export function getPublicEventProfile(slug: string, signal?: AbortSignal) {
 }
 
 export type PublicEventProfile = z.infer<typeof profile>;
+
+export function getPublicSports(slug: string, eventId: string) {
+  const schema = sportItemSchema.refine((sport) => sport.eventId === eventId && sport.isActive);
+  return apiFetch(`/public/e/${slug}/sports`, {
+    decode: (value) => z.array(schema).parse(value),
+  });
+}

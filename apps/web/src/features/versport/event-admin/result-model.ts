@@ -87,6 +87,7 @@ export function resultParticipants(match: Match) {
 export const resultProtected = (match: Match) =>
   match.locked || match.isBye || ['verified', 'official', 'disputed'].includes(match.resultStatus);
 export const canEnterScore = (match: Match) =>
+  !match.scoreEntryBlockedReason &&
   !resultProtected(match) &&
   resultParticipants(match).length === 2 &&
   ['scheduled', 'live', 'finished'].includes(match.matchStatus) &&
@@ -219,6 +220,7 @@ export function evaluateScore(
     final &&
     a === b &&
     (division.format === 'knockout' ||
+      division.format === 'esports' ||
       (division.format === 'group_knockout' &&
         match.stage &&
         match.stage.toLowerCase() !== 'group') ||

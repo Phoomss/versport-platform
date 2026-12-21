@@ -45,7 +45,7 @@ test('FE-08A closeout renders distinct empty states for no matches and no assign
   setCompetitionStateForTest(slug, { matches: [] });
   await session('limited');
   await renderAssignedState(page);
-  await expect(page.getByText('ยังไม่มีแมตช์ที่ได้รับมอบหมาย', { exact: true })).toBeVisible();
+  await expect(page.getByText('ยังไม่มีแมตช์ที่ได้รับมอบหมายในขณะนี้', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'กรองแมตช์', exact: true })).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(0);
 
@@ -85,10 +85,11 @@ async function session(username: string) {
 
 async function login(page: Page, target = workspace) {
   await page.goto(`/login?returnTo=${encodeURIComponent(target)}`);
+  await expect(page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true })).toBeEnabled();
   await page.getByLabel('บัญชีผู้ใช้').fill('limited');
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
-  await expect(page).toHaveURL(target);
+  await expect(page).toHaveURL(target, { timeout: 20000 });
 }
 
 test('FE-08A scopes list and detail to multiple assigned sports and reflects Admin Schedule', async () => {
@@ -279,6 +280,39 @@ test('FE-08A rejects deep links without showing unassigned match or cross-event 
 const provisional = 'บันทึกคะแนนชั่วคราว';
 const submit = 'ส่งผลจบแมตช์ (จำลอง)';
 const latestScore = 'คะแนนล่าสุด';
+
+test('Scorekeeper searches assigned matches and reviews a draft without submitting it', async ({
+  page,
+}) => {
+  await login(page);
+  await page.getByLabel('ค้นหาแมตช์ ทีม หรือสนาม').fill('M02');
+  const list = page.getByRole('region', { name: 'รายการแมตช์ที่ได้รับมอบหมาย' });
+  await expect(list.getByRole('article')).toHaveCount(1);
+  await page.getByLabel('ค้นหาแมตช์ ทีม หรือสนาม').fill('ไม่มีทีมนี้');
+  await expect(page.getByText('ไม่พบแมตช์ตามตัวกรอง')).toBeVisible();
+  await page.getByRole('button', { name: 'แสดงแมตช์ทั้งหมด' }).click();
+  await page.getByRole('button', { name: /^รอบันทึก/ }).click();
+  await expect(list.getByText('ล็อกผล', { exact: true })).toHaveCount(0);
+  await list.getByRole('link', { name: /^เปิดแมตช์ M02 / }).click();
+  const inputs = page.getByRole('spinbutton');
+  await inputs.first().fill('2');
+  await inputs.last().fill('1');
+  await page.getByRole('button', { name: submit, exact: true }).click();
+  const review = page.getByRole('dialog', { name: 'ตรวจทานก่อนส่งผล' });
+  await expect(review).toContainText('มนุษยศาสตร์');
+  await expect(review).toContainText('วิทยาการจัดการ');
+  await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
+  await review.getByRole('button', { name: 'กลับไปแก้ไข' }).click();
+  await expect(page.getByLabel(latestScore)).toHaveText('คะแนนล่าสุด –');
+  await expect(inputs.first()).toHaveValue('2');
+  await page.getByRole('link', { name: 'กลับแมตช์ที่ได้รับมอบหมาย', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'ออกจากหน้าบันทึกคะแนน?' })
+    .getByRole('button', { name: 'อยู่หน้านี้ต่อ' })
+    .click();
+  await expect(page).toHaveURL(detail('M02'));
+  await expect(inputs.first()).toHaveValue('2');
+});
 
 const points = (home: number, away: number): ScoreValue => ({ type: 'points', home, away });
 const command = (match: Match, score: ScoreValue, requestId = crypto.randomUUID()) => ({
@@ -692,7 +726,7 @@ test('FE-08B mobile points entry keeps the draft on network failure and supports
   const save = page.getByRole('button', { name: provisional, exact: true });
   const send = page.getByRole('button', { name: submit, exact: true });
   const latest = page.getByLabel(latestScore);
-  await expect(page.getByRole('heading', { name: 'บันทึกคะแนน M02' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'บันทึกคะแนน', exact: true })).toBeVisible();
   await expect(scores.first()).toHaveValue('');
   await expect(latest).toHaveText('คะแนนล่าสุด –');
   await send.click();
@@ -735,13 +769,11 @@ test('FE-08B mobile points entry keeps the draft on network failure and supports
   }
   await expect(scores.first()).toHaveValue('1');
   await context.setOffline(true);
-  await send.click();
-  await expect(page.locator('main').getByRole('alert')).toContainText('ออฟไลน์');
+  await expect(page.getByText('ออฟไลน์ · ร่างยังอยู่ในหน้านี้', { exact: false })).toBeVisible();
   await expect(scores.first()).toHaveValue('1');
   await expect(latest).toHaveText('คะแนนล่าสุด 0 : 0');
   await expect(send).toBeDisabled();
   await context.setOffline(false);
-  await page.getByRole('button', { name: 'ตรวจสอบคะแนนล่าสุด' }).click();
   await expect(send).toBeEnabled();
   await expect(scores.first()).toHaveValue('1');
   await expect(latest).toHaveText('คะแนนล่าสุด 0 : 0');
@@ -749,9 +781,16 @@ test('FE-08B mobile points entry keeps the draft on network failure and supports
     button.click();
     button.click();
   });
+  const confirmation = page.getByRole('dialog', { name: 'ตรวจทานก่อนส่งผล' });
+  await confirmation
+    .getByRole('button', { name: 'ยืนยันส่งผล (จำลอง)' })
+    .evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+    });
   await expect(page.getByRole('heading', { name: 'ส่งผลแล้ว (จำลอง)' })).toBeFocused();
   await expect(latest).toHaveText('คะแนนล่าสุด 1 : 0');
-  await expect(page.getByRole('article')).toContainText('Version 6');
+  await expect(page.getByRole('article')).toContainText('เวอร์ชัน 6');
   await expect(page.locator('main form')).toHaveCount(0);
   for (const name of ['ตรวจรับรองผล', 'ประกาศผลอย่างเป็นทางการ', 'ปลดล็อกผล'])
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
@@ -783,6 +822,10 @@ test('FE-08B edits set pairs, enforces best-of and submits a corrected result', 
     scale: 'css',
   });
   await send.click();
+  await page
+    .getByRole('dialog', { name: 'ตรวจทานก่อนส่งผล' })
+    .getByRole('button', { name: 'ยืนยันส่งผล (จำลอง)' })
+    .click();
   await expect(page.getByRole('heading', { name: 'ส่งผลแล้ว (จำลอง)' })).toBeVisible();
   await expect(page.getByLabel(latestScore)).toHaveText('คะแนนล่าสุด 2 : 0');
   await page.screenshot({
@@ -825,7 +868,7 @@ test('FE-08B enters elapsed time for a running match created in Admin Schedule',
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
   await expect(page).toHaveURL('/workspace');
   await page.locator(`a[href="${workspace}"]`).click();
-  await page.getByRole('link', { name: `เปิดแมตช์ ${matchId}`, exact: true }).click();
+  await page.getByRole('link', { name: `เปิดแมตช์ ${matchId} · เปิดบันทึกคะแนน`, exact: true }).click();
   await expect(page).toHaveURL(detail(matchId));
   const home = page.getByRole('spinbutton', { name: 'วิทยาศาสตร์ (วินาที)' });
   const away = page.getByRole('spinbutton', { name: 'มนุษยศาสตร์ (วินาที)' });
@@ -836,6 +879,10 @@ test('FE-08B enters elapsed time for a running match created in Admin Schedule',
   await expect(page.locator('main').getByRole('alert')).toContainText('ต้องมากกว่า 0');
   await home.fill('54.6');
   await send.click();
+  await page
+    .getByRole('dialog', { name: 'ตรวจทานก่อนส่งผล' })
+    .getByRole('button', { name: 'ยืนยันส่งผล (จำลอง)' })
+    .click();
   await expect(page.getByRole('heading', { name: 'ส่งผลแล้ว (จำลอง)' })).toBeVisible();
   await expect(page.getByLabel(latestScore)).toHaveText('คะแนนล่าสุด 54.6 : 56.1');
 });

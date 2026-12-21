@@ -32,8 +32,9 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
     (route.id === 'UX-PUB-01' ||
       route.audience === 'auth' ||
       route.audience === 'super-admin' ||
-      route.audience === 'manage' ||
-      route.audience === 'team-manager')
+      route.audience === 'team-manager' ||
+      route.audience === 'scorekeeper' ||
+      route.audience === 'manage')
   ) {
     return <RealAuthScreen route={route} />;
   }

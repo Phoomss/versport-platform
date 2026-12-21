@@ -59,8 +59,10 @@ test('Event Admin can publish a news item and scheduling reports an overlapping 
   await expect(conflict).toContainText('14:00–15:00');
   await conflict.getByRole('button', { name: 'กลับแก้ไขเวลา' }).click();
   await form.getByRole('button', { name: 'กลับตาราง' }).click();
-  await page.getByRole('dialog', { name: 'ละทิ้งการเปลี่ยนแปลงหรือไม่' })
-    .getByRole('button', { name: 'ละทิ้งการเปลี่ยนแปลง', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'ละทิ้งการเปลี่ยนแปลงหรือไม่' })
+    .getByRole('button', { name: 'ละทิ้งการเปลี่ยนแปลง', exact: true })
+    .click();
   await open(page, event);
   await open(page, event + '/more');
   await open(page, event + '/news');
@@ -129,7 +131,15 @@ test('protected deep link requires login, then Scorekeeper submits and Admin rev
   const score = page.locator('main form');
   await score.getByRole('spinbutton').first().fill('2');
   await score.getByRole('button', { name: 'ส่งผลจบแมตช์ (จำลอง)' }).click();
+  await page
+    .getByRole('dialog', { name: 'ตรวจทานก่อนส่งผล' })
+    .getByRole('button', { name: 'ยืนยันส่งผล (จำลอง)' })
+    .click();
   await expect(page.getByRole('heading', { name: 'ส่งผลแล้ว (จำลอง)' })).toBeVisible();
+  const matchDetails = page.getByRole('article').filter({
+    has: page.getByRole('heading', { name: 'รายละเอียดแมตช์' }),
+  });
+  await expect(matchDetails.getByText(/เวอร์ชัน 5$/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'ส่งผลจบแมตช์ (จำลอง)' })).toHaveCount(0);
   await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).click();
   await expect(page).toHaveURL('/login');
@@ -143,10 +153,12 @@ test('protected deep link requires login, then Scorekeeper submits and Admin rev
   await page.getByRole('link', { name: 'เปิดรายละเอียด M06' }).click();
   await expect(page).toHaveURL(manage + '/results/M06');
   await expect(page.getByText('2 : 0', { exact: true })).toBeVisible();
-  await expect(page.getByText(/แมตช์: จบการแข่งขัน · ผล: ส่งผลแล้ว · Version 5/)).toBeVisible();
+  await expect(page.getByText('แมตช์: จบการแข่งขัน · ผล: ส่งผลแล้ว', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'ตรวจรับรองผล', exact: true }).click();
-  await page.getByRole('dialog', { name: 'ยืนยันการตรวจรับรองผล' })
-    .getByRole('button', { name: 'ยืนยัน (จำลอง)' }).click();
+  await page
+    .getByRole('dialog', { name: 'ยืนยันการตรวจรับรองผล' })
+    .getByRole('button', { name: 'ยืนยัน (จำลอง)' })
+    .click();
   await expect(page.getByText('ตรวจรับรองผลแล้ว (จำลอง)')).toBeVisible();
   await expect(page.getByRole('button', { name: 'ประกาศผลอย่างเป็นทางการ' })).toBeVisible();
 });
@@ -203,12 +215,15 @@ test('workspace, account recovery and platform navigation', async ({ page }) => 
   if (await mobileMenu.isVisible()) await mobileMenu.click();
   await accounts.click();
   await expect(page).toHaveURL(/\/super-admin\/accounts$/);
-  await expect(page.getByRole('heading', { name: 'จัดการบัญชีกลาง' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'บัญชีผู้ใช้', exact: true, level: 1 })).toBeVisible();
   await expect(page.getByRole('searchbox', { name: 'ค้นหาบัญชี' })).toBeVisible();
   if (await mobileMenu.isVisible()) await mobileMenu.click();
   await page.getByRole('link', { name: 'บัญชีของฉัน', exact: true }).click();
   await expect(page).toHaveURL(/\/account$/);
-  await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).click();
+  await page
+    .getByLabel('รหัสผ่านและเซสชัน')
+    .getByRole('button', { name: 'ออกจากระบบ', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/login$/);
 });
 
