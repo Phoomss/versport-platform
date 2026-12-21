@@ -969,6 +969,22 @@ for review**. The mock retains a two-slot score model and in-memory drafts.
 Full regression, production build and production isolation are reserved for
 FE-08D.
 
+### V2.1 Team Manager dashboard — UX-TM-01
+
+The approved [workspace frame 79:9562](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=79-9562)
+was designed around a 390 px mobile layout with a team card and stacked destination buttons.
+The scoped workspace now supplies schedules, entries and placements, which need to be easy to
+scan without scrolling past navigation and account actions. V2.1 makes the selected team and
+upcoming matches the first dashboard sections, groups divisions and results into dedicated
+cards, and uses the available width for a desktop navigation rail and dashboard columns.
+The original match list, match detail and read-only theme preview remain available from the
+workspace. Contract readiness follows the existing Team Manager integration record.
+
+FE-08C/D passed 12 checks across mobile and desktop Chromium. The dashboard regression
+checks team-scoped match navigation, keyboard and touch, 44 px targets, theme isolation,
+and reflow and axe at 320, 360, 390, 430, 768, 1280 and 1440 px. Captures are in
+`tests/e2e/test-results/tm01-v21/`.
+
 ### FE-08C Team Manager Workspace — UX-TM-01
 
 Started on clean `feat/web-fe08-staff` at `88a082f`, with FE-08A/B, FE-07

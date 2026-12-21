@@ -1076,9 +1076,13 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   await expect(page).toHaveURL(teamWorkspace);
   const matches = page.getByRole('button', { name: 'ดูการแข่งขันของทีม' });
   const theme = page.getByRole('button', { name: 'ดูตัวอย่างธีม (อ่านอย่างเดียว)' });
+  const navigation = page.getByRole('navigation', { name: 'เมนูผู้จัดการทีม' });
+  const upcoming = page.getByRole('region', { name: 'แมตช์ถัดไปและกำลังแข่งขัน' });
   await expect(page.getByRole('heading', { name: 'วิทยาศาสตร์' })).toBeVisible();
   await expect(page.getByRole('table', { name: 'สรุปเหรียญตามทีม' })).toBeVisible();
-  for (const width of [360, 390, 430, 768, 1280, 1440]) {
+  await expect(navigation.getByRole('button', { name: 'ภาพรวมทีม' })).toHaveAttribute('aria-current', 'page');
+  await expect(upcoming.getByRole('button', { name: /^M02\b/ })).toHaveCount(0);
+  for (const width of [320, 360, 390, 430, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
@@ -1093,6 +1097,11 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
     });
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  await upcoming.getByRole('button', { name: /^M04\b/ }).click();
+  await expect(page.getByRole('heading', { name: 'รายละเอียดแมตช์ของทีม', exact: true })).toBeFocused();
+  await expect(page.getByText('สถานะผล คะแนนระหว่างแข่งขัน')).toBeVisible();
+  await expect(navigation.getByRole('button', { name: 'ตารางและผล' })).toHaveAttribute('aria-current', 'page');
+  await navigation.getByRole('button', { name: 'ภาพรวมทีม' }).click();
   await matches.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'การแข่งขันของทีม', exact: true })).toBeFocused();
