@@ -1,0 +1,94 @@
+.workspace[data-versport-theme] {
+  --color-background: #f4f6f3;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-text: #101210;
+  --color-muted: #505d52;
+  --color-muted-surface: #eef2ec;
+  --color-border: #d8e0d6;
+  --color-control-border: #707e70;
+  --color-accent-surface: #e5efd9;
+  --color-accent: #355718;
+  --color-brand: #a3e635;
+  --color-on-brand: #101210;
+  --color-status-neutral-bg: #eef2ec;
+  --color-status-neutral-fg: #435345;
+  --color-status-finished-bg: #e7ede4;
+  --color-status-finished-fg: #394c3d;
+  --color-status-verified-bg: #dceecb;
+  --color-status-verified-fg: #28501b;
+  --tm-rail: #101210;
+  --tm-field: #18221b;
+  --tm-field-text: #ffffff;
+  --tm-field-muted: #c2cec0;
+  --tm-field-line: #364637;
+  --tm-lime: #a3e635;
+  --tm-gold-bg: #fbefd1;
+  --tm-gold-ink: #725012;
+  --tm-silver-bg: #e8ede8;
+  --tm-silver-ink: #44534a;
+  --tm-bronze-bg: #f5e4d8;
+  --tm-bronze-ink: #7b452b;
+}
+
+.workspace[data-workspace-mode='dark'] {
+  --color-background: #101210;
+  --color-surface: #18221b;
+  --color-surface-raised: #202c23;
+  --color-text: #f4f6f3;
+  --color-muted: #b9c7b9;
+  --color-muted-surface: #243127;
+  --color-border: #374639;
+  --color-control-border: #889889;
+  --color-accent-surface: #293b24;
+  --color-accent: #b6ec75;
+  --color-status-neutral-bg: #263429;
+  --color-status-neutral-fg: #c6d3c7;
+  --color-status-finished-bg: #2b382e;
+  --color-status-finished-fg: #c6d3c7;
+  --color-status-verified-bg: #2c4324;
+  --color-status-verified-fg: #c9f3a6;
+  --tm-gold-bg: #433618;
+  --tm-gold-ink: #f6db88;
+  --tm-silver-bg: #303b35;
+  --tm-silver-ink: #d1ddd6;
+  --tm-bronze-bg: #472e22;
+  --tm-bronze-ink: #ffc4a0;
+}
+
+.rail {
+  --accent-foreground: var(--tm-lime);
+  --background: var(--tm-rail);
+  color: var(--tm-field-text);
+  background: var(--tm-rail);
+}
+
+.rail :global(.vs-brand) {
+  color: var(--tm-field-text);
+}
+
+.rail :global(.vs-art-brand) {
+  color: var(--tm-lime);
+}
+
+.pitch::before,
+.pitch::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 50% -8rem auto auto;
+  translate: 0 -50%;
+  rotate: -19deg;
+  width: 23rem;
+  height: 21rem;
+  border: 1px solid var(--tm-field-line);
+  border-radius: 1.5rem;
+}
+
+.pitch::after {
+  inset-inline-end: -4rem;
+  width: 12rem;
+  height: 12rem;
+  border-radius: 50%;
+}
