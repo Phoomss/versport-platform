@@ -1901,3 +1901,17 @@ Executed locally with installed Microsoft Edge through Playwright:
 | Production build, real transport | Compilation, lint/type validation and static generation PASS; standalone packaging remains BLOCKED by Windows `EPERM` when creating dependency symlinks; output `.next/scorekeeper-reference-production` |
 
 The 55 automated cases above use controlled API responses. Physical-device/browser coverage, live backend/DB end-to-end and user task-success measurement remain NOT RUN. This record does not close the release gates in §14.2.
+
+### 14.4 Public journey corrections — 2026-12-22
+
+User-authorized fixes cover failed public reads, division medal ties and the public directory's 100-item pagination boundary. Existing public endpoints are REAL_API; the new regression evidence uses controlled responses and does not establish live API/DB readiness.
+
+- Public event loading now rejects failed child reads, including division entries and placements, instead of treating them as successful empty collections. The existing error view announces the failure and offers retry. Only a failed event-profile request can classify the event as missing; a child endpoint's 403/404 reaches retry. Failed background reads also surface the error instead of silently retaining an apparently current page. The loader requires all of its public reads to succeed before displaying event data; this includes ticker and gallery reads.
+- Division-scoped medal presentation uses the backend's existing Olympic ordering and competition ranks: equal gold, silver, bronze and points share a rank, with subsequent positions skipped (for example `1, 2, 3, 3, 5`). Thai team-name ordering stabilizes equal rows. Backend placements and overall-event standings remain authoritative.
+- The real directory requests the selected API page, exposes previous/next controls and page status, disables pagination during loading/search debounce and resets to page one when search or status changes. Error retry retains the selected page. Mock directory behavior remains unchanged.
+
+Validation: frontend TypeScript and ESLint PASS; `public-journey-regressions.spec.ts` PASS **24/24** (12 mobile and 12 desktop cases), using installed Microsoft Edge through Playwright. Tests cover ten child-endpoint failures and recovery, child 404 classification, shared medal ranks, navigation beyond the first 100 events, directory read failure/retry and page resets after search/status changes. Axe audits of the directory PASS in both browser projects. Mobile and desktop pagination screenshots were inspected under ignored `tests/e2e/test-results/public-journey-regressions/`.
+
+Real-transport production build passed compilation, lint/type validation and static page generation. Standalone packaging is BLOCKED by Windows `EPERM` while creating dependency symlinks under `.next/public-journey-production/standalone`; the complete build command therefore exited unsuccessfully. No packaging configuration was changed.
+
+Figma MCP and connected document sessions were unavailable. Pagination reuses existing buttons and layout; no Figma parity claim or full-public-journey production acceptance is made. Live backend/DB verification remains NOT RUN.

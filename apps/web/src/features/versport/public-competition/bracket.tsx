@@ -44,31 +44,25 @@ function BracketCard({
 
   const content = (
     <div className="flex w-full flex-col gap-2 text-left">
-      <div className="flex items-center justify-between gap-2 text-[0.72rem] text-[#525e55]">
+      <div className="flex items-center justify-between gap-2 text-[0.72rem] text-muted-foreground">
         <span className="font-semibold">
           {match.matchNumber ? `คู่ที่ ${match.matchNumber}` : slot.matchId} · {slot.label}
         </span>
         <Badge
-          className={cn(
-            'rounded-full px-2 py-0.5 text-[0.68rem] font-semibold leading-none',
-            isLive
-              ? 'bg-[#e6f4de] text-[#225431]'
-              : official
-                ? 'bg-[#e0f0da] text-[#1f4f2d]'
-                : slot.bye || awaiting
-                  ? 'bg-[#eef1ee] text-[#525e55]'
-                  : 'bg-[#fcefb8] text-[#734f00]',
-          )}
+          variant={
+            isLive || official ? 'live' : slot.bye || awaiting ? 'neutral' : 'provisional'
+          }
+          className="rounded-full px-2 py-0.5 text-[0.68rem] font-semibold leading-none"
         >
           {status}
         </Badge>
       </div>
 
-      <div className="divide-y divide-[#edf1ec] overflow-hidden rounded-xl border border-[#e6ebe4] bg-[#fcfdfb]">
+      <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-background/60">
         <div
           className={cn(
             'flex items-center justify-between gap-2 px-3 py-2 text-sm',
-            homeWon ? 'bg-[#eef6eb] font-bold text-[#111710]' : 'font-medium text-[#232d25]',
+            homeWon ? 'bg-accent font-bold text-foreground' : 'font-medium text-foreground/85',
           )}
         >
           <span className="truncate">{slot.bye && !match.homeId ? 'บาย' : slot.home}</span>
@@ -79,7 +73,7 @@ function BracketCard({
         <div
           className={cn(
             'flex items-center justify-between gap-2 px-3 py-2 text-sm',
-            awayWon ? 'bg-[#eef6eb] font-bold text-[#111710]' : 'font-medium text-[#232d25]',
+            awayWon ? 'bg-accent font-bold text-foreground' : 'font-medium text-foreground/85',
           )}
         >
           <span className="truncate">{slot.bye && !match.awayId ? 'บาย' : slot.away}</span>
@@ -90,18 +84,18 @@ function BracketCard({
       </div>
 
       {match.scoreDisplay !== null && homeScore === undefined && (
-        <span className="text-center text-sm font-bold tabular-nums text-[#111710]">
+        <span className="text-center text-sm font-bold tabular-nums text-foreground">
           {match.scoreDisplay}
         </span>
       )}
 
       {onSelect && slot.nextMatchId && (
-        <small className="text-[0.7rem] text-[#525e55]">
+        <small className="text-[0.7rem] text-muted-foreground">
           ผู้ชนะ → {slot.nextMatchId} / {slot.nextSlot === 'home' ? 'A' : 'B'}
         </small>
       )}
       {onSelect && slot.loserNextMatchId && (
-        <small className="text-[0.7rem] text-[#525e55]">
+        <small className="text-[0.7rem] text-muted-foreground">
           ผู้แพ้ → {slot.loserNextMatchId} / {slot.loserNextSlot === 'home' ? 'A' : 'B'}
         </small>
       )}
@@ -112,7 +106,7 @@ function BracketCard({
     return (
       <ShadcnButton
         variant="outline"
-        className="h-auto w-full justify-start rounded-2xl border-[#e2e7e0] bg-white p-3.5 shadow-none hover:border-[#b7cab2] hover:bg-[#fafcf9]"
+        className="h-auto w-full justify-start rounded-2xl border-border bg-card p-3.5 shadow-none hover:border-accent-foreground/40 hover:bg-accent/40"
         type="button"
         onClick={(event) => onSelect(match.id, event.currentTarget)}
       >
@@ -124,11 +118,11 @@ function BracketCard({
   return (
     <Card
       asChild
-      className="border-[#e2e7e0] bg-white shadow-[0_1px_2px_rgba(17,23,16,0.03)] transition-all hover:border-[#b7cab2] hover:shadow-[0_6px_18px_rgba(17,23,16,0.06)]"
+      className="border-border bg-card transition-all hover:border-accent-foreground/40 hover:shadow-md"
     >
       <Link
         href={eventPath(slug, `/matches/${slot.matchId}`)}
-        className="block rounded-2xl p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#44634f]"
+        className="block rounded-2xl p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {content}
       </Link>
@@ -184,13 +178,13 @@ export function BracketBoard({
           <section
             key={round}
             className={cn(
-              'rounded-2xl border border-[#e3e8e1] bg-white p-4 shadow-[0_1px_3px_rgba(17,23,16,0.03)]',
+              'rounded-2xl border border-border bg-card p-4 shadow-xs',
               list ? 'w-full' : 'w-[280px] shrink-0 snap-start sm:w-[300px]',
             )}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="text-sm font-extrabold text-[#111710]">{round}</h2>
-              <Badge className="rounded-full bg-[#eaf1e8] px-2.5 py-0.5 text-[0.7rem] font-semibold text-[#235431]">
+              <h2 className="text-sm font-extrabold text-foreground">{round}</h2>
+              <Badge className="rounded-full bg-accent px-2.5 py-0.5 text-[0.7rem] font-semibold text-accent-foreground">
                 {records.length} คู่
               </Badge>
             </div>
@@ -205,7 +199,7 @@ export function BracketBoard({
         ))}
       </div>
       {!onSelect && (
-        <p className="text-xs text-[#647067]">
+        <p className="text-xs text-muted-foreground">
           สายการแข่งขันตามข้อมูลที่เผยแพร่ · แตะที่คู่แข่งขันเพื่อดูรายละเอียด
         </p>
       )}
@@ -239,17 +233,17 @@ export function Bracket({ route, data }: { route: ScreenRoute; data: EventData }
       </Heading>
 
       {!division ? (
-        <Card className="flex flex-col items-center gap-3 border-[#e2e7e0] bg-white px-6 py-10 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fee2e2] text-[#991b1b]">
+        <Card className="flex flex-col items-center gap-3 border-border bg-card px-6 py-10 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-status-danger-bg)] text-[var(--color-status-danger-fg)]">
             <AlertCircle className="h-6 w-6" aria-hidden="true" />
           </div>
-          <p className="text-base font-bold text-[#111710]">ไม่พบรุ่นการแข่งขัน</p>
+          <p className="text-base font-bold text-foreground">ไม่พบรุ่นการแข่งขัน</p>
         </Card>
       ) : (
         <>
-          <Card className="border-[#e3e8e1] bg-white p-3.5 shadow-[0_1px_3px_rgba(17,23,16,0.03)] sm:p-4">
+          <Card className="border-border bg-card p-3.5 sm:p-4">
             <div className="flex flex-wrap items-end gap-3">
-              <label className="grid min-w-[200px] flex-1 gap-1.5 text-xs font-semibold text-[#364038]">
+              <label className="grid min-w-[200px] flex-1 gap-1.5 text-xs font-semibold text-muted-foreground">
                 <span>รุ่นการแข่งขัน</span>
                 <FilterSelect
                   aria-label="รุ่นการแข่งขัน"
@@ -267,7 +261,7 @@ export function Bracket({ route, data }: { route: ScreenRoute; data: EventData }
               </label>
 
               {rounds.size > 1 && (
-                <label className="grid min-w-[160px] flex-1 gap-1.5 text-xs font-semibold text-[#364038]">
+                <label className="grid min-w-[160px] flex-1 gap-1.5 text-xs font-semibold text-muted-foreground">
                   <span>รอบการแข่งขัน</span>
                   <FilterSelect
                     aria-label="รอบการแข่งขัน"
@@ -285,16 +279,16 @@ export function Bracket({ route, data }: { route: ScreenRoute; data: EventData }
                   variant="outline"
                   aria-pressed={list}
                   onClick={() => setList((prev) => !prev)}
-                  className="rounded-xl border-[#d4dbd2] bg-white px-4 text-sm font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
+                  className="rounded-xl border-border bg-popover px-4 text-sm font-semibold text-foreground shadow-none hover:bg-accent"
                 >
                   {list ? (
                     <>
-                      <LayoutGrid className="h-4 w-4 text-[#2c5238]" aria-hidden="true" />
+                      <LayoutGrid className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
                       <span>ดูผังสาย</span>
                     </>
                   ) : (
                     <>
-                      <List className="h-4 w-4 text-[#2c5238]" aria-hidden="true" />
+                      <List className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
                       <span>ดูแบบรายการ</span>
                     </>
                   )}
@@ -306,12 +300,12 @@ export function Bracket({ route, data }: { route: ScreenRoute; data: EventData }
           {rounds.size > 0 ? (
             <BracketBoard rounds={rounds} slug={slug} list={list} selectedRound={selectedRound} />
           ) : (
-            <Card className="flex flex-col items-center gap-3 border-dashed border-[#cfd7cd] bg-white/80 px-6 py-12 text-center shadow-none">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eaf1e8] text-[#2c5238]">
+            <Card className="flex flex-col items-center gap-3 border-dashed border-border bg-card/80 px-6 py-12 text-center shadow-none">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
                 <Network className="h-6 w-6" aria-hidden="true" />
               </div>
-              <p className="text-base font-bold text-[#111710]">ยังไม่มีสายแข่งขันของรุ่นนี้</p>
-              <p className="text-sm text-[#525e55]">
+              <p className="text-base font-bold text-foreground">ยังไม่มีสายแข่งขันของรุ่นนี้</p>
+              <p className="text-sm text-muted-foreground">
                 ลองเลือกรุ่นการแข่งขันอื่น หรือติดตามอัปเดตเมื่อผู้จัดประกาศสายแข่ง
               </p>
             </Card>

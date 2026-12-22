@@ -162,7 +162,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
       <Heading
         title={route.title}
         badge={
-          <Badge className="rounded-full bg-[#eaf1e8] px-3 py-0.5 text-xs font-semibold text-[#235431]">
+          <Badge className="rounded-full bg-accent px-3 py-0.5 text-xs font-semibold text-accent-foreground">
             {matched.length} คู่
           </Badge>
         }
@@ -190,8 +190,8 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
             className={cn(
               'shrink-0 rounded-full px-4 text-xs font-semibold shadow-none sm:text-sm',
               !day
-                ? 'border-[#44634f] bg-[#44634f] text-white hover:bg-[#385341] hover:text-white'
-                : 'border-[#d6ddd4] bg-white text-[#232d25] hover:bg-[#f2f6f0]',
+                ? 'border-primary bg-primary text-primary-foreground hover:brightness-95'
+                : 'border-border bg-card text-foreground hover:bg-accent',
             )}
           >
             ทุกวัน
@@ -210,8 +210,8 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
                 className={cn(
                   'shrink-0 rounded-full px-4 text-xs font-semibold shadow-none sm:text-sm',
                   selected
-                    ? 'border-[#44634f] bg-[#44634f] text-white hover:bg-[#385341] hover:text-white'
-                    : 'border-[#d6ddd4] bg-white text-[#232d25] hover:bg-[#f2f6f0]',
+                    ? 'border-primary bg-primary text-primary-foreground hover:brightness-95'
+                    : 'border-border bg-card text-foreground hover:bg-accent',
                 )}
               >
                 <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
@@ -223,12 +223,12 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
       )}
 
       {/* Quick Filter Bar */}
-      <Card className="border-[#e3e8e1] bg-white p-3.5 shadow-[0_1px_3px_rgba(17,23,16,0.03)] sm:p-4">
+      <Card className="border-border bg-card p-3.5 sm:p-4">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative min-w-[200px] flex-[1.3]">
               <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4a564d]"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
               />
               <ShadcnInput
@@ -237,14 +237,14 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
                 onChange={(e) => setKeyword(e.target.value)}
                 placeholder={`ค้นหาชื่อ${data.event.teamLabel} กีฬา หรือสนาม`}
                 aria-label="ค้นหาการแข่งขัน"
-                className="min-h-[44px] rounded-xl border-[#d4dbd2] bg-white pl-10 pr-10 text-sm text-[#111710] placeholder:text-[#667168] focus-visible:border-[#44634f] focus-visible:ring-[#99d61f]/40"
+                className="min-h-[44px] rounded-xl border-border bg-popover pl-10 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-accent-foreground focus-visible:ring-primary/40"
               />
               {keyword.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setKeyword('')}
                   aria-label="ล้างคำค้นหา"
-                  className="absolute right-0.5 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-[#525e55] hover:bg-[#f0f4ee]"
+                  className="absolute right-0.5 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -268,14 +268,14 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
               aria-controls={panelId}
               onClick={() => setMoreOpen((prev) => !prev)}
               className={cn(
-                'rounded-xl border-[#d4dbd2] bg-white px-4 text-sm font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]',
-                moreOpen && 'border-[#44634f] bg-[#eaf1e8] text-[#1f4f2d]',
+                'rounded-xl border-border bg-popover px-4 text-sm font-semibold text-foreground shadow-none hover:bg-accent',
+                moreOpen && 'border-primary bg-accent text-accent-foreground',
               )}
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
               <span>ตัวกรองเพิ่มเติม</span>
               {activeFilterCount > 0 && (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#44634f] px-1.5 text-[0.7rem] font-bold text-white">
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.7rem] font-bold text-primary-foreground">
                   {activeFilterCount}
                 </span>
               )}
@@ -289,7 +289,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
                   setKeyword('');
                   clear();
                 }}
-                className="rounded-xl px-3 text-xs font-semibold text-[#4a564d] hover:bg-[#f2f6f0] hover:text-[#111710] sm:text-sm"
+                className="rounded-xl px-3 text-xs font-semibold text-muted-foreground hover:bg-accent hover:text-foreground sm:text-sm"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>ล้างตัวกรอง</span>
@@ -316,8 +316,8 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
                   className={cn(
                     'rounded-full px-4 text-xs font-semibold shadow-none',
                     active
-                      ? 'border-[#44634f] bg-[#44634f] text-white hover:bg-[#385341] hover:text-white'
-                      : 'border-[#e0e5de] bg-[#f8faf7] text-[#364038] hover:bg-[#eff4ee]',
+                      ? 'border-primary bg-primary text-primary-foreground hover:brightness-95'
+                      : 'border-border bg-background/70 text-foreground hover:bg-accent',
                   )}
                 >
                   {option.label}
@@ -330,9 +330,9 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
           {moreOpen && (
             <div
               id={panelId}
-              className="grid grid-cols-1 gap-3 border-t border-[#e8ede6] pt-3.5 sm:grid-cols-2 lg:grid-cols-4"
+              className="grid grid-cols-1 gap-3 border-t border-border pt-3.5 sm:grid-cols-2 lg:grid-cols-4"
             >
-              <label className="grid gap-1.5 text-xs font-semibold text-[#364038]">
+              <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
                 <span>รุ่นการแข่งขัน</span>
                 <FilterSelect
                   aria-label="รุ่นการแข่งขัน"
@@ -343,7 +343,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
                 />
               </label>
 
-              <label className="grid gap-1.5 text-xs font-semibold text-[#364038]">
+              <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
                 <span>{data.event.teamLabel}</span>
                 <FilterSelect
                   aria-label={data.event.teamLabel}
@@ -354,7 +354,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
                 />
               </label>
 
-              <label className="grid gap-1.5 text-xs font-semibold text-[#364038]">
+              <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
                 <span>สนามแข่งขัน</span>
                 <FilterSelect
                   aria-label="สนาม"
@@ -365,7 +365,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
                 />
               </label>
 
-              <label className="grid gap-1.5 text-xs font-semibold text-[#364038]">
+              <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
                 <span>{results ? 'สถานะการรับรอง' : 'วันที่แข่งขัน'}</span>
                 {results ? (
                   <FilterSelect
@@ -381,7 +381,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
                     aria-label="วันที่"
                     value={day}
                     onChange={(e) => setFilters({ date: e.target.value })}
-                    className="min-h-[44px] rounded-xl border-[#d4dbd2] bg-white text-sm text-[#111710]"
+                    className="min-h-[44px] rounded-xl border-border bg-popover text-sm text-foreground"
                   />
                 )}
               </label>
@@ -407,12 +407,12 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
           ))}
         </div>
       ) : (
-        <Card className="flex flex-col items-center gap-3 border-dashed border-[#cfd7cd] bg-white/80 px-6 py-12 text-center shadow-none">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eaf1e8] text-[#2c5238]">
+        <Card className="flex flex-col items-center gap-3 border-dashed border-border bg-card/80 px-6 py-12 text-center shadow-none">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
             <Trophy className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="space-y-1">
-            <p className="text-base font-bold text-[#111710]">
+            <p className="text-base font-bold text-foreground">
               {baseline.length
                 ? 'ไม่พบการแข่งขันที่ตรงกับตัวกรอง'
                 : results
@@ -420,7 +420,9 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
                   : 'ยังไม่มีรายการแข่งขัน'}
             </p>
             {baseline.length > 0 && (
-              <p className="text-sm text-[#525e55]">ลองเปลี่ยนเงื่อนไขหรือล้างตัวกรองเพื่อดูทั้งหมด</p>
+              <p className="text-sm text-muted-foreground">
+                ลองเปลี่ยนเงื่อนไขหรือล้างตัวกรองเพื่อดูทั้งหมด
+              </p>
             )}
           </div>
           {activeFilterCount > 0 && (
@@ -431,7 +433,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
                 setKeyword('');
                 clear();
               }}
-              className="mt-1 rounded-full border-[#cdd5cb] bg-white px-5 text-sm font-semibold text-[#111710] hover:bg-[#f2f6f0]"
+              className="mt-1 rounded-full border-border bg-popover px-5 text-sm font-semibold text-foreground hover:bg-accent"
             >
               ล้างตัวกรอง
             </ShadcnButton>
@@ -446,10 +448,10 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
             <ShadcnButton
               asChild
               variant="outline"
-              className="rounded-2xl border-[#d4dbd2] bg-white text-sm font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
+              className="rounded-2xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
             >
               <Link href={path(`/bracket/${bracket}`)}>
-                <Network className="h-4 w-4 text-[#2c5238]" aria-hidden="true" />
+                <Network className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
                 <span>ดูสายการแข่งขัน</span>
               </Link>
             </ShadcnButton>
@@ -457,10 +459,10 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
           <ShadcnButton
             asChild
             variant="outline"
-            className="rounded-2xl border-[#d4dbd2] bg-white text-sm font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
+            className="rounded-2xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
           >
             <Link href={path('/medals')}>
-              <Medal className="h-4 w-4 text-[#2c5238]" aria-hidden="true" />
+              <Medal className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
               <span>ดูตารางเหรียญรางวัล</span>
             </Link>
           </ShadcnButton>

@@ -108,10 +108,7 @@ function VersportWordmark() {
         aria-hidden="true"
         className="shrink-0"
       >
-        <path
-          d="M0 2.7H7.05882L15 18.9L22.9412 2.7H30L17.6471 27H11.4706L0 2.7Z"
-          fill="#99D61F"
-        />
+        <path d="M0 2.7H7.05882L15 18.9L22.9412 2.7H30L17.6471 27H11.4706L0 2.7Z" fill="#99D61F" />
       </svg>
       <span>versport</span>
     </Link>
@@ -120,19 +117,11 @@ function VersportWordmark() {
 
 const ACTIVE_CARD_ICONS = [Trophy, Medal, Award] as const;
 
-function EventCardArtwork({
-  event,
-  index,
-}: {
-  event: SportEvent;
-  index: number;
-}) {
+function EventCardArtwork({ event, index }: { event: SportEvent; index: number }) {
   const [imageError, setImageError] = useState(false);
   const logoSrc = event.theme.assets?.logo?.src;
   const isArchived = event.status === 'archived';
-  const FallbackIcon = isArchived
-    ? Archive
-    : ACTIVE_CARD_ICONS[index % ACTIVE_CARD_ICONS.length]!;
+  const FallbackIcon = isArchived ? Archive : ACTIVE_CARD_ICONS[index % ACTIVE_CARD_ICONS.length]!;
 
   return (
     <div
@@ -153,13 +142,7 @@ function EventCardArtwork({
   );
 }
 
-function EventDirectoryCard({
-  event,
-  index,
-}: {
-  event: SportEvent;
-  index: number;
-}) {
+function EventDirectoryCard({ event, index }: { event: SportEvent; index: number }) {
   const isArchived = event.status === 'archived';
   const dateRange = formatThaiEventDateRange(event.startsAt, event.endsAt);
 
@@ -177,9 +160,7 @@ function EventDirectoryCard({
           <Badge
             className={cn(
               'rounded-full px-2.5 py-0.5 text-[0.72rem] font-semibold leading-4',
-              isArchived
-                ? 'bg-[#eaedeb] text-[#3e4742]'
-                : 'bg-[#e0f0da] text-[#1f4f2d]',
+              isArchived ? 'bg-[#eaedeb] text-[#3e4742]' : 'bg-[#e0f0da] text-[#1f4f2d]',
             )}
           >
             {isArchived ? 'เก็บถาวร' : 'เปิดให้เข้าชม'}
@@ -253,6 +234,12 @@ export interface PublicDirectoryViewProps {
   onRetry?: () => void;
   staffHref?: string;
   staffLabel?: string;
+  pagination?: {
+    page: number;
+    totalPages: number;
+    disabled: boolean;
+    onPageChange: (page: number) => void;
+  };
 }
 
 const FILTER_OPTIONS: readonly { value: PublicDirectoryFilter; label: string }[] = [
@@ -274,6 +261,7 @@ export function PublicDirectoryView({
   onRetry,
   staffHref = '/login',
   staffLabel = 'เข้าสู่ระบบเจ้าหน้าที่',
+  pagination,
 }: PublicDirectoryViewProps) {
   const displayCount = totalCount ?? events.length;
   const hasFilters = statusFilter !== 'all' || searchQuery.trim().length > 0;
@@ -421,10 +409,7 @@ export function PublicDirectoryView({
             <h2 className="text-lg font-extrabold tracking-tight text-[#111710] sm:text-[1.3rem]">
               {sectionLabel}
             </h2>
-            <span
-              aria-hidden="true"
-              className="h-5 w-[3px] rounded-full bg-[#99d61f]"
-            />
+            <span aria-hidden="true" className="h-5 w-[3px] rounded-full bg-[#99d61f]" />
             <span className="text-sm font-medium text-[#525e55] sm:text-base">
               {loading ? 'กำลังโหลด…' : `${displayCount} งาน`}
             </span>
@@ -494,6 +479,32 @@ export function PublicDirectoryView({
               )}
             </Card>
           )}
+          {pagination && pagination.totalPages > 1 && !loading && !error && (
+            <nav
+              aria-label="หน้ารายการงานกีฬา"
+              className="mt-6 flex flex-wrap items-center justify-center gap-3"
+            >
+              <ShadcnButton
+                type="button"
+                variant="outline"
+                disabled={pagination.disabled || pagination.page <= 1}
+                onClick={() => pagination.onPageChange(pagination.page - 1)}
+              >
+                ก่อนหน้า
+              </ShadcnButton>
+              <span role="status" className="text-sm text-muted-foreground">
+                หน้า {pagination.page} จาก {pagination.totalPages}
+              </span>
+              <ShadcnButton
+                type="button"
+                variant="outline"
+                disabled={pagination.disabled || pagination.page >= pagination.totalPages}
+                onClick={() => pagination.onPageChange(pagination.page + 1)}
+              >
+                ถัดไป
+              </ShadcnButton>
+            </nav>
+          )}
         </section>
       </main>
 
@@ -536,10 +547,7 @@ export function PublicDirectoryView({
           <div className="flex flex-col gap-1.5 text-xs text-[#525e55] sm:flex-row sm:items-center sm:justify-between">
             <p>© VERSPORT Platform · ระบบบริหารจัดการแข่งขันกีฬาส่วนกลาง</p>
             <p className="inline-flex items-center gap-1.5 font-medium text-[#4a564d]" lang="en">
-              <span
-                aria-hidden="true"
-                className="inline-block h-2 w-2 rounded-full bg-[#99d61f]"
-              />
+              <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-[#99d61f]" />
               Every Sport. Every Scale.
             </p>
           </div>

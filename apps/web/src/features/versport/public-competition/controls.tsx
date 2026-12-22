@@ -79,7 +79,7 @@ export function Heading({
       {backHref && backLabel && (
         <Link
           href={backHref}
-          className="-ml-1.5 inline-flex min-h-[44px] items-center gap-1 rounded-xl px-1.5 text-sm font-semibold text-[#3f5e4a] transition-colors hover:bg-[#eff4ee] hover:text-[#111710]"
+          className="-ml-1.5 inline-flex min-h-[44px] items-center gap-1 rounded-xl px-1.5 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           <span>{backLabel}</span>
@@ -88,14 +88,14 @@ export function Heading({
       <div className="flex flex-wrap items-center gap-2.5">
         <span
           aria-hidden="true"
-          className="h-6 w-[4px] shrink-0 rounded-full bg-[#99d61f] sm:h-7"
+          className="h-6 w-[4px] shrink-0 rounded-full bg-primary sm:h-7"
         />
-        <h1 className="text-xl font-extrabold leading-tight tracking-tight text-[#111710] sm:text-2xl">
+        <h1 className="text-xl font-extrabold leading-tight tracking-tight text-foreground sm:text-2xl">
           {title}
         </h1>
         {badge}
       </div>
-      {children && <p className="text-sm text-[#525e55]">{children}</p>}
+      {children && <p className="text-sm text-muted-foreground">{children}</p>}
     </header>
   );
 }
@@ -119,7 +119,7 @@ export function FilterSelect({
   return (
     <ShadcnSelect
       className={cn(
-        'min-h-[44px] rounded-xl border-[#d4dbd2] bg-white text-sm font-medium text-[#111710] hover:border-[#b5c2b2] focus-visible:border-[#44634f] focus-visible:ring-[#99d61f]/40',
+        'min-h-[44px] rounded-xl border-border bg-popover text-sm font-medium text-foreground hover:border-foreground/30 focus-visible:border-accent-foreground focus-visible:ring-primary/40',
         className,
       )}
       {...props}
@@ -159,7 +159,7 @@ export function PublicTeamCrest({
       ) : (
         <Shield
           className={cn(
-            'text-[#111710]',
+            'text-foreground',
             size === 'lg' ? 'h-12 w-12 sm:h-14 sm:w-14' : 'h-9 w-9 sm:h-10 sm:w-10',
           )}
           strokeWidth={1.7}
@@ -168,7 +168,7 @@ export function PublicTeamCrest({
       )}
       <span
         className={cn(
-          'line-clamp-2 font-bold leading-snug text-[#111710]',
+          'line-clamp-2 font-bold leading-snug text-foreground',
           size === 'lg' ? 'text-sm sm:text-base' : 'text-xs sm:text-sm',
         )}
       >
@@ -181,7 +181,7 @@ export function PublicTeamCrest({
     return (
       <Link
         href={href}
-        className="flex flex-col items-center gap-2 rounded-2xl p-2 transition-colors hover:bg-[#f2f6f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#44634f]"
+        className="flex flex-col items-center gap-2 rounded-2xl p-2 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {inner}
       </Link>
@@ -234,34 +234,34 @@ export function PublicMatchCard({
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <span className="text-xs font-medium text-[#3b463e] sm:text-sm">
+          <span className="text-xs font-medium text-muted-foreground sm:text-sm">
             {[sport?.name, match.round].filter(Boolean).join(' · ') || 'การแข่งขัน'}
           </span>
           {showDate && match.startsAt && (
-            <span className="ml-2 text-xs text-[#647067]">
+            <span className="ml-2 text-xs text-muted-foreground/80">
               {dateLabel(match.startsAt, 'medium')}
             </span>
           )}
         </div>
 
         <Badge
-          className={cn(
-            'rounded-full px-3 py-1 text-xs font-semibold leading-none',
+          variant={
             isLive
-              ? 'bg-[#e6f4de] text-[#225431]'
+              ? 'live'
               : isFinished
-                ? 'bg-[#e5effb] text-[#1d4ed8]'
+                ? 'finished'
                 : isPostponed
-                  ? 'bg-[#fef3c7] text-[#92400e]'
+                  ? 'warning'
                   : isCancelled
-                    ? 'bg-[#fee2e2] text-[#991b1b]'
-                    : 'bg-[#eef1ee] text-[#465249]',
-          )}
+                    ? 'danger'
+                    : 'neutral'
+          }
+          className="rounded-full px-3 py-1 text-xs font-semibold leading-none"
         >
           {isLive && (
             <span
               aria-hidden="true"
-              className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-[#4ca626]"
+              className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-current"
             />
           )}
           {matchStatusLabels[match.matchStatus]}
@@ -288,15 +288,17 @@ export function PublicMatchCard({
         <div className="flex flex-col items-center gap-1 px-1">
           <strong
             className={cn(
-              'font-sans font-extrabold leading-none tracking-tight tabular-nums text-[#111710]',
+              'font-sans font-extrabold leading-none tracking-tight tabular-nums text-foreground',
               large ? 'text-[2.25rem] sm:text-[2.75rem]' : 'text-[1.8rem] sm:text-[2.15rem]',
             )}
           >
             {scoreValue}
           </strong>
-          <span className="text-xs font-medium text-[#525e55] sm:text-sm">{venueName}</span>
+          <span className="text-xs font-medium text-muted-foreground sm:text-sm">{venueName}</span>
           {match.startsAt && match.scoreDisplay !== null && !large && (
-            <span className="text-[0.7rem] text-[#6b766e]">{timeLabel(match.startsAt)} น.</span>
+            <span className="text-[0.7rem] text-muted-foreground/80">
+              {timeLabel(match.startsAt)} น.
+            </span>
           )}
         </div>
 
@@ -314,14 +316,12 @@ export function PublicMatchCard({
 
       {showResultBadge && (
         <div className="flex justify-center">
-          <span
-            className={cn(
-              'inline-flex items-center rounded-full px-4 py-1 text-xs font-semibold',
-              isOfficial ? 'bg-[#e0f0da] text-[#1f4f2d]' : 'bg-[#fcefb8] text-[#734f00]',
-            )}
+          <Badge
+            variant={isOfficial ? 'live' : 'provisional'}
+            className="rounded-full px-4 py-1 text-xs font-semibold"
           >
             {isOfficial ? 'ผลทางการ' : 'ผลไม่เป็นทางการ'}
-          </span>
+          </Badge>
         </div>
       )}
     </>
@@ -331,12 +331,12 @@ export function PublicMatchCard({
     return (
       <Card
         asChild
-        className="group border-[#e3e8e1] bg-white shadow-[0_1px_3px_rgba(17,23,16,0.03)] transition-all duration-150 hover:border-[#b7cab2] hover:shadow-[0_8px_24px_rgba(17,23,16,0.06)]"
+        className="group border-border bg-card transition-all duration-150 hover:border-accent-foreground/40 hover:shadow-md"
       >
         <Link
           href={href}
           aria-label={`ดูรายละเอียด · เปิดแมตช์ ${match.id} ${homeName} พบ ${awayName}`}
-          className="flex flex-col gap-3 rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#44634f] focus-visible:ring-offset-2 sm:p-5"
+          className="flex flex-col gap-3 rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:p-5"
         >
           {inner}
         </Link>
@@ -345,7 +345,7 @@ export function PublicMatchCard({
   }
 
   return (
-    <Card className="flex flex-col gap-3 border-[#e3e8e1] bg-white p-5 shadow-[0_1px_3px_rgba(17,23,16,0.03)] sm:p-6">
+    <Card className="flex flex-col gap-3 border-border bg-card p-5 sm:p-6">
       {inner}
     </Card>
   );
@@ -405,8 +405,8 @@ export function PublicShareButton({
         className={cn(
           'rounded-xl text-sm font-semibold shadow-none',
           primary
-            ? 'bg-[#44634f] text-white hover:bg-[#385341]'
-            : 'border-[#cdd5cb] bg-white text-[#111710] hover:bg-[#f2f6f0]',
+            ? 'bg-primary text-primary-foreground hover:brightness-95'
+            : 'border-border bg-card text-foreground hover:bg-accent',
           className,
         )}
       >
@@ -415,17 +415,17 @@ export function PublicShareButton({
       </ShadcnButton>
 
       <ShadcnDialog open={open} onOpenChange={setOpen}>
-        <ShadcnDialogContent className="border-[#e2e7e0] bg-white text-[#111710]">
+        <ShadcnDialogContent className="border-border bg-popover text-foreground">
           <ShadcnDialogHeader>
-            <ShadcnDialogTitle className="text-[#111710]">{title}</ShadcnDialogTitle>
-            <ShadcnDialogDescription className="text-[#525e55]">
+            <ShadcnDialogTitle className="text-foreground">{title}</ShadcnDialogTitle>
+            <ShadcnDialogDescription className="text-muted-foreground">
               สแกน QR Code หรือคัดลอกลิงก์ด้านล่างเพื่อแบ่งปัน
             </ShadcnDialogDescription>
           </ShadcnDialogHeader>
 
           <div className="grid gap-4">
             {qr ? (
-              <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#e5eae3] bg-[#f8faf7] p-4">
+              <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-background p-4">
                 <img
                   src={qr}
                   width={200}
@@ -437,7 +437,7 @@ export function PublicShareButton({
                   asChild
                   variant="outline"
                   size="sm"
-                  className="rounded-xl border-[#cdd5cb] bg-white text-xs font-semibold text-[#111710] hover:bg-[#f2f6f0]"
+                  className="rounded-xl border-border bg-popover text-xs font-semibold text-foreground hover:bg-accent"
                 >
                   <a download="versport-qr.png" href={qr}>
                     <Download className="h-4 w-4" aria-hidden="true" />
@@ -446,25 +446,26 @@ export function PublicShareButton({
                 </ShadcnButton>
               </div>
             ) : qrFailed ? (
-              <p className="rounded-xl bg-[#fef3c7] px-3.5 py-2.5 text-xs font-medium text-[#92400e]">
+              <p className="rounded-xl bg-[var(--color-status-warning-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--color-status-warning-fg)]">
                 สร้าง QR ไม่สำเร็จ ใช้ลิงก์ด้านล่างเพื่อแชร์ได้
               </p>
             ) : null}
 
             <div className="grid gap-1.5">
-              <label className="text-xs font-semibold text-[#364038]">ลิงก์สำหรับแชร์</label>
+              <label className="text-xs font-semibold text-muted-foreground">ลิงก์สำหรับแชร์</label>
               <ShadcnInput
                 readOnly
                 value={url}
                 onFocus={(event) => event.currentTarget.select()}
-                className="rounded-xl border-[#d4dbd2] bg-[#f8faf7] text-sm text-[#111710]"
+                className="rounded-xl border-border bg-background text-sm text-foreground"
               />
             </div>
 
             <ShadcnButton
               type="button"
+              variant="default"
               onClick={() => void handleCopy()}
-              className="rounded-xl bg-[#44634f] text-sm font-semibold text-white hover:bg-[#385341]"
+              className="rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:brightness-95"
             >
               {copied ? (
                 <>
@@ -479,7 +480,7 @@ export function PublicShareButton({
               )}
             </ShadcnButton>
             {copyError && (
-              <p className="text-xs font-medium text-[#991b1b]" role="alert">
+              <p className="text-xs font-medium text-[var(--color-status-danger-fg)]" role="alert">
                 คัดลอกอัตโนมัติไม่ได้ กรุณาคัดลอกจากช่องลิงก์
               </p>
             )}

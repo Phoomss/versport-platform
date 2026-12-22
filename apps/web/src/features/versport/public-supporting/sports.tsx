@@ -41,7 +41,7 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
         <Heading
           title="ชนิดกีฬา"
           badge={
-            <Badge className="rounded-full bg-[#eaf1e8] px-3 py-0.5 text-xs font-semibold text-[#235431]">
+            <Badge className="rounded-full bg-accent px-3 py-0.5 text-xs font-semibold text-accent-foreground">
               {data.sports.length} ชนิดกีฬา
             </Badge>
           }
@@ -68,11 +68,11 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
             })}
           </div>
         ) : (
-          <Card className="flex flex-col items-center gap-3 border-dashed border-[#cfd7cd] bg-white/80 px-6 py-12 text-center shadow-none">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eaf1e8] text-[#2c5238]">
+          <Card className="flex flex-col items-center gap-3 border-dashed border-border bg-card/80 px-6 py-12 text-center shadow-none">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
               <Trophy className="h-6 w-6" aria-hidden="true" />
             </div>
-            <p className="text-base font-bold text-[#111710]">ยังไม่มีชนิดกีฬาที่เผยแพร่</p>
+            <p className="text-base font-bold text-foreground">ยังไม่มีชนิดกีฬาที่เผยแพร่</p>
           </Card>
         )}
       </div>
@@ -114,7 +114,7 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
       </Heading>
 
       {/* Sport Overview Card */}
-      <Card className="space-y-4 border-[#e3e8e1] bg-white p-5 shadow-[0_1px_3px_rgba(17,23,16,0.03)]">
+      <Card className="space-y-4 border-border bg-card p-5">
         <PublicImage
           key={sport.imageUrl}
           src={publicImageSource(sport.imageUrl)}
@@ -124,22 +124,22 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
         {venue && (
           <Link
             href={eventPath(slug, `/venues/${venue.id}`)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#f8faf7] px-3.5 py-2 text-sm font-semibold text-[#111710] transition-colors hover:bg-[#edf3eb]"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-background/70 px-3.5 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
           >
-            <MapPin className="h-4 w-4 text-[#2c5238]" aria-hidden="true" />
+            <MapPin className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
             <span>สนามหลัก · {venue.name}</span>
           </Link>
         )}
 
         {sport.description && (
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#3b463e]">
+          <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
             {sport.description}
           </p>
         )}
 
         {/* Divisions */}
         <div className="space-y-3 pt-1">
-          <h2 className="text-base font-extrabold text-[#111710]">
+          <h2 className="text-base font-extrabold text-foreground">
             รุ่นการแข่งขัน ({divisions.length})
           </h2>
           {divisions.length > 0 ? (
@@ -147,11 +147,13 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
               {divisions.map((division) => (
                 <div
                   key={division.id}
-                  className="flex flex-col gap-3 rounded-xl border border-[#e5eae3] bg-[#f8faf7] p-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 rounded-xl border border-border bg-background/70 p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div>
-                    <p className="text-sm font-bold text-[#111710] sm:text-base">{division.name}</p>
-                    <Badge className="mt-1 rounded-full bg-[#eaf1e8] px-2.5 py-0.5 text-xs font-semibold text-[#235431]">
+                    <p className="text-sm font-bold text-foreground sm:text-base">
+                      {division.name}
+                    </p>
+                    <Badge className="mt-1 rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-accent-foreground">
                       {formats[division.format]}
                     </Badge>
                   </div>
@@ -161,7 +163,7 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
                       asChild
                       variant="outline"
                       size="sm"
-                      className="rounded-xl border-[#cdd5cb] bg-white text-xs font-semibold text-[#111710] shadow-none hover:bg-[#eff4ee]"
+                      className="rounded-xl border-border bg-popover text-xs font-semibold text-foreground shadow-none hover:bg-accent"
                     >
                       <Link
                         href={eventPath(
@@ -169,7 +171,7 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
                           `/schedule?${new URLSearchParams({ sport: sport.id, division: division.id })}`,
                         )}
                       >
-                        <CalendarDays className="h-3.5 w-3.5 text-[#2c5238]" aria-hidden="true" />
+                        <CalendarDays className="h-3.5 w-3.5 text-accent-foreground" aria-hidden="true" />
                         <span>ตาราง</span>
                       </Link>
                     </ShadcnButton>
@@ -177,7 +179,7 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
                       asChild
                       variant="outline"
                       size="sm"
-                      className="rounded-xl border-[#cdd5cb] bg-white text-xs font-semibold text-[#111710] shadow-none hover:bg-[#eff4ee]"
+                      className="rounded-xl border-border bg-popover text-xs font-semibold text-foreground shadow-none hover:bg-accent"
                     >
                       <Link
                         href={eventPath(
@@ -185,7 +187,7 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
                           `/results?${new URLSearchParams({ sport: sport.id, division: division.id })}`,
                         )}
                       >
-                        <BarChart3 className="h-3.5 w-3.5 text-[#2c5238]" aria-hidden="true" />
+                        <BarChart3 className="h-3.5 w-3.5 text-accent-foreground" aria-hidden="true" />
                         <span>ผลแข่ง</span>
                       </Link>
                     </ShadcnButton>
@@ -194,10 +196,10 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
                         asChild
                         variant="outline"
                         size="sm"
-                        className="rounded-xl border-[#cdd5cb] bg-white text-xs font-semibold text-[#111710] shadow-none hover:bg-[#eff4ee]"
+                        className="rounded-xl border-border bg-popover text-xs font-semibold text-foreground shadow-none hover:bg-accent"
                       >
                         <Link href={eventPath(slug, `/bracket/${encodeURIComponent(division.id)}`)}>
-                          <Network className="h-3.5 w-3.5 text-[#2c5238]" aria-hidden="true" />
+                          <Network className="h-3.5 w-3.5 text-accent-foreground" aria-hidden="true" />
                           <span>สายแข่ง</span>
                         </Link>
                       </ShadcnButton>
@@ -207,20 +209,20 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
               ))}
             </div>
           ) : (
-            <p className="text-sm text-[#525e55]">ยังไม่มีข้อมูลรุ่นการแข่งขัน</p>
+            <p className="text-sm text-muted-foreground">ยังไม่มีข้อมูลรุ่นการแข่งขัน</p>
           )}
         </div>
       </Card>
 
       {/* Rulebook PDF */}
-      <Card className="flex flex-col gap-3 border-[#e3e8e1] bg-white p-5 shadow-[0_1px_3px_rgba(17,23,16,0.03)] sm:flex-row sm:items-center sm:justify-between">
+      <Card className="flex flex-col gap-3 border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eaf1e8] text-[#2c5238]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
             <FileText className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-[#111710]">ระเบียบการแข่งขัน</h2>
-            <p className="text-xs text-[#525e55]">
+            <h2 className="text-sm font-bold text-foreground">ระเบียบการแข่งขัน</h2>
+            <p className="text-xs text-muted-foreground">
               {pdf ? 'เอกสาร PDF สำหรับผู้เข้าแข่งขันและผู้ชม' : 'ยังไม่มีไฟล์ระเบียบการแข่งขัน PDF'}
             </p>
           </div>
@@ -230,7 +232,7 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
             asChild
             variant="outline"
             size="sm"
-            className="rounded-xl border-[#cdd5cb] bg-white text-xs font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
+            className="rounded-xl border-border bg-popover text-xs font-semibold text-foreground shadow-none hover:bg-accent"
           >
             <a
               href={pdf}
@@ -248,7 +250,8 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
       <div className="flex flex-wrap items-center gap-3">
         <ShadcnButton
           asChild
-          className="rounded-xl bg-[#44634f] text-sm font-semibold text-white hover:bg-[#385341]"
+          variant="default"
+          className="rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:brightness-95"
         >
           <Link href={eventPath(slug, `/schedule?${query}`)}>
             <CalendarDays className="h-4 w-4" aria-hidden="true" />
@@ -259,10 +262,10 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
           <ShadcnButton
             asChild
             variant="outline"
-            className="rounded-xl border-[#cdd5cb] bg-white text-sm font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
+            className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
           >
             <Link href={eventPath(slug, `/bracket/${encodeURIComponent(featuredBracket.id)}`)}>
-              <Network className="h-4 w-4 text-[#2c5238]" aria-hidden="true" />
+              <Network className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
               <span>สายการแข่งขัน</span>
             </Link>
           </ShadcnButton>
@@ -270,10 +273,10 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
         <ShadcnButton
           asChild
           variant="outline"
-          className="rounded-xl border-[#cdd5cb] bg-white text-sm font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
+          className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
         >
           <Link href={eventPath(slug, `/results?${query}`)}>
-            <BarChart3 className="h-4 w-4 text-[#2c5238]" aria-hidden="true" />
+            <BarChart3 className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
             <span>ดูผลการแข่งขัน</span>
           </Link>
         </ShadcnButton>

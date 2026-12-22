@@ -52,19 +52,19 @@ function About({ slug }: { slug: string }) {
         Versport · Every Sport. Every Scale.
       </Heading>
 
-      <Card className="space-y-2 border-[#e3e8e1] bg-white p-5 shadow-[0_1px_3px_rgba(17,23,16,0.03)] sm:p-6">
+      <Card className="space-y-2 border-border bg-card p-5 sm:p-6">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#eaf1e8] text-[#2c5238]">
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
             <Trophy className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
-            <h2 className="text-lg font-extrabold tracking-tight text-[#111710]">VERSPORT</h2>
-            <p className="text-xs font-semibold text-[#2c5238]">
+            <h2 className="text-lg font-extrabold tracking-tight text-foreground">VERSPORT</h2>
+            <p className="text-xs font-semibold text-accent-foreground">
               ระบบบริหารจัดการแข่งขันกีฬาส่วนกลาง
             </p>
           </div>
         </div>
-        <p className="pt-1 text-sm text-[#525e55]">
+        <p className="pt-1 text-sm text-muted-foreground">
           แพลตฟอร์มบริหารจัดการการแข่งขันกีฬาที่รองรับหลายสถาบัน ตั้งแต่การจัดการสนาม ชนิดกีฬา
           ตารางแข่งขัน บันทึกคะแนนสด ไปจนถึงการประกาศผลและตารางเหรียญรางวัลแบบเรียลไทม์
         </p>
@@ -74,20 +74,20 @@ function About({ slug }: { slug: string }) {
         {developers.map((name) => (
           <Card
             key={name}
-            className="flex items-center gap-3.5 border-[#e3e8e1] bg-white p-5 shadow-[0_1px_3px_rgba(17,23,16,0.03)]"
+            className="flex items-center gap-3.5 border-border bg-card p-5"
           >
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#eaf1e8] text-[#2c5238]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
               <Code2 className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base font-bold text-[#111710]">{name}</h2>
+              <h2 className="text-base font-bold text-foreground">{name}</h2>
               <Badge
-                className="mt-1 rounded-full bg-[#f2f6f0] px-2.5 py-0.5 text-xs font-semibold text-[#3f5e4a]"
+                className="mt-1 rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-accent-foreground"
                 lang="en"
               >
                 Full-Stack Developer
               </Badge>
-              <p className="mt-1 text-xs text-[#525e55]">ทีมพัฒนาโครงการ Versport</p>
+              <p className="mt-1 text-xs text-muted-foreground">ทีมพัฒนาโครงการ Versport</p>
             </div>
           </Card>
         ))}
@@ -96,7 +96,7 @@ function About({ slug }: { slug: string }) {
       <ShadcnButton
         asChild
         variant="outline"
-        className="rounded-xl border-[#cdd5cb] bg-white text-sm font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
+        className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
       >
         <Link href={eventPath(slug)}>
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -131,30 +131,30 @@ function More({ data }: { data: EventData }) {
             <Card
               key={key}
               asChild
-              className="group border-[#e3e8e1] bg-white shadow-[0_1px_3px_rgba(17,23,16,0.03)] transition-all duration-150 hover:border-[#b7cab2] hover:bg-[#fafcf9] hover:shadow-[0_6px_18px_rgba(17,23,16,0.05)]"
+              className="group border-border bg-card transition-all duration-150 hover:border-accent-foreground/40 hover:bg-accent/40 hover:shadow-md"
             >
               <Link
                 href={href}
-                className="flex min-h-[78px] items-center justify-between gap-3.5 rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#44634f]"
+                className="flex min-h-[78px] items-center justify-between gap-3.5 rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <div className="flex min-w-0 items-center gap-3.5">
                   <div
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#eaf1e8] text-[#2c5238]"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground"
                     aria-hidden="true"
                   >
                     <Icon className="h-5 w-5" strokeWidth={1.8} />
                   </div>
                   <div className="min-w-0">
-                    <strong className="block truncate text-sm font-bold text-[#111710] sm:text-base">
+                    <strong className="block truncate text-sm font-bold text-foreground sm:text-base">
                       {displayLabel}
                     </strong>
-                    <span className="mt-0.5 block truncate text-xs text-[#525e55]">
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                       {description}
                     </span>
                   </div>
                 </div>
                 <ChevronRight
-                  className="h-4 w-4 shrink-0 text-[#4a564d] transition-transform group-hover:translate-x-0.5"
+                  className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
                   aria-hidden="true"
                 />
               </Link>
@@ -164,31 +164,31 @@ function More({ data }: { data: EventData }) {
       </div>
 
       {/* Platform Shortcuts */}
-      <div className="grid grid-cols-1 gap-3 border-t border-[#e5eae3] pt-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 border-t border-border pt-5 sm:grid-cols-2">
         <ShadcnButton
           asChild
           variant="outline"
-          className="justify-between rounded-2xl border-[#d4dbd2] bg-white px-5 text-sm font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
+          className="justify-between rounded-2xl border-border bg-card px-5 text-sm font-semibold text-foreground shadow-none hover:bg-accent"
         >
           <Link href="/">
             <span className="inline-flex items-center gap-2">
-              <ArrowLeft className="h-4 w-4 text-[#2c5238]" aria-hidden="true" />
+              <ArrowLeft className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
               เลือกงานกีฬาอื่น
             </span>
-            <ChevronRight className="h-4 w-4 text-[#4a564d]" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           </Link>
         </ShadcnButton>
         <ShadcnButton
           asChild
           variant="outline"
-          className="justify-between rounded-2xl border-[#d4dbd2] bg-white px-5 text-sm font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
+          className="justify-between rounded-2xl border-border bg-card px-5 text-sm font-semibold text-foreground shadow-none hover:bg-accent"
         >
           <Link href="/login">
             <span className="inline-flex items-center gap-2">
-              <User className="h-4 w-4 text-[#2c5238]" aria-hidden="true" />
+              <User className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
               เข้าสู่ระบบเจ้าหน้าที่
             </span>
-            <ChevronRight className="h-4 w-4 text-[#4a564d]" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           </Link>
         </ShadcnButton>
       </div>

@@ -267,8 +267,10 @@ export async function loadPublicEventData(slug: string, signal?: AbortSignal): P
   const eventDto = await getPublicEventProfile(slug, signal);
   const event = eventFromThemeDto(eventDto);
 
-  const [sportsRes, venuesRes, teamsRes, newsRes, tickersRes, mediaRes, matchesRes, medalsRes] =
-    await Promise.allSettled([
+  // Only the profile request may classify the event as missing. A failed child
+  // request must reach the retry state, even when that endpoint returns 403/404.
+  const [sportDtos, venueDtos, teamDtos, news, tickerDtos, mediaDto, matchDtos, medalsDto] =
+    await Promise.all([
       getPublicSports(slug, eventDto.id, undefined, signal),
       getPublicVenues(slug, eventDto.id, signal),
       getPublicTeams(slug, eventDto.id, signal),
@@ -277,34 +279,22 @@ export async function loadPublicEventData(slug: string, signal?: AbortSignal): P
       getPublicMedia(slug, eventDto.id, signal),
       getPublicMatches(slug, eventDto.id, signal),
       getPublicMedals(slug, eventDto.id, signal),
-    ]);
+    ]).catch((cause: unknown) => {
+      throw new Error('ไม่สามารถโหลดข้อมูลงานกีฬาได้ครบถ้วน', { cause });
+    });
 
-  const sportDtos = sportsRes.status === 'fulfilled' ? sportsRes.value : [];
-  const venueDtos = venuesRes.status === 'fulfilled' ? venuesRes.value : [];
-  const teamDtos = teamsRes.status === 'fulfilled' ? teamsRes.value : [];
-  const news = newsRes.status === 'fulfilled' ? newsRes.value : [];
-  const tickers =
-    tickersRes.status === 'fulfilled'
-      ? tickersRes.value
-          .filter(
-            (item) => !item.tickerExpiresAt || Date.parse(item.tickerExpiresAt) > Date.now(),
-          )
-          .map((item) => toNewsRecord(item))
-      : [];
-  const media: PublicMediaItem[] =
-    mediaRes.status === 'fulfilled'
-      ? mediaRes.value.items
-          .filter((item) => !item.mimeType || item.mimeType.startsWith('image/'))
-          .slice(0, 12)
-          .map((item) => ({
-            id: item.id,
-            url: item.fileUrl,
-            caption: item.caption,
-            createdAt: item.createdAt,
-          }))
-      : [];
-  const matchDtos = matchesRes.status === 'fulfilled' ? matchesRes.value : [];
-  const medalsDto = medalsRes.status === 'fulfilled' ? medalsRes.value : null;
+  const tickers = tickerDtos
+    .filter((item) => !item.tickerExpiresAt || Date.parse(item.tickerExpiresAt) > Date.now())
+    .map((item) => toNewsRecord(item));
+  const media: PublicMediaItem[] = mediaDto.items
+    .filter((item) => !item.mimeType || item.mimeType.startsWith('image/'))
+    .slice(0, 12)
+    .map((item) => ({
+      id: item.id,
+      url: item.fileUrl,
+      caption: item.caption,
+      createdAt: item.createdAt,
+    }));
 
   const sports: SetupRecords['sports'][] = sportDtos.map((dto) => ({
     id: dto.id,
@@ -357,22 +347,21 @@ export async function loadPublicEventData(slug: string, signal?: AbortSignal): P
 
   // Fetch per-division entries & placements so Teams and division-scoped Medals stay accurate
   const [divisionEntriesResults, divisionPlacementsResults] = await Promise.all([
-    Promise.allSettled(
-      divisions.map((division) =>
-        getPublicDivisionEntries(slug, eventDto.id, division.id, signal),
-      ),
+    Promise.all(
+      divisions.map((division) => getPublicDivisionEntries(slug, eventDto.id, division.id, signal)),
     ),
-    Promise.allSettled(
+    Promise.all(
       divisions.map((division) =>
         getPublicDivisionPlacements(slug, eventDto.id, division.id, signal),
       ),
     ),
-  ]);
+  ]).catch((cause: unknown) => {
+    throw new Error('ไม่สามารถโหลดข้อมูลรุ่นการแข่งขันได้ครบถ้วน', { cause });
+  });
 
   const entriesMap = new Map<string, SetupRecords['entries']>();
   for (const res of divisionEntriesResults) {
-    if (res.status !== 'fulfilled') continue;
-    for (const dto of res.value) {
+    for (const dto of res) {
       entriesMap.set(dto.id, {
         id: dto.id,
         name: dto.team?.name ?? teamsById.get(dto.teamId)?.name ?? dto.teamId,
@@ -389,8 +378,8 @@ export async function loadPublicEventData(slug: string, signal?: AbortSignal): P
   const medalsByDivision: Record<string, MedalRow[]> = {};
   divisions.forEach((division, index) => {
     const res = divisionPlacementsResults[index];
-    if (!res || res.status !== 'fulfilled' || !res.value.length) return;
-    const divisionPlacements: SetupRecords['placements'][] = res.value.map((dto) => ({
+    if (!res || !res.length) return;
+    const divisionPlacements: SetupRecords['placements'][] = res.map((dto) => ({
       id: dto.id,
       name: dto.teamName ?? teamsById.get(dto.teamId ?? '')?.name ?? dto.entryId,
       divisionId: dto.divisionId,
@@ -427,10 +416,23 @@ export async function loadPublicEventData(slug: string, signal?: AbortSignal): P
         b.silver - a.silver ||
         b.bronze - a.bronze ||
         b.totalPoints - a.totalPoints ||
-        a.rank - b.rank,
+        a.team.localeCompare(b.team, 'th'),
     );
     if (sorted.length) {
-      medalsByDivision[division.id] = sorted.map((row, idx) => ({ ...row, rank: idx + 1 }));
+      let rank = 1;
+      medalsByDivision[division.id] = sorted.map((row, index) => {
+        const previous = sorted[index - 1];
+        if (
+          previous &&
+          (previous.gold !== row.gold ||
+            previous.silver !== row.silver ||
+            previous.bronze !== row.bronze ||
+            previous.totalPoints !== row.totalPoints)
+        ) {
+          rank = index + 1;
+        }
+        return { ...row, rank };
+      });
     }
   });
 
@@ -461,13 +463,9 @@ export async function loadPublicEventData(slug: string, signal?: AbortSignal): P
       matchId: m.id,
       label: m.round,
       home:
-        teamsById.get(m.homeId)?.name ??
-        opponentNames[m.homeId] ??
-        (m.isBye ? 'บาย' : 'รอคู่แข่งขัน'),
+        teamsById.get(m.homeId)?.name ?? opponentNames[m.homeId] ?? (m.isBye ? 'บาย' : 'รอคู่แข่งขัน'),
       away:
-        teamsById.get(m.awayId)?.name ??
-        opponentNames[m.awayId] ??
-        (m.isBye ? 'บาย' : 'รอคู่แข่งขัน'),
+        teamsById.get(m.awayId)?.name ?? opponentNames[m.awayId] ?? (m.isBye ? 'บาย' : 'รอคู่แข่งขัน'),
       nextMatchId: m.nextMatchId ?? '',
       nextSlot: m.nextSlot === 1 ? 'home' : m.nextSlot === 2 ? 'away' : undefined,
       loserNextMatchId: m.loserNextMatchId ?? undefined,

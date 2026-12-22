@@ -113,24 +113,24 @@ function PublicEventShareTrigger({ slug, title }: { slug: string; title: string 
         size="sm"
         onClick={handleOpen}
         aria-label="แชร์งานกีฬา / QR"
-        className="min-h-[44px] gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-[#111710] hover:bg-[#f2f6f0] sm:px-3 sm:text-sm"
+        className="min-h-[44px] gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-foreground hover:bg-accent hover:text-accent-foreground sm:px-3 sm:text-sm"
       >
-        <Share2 className="h-4 w-4 text-[#232d25]" aria-hidden="true" />
+        <Share2 className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
         <span>แชร์ / QR</span>
       </ShadcnButton>
 
       <ShadcnDialog open={open} onOpenChange={setOpen}>
-        <ShadcnDialogContent className="border-[#e2e7e0] bg-white text-[#111710]">
+        <ShadcnDialogContent className="border-border bg-popover text-foreground">
           <ShadcnDialogHeader>
-            <ShadcnDialogTitle className="text-[#111710]">แชร์งานกีฬา</ShadcnDialogTitle>
-            <ShadcnDialogDescription className="text-[#525e55]">
+            <ShadcnDialogTitle className="text-foreground">แชร์งานกีฬา</ShadcnDialogTitle>
+            <ShadcnDialogDescription className="text-muted-foreground">
               สแกน QR Code หรือคัดลอกลิงก์เพื่อเปิดหน้า {title}
             </ShadcnDialogDescription>
           </ShadcnDialogHeader>
 
           <div className="grid gap-4">
             {qr ? (
-              <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#e5eae3] bg-[#f8faf7] p-4">
+              <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-background p-4">
                 <img
                   src={qr}
                   width={200}
@@ -142,7 +142,7 @@ function PublicEventShareTrigger({ slug, title }: { slug: string; title: string 
                   asChild
                   variant="outline"
                   size="sm"
-                  className="rounded-xl border-[#cdd5cb] bg-white text-xs font-semibold text-[#111710] hover:bg-[#f2f6f0]"
+                  className="rounded-xl border-border bg-popover text-xs font-semibold text-foreground hover:bg-accent"
                 >
                   <a download={`${slug}-qr.png`} href={qr}>
                     <Download className="h-4 w-4" aria-hidden="true" />
@@ -151,13 +151,13 @@ function PublicEventShareTrigger({ slug, title }: { slug: string; title: string 
                 </ShadcnButton>
               </div>
             ) : qrFailed ? (
-              <p className="rounded-xl bg-[#fef3c7] px-3.5 py-2.5 text-xs font-medium text-[#92400e]">
+              <p className="rounded-xl bg-[var(--color-status-warning-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--color-status-warning-fg)]">
                 สร้าง QR ไม่สำเร็จ สามารถคัดลอกลิงก์ด้านล่างเพื่อแชร์ได้ทันที
               </p>
             ) : null}
 
             <div className="grid gap-1.5">
-              <label htmlFor={`share-url-${slug}`} className="text-xs font-semibold text-[#364038]">
+              <label htmlFor={`share-url-${slug}`} className="text-xs font-semibold text-muted-foreground">
                 ลิงก์สำหรับแชร์
               </label>
               <ShadcnInput
@@ -165,15 +165,16 @@ function PublicEventShareTrigger({ slug, title }: { slug: string; title: string 
                 readOnly
                 value={url}
                 onFocus={(event) => event.currentTarget.select()}
-                className="rounded-xl border-[#d4dbd2] bg-[#f8faf7] text-sm text-[#111710]"
+                className="rounded-xl border-border bg-background text-sm text-foreground"
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <ShadcnButton
                 type="button"
+                variant="default"
                 onClick={() => void handleCopy()}
-                className="flex-1 rounded-xl bg-[#44634f] text-sm font-semibold text-white hover:bg-[#385341]"
+                className="flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:brightness-95"
               >
                 {copied ? (
                   <>
@@ -189,7 +190,7 @@ function PublicEventShareTrigger({ slug, title }: { slug: string; title: string 
               </ShadcnButton>
             </div>
             {copyError && (
-              <p className="text-xs font-medium text-[#991b1b]" role="alert">
+              <p className="text-xs font-medium text-[var(--color-status-danger-fg)]" role="alert">
                 คัดลอกอัตโนมัติไม่ได้ กรุณาคัดลอกจากช่องลิงก์ด้านบน
               </p>
             )}
@@ -241,24 +242,24 @@ export function PublicLayout({
 
   return (
     <ThemeScope
-      theme={{ ...theme, mode: 'light' }}
-      className="flex min-h-[100dvh] flex-col bg-[#f8faf7] text-[#111710]"
+      theme={theme}
+      className="vs-event-home flex min-h-[100dvh] flex-col bg-background font-sans text-foreground"
     >
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#e5eae3] bg-white/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-border bg-popover/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
           {/* Left: Back button (Directory on home, Event Home on subpages) + Event Title */}
           <div className="flex min-w-0 items-center gap-1 sm:gap-2">
             <Link
               href={selected === 'home' ? '/' : eventPath(slug)}
               aria-label={selected === 'home' ? 'กลับหน้ารายการงานกีฬา' : 'กลับหน้าแรกงานกีฬา'}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#111710] transition-colors hover:bg-[#f2f6f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#44634f]"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </Link>
             <Link
               href={eventPath(slug)}
-              className="flex min-w-0 items-center gap-2.5 rounded-xl py-1 pr-2 text-base font-extrabold tracking-tight text-[#111710] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#44634f] sm:text-lg"
+              className="flex min-w-0 items-center gap-2.5 rounded-xl py-1 pr-2 text-base font-extrabold tracking-tight text-foreground transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-lg"
             >
               {logo && (
                 <img
@@ -284,10 +285,10 @@ export function PublicLayout({
                     href={eventPath(slug, tail)}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#44634f]',
+                      'inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       active
-                        ? 'bg-[#eaf1e8] font-bold text-[#111710]'
-                        : 'font-medium text-[#3b463e] hover:bg-[#f3f6f2] hover:text-[#111710]',
+                        ? 'bg-primary font-bold text-primary-foreground shadow-xs'
+                        : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground',
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -319,16 +320,16 @@ export function PublicLayout({
       {/* Footer */}
       <footer
         className={cn(
-          'border-t border-[#e5eae3] bg-white',
+          'border-t border-border bg-popover',
           navigation ? 'pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0' : '',
         )}
       >
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-[#111710]">{title}</p>
+              <p className="truncate text-sm font-bold text-foreground">{title}</p>
               {event.institution && (
-                <p className="truncate text-xs text-[#525e55]">{event.institution}</p>
+                <p className="truncate text-xs text-muted-foreground">{event.institution}</p>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -336,7 +337,7 @@ export function PublicLayout({
                 asChild
                 variant="outline"
                 size="sm"
-                className="rounded-xl border-[#cdd5cb] bg-white text-xs font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
+                className="rounded-xl border-border bg-card text-xs font-semibold text-foreground shadow-none hover:bg-accent"
               >
                 <Link href="/">
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -345,13 +346,13 @@ export function PublicLayout({
               </ShadcnButton>
             </div>
           </div>
-          <Separator className="my-4 bg-[#e5eae3]" />
-          <div className="flex flex-col gap-1 text-xs text-[#525e55] sm:flex-row sm:items-center sm:justify-between">
+          <Separator className="my-4 bg-border" />
+          <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <p>© VERSPORT Platform · ระบบบริหารจัดการแข่งขันกีฬาส่วนกลาง</p>
-            <p className="inline-flex items-center gap-1.5 font-medium text-[#4a564d]" lang="en">
+            <p className="inline-flex items-center gap-1.5 font-medium text-muted-foreground" lang="en">
               <span
                 aria-hidden="true"
-                className="inline-block h-2 w-2 rounded-full bg-[#99d61f]"
+                className="inline-block h-2 w-2 rounded-full bg-primary"
               />
               Every Sport. Every Scale.
             </p>
@@ -363,7 +364,7 @@ export function PublicLayout({
       {navigation && (
         <nav
           aria-label="เมนูงานกีฬามือถือ"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-[#e5eae3] bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_rgba(17,23,16,0.05)] backdrop-blur-md md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-popover/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur-md md:hidden"
         >
           <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
             {PUBLIC_NAV_ITEMS.map(({ key, label, tail, Icon }) => {
@@ -374,10 +375,10 @@ export function PublicLayout({
                   href={eventPath(slug, tail)}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1.5 text-[0.72rem] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#44634f]',
+                    'flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1.5 text-[0.72rem] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     active
-                      ? 'bg-[#eaf1e8] font-bold text-[#111710]'
-                      : 'font-medium text-[#4a564d] hover:bg-[#f4f7f2] hover:text-[#111710]',
+                      ? 'bg-primary font-bold text-primary-foreground'
+                      : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground',
                   )}
                 >
                   <Icon className="h-5 w-5 shrink-0" strokeWidth={active ? 2.1 : 1.75} aria-hidden="true" />

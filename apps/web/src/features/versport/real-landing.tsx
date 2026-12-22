@@ -5,10 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { workspacePath } from './auth/membership';
 import { useAuth } from './auth/provider';
 import { listPublicEvents } from './public-event-api';
-import {
-  PublicDirectoryView,
-  type PublicDirectoryFilter,
-} from './public-supporting/directory';
+import { PublicDirectoryView, type PublicDirectoryFilter } from './public-supporting/directory';
 import { eventFromThemeDto } from './theme';
 
 function useDebouncedValue<T>(value: T, delayMs: number): T {
@@ -27,17 +24,29 @@ export function RealLandingPortal() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<PublicDirectoryFilter>('all');
   const debouncedSearch = useDebouncedValue(searchQuery.trim(), 250);
+  const [pageSelection, setPageSelection] = useState({ page: 1, search: '', status: 'all' });
+  const page =
+    pageSelection.search === debouncedSearch && pageSelection.status === statusFilter
+      ? pageSelection.page
+      : 1;
 
   const queryStatus = statusFilter === 'all' ? undefined : statusFilter;
 
   const result = useQuery({
-    queryKey: ['versport', 'public', 'events-directory', queryStatus ?? 'all', debouncedSearch],
+    queryKey: [
+      'versport',
+      'public',
+      'events-directory',
+      queryStatus ?? 'all',
+      debouncedSearch,
+      page,
+    ],
     queryFn: ({ signal }) =>
       listPublicEvents(
         {
           status: queryStatus,
           search: debouncedSearch || undefined,
-          page: 1,
+          page,
           limit: 100,
         },
         signal,
@@ -75,9 +84,22 @@ export function RealLandingPortal() {
       events={events}
       totalCount={result.data?.pagination.total ?? events.length}
       searchQuery={searchQuery}
-      onSearchQueryChange={setSearchQuery}
+      onSearchQueryChange={(value) => {
+        setPageSelection({ page: 1, search: value.trim(), status: statusFilter });
+        setSearchQuery(value);
+      }}
       statusFilter={statusFilter}
-      onStatusFilterChange={setStatusFilter}
+      onStatusFilterChange={(value) => {
+        setPageSelection({ page: 1, search: debouncedSearch, status: value });
+        setStatusFilter(value);
+      }}
+      pagination={{
+        page,
+        totalPages: result.data?.pagination.totalPages ?? 0,
+        disabled: result.isFetching || searchQuery.trim() !== debouncedSearch,
+        onPageChange: (nextPage) =>
+          setPageSelection({ page: nextPage, search: debouncedSearch, status: statusFilter }),
+      }}
       loading={result.isPending && !result.data}
       fetching={result.isFetching}
       error={errorMessage}

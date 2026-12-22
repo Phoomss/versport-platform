@@ -377,7 +377,7 @@ const medalRowSchema = z.object({
 
 export const medalsResponseSchema = z.object({
   eventId: uuidSchema,
-  cached: z.boolean(),
+  cached: z.boolean().optional(),
   calculatedAt: z.string(),
   standings: z.array(medalRowSchema),
 });

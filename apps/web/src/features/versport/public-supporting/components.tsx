@@ -20,32 +20,32 @@ export function SupportingRecord({
   return (
     <Card
       asChild
-      className="group border-[#e3e8e1] bg-white shadow-[0_1px_3px_rgba(17,23,16,0.03)] transition-all duration-150 hover:border-[#b7cab2] hover:bg-[#fafcf9] hover:shadow-[0_6px_18px_rgba(17,23,16,0.05)]"
+      className="group border-border bg-card transition-all duration-150 hover:border-accent-foreground/40 hover:bg-accent/40 hover:shadow-md"
     >
       <Link
         href={href}
-        className="flex min-h-[76px] items-center justify-between gap-3.5 rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#44634f] focus-visible:ring-offset-2"
+        className="flex min-h-[76px] items-center justify-between gap-3.5 rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         <div className="flex min-w-0 items-center gap-3.5">
           {icon && (
             <div
-              className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#eaf1e8] text-[#2c5238]"
+              className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-accent text-accent-foreground"
               aria-hidden="true"
             >
               {icon}
             </div>
           )}
           <div className="min-w-0">
-            <strong className="block truncate text-sm font-bold text-[#111710] sm:text-base">
+            <strong className="block truncate text-sm font-bold text-foreground sm:text-base">
               {title}
             </strong>
             {children && (
-              <div className="mt-0.5 text-xs text-[#525e55] sm:text-sm">{children}</div>
+              <div className="mt-0.5 text-xs text-muted-foreground sm:text-sm">{children}</div>
             )}
           </div>
         </div>
         <ChevronRight
-          className="h-4 w-4 shrink-0 text-[#4a564d] transition-transform group-hover:translate-x-0.5 group-hover:text-[#111710]"
+          className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
           aria-hidden="true"
         />
       </Link>
@@ -63,15 +63,15 @@ export function MissingDetail({
   label: string;
 }) {
   return (
-    <Card className="flex flex-col items-center gap-3 border-[#e2e7e0] bg-white px-6 py-10 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fee2e2] text-[#991b1b]">
+    <Card className="flex flex-col items-center gap-3 border-border bg-card px-6 py-10 text-center">
+      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-status-danger-bg)] text-[var(--color-status-danger-fg)]">
         <AlertCircle className="h-6 w-6" aria-hidden="true" />
       </div>
-      <p className="text-base font-bold text-[#111710]">{message}</p>
+      <p className="text-base font-bold text-foreground">{message}</p>
       <ShadcnButton
         asChild
         variant="outline"
-        className="mt-1 rounded-xl border-[#cdd5cb] bg-white text-sm font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
+        className="mt-1 rounded-xl border-border bg-popover text-sm font-semibold text-foreground shadow-none hover:bg-accent"
       >
         <Link href={back}>{label}</Link>
       </ShadcnButton>

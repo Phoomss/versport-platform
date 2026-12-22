@@ -34,7 +34,7 @@ export function Venues({ data, resourceId }: { data: EventData; resourceId?: str
         <Heading
           title="สนามแข่งขัน"
           badge={
-            <Badge className="rounded-full bg-[#eaf1e8] px-3 py-0.5 text-xs font-semibold text-[#235431]">
+            <Badge className="rounded-full bg-accent px-3 py-0.5 text-xs font-semibold text-accent-foreground">
               {filtered.length} สนาม
             </Badge>
           }
@@ -45,7 +45,7 @@ export function Venues({ data, resourceId }: { data: EventData; resourceId?: str
         {data.venues.length > 0 && (
           <div className="relative">
             <Search
-              className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4a564d]"
+              className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <ShadcnInput
@@ -54,14 +54,14 @@ export function Venues({ data, resourceId }: { data: EventData; resourceId?: str
               onChange={(event) => setSearch(event.target.value)}
               placeholder="ค้นหาชื่อสนาม จุดสังเกต หรือชนิดกีฬา"
               aria-label="ค้นหาสนามแข่งขัน"
-              className="h-12 rounded-2xl border-[#d4dbd2] bg-white pl-11 pr-11 text-sm text-[#111710] placeholder:text-[#667168] focus-visible:border-[#44634f] focus-visible:ring-[#99d61f]/40"
+              className="h-12 rounded-2xl border-border bg-card pl-11 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-accent-foreground focus-visible:ring-primary/40"
             />
             {search.length > 0 && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
                 aria-label="ล้างคำค้นหา"
-                className="absolute right-1.5 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-[#525e55] hover:bg-[#f0f4ee]"
+                className="absolute right-1.5 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -86,11 +86,11 @@ export function Venues({ data, resourceId }: { data: EventData; resourceId?: str
             })}
           </div>
         ) : (
-          <Card className="flex flex-col items-center gap-3 border-dashed border-[#cfd7cd] bg-white/80 px-6 py-12 text-center shadow-none">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eaf1e8] text-[#2c5238]">
+          <Card className="flex flex-col items-center gap-3 border-dashed border-border bg-card/80 px-6 py-12 text-center shadow-none">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
               <MapPin className="h-6 w-6" aria-hidden="true" />
             </div>
-            <p className="text-base font-bold text-[#111710]">
+            <p className="text-base font-bold text-foreground">
               {search ? 'ไม่พบสนามตามคำค้นหา' : 'ยังไม่มีข้อมูลสนามที่เผยแพร่'}
             </p>
             {search && (
@@ -98,7 +98,7 @@ export function Venues({ data, resourceId }: { data: EventData; resourceId?: str
                 type="button"
                 variant="outline"
                 onClick={() => setSearch('')}
-                className="rounded-full border-[#cdd5cb] bg-white px-5 text-sm font-semibold text-[#111710]"
+                className="rounded-full border-border bg-popover px-5 text-sm font-semibold text-foreground"
               >
                 ล้างคำค้นหา
               </ShadcnButton>
@@ -151,20 +151,20 @@ export function Venues({ data, resourceId }: { data: EventData; resourceId?: str
       </Heading>
 
       {/* Map & Location Card */}
-      <Card className="space-y-4 border-[#e3e8e1] bg-white p-5 shadow-[0_1px_3px_rgba(17,23,16,0.03)]">
+      <Card className="space-y-4 border-border bg-card p-5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-extrabold text-[#111710]">แผนที่และตำแหน่งสนาม</h2>
+          <h2 className="text-base font-extrabold text-foreground">แผนที่และตำแหน่งสนาม</h2>
           {externalMapUrl && (
             <ShadcnButton
               asChild
               variant="outline"
               size="sm"
-              className="rounded-xl border-[#cdd5cb] bg-white text-xs font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
+              className="rounded-xl border-border bg-popover text-xs font-semibold text-foreground shadow-none hover:bg-accent"
             >
               <a href={externalMapUrl} target="_blank" rel="noopener noreferrer">
-                <Navigation className="h-3.5 w-3.5 text-[#2c5238]" aria-hidden="true" />
+                <Navigation className="h-3.5 w-3.5 text-accent-foreground" aria-hidden="true" />
                 <span>เปิดใน Google Maps</span>
-                <ExternalLink className="h-3 w-3 text-[#647067]" aria-hidden="true" />
+                <ExternalLink className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
               </a>
             </ShadcnButton>
           )}
@@ -180,20 +180,20 @@ export function Venues({ data, resourceId }: { data: EventData; resourceId?: str
         )}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="rounded-xl bg-[#f8faf7] p-3.5">
-            <p className="text-xs font-medium text-[#525e55]">สถานที่ / สถาบัน</p>
-            <p className="mt-0.5 text-sm font-bold text-[#111710]">{institution}</p>
-            {venue.notes && <p className="mt-1 text-xs text-[#4a564d]">{venue.notes}</p>}
+          <div className="rounded-xl bg-background/70 p-3.5">
+            <p className="text-xs font-medium text-muted-foreground">สถานที่ / สถาบัน</p>
+            <p className="mt-0.5 text-sm font-bold text-foreground">{institution}</p>
+            {venue.notes && <p className="mt-1 text-xs text-muted-foreground">{venue.notes}</p>}
           </div>
 
-          <div className="rounded-xl bg-[#f8faf7] p-3.5">
-            <p className="text-xs font-medium text-[#525e55]">พิกัดแผนที่</p>
+          <div className="rounded-xl bg-background/70 p-3.5">
+            <p className="text-xs font-medium text-muted-foreground">พิกัดแผนที่</p>
             {hasCoordinates ? (
-              <p className="mt-0.5 font-mono text-sm font-semibold text-[#111710]">
+              <p className="mt-0.5 font-mono text-sm font-semibold text-foreground">
                 {latitude}, {longitude}
               </p>
             ) : (
-              <p className="mt-0.5 text-sm text-[#525e55]">ยังไม่มีแผนที่สำหรับสนามนี้</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">ยังไม่มีแผนที่สำหรับสนามนี้</p>
             )}
           </div>
         </div>
@@ -203,8 +203,8 @@ export function Venues({ data, resourceId }: { data: EventData; resourceId?: str
       {venueMatches.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center gap-2.5">
-            <span aria-hidden="true" className="h-5 w-[4px] rounded-full bg-[#99d61f]" />
-            <h2 className="text-base font-extrabold text-[#111710]">การแข่งขันที่สนามนี้</h2>
+            <span aria-hidden="true" className="h-5 w-[4px] rounded-full bg-primary" />
+            <h2 className="text-base font-extrabold text-foreground">การแข่งขันที่สนามนี้</h2>
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {venueMatches.map((match) => (
@@ -224,7 +224,8 @@ export function Venues({ data, resourceId }: { data: EventData; resourceId?: str
       <div className="flex flex-wrap items-center gap-3">
         <ShadcnButton
           asChild
-          className="rounded-xl bg-[#44634f] text-sm font-semibold text-white hover:bg-[#385341]"
+          variant="default"
+          className="rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:brightness-95"
         >
           <Link href={eventPath(slug, `/schedule?${new URLSearchParams({ venue: venue.id })}`)}>
             <CalendarDays className="h-4 w-4" aria-hidden="true" />

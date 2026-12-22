@@ -75,10 +75,6 @@ function RealPublicEventContent({ slug, route }: { slug: string; route: ScreenRo
     retry: false,
   });
 
-  if (result.data) {
-    return <PublicEvent route={route} data={result.data} real />;
-  }
-
   if (result.isError && !result.isFetching) {
     const status = 'status' in result.error ? result.error.status : undefined;
     const missing = status === 404 || status === 403;
@@ -89,7 +85,10 @@ function RealPublicEventContent({ slug, route }: { slug: string; route: ScreenRo
           id="main-content"
           className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-4 py-16"
         >
-          <Card className="flex w-full flex-col items-center gap-4 border-[#e2e7e0] bg-white px-6 py-10 text-center">
+          <Card
+            role="alert"
+            className="flex w-full flex-col items-center gap-4 border-[#e2e7e0] bg-white px-6 py-10 text-center"
+          >
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fee2e2] text-[#991b1b]">
               <AlertCircle className="h-6 w-6" aria-hidden="true" />
             </div>
@@ -129,6 +128,10 @@ function RealPublicEventContent({ slug, route }: { slug: string; route: ScreenRo
         </main>
       </div>
     );
+  }
+
+  if (result.data) {
+    return <PublicEvent route={route} data={result.data} real />;
   }
 
   return <PublicEventLoadingShell />;
