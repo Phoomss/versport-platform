@@ -536,11 +536,11 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
                 โหมดมืด
                 <span className="ml-auto text-xs text-muted-foreground" aria-hidden="true">{mode === 'dark' ? 'เปิด' : 'ปิด'}</span>
               </Button>
-              <Action href="/workspace" className={moreAction}>
-                <PanelsTopLeft size={17} aria-hidden="true" /> เลือกพื้นที่ทำงาน
+              <Action href="/me/workspaces" className={moreAction}>
+                <PanelsTopLeft size={17} aria-hidden="true" /> พื้นที่ทำงานของฉัน
                 <ChevronRight size={16} aria-hidden="true" />
               </Action>
-              <Action href="/account" className={moreAction}>
+              <Action href="/me/account" className={moreAction}>
                 <UserRound size={17} aria-hidden="true" /> บัญชีของฉัน
                 <ChevronRight size={16} aria-hidden="true" />
               </Action>
@@ -615,7 +615,7 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
             </ShadcnButton>
           )}
           <ShadcnButton asChild variant="ghost" size="sm" className={`${railAction} px-3 xl:w-full`}>
-            <Link href="/workspace"><PanelsTopLeft size={16} aria-hidden="true" /> เลือกพื้นที่ทำงาน</Link>
+            <Link href="/me/workspaces"><PanelsTopLeft size={16} aria-hidden="true" /> พื้นที่ทำงานของฉัน</Link>
           </ShadcnButton>
           <LogoutActions />
         </div>

@@ -17,7 +17,7 @@ async function login(page: Page, username = 'demo@example.test') {
   await page.getByLabel('บัญชีผู้ใช้').fill(username);
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click();
-  await expect(page.getByRole('heading', { name: 'เลือกพื้นที่ทำงาน' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'พื้นที่ทำงานของฉัน' })).toBeVisible();
 }
 
 async function open(page: Page, path: string) {
@@ -146,7 +146,7 @@ test('protected deep link requires login, then Scorekeeper submits and Admin rev
   await page.getByLabel('บัญชีผู้ใช้').fill('demo@example.test');
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
-  await expect(page).toHaveURL('/workspace');
+  await expect(page).toHaveURL('/me/workspaces');
   await open(page, manage);
   await open(page, manage + '/results');
   await page.getByLabel('ค้นหาผลการแข่งขัน').fill('M06');
@@ -207,7 +207,7 @@ test('workspace, account recovery and platform navigation', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'วิทยาศาสตร์' })).toBeVisible();
   const more = page.getByRole('navigation', { name: 'เมนูผู้จัดการทีม' }).getByRole('button', { name: 'เพิ่มเติม' });
   if (await more.isVisible()) await more.click();
-  await open(page, '/workspace');
+  await open(page, '/me/workspaces');
   await expect(page.getByRole('heading', { name: 'NPRU Sport Games', exact: true })).toBeVisible();
   await expect(page.locator('main a[href="/e/npru-games/team-manager"]')).toBeVisible();
   await expect(page.locator('main a[href$="/manage"], main a[href$="/scorekeeper"], main a[href^="/super-admin/"]')).toHaveCount(0);
@@ -224,7 +224,7 @@ test('workspace, account recovery and platform navigation', async ({ page }) => 
   await expect(page.getByRole('searchbox', { name: 'ค้นหาบัญชี' })).toBeVisible();
   if (await mobileMenu.isVisible()) await mobileMenu.click();
   await page.getByRole('link', { name: 'บัญชีของฉัน', exact: true }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/me\/account$/);
   await page
     .getByLabel('รหัสผ่านและเซสชัน')
     .getByRole('button', { name: 'ออกจากระบบ', exact: true })

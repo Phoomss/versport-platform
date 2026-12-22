@@ -655,7 +655,7 @@ export function ScorekeeperLayout({
           <Brand />
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             {headerActions}
-            <Action href="/workspace">เลือกพื้นที่ทำงาน</Action>
+            <Action href="/me/workspaces">พื้นที่ทำงานของฉัน</Action>
             {scorekeeperActions && <ScorekeeperAccountMenu actions={scorekeeperActions} />}
           </div>
         </header>
@@ -744,8 +744,8 @@ function buildNavGroups(
       {
         title: 'บัญชีและพื้นที่ทำงาน',
         items: [
-          { key: 'account', href: '/account', label: 'บัญชีของฉัน', icon: UserCog },
-          { key: 'workspace', href: '/workspace', label: 'เลือกพื้นที่ทำงาน', icon: ArrowLeftRight },
+          { key: 'account', href: '/me/account', label: 'บัญชีของฉัน', icon: UserCog },
+          { key: 'workspace', href: '/me/workspaces', label: 'พื้นที่ทำงานของฉัน', icon: ArrowLeftRight },
         ],
       },
     ];
@@ -868,8 +868,8 @@ function buildNavGroups(
         ...(slug
           ? [{ key: 'public', href: eventPath(slug), label: 'หน้าสาธารณะ', icon: ExternalLink }]
           : []),
-        { key: 'account', href: '/account', label: 'บัญชีของฉัน', icon: UserCog },
-        { key: 'workspace', href: '/workspace', label: 'เลือกพื้นที่ทำงาน', icon: ArrowLeftRight },
+        { key: 'account', href: '/me/account', label: 'บัญชีของฉัน', icon: UserCog },
+        { key: 'workspace', href: '/me/workspaces', label: 'พื้นที่ทำงานของฉัน', icon: ArrowLeftRight },
       ],
     },
   ];
@@ -937,7 +937,7 @@ function SidebarProfileCard({
         </div>
       </div>
       <Link
-        href="/account"
+        href="/me/account"
         onClick={onSelect}
         aria-label="ตั้งค่าบัญชีผู้ใช้"
         className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -1123,14 +1123,14 @@ export function ManagementLayout({
         },
         {
           key: 'workspace',
-          href: '/workspace',
+          href: '/me/workspaces',
           label: 'พื้นที่',
-          ariaLabel: 'เลือกพื้นที่ทำงาน',
+          ariaLabel: 'พื้นที่ทำงานของฉัน',
           icon: ArrowLeftRight,
         },
         {
           key: 'account',
-          href: '/account',
+          href: '/me/account',
           label: 'บัญชีฉัน',
           ariaLabel: 'บัญชีของฉัน',
           icon: UserCog,

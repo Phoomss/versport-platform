@@ -96,12 +96,12 @@ export function RealLandingPortal() {
 
   const staffHref = profile
     ? profile.mustChangePassword
-      ? '/account?change=1'
+      ? '/me/account?change=1'
       : profile.isSuperAdmin
         ? '/super-admin/events'
         : profile.workspaces[0]
           ? workspacePath(profile.workspaces[0])
-          : '/workspace'
+          : '/me/workspaces'
     : '/login';
 
   const staffLabel = profile ? 'เข้าสู่ระบบจัดการ' : 'เข้าสู่ระบบเจ้าหน้าที่';

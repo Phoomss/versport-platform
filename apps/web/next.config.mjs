@@ -38,6 +38,12 @@ const nextConfig = {
       ],
     },
   },
+  async redirects() {
+    return [
+      { source: '/workspace', destination: '/me/workspaces', permanent: true },
+      { source: '/account', destination: '/me/account', permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

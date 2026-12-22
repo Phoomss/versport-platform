@@ -75,7 +75,17 @@ function toWorkspaces(
     if (!membership.isActive) continue;
     const audience = roleAudience[membership.role];
     const key = `${membership.eventSlug}:${audience}`;
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      const name = membership.role === 'team_manager' ? membership.team?.name : undefined;
+      const workspace = workspaces.find((item) => item.slug === membership.eventSlug && item.audience === audience);
+      if (name && workspace) {
+        if (!workspace.teamName) workspace.teamName = name;
+        else if (name !== workspace.teamName) {
+          workspace.teamNames = [...new Set([...(workspace.teamNames ?? [workspace.teamName]), name])];
+        }
+      }
+      continue;
+    }
     seen.add(key);
 
     const teamSuffix =
@@ -525,7 +535,7 @@ let browserAuthSingleton: ReturnType<typeof createRealAuth> | undefined;
 
 /**
  * Returns a client-only singleton Real Auth instance so Next.js App Router
- * navigations across `/login`, `/workspace`, and `/account` retain the in-memory
+ * navigations across `/login`, `/me/workspaces`, and `/me/account` retain the in-memory
  * access token and SessionStore. On SSR, always returns a fresh anonymous instance.
  */
 export function getRealAuth() {

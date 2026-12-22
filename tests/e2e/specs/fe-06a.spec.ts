@@ -53,7 +53,7 @@ test('UX-EA-01 requires an Event Admin membership and shows scoped dashboard act
     [manage, 'platform-admin'],
   ] as const) {
     await login(page, path, user);
-    await expect(page).toHaveURL(/\/workspace$/);
+    await expect(page).toHaveURL(/\/me\/workspaces$/);
     await expect(page.locator(`a[href="${path}"]`)).toHaveCount(0);
   }
   await login(page, manage, 'event-admin');

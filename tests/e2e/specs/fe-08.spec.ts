@@ -249,8 +249,8 @@ test('FE-08A filters Bangkok dates, sports and match status, then opens a locked
   await page.screenshot({ path: testInfo.outputPath('scorekeeper-readonly.png'), fullPage: true });
   await page.getByRole('link', { name: 'กลับแมตช์ที่ได้รับมอบหมาย' }).click();
   await expect(page).toHaveURL(workspace);
-  await page.getByRole('link', { name: 'เลือกพื้นที่ทำงาน', exact: true }).click();
-  await expect(page).toHaveURL('/workspace');
+  await page.getByRole('link', { name: 'พื้นที่ทำงานของฉัน', exact: true }).click();
+  await expect(page).toHaveURL('/me/workspaces');
   await page.locator(`a[href="${workspace}"]`).click();
   await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).click();
   await expect(page).toHaveURL('/login');
@@ -272,7 +272,7 @@ test('FE-08A rejects deep links without showing unassigned match or cross-event 
   await page.getByLabel('บัญชีผู้ใช้').fill('limited');
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
-  await expect(page).toHaveURL('/workspace');
+  await expect(page).toHaveURL('/me/workspaces');
   await expect(page.locator(`a[href="${foreign}"]`)).toHaveCount(0);
   await expect(page.getByRole('article')).toHaveCount(0);
 });
@@ -866,7 +866,7 @@ test('FE-08B enters elapsed time for a running match created in Admin Schedule',
   await page.getByLabel('บัญชีผู้ใช้').fill('limited');
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
-  await expect(page).toHaveURL('/workspace');
+  await expect(page).toHaveURL('/me/workspaces');
   await page.locator(`a[href="${workspace}"]`).click();
   await page.getByRole('link', { name: `เปิดแมตช์ ${matchId} · เปิดบันทึกคะแนน`, exact: true }).click();
   await expect(page).toHaveURL(detail(matchId));
@@ -1192,9 +1192,9 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   await backToMore.click();
   await page.getByRole('button', { name: 'โหมดมืด', exact: true }).click();
   await expect(shell).toHaveAttribute('data-workspace-mode', 'dark');
-  await expect(page.getByRole('link', { name: 'เลือกพื้นที่ทำงาน' })).toHaveAttribute('href', '/workspace');
+  await expect(page.getByRole('link', { name: 'พื้นที่ทำงานของฉัน' })).toHaveAttribute('href', '/me/workspaces');
   await page.getByRole('link', { name: 'บัญชีของฉัน' }).click();
-  await expect(page).toHaveURL('/account');
+  await expect(page).toHaveURL('/me/account');
   const platformNav = page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' });
   await expect(platformNav).toBeVisible();
   await expect(page.locator('[data-workspace-mode]')).toHaveCount(0);
@@ -1206,9 +1206,9 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   await page.getByRole('button', { name: 'มืด', exact: true }).click();
   await expect(page.locator('[data-versport-theme="Athletic / Dark"]')).toBeVisible();
   await expect(navigation).toHaveCount(0);
-  const platformWorkspace = platformNav.getByRole('link', { name: 'เลือกพื้นที่ทำงาน' });
+  const platformWorkspace = platformNav.getByRole('link', { name: 'พื้นที่ทำงานของฉัน' });
   await platformWorkspace.click();
-  await expect(page).toHaveURL('/workspace');
+  await expect(page).toHaveURL('/me/workspaces');
   await expect(platformWorkspace).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('[data-versport-theme="Athletic / Dark"]')).toBeVisible();
   await page.locator(`a[href="${teamWorkspace}"]`).click();
@@ -1216,8 +1216,8 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   await expect(shell).toHaveAttribute('data-workspace-mode', 'light');
   await expect(matches).toBeVisible();
   await more.click();
-  await page.getByRole('link', { name: 'เลือกพื้นที่ทำงาน' }).click();
-  await expect(page).toHaveURL('/workspace');
+  await page.getByRole('link', { name: 'พื้นที่ทำงานของฉัน' }).click();
+  await expect(page).toHaveURL('/me/workspaces');
   await expect(page.locator('[data-versport-theme="Athletic / Dark"]')).toBeVisible();
   await page.locator(`a[href="${teamWorkspace}"]`).click();
   await expect(page).toHaveURL(teamWorkspace);
@@ -1254,7 +1254,7 @@ test('FE-08C filters the match center and captures every view in both workspace 
   await page.getByLabel('บัญชีผู้ใช้').fill('team-manager');
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
-  await expect(page).toHaveURL('/workspace');
+  await expect(page).toHaveURL('/me/workspaces');
   await page.locator(`a[href="${teamWorkspace}"]`).click();
   await expect(page).toHaveURL(teamWorkspace);
 
@@ -1426,7 +1426,8 @@ test('FE-08C selects a second authorized team without showing the first team rec
   await page.getByLabel('บัญชีผู้ใช้').fill('team-manager');
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
-  await expect(page).toHaveURL('/workspace');
+  await expect(page).toHaveURL('/me/workspaces');
+  await expect(page.getByText('วิทยาศาสตร์ · ครุศาสตร์', { exact: true })).toBeVisible();
   await page.locator(`a[href="${teamWorkspace}"]`).click();
   await page.setViewportSize({ width: 390, height: 844 });
   const more = page.getByRole('navigation', { name: 'เมนูผู้จัดการทีม' }).getByRole('button', { name: 'เพิ่มเติม' });
@@ -1479,7 +1480,7 @@ test('FE-08C shows Mock Event Admin logo replacements and falls back when an opp
   await page.getByRole('button', { name: 'ออกจากระบบ (จำลอง)' }).click();
   await expect(page).toHaveURL('/login');
   await signIn('team-manager');
-  await expect(page).toHaveURL('/workspace');
+  await expect(page).toHaveURL('/me/workspaces');
   await page.locator(`a[href="${teamWorkspace}"]`).click();
   await expect(page).toHaveURL(teamWorkspace);
   const currentTeamLogo = page.getByRole('img', { name: 'วิทยาศาสตร์', exact: true }).first().locator('img');

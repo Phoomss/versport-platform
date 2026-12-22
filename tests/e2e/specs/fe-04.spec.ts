@@ -132,7 +132,7 @@ test('UX-AUT-01 username login, visibility, generic credentials and access restr
     );
   }
   await submitLogin(page, 'demo');
-  await expect(page).toHaveURL(/\/workspace$/);
+  await expect(page).toHaveURL(/\/me\/workspaces$/);
 });
 
 test('UX-AUT-01 MFA challenge, TOTP validation and successful login', async ({ page }) => {
@@ -149,7 +149,7 @@ test('UX-AUT-01 MFA challenge, TOTP validation and successful login', async ({ p
   await expect(page.locator('main').getByRole('alert')).toContainText('รหัสยืนยันไม่ถูกต้อง');
   await code.fill('000000');
   await page.getByRole('button', { name: 'ยืนยันรหัส' }).click();
-  await expect(page).toHaveURL(/\/workspace$/);
+  await expect(page).toHaveURL(/\/me\/workspaces$/);
 });
 
 test('UX-AUT-02 indistinguishable forgot response, activation/reset validation and used links', async ({
@@ -191,11 +191,35 @@ test('UX-AUT-02 indistinguishable forgot response, activation/reset validation a
   await expect(page.getByRole('heading', { name: 'ตั้งรหัสผ่านเรียบร้อย' })).toBeVisible();
   await page.getByRole('link', { name: 'กลับเข้าสู่ระบบ' }).click();
   await submitLogin(page, 'demo', 'versport-reset-example');
-  await expect(page).toHaveURL(/\/workspace$/);
+  await expect(page).toHaveURL(/\/me\/workspaces$/);
   await page.goto('/reset-password?token=demo-expired-link');
   await newPassword(page, 'versport-reset-example');
   await page.getByRole('button', { name: 'ตั้งรหัสผ่านใหม่' }).click();
   await expect(page.locator('main').getByRole('alert')).toContainText('ลิงก์หมดอายุหรือถูกใช้งานแล้ว');
+});
+
+test('UX-AUT-03 personal route aliases preserve query strings and signed-out access', async ({ page, request }) => {
+  for (const [legacy, canonical] of [
+    ['/workspace?source=bookmark', '/me/workspaces?source=bookmark'],
+    ['/account?change=1&source=bookmark', '/me/account?change=1&source=bookmark'],
+  ]) {
+    const response = await request.get(legacy, { maxRedirects: 0 });
+    expect(response.status()).toBe(308);
+    expect(response.headers().location).toBe(canonical);
+    await page.goto(canonical);
+    await expect(page.getByRole('heading', { name: 'กรุณาเข้าสู่ระบบ' })).toBeVisible();
+  }
+  await expect(page.getByRole('link', { name: 'เข้าสู่ระบบ', exact: true }))
+    .toHaveAttribute('href', '/login?returnTo=%2Fme%2Faccount%3Fchange%3D1');
+
+  await page.goto('/login?returnTo=%2Faccount%3Fchange%3D1');
+  await submitLogin(page, 'limited');
+  await expect(page).toHaveURL('/me/account?change=1');
+  await expect(page.getByRole('heading', { name: 'เปลี่ยนรหัสผ่าน', level: 1 })).toBeVisible();
+  await page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' })
+    .getByRole('link', { name: 'พื้นที่ทำงานของฉัน' }).click();
+  await expect(page).toHaveURL('/me/workspaces');
+  await expect(page.locator('main a[href$="/manage"]')).toHaveCount(0);
 });
 
 test('UX-AUT-03 malicious return URL, membership isolation and mandatory password change', async ({
@@ -203,27 +227,27 @@ test('UX-AUT-03 malicious return URL, membership isolation and mandatory passwor
 }) => {
   await page.goto('/login?returnTo=' + encodeURIComponent('//outside.example.test/'));
   await submitLogin(page, 'demo');
-  await expect(page).toHaveURL(/\/workspace$/);
+  await expect(page).toHaveURL(/\/me\/workspaces$/);
   await page.goto('/login?returnTo=%2Fe%2Fnpru-games%2Fmanage');
   await submitLogin(page, 'limited');
-  await expect(page).toHaveURL(/\/workspace$/);
+  await expect(page).toHaveURL(/\/me\/workspaces$/);
   await expect(page.locator('a[href="/e/npru-games/scorekeeper"]')).toBeVisible();
   await expect(page.locator('a[href="/e/npru-games/manage"]')).toHaveCount(0);
   await expect(page.locator('a[href="/super-admin/events"]')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'เลือกพื้นที่ทำงาน' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'พื้นที่ทำงานของฉัน' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'ตั้งค่าอัตลักษณ์' })).toHaveCount(0);
 
-  await page.goto('/login?returnTo=%2Faccount');
+  await page.goto('/login?returnTo=%2Fme%2Faccount');
   await submitLogin(page, 'change');
-  await expect(page).toHaveURL(/\/account\?change=1$/);
+  await expect(page).toHaveURL(/\/me\/account\?change=1$/);
   await expect(page.getByText('เปลี่ยนรหัสผ่านก่อนเปิดพื้นที่ทำงาน')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'เลือกพื้นที่ทำงาน' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'พื้นที่ทำงานของฉัน' })).toHaveCount(0);
   await page.getByLabel('รหัสผ่านปัจจุบัน').fill('versport-demo');
   await newPassword(page, 'versport-changed-example');
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
   await expect(page).toHaveURL(/\/login\?changed=1$/);
   await submitLogin(page, 'change', 'versport-changed-example');
-  await expect(page).toHaveURL(/\/workspace$/);
+  await expect(page).toHaveURL(/\/me\/workspaces$/);
 
   await page.goto('/login');
   await submitLogin(page, 'empty');
@@ -232,7 +256,7 @@ test('UX-AUT-03 malicious return URL, membership isolation and mandatory passwor
 
 test('UX-AUT-03 refresh recovers once, then expiry hides private profile', async ({ page }) => {
   await page.clock.install();
-  await page.goto('/login?returnTo=%2Faccount');
+  await page.goto('/login?returnTo=%2Fme%2Faccount');
   await submitLogin(page, 'short');
   await expect(page.getByRole('heading', { name: 'short@example.test' })).toBeVisible();
   await page.clock.runFor(16_000);
@@ -242,7 +266,7 @@ test('UX-AUT-03 refresh recovers once, then expiry hides private profile', async
   await expect(page.getByText('short@example.test')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'เข้าสู่ระบบ' })).toHaveAttribute(
     'href',
-    '/login?returnTo=%2Faccount',
+    '/login?returnTo=%2Fme%2Faccount',
   );
 });
 
@@ -256,7 +280,7 @@ test('UX-AUT-03 logout-all invalidates other tabs and discards private draft', a
   await page.locator('main a[href="/e/npru-games/manage/theme"]').first().click();
   await page.getByLabel('ชื่องาน').fill('ชื่อฉบับร่างก่อนออกจากระบบ');
   const other = await context.newPage();
-  await other.goto('/login?returnTo=%2Faccount');
+  await other.goto('/login?returnTo=%2Fme%2Faccount');
   await submitLogin(other, 'demo');
   const logoutAll = other.getByRole('button', { name: 'ออกจากระบบทุกอุปกรณ์', exact: true });
   await logoutAll.click();
@@ -393,16 +417,16 @@ test('FE-04 B6 primary authentication states, responsive and axe', async ({ page
   await capture('AUT-01-mfa', 'ยืนยันตัวตนเพิ่มเติม');
   await page.getByLabel('รหัส TOTP').fill('000000');
   await page.getByRole('button', { name: 'ยืนยันรหัส' }).click();
-  await expect(page).toHaveURL(/\/workspace$/);
-  await capture('AUT-03-workspace', 'เลือกพื้นที่ทำงาน');
+  await expect(page).toHaveURL(/\/me\/workspaces$/);
+  await capture('AUT-03-workspace', 'พื้นที่ทำงานของฉัน');
   await page.getByRole('link', { name: 'บัญชีของฉัน' }).click();
   await capture('AUT-03-account', 'บัญชีของฉัน');
   await page.getByRole('button', { name: 'มืด', exact: true }).click();
   await expect(page.getByRole('button', { name: 'มืด', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await capture('AUT-03-account-dark', 'บัญชีของฉัน');
-  await page.getByRole('link', { name: 'เลือกพื้นที่ทำงาน', exact: true }).click();
+  await page.getByRole('link', { name: 'พื้นที่ทำงานของฉัน', exact: true }).click();
   await expect(page.locator('[data-versport-theme="Athletic / Dark"]')).toBeVisible();
-  await capture('AUT-03-workspace-dark', 'เลือกพื้นที่ทำงาน');
+  await capture('AUT-03-workspace-dark', 'พื้นที่ทำงานของฉัน');
   await page.getByRole('link', { name: 'บัญชีของฉัน' }).click();
   await page.getByRole('link', { name: 'เปลี่ยนรหัสผ่าน', exact: true }).click();
   await capture('AUT-03-change', 'เปลี่ยนรหัสผ่าน');

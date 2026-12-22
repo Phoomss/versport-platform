@@ -72,7 +72,9 @@ function EventWorkspaceCard({ event }: { event: EventWorkspaces }) {
                   <StatusDotBadge status={tone}>{label}</StatusDotBadge>
                   {!membership && <span className="text-xs text-muted-foreground">สิทธิ์ส่วนกลาง</span>}
                 </div>
-                {membership?.teamName && <p className="text-xs text-muted-foreground">{membership.teamName}</p>}
+                {membership?.teamName && (
+                  <p className="text-xs text-muted-foreground">{membership.teamNames?.join(' · ') ?? membership.teamName}</p>
+                )}
                 {Boolean(membership?.assignedSports?.length) && (
                   <p className="text-xs text-muted-foreground">{membership?.assignedSports?.join(' · ')}</p>
                 )}
@@ -169,6 +171,7 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
       (selectedRole === 'all' || selectedRole === role) &&
       (eventMatches || [
         roleMeta(role).label, roleMeta(role).desc, membership?.label, membership?.teamName,
+        ...(membership?.teamNames ?? []),
         ...(membership?.assignedSports ?? []),
       ].some((value) => value?.toLowerCase().includes(query))),
     );
@@ -203,9 +206,9 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
 
   return (
     <PlatformLayout
-      heading="เลือกพื้นที่ทำงาน"
+      heading="พื้นที่ทำงานของฉัน"
       greeting={`สวัสดี ${profile.name.trim() || profile.email}`}
-      subtitle="เปิดพื้นที่งานกีฬาตามสิทธิ์ของคุณ"
+      subtitle={profile.email}
       actions={<ConfirmedLogoutActions />}
     >
       {hasPlatformControl && (

@@ -55,8 +55,8 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
         </Link>
       )}
       {mode === 'real' && route.audience !== 'public' && (
-        <Link className="vs-button" href="/workspace">
-          เลือกพื้นที่ทำงาน
+        <Link className="vs-button" href="/me/workspaces">
+          พื้นที่ทำงานของฉัน
         </Link>
       )}
       {route.section !== 'directory' && (

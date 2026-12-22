@@ -36,6 +36,12 @@ function AccountPanel({ id, title, icon, children }: {
 }
 
 export function AccountOverview({ profile }: { profile: Session }) {
+  const assignments = new Map<string, Session['workspaces']>();
+  for (const workspace of profile.workspaces) {
+    const group = assignments.get(workspace.slug) ?? [];
+    group.push(workspace);
+    assignments.set(workspace.slug, group);
+  }
   const [copyStatus, setCopyStatus] = useState<'copied' | 'error'>();
   const name = profile.name.trim();
   const nameParts = (name || profile.email).split(/\s+/);
@@ -92,40 +98,48 @@ export function AccountOverview({ profile }: { profile: Session }) {
 
           <AccountPanel id="account-access" title="สิทธิ์การเข้าถึง" icon={<ShieldCheck size={18} aria-hidden="true" />}>
             {profile.workspaces.length > 0 ? (
-              <ul className="divide-y divide-border rounded-xl border border-border">
-                {profile.workspaces.map((item) => {
-                  const { label, Icon, tone } = roleMeta(item.audience);
-                  const href = workspacePath(item);
-                  return (
-                    <li key={href}>
-                      <Link href={href} className="flex min-h-14 items-center gap-3 rounded-lg p-3 transition-colors hover:bg-muted/40">
-                        <Icon size={18} className="shrink-0 text-accent-foreground" aria-hidden="true" />
-                        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                          <p className="text-sm font-bold">{workspaceDisplayTitle(item)}</p>
-                          <div className="mt-1 flex flex-wrap gap-1.5">
-                            <StatusDotBadge status={tone}>{label}</StatusDotBadge>
-                            {item.eventStatus && (
-                              <StatusDotBadge status={eventStatusTone[item.eventStatus]}>
-                                {eventStatusLabel[item.eventStatus]}
-                              </StatusDotBadge>
-                            )}
-                          </div>
-                          {(item.institutionName || item.teamName) && (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {[item.institutionName, item.teamName].filter(Boolean).join(' · ')}
-                            </p>
-                          )}
-                        </div>
-                        <ChevronRight size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-                      </Link>
-                    </li>
-                  );
-                })}
+              <ul className="grid gap-3">
+                {[...assignments].map(([slug, group]) => (
+                  <li key={slug} className="rounded-xl border border-border">
+                    <h3 className="border-b border-border px-3 py-2 text-sm font-bold [overflow-wrap:anywhere]">
+                      {workspaceDisplayTitle(group[0]!)}
+                    </h3>
+                    <ul className="divide-y divide-border">
+                      {group.map((item) => {
+                        const { label, Icon, tone } = roleMeta(item.audience);
+                        const href = workspacePath(item);
+                        return (
+                          <li key={href}>
+                            <Link href={href} className="flex min-h-14 items-center gap-3 rounded-lg p-3 transition-colors hover:bg-muted/40">
+                              <Icon size={18} className="shrink-0 text-accent-foreground" aria-hidden="true" />
+                              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                                <div className="mt-1 flex flex-wrap gap-1.5">
+                                  <StatusDotBadge status={tone}>{label}</StatusDotBadge>
+                                  {item.eventStatus && (
+                                    <StatusDotBadge status={eventStatusTone[item.eventStatus]}>
+                                      {eventStatusLabel[item.eventStatus]}
+                                    </StatusDotBadge>
+                                  )}
+                                </div>
+                                {(item.institutionName || item.teamName) && (
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                        {[item.institutionName, ...(item.teamNames ?? [item.teamName])].filter(Boolean).join(' · ')}
+                                  </p>
+                                )}
+                              </div>
+                              <ChevronRight size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </li>
+                ))}
               </ul>
             ) : (
               <EmptyPanel icon={ShieldCheck} title="ยังไม่มีพื้นที่ทำงานที่ได้รับมอบหมาย" />
             )}
-            <Action href="/workspace" className="justify-self-start">
+            <Action href="/me/workspaces" className="justify-self-start">
               ไปที่ศูนย์พื้นที่ทำงาน <ArrowRight size={16} aria-hidden="true" />
             </Action>
           </AccountPanel>
@@ -155,7 +169,7 @@ export function AccountOverview({ profile }: { profile: Session }) {
                   )}
                 </dl>
               )}
-              <Action href="/account?change=1" primary className="justify-self-start">
+              <Action href="/me/account?change=1" primary className="justify-self-start">
                 <KeyRound size={16} aria-hidden="true" /> เปลี่ยนรหัสผ่าน
               </Action>
               <div className="flex flex-wrap gap-2 border-t border-border pt-3">

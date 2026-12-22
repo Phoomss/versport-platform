@@ -197,8 +197,8 @@ function ScreenData({
             เข้าสู่ระบบ
           </Action>
         )}
-        <Action href={route.audience === 'public' ? '/' : '/workspace'}>
-          {route.audience === 'public' ? 'กลับรายการงาน' : 'เลือกพื้นที่ทำงาน'}
+        <Action href={route.audience === 'public' ? '/' : '/me/workspaces'}>
+          {route.audience === 'public' ? 'กลับรายการงาน' : 'พื้นที่ทำงานของฉัน'}
         </Action>
       </main>
     );

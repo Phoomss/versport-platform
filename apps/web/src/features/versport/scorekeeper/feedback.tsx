@@ -31,7 +31,7 @@ export function ScorekeeperFeedback({
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <Brand />
-        <Action href="/workspace">เลือกพื้นที่ทำงาน</Action>
+        <Action href="/me/workspaces">พื้นที่ทำงานของฉัน</Action>
       </header>
       <Card
         className="grid min-w-0 justify-items-center gap-5 p-4 text-center sm:p-10 [&>*]:min-w-0"
@@ -70,7 +70,7 @@ export function ScorekeeperFeedback({
               ) : back ? (
                 <Action href={back}>กลับแมตช์ที่ได้รับมอบหมาย</Action>
               ) : (
-                <Action href="/workspace">กลับไปเลือกพื้นที่ทำงาน</Action>
+                <Action href="/me/workspaces">กลับไปเลือกพื้นที่ทำงาน</Action>
               )}
             </div>
           </>

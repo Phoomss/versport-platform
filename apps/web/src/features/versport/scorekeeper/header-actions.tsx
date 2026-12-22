@@ -75,7 +75,7 @@ export function ScorekeeperAccountMenu({ actions }: { actions: ReactNode }) {
         <p className="break-words px-2 py-1 text-sm text-muted-foreground">
           {profile?.name ?? 'บัญชีของฉัน'}
         </p>
-        <Action href="/account">บัญชีของฉัน</Action>
+        <Action href="/me/account">บัญชีของฉัน</Action>
         {actions}
       </Card>
     </details>

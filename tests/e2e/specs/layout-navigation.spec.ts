@@ -4,7 +4,7 @@ import { auditAccessiblePage } from '../support/accessibility';
 for (const [persona, path, platform] of [
   ['demo', '/super-admin/events', true],
   ['event-admin', '/e/npru-games/manage', false],
-  ['limited', '/workspace', false],
+  ['limited', '/me/workspaces', false],
 ] as const) {
   test(`Layout navigation for ${persona}: responsive targets, role scope and drawer recovery`, async ({
     page,
@@ -21,7 +21,7 @@ for (const [persona, path, platform] of [
 
     if (persona === 'limited') {
       const navigation = page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' });
-      const workspace = navigation.getByRole('link', { name: 'เลือกพื้นที่ทำงาน' });
+      const workspace = navigation.getByRole('link', { name: 'พื้นที่ทำงานของฉัน' });
       const account = navigation.getByRole('link', { name: 'บัญชีของฉัน' });
       await expect(page.getByRole('link', { name: 'เว็บไซต์สาธารณะ' })).toHaveAttribute('href', '/');
       for (const width of [360, 390, 768, 1024, 1440]) {
@@ -53,7 +53,7 @@ for (const [persona, path, platform] of [
       await expect(account).toBeFocused();
       expect(await account.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL('/account');
+      await expect(page).toHaveURL('/me/account');
       await expect(account).toHaveAttribute('aria-current', 'page');
       await expect(navigation).toHaveCSS('bottom', '36px');
       await expect.poll(() => navigation.evaluate((element) =>
@@ -117,7 +117,7 @@ for (const [persona, path, platform] of [
     await headerMenu.click();
     await expect(headerMenu).toHaveAttribute('aria-expanded', 'true');
     await drawer.getByRole('link', { name: 'บัญชีของฉัน', exact: true }).click();
-    await expect(page).toHaveURL('/account');
+    await expect(page).toHaveURL('/me/account');
     await expect(page.locator('main h1')).toHaveText('บัญชีของฉัน');
     await expect(page.getByRole('dialog')).toBeHidden();
   });

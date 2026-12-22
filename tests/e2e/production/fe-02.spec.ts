@@ -78,13 +78,13 @@ test('FE-02–08 production isolates development data and mock mutations', async
     '/e/bracket-32-demo/bracket/cup-open',
     ...staffPaths,
     '/login',
-    '/login?returnTo=%2Faccount',
+    '/login?returnTo=%2Fme%2Faccount',
     '/activate',
     '/forgot-password',
     '/reset-password',
-    '/account',
-    '/account?change=1',
-    '/workspace',
+    '/me/account',
+    '/me/account?change=1',
+    '/me/workspaces',
     '/admin',
     '/super-admin/events',
     '/super-admin/events/new',
@@ -148,7 +148,7 @@ test('FE-02–08 production isolates development data and mock mutations', async
     }
   }
 
-  for (const path of [...competitionPaths, ...staffPaths, '/workspace', '/login']) {
+  for (const path of [...competitionPaths, ...staffPaths, '/me/workspaces', '/login']) {
     const response = await request.get(path, { headers: { RSC: '1' } });
     expect(response.ok(), path).toBe(true);
     expect(response.headers()['content-type']).toContain('text/x-component');

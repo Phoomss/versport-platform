@@ -42,7 +42,7 @@ const authSections = {
   'forgot-password': ['UX-AUT-02', 'ลืมรหัสผ่าน'],
   'reset-password': ['UX-AUT-02', 'ตั้งรหัสผ่านใหม่'],
   account: ['UX-AUT-03', 'บัญชีของฉัน'],
-  workspace: ['UX-AUT-03', 'เลือกพื้นที่ทำงาน'],
+  workspace: ['UX-AUT-03', 'พื้นที่ทำงานของฉัน'],
 } as const;
 
 const shared = {
@@ -78,6 +78,7 @@ function hasKey<T extends object>(map: T, key: string): key is Extract<keyof T, 
 }
 
 export const eventPath = (slug: string, tail = '') => `/e/${encodeURIComponent(slug)}${tail}`;
+export const personalPaths = { workspace: '/me/workspaces', account: '/me/account' } as const;
 
 export function resolveScreen(parts: readonly string[]): ScreenRoute | undefined {
   const [base = '', slug = '', section = '', id, action, extra] = parts;
@@ -89,7 +90,12 @@ export function resolveScreen(parts: readonly string[]): ScreenRoute | undefined
     return { id: identity[0], title: identity[1], audience, section: base, ...options };
   }
   if (!parts.length) return make(shared.directory, 'public');
-  if (parts.length === 1 && hasKey(authSections, base)) return make(authSections[base], 'auth');
+  if (base === 'me' && parts.length === 2) {
+    if (slug === 'workspaces') return make(authSections.workspace, 'auth', { section: 'workspace' });
+    if (slug === 'account') return make(authSections.account, 'auth', { section: 'account' });
+  }
+  if (parts.length === 1 && base !== 'workspace' && base !== 'account' && hasKey(authSections, base))
+    return make(authSections[base], 'auth');
   if (base === 'super-admin') {
     if (slug === 'accounts' && !section)
       return make(shared.accounts, 'super-admin', { section: slug });
