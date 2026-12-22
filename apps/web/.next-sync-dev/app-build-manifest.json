@@ -1,0 +1,39 @@
+{
+  "pages": {
+    "/(auth)/login/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/(auth)/login/page.css",
+      "static/chunks/app/(auth)/login/page.js"
+    ],
+    "/layout": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/layout.css",
+      "static/chunks/app/layout.js"
+    ],
+    "/not-found": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/not-found.js"
+    ],
+    "/[...segments]/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/[...segments]/page.css",
+      "static/chunks/app/[...segments]/page.js"
+    ],
+    "/(public)/e/[slug]/[...sections]/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/(public)/e/[slug]/[...sections]/page.css",
+      "static/chunks/app/(public)/e/[slug]/[...sections]/page.js"
+    ],
+    "/(scorekeeper)/e/[slug]/scorekeeper/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/(scorekeeper)/e/[slug]/scorekeeper/page.css",
+      "static/chunks/app/(scorekeeper)/e/[slug]/scorekeeper/page.js"
+    ]
+  }
+}

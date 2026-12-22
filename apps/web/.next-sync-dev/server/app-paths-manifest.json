@@ -1,0 +1,6 @@
+{
+  "/(auth)/login/page": "app/(auth)/login/page.js",
+  "/(scorekeeper)/e/[slug]/scorekeeper/page": "app/(scorekeeper)/e/[slug]/scorekeeper/page.js",
+  "/[...segments]/page": "app/[...segments]/page.js",
+  "/(public)/e/[slug]/[...sections]/page": "app/(public)/e/[slug]/[...sections]/page.js"
+}

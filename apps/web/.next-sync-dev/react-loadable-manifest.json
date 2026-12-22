@@ -1,0 +1,30 @@
+{
+  "features\\versport\\auth\\account-security.tsx -> qrcode": {
+    "id": "features\\versport\\auth\\account-security.tsx -> qrcode",
+    "files": []
+  },
+  "features\\versport\\public-supporting\\published-master-data.tsx -> ../public-competition/published-views": {
+    "id": "features\\versport\\public-supporting\\published-master-data.tsx -> ../public-competition/published-views",
+    "files": [
+      "static/chunks/_app-pages-browser_src_features_versport_public-competition_published-views_tsx.js"
+    ]
+  },
+  "features\\versport\\real-auth-entry.tsx -> ./real-auth-app": {
+    "id": "features\\versport\\real-auth-entry.tsx -> ./real-auth-app",
+    "files": [
+      "static/chunks/_app-pages-browser_src_features_versport_real-auth-app_tsx.js"
+    ]
+  },
+  "features\\versport\\real-public-entry.tsx -> ./real-public-event": {
+    "id": "features\\versport\\real-public-entry.tsx -> ./real-public-event",
+    "files": [
+      "static/chunks/_app-pages-browser_src_features_versport_real-public-event_tsx.js"
+    ]
+  },
+  "features\\versport\\real-public-event.tsx -> ./public-competition/published-views": {
+    "id": "features\\versport\\real-public-event.tsx -> ./public-competition/published-views",
+    "files": [
+      "static/chunks/_app-pages-browser_src_features_versport_public-competition_published-views_tsx.js"
+    ]
+  }
+}
