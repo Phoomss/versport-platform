@@ -205,6 +205,8 @@ test('workspace, account recovery and platform navigation', async ({ page }) => 
   await login(page, 'team-manager');
   await open(page, event + '/team-manager');
   await expect(page.getByRole('heading', { name: 'วิทยาศาสตร์' })).toBeVisible();
+  const more = page.getByRole('navigation', { name: 'เมนูผู้จัดการทีม' }).getByRole('button', { name: 'เพิ่มเติม' });
+  if (await more.isVisible()) await more.click();
   await open(page, '/workspace');
   await expect(page.getByRole('heading', { name: 'NPRU Sport Games', exact: true })).toBeVisible();
   await expect(page.locator('main a[href="/e/npru-games/team-manager"]')).toBeVisible();

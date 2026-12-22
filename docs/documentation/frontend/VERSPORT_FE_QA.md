@@ -2601,3 +2601,11 @@ Executed locally with installed Microsoft Edge through Playwright:
 | Production build, real transport | Compilation, lint/type validation and static generation PASS; standalone packaging remains BLOCKED by Windows `EPERM` when creating dependency symlinks; output `.next/scorekeeper-reference-production` |
 
 The 55 automated cases above use controlled API responses. Physical-device/browser coverage, live backend/DB end-to-end and user task-success measurement remain NOT RUN. This record does not close the release gates in §14.2.
+
+### TM-03 Team Manager mobile navigation
+
+- At widths below 768px, the floating dock follows the [Public Web More design](https://www.figma.com/design/rgZn6FF1zMgVDyNVvrBz8j/versport---Design-platform?node-id=30-707). It uses the existing glass treatment, Lucide icons matching the Public Web tab meanings, and a selected pill tinted by the event accent. Tablet and desktop retain their existing navigation.
+- Overview, Matches, Results, and More are the mobile destinations. Results opens the existing Match Center results filter. A match detail keeps the originating filter selected and its Back action returns to that filter.
+- More groups the existing sports and divisions, placement and medal summaries, team selection when multiple teams are assigned, public event link for published events, read-only theme preview, display mode, Workspace, My Account, and logout. The mobile display toggle affects the workspace only. The preview reads the saved event theme.
+- The competition workspace remains **MOCK_ONLY**. Real Team Manager competition parity remains **CONTRACT_PENDING**.
+- Verification covered mobile tab selection, contextual Back, authorized team switching, Workspace and My Account navigation, logout, an emulated safe area, and content clearance above the dock. Playwright exercised both themes, reduced motion and transparency, forced colors, keyboard and touch, and layout widths from 320 to 1440px. Light and Dark More screenshots are in the ignored test artifacts under `tests/e2e/test-results/tm-03-icons`.

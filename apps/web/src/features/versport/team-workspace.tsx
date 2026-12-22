@@ -2,7 +2,7 @@
 
 import {
   ArrowLeft, ArrowRight, CalendarDays, ChevronRight, ExternalLink,
-  Flag, LayoutDashboard, LockKeyhole, Medal, Moon, Palette, PanelsTopLeft, Sun, Trophy,
+  Flag, House, LayoutDashboard, LockKeyhole, Medal, Menu, Moon, Palette, PanelsTopLeft, Sun, Trophy, UserRound,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -25,11 +25,14 @@ import {
   Action, Brand, Empty, EventIdentity, Hero, MatchCard, Notice, matchStatusLabels,
 } from './ui';
 
-type View = 'home' | 'matches' | 'match' | 'preview';
+type View = 'home' | 'matches' | 'match' | 'more' | 'sports' | 'placements' | 'preview';
 const titles: Record<View, string> = {
   home: 'พื้นที่ผู้จัดการทีม',
   matches: 'การแข่งขันของทีม',
   match: 'รายละเอียดแมตช์ของทีม',
+  more: 'เพิ่มเติม',
+  sports: 'ข้อมูลกีฬาของทีม',
+  placements: 'อันดับและเหรียญของทีม',
   preview: 'ตัวอย่างธีมงาน',
 };
 const lifecycle = {
@@ -47,12 +50,20 @@ const navItems = [
   { view: 'matches', icon: CalendarDays, label: 'ตารางและผล', suffix: '' },
   { view: 'preview', icon: Palette, label: 'ดูตัวอย่างธีม', suffix: ' (อ่านอย่างเดียว)' },
 ] as const;
+const mobileNavItems = [
+  { key: 'home', icon: House, label: 'ภาพรวมทีม' },
+  { key: 'matches', icon: CalendarDays, label: 'แมตช์' },
+  { key: 'results', icon: Trophy, label: 'ผลแข่ง' },
+  { key: 'more', icon: Menu, label: 'เพิ่มเติม' },
+] as const;
 const filters = [
   { value: 'all', label: 'ทั้งหมด' },
   { value: 'upcoming', label: 'ตารางแข่ง' },
   { value: 'results', label: 'ผลการแข่งขัน' },
 ] as const;
+type MatchFilter = (typeof filters)[number]['value'];
 const railAction = 'justify-start border-transparent bg-transparent text-[var(--tm-field-muted)] hover:bg-[var(--tm-field)] hover:text-[var(--tm-field-text)]';
+const moreAction = 'w-full justify-start text-left [&_svg:last-child]:ml-auto';
 
 export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
   const router = useRouter();
@@ -61,6 +72,7 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
   const [view, setView] = useState<View>('home');
   const [matchId, setMatchId] = useState('');
   const [filter, setFilter] = useState<string>('all');
+  const [previewOrigin, setPreviewOrigin] = useState<'home' | 'more'>('home');
   const [systemMode, setSystemMode] = useState<ThemeMode>('light');
   const [preferredMode, setPreferredMode] = useState<ThemeMode | null>(null);
   const mode = preferredMode ?? systemMode;
@@ -84,16 +96,30 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
   const sample = upcoming[0] ?? results[0];
   const medalRow = data.medals.find(({ teamId }) => teamId === team?.id);
   const activeView = view === 'match' ? 'matches' : view;
-  const canSelectTeam = view === 'home' && data.teamOptions.length > 1;
+  const activeMobileTab = activeView === 'matches' ? (filter === 'results' ? 'results' : 'matches')
+    : activeView === 'home' ? 'home' : 'more';
+  const canSelectTeam = Boolean(team && data.teamOptions.length > 1);
+  const eventAccentStyle = eventAccent && opaqueHex.test(eventAccent)
+    ? ({ '--tm-ambient': eventAccent } as CSSProperties)
+    : undefined;
 
   function openMatch(id: string) {
     setMatchId(id);
     setView('match');
   }
 
-  function openCenter(nextFilter = 'all') {
+  function openCenter(nextFilter: MatchFilter = 'all') {
     setFilter(nextFilter);
     setView('matches');
+  }
+
+  function openPreview(origin: 'home' | 'more') {
+    setPreviewOrigin(origin);
+    setView('preview');
+  }
+
+  function toggleMode() {
+    setPreferredMode(mode === 'dark' ? 'light' : 'dark');
   }
 
   const label = (divisionId: string) => {
@@ -121,6 +147,99 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
     { value: 'results', title: 'ผลการแข่งขันของทีม', rows: results },
   ];
 
+  const teamSelection = canSelectTeam && team ? (
+    <div className="flex min-w-0 flex-1 items-end gap-2">
+      <div className="flex min-h-11 items-center">
+        <TeamCrest name={team.name} logoUrl={team.logoUrl} size="sm" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <FormField label="ทีมที่ได้รับมอบหมาย">
+          <Select
+            className={styles.raisedControl}
+            value={team.id}
+            onChange={(event) => router.replace(
+              `${publicPath}/team-manager?${new URLSearchParams({ team: event.target.value })}`,
+            )}
+          >
+            {data.teamOptions.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </Select>
+        </FormField>
+      </div>
+    </div>
+  ) : null;
+
+  const sportsCard = (
+    <Card className={styles.surface} asChild>
+      <section aria-labelledby="team-divisions">
+        <CardHeader><CardTitle id="team-divisions">กีฬาและรุ่นที่เข้าร่วม</CardTitle></CardHeader>
+        <CardContent>
+          {sports.length > 0 ? (
+            <ul className="divide-y divide-border">
+              {sports.map((sport) => (
+                <li key={sport.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 py-3 first:pt-0 last:pb-0">
+                  <span className="grid size-9 place-items-center rounded-xl bg-accent text-accent-foreground">
+                    <Trophy size={16} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
+                    <h3 className="text-sm">{sport.name}</h3>
+                    <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
+                      {divisions.filter(({ sportId }) => sportId === sport.id).map(({ id, name }) => (
+                        <li key={id}>
+                          {name}{entryIds.has(id) && ' · มีรายการสมัคร'}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : <Empty>ยังไม่มีกีฬาของทีม</Empty>}
+        </CardContent>
+      </section>
+    </Card>
+  );
+  const placementsCard = (
+    <Card className={styles.surface} asChild>
+      <section aria-labelledby="team-placements">
+        <CardHeader><CardTitle id="team-placements">อันดับและเหรียญรางวัล</CardTitle></CardHeader>
+        <CardContent className="grid min-w-0 gap-4">
+          {medalRow && (
+            <ul className="grid grid-cols-3 gap-2" aria-label="เหรียญของทีม">
+              {medals.map(({ type, label, className }) => (
+                <li key={type} className={`grid min-w-0 justify-items-center gap-1 rounded-xl p-2 text-center ${className}`}>
+                  <Medal size={18} aria-hidden="true" />
+                  <span className="text-xs font-semibold [overflow-wrap:anywhere]">{label}</span>
+                  <strong className="font-display text-3xl font-extrabold italic leading-none">{medalRow[type]}</strong>
+                </li>
+              ))}
+            </ul>
+          )}
+          {placements.length > 0 && (
+            <ul className="divide-y divide-border">
+              {placements.map(({ id, divisionId, rank, medalType }) => {
+                const medal = medals.find(({ type }) => type === medalType);
+                return (
+                  <li key={id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-2 text-sm [overflow-wrap:anywhere]">
+                    <span className="min-w-0 font-medium">{label(divisionId) || 'รุ่นการแข่งขัน'}</span>
+                    <Badge variant="outline" className={medal?.className}>
+                      อันดับ {rank}{medal && ` · เหรียญ${medal.label}`}
+                    </Badge>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {data.medals.length > 0 && (
+            <div className="min-w-0 overflow-hidden rounded-xl border border-border [&_caption]:!m-0 [&_caption]:!px-3 [&_caption]:!py-2 [&_caption]:!text-sm [&_col:last-child]:!w-[20%] [&_table]:!border-spacing-y-0 [&_th]:[overflow-wrap:anywhere] [&_thead_th]:!bg-muted [&_thead_th]:!py-2">
+              <MedalTable rows={data.medals} label={event.teamLabel} />
+            </div>
+          )}
+          {!placements.length && !data.medals.length && <Empty>ยังไม่มีอันดับและเหรียญรางวัลของทีม</Empty>}
+        </CardContent>
+      </section>
+    </Card>
+  );
+
   return (
     <ThemeScope
       className={`vs-surface ${styles.workspace} !min-h-dvh xl:grid xl:grid-cols-[15rem_minmax(0,1fr)] xl:grid-rows-[auto_1fr]`}
@@ -133,7 +252,7 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
         </div>
         <nav
           aria-label="เมนูผู้จัดการทีม"
-          className={`${styles.viewNav} grid xl:grid-cols-1 xl:gap-2`}
+          className={`${styles.viewNav} hidden md:grid xl:grid-cols-1 xl:gap-2`}
         >
           {navItems.map(({ view: target, icon: Icon, label, suffix }) => (
             <ShadcnButton
@@ -142,7 +261,11 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
               variant="ghost"
               aria-label={suffix ? label + suffix : undefined}
               aria-current={activeView === target ? 'page' : undefined}
-              onClick={() => target === 'matches' ? openCenter() : setView(target)}
+              onClick={() => {
+                if (target === 'matches') openCenter();
+                else if (target === 'preview') openPreview('home');
+                else setView(target);
+              }}
               className="min-w-0 gap-1 px-1.5 py-2 text-xs leading-snug text-[var(--tm-field-muted)] hover:bg-[var(--tm-field)] hover:text-[var(--tm-field-text)] aria-[current=page]:border-[var(--tm-field-line)] aria-[current=page]:bg-[var(--tm-field)] aria-[current=page]:text-[var(--tm-lime)] sm:text-sm xl:justify-start xl:gap-3 xl:border-l-2 xl:px-3 xl:text-left xl:aria-[current=page]:border-l-[var(--tm-lime)]"
             >
               <Icon size={17} aria-hidden="true" />
@@ -152,13 +275,34 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
             </ShadcnButton>
           ))}
         </nav>
+        <nav
+          aria-label="เมนูผู้จัดการทีม"
+          className={`${styles.viewNav} ${styles.mobileNav} grid md:hidden`}
+          style={eventAccentStyle}
+        >
+          {mobileNavItems.map(({ key, icon: Icon, label }) => (
+            <ShadcnButton
+              key={key}
+              type="button"
+              variant="ghost"
+              aria-current={activeMobileTab === key ? 'page' : undefined}
+              onClick={() => {
+                if (key === 'matches') openCenter();
+                else if (key === 'results') openCenter('results');
+                else setView(key);
+              }}
+              className="min-w-0 whitespace-normal font-semibold leading-snug"
+            >
+              <Icon size={18} aria-hidden="true" />
+              {label}
+            </ShadcnButton>
+          ))}
+        </nav>
       </header>
       <main
         id="main-content"
         className="mx-auto w-full min-w-0 max-w-[96rem] px-4 py-5 md:px-6 md:py-7 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:px-8"
-        style={eventAccent && opaqueHex.test(eventAccent)
-          ? ({ '--tm-ambient': eventAccent } as CSSProperties)
-          : undefined}
+        style={eventAccentStyle}
       >
         <div className="mb-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-b border-border pb-4">
           <div className="min-w-0">
@@ -170,34 +314,15 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
               {titles[view]}
             </h1>
           </div>
-          <div className={`ml-auto flex items-end gap-2 ${canSelectTeam ? 'w-full flex-wrap sm:w-auto' : 'shrink-0'}`}>
-            {canSelectTeam && team && (
-              <div className="flex min-w-0 flex-1 items-end gap-2 sm:max-w-64">
-                <div className="flex min-h-11 items-center">
-                  <TeamCrest name={team.name} logoUrl={team.logoUrl} size="sm" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <FormField label="ทีมที่ได้รับมอบหมาย">
-                    <Select
-                      className={styles.raisedControl}
-                      value={team.id}
-                      onChange={(event) => router.replace(
-                        `${publicPath}/team-manager?${new URLSearchParams({ team: event.target.value })}`,
-                      )}
-                    >
-                      {data.teamOptions.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-                    </Select>
-                  </FormField>
-                </div>
-              </div>
-            )}
+          <div className="ml-auto hidden items-end gap-2 md:flex">
+            {view === 'home' && teamSelection}
             <ShadcnButton
               className={styles.raisedControl}
               variant="outline"
               size="icon"
               aria-label="โหมดมืด"
               aria-pressed={mode === 'dark'}
-              onClick={() => setPreferredMode(mode === 'dark' ? 'light' : 'dark')}
+              onClick={toggleMode}
             >
               {mode === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
             </ShadcnButton>
@@ -300,7 +425,7 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
                 <section className="grid min-w-0 gap-3" aria-labelledby="team-recent">
                   <div className="flex flex-wrap items-center justify-between gap-x-4">
                     <h2 id="team-recent" className="text-lg font-bold">ผลการแข่งขันล่าสุด</h2>
-                    <ShadcnButton variant="ghost" size="sm" onClick={() => openCenter('results')} className="text-accent-foreground">
+                    <ShadcnButton variant="ghost" size="sm" onClick={() => openCenter('results')} className="hidden text-accent-foreground md:inline-flex">
                       ผลทั้งหมด <ChevronRight size={16} aria-hidden="true" />
                     </ShadcnButton>
                   </div>
@@ -310,75 +435,9 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
                 </section>
               </div>
 
-              <div className="grid min-w-0 gap-5 lg:gap-6">
-                <Card className={styles.surface} asChild>
-                  <section aria-labelledby="team-divisions">
-                    <CardHeader><CardTitle id="team-divisions">กีฬาและรุ่นที่เข้าร่วม</CardTitle></CardHeader>
-                    <CardContent>
-                      {sports.length > 0 ? (
-                        <ul className="divide-y divide-border">
-                          {sports.map((sport) => (
-                            <li key={sport.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 py-3 first:pt-0 last:pb-0">
-                              <span className="grid size-9 place-items-center rounded-xl bg-accent text-accent-foreground">
-                                <Trophy size={16} aria-hidden="true" />
-                              </span>
-                              <div className="min-w-0 [overflow-wrap:anywhere]">
-                                <h3 className="text-sm">{sport.name}</h3>
-                                <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
-                                  {divisions.filter(({ sportId }) => sportId === sport.id).map(({ id, name }) => (
-                                    <li key={id}>
-                                      {name}{entryIds.has(id) && ' · มีรายการสมัคร'}
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : <Empty>ยังไม่มีกีฬาของทีม</Empty>}
-                    </CardContent>
-                  </section>
-                </Card>
-
-                <Card className={styles.surface} asChild>
-                  <section aria-labelledby="team-placements">
-                    <CardHeader><CardTitle id="team-placements">อันดับและเหรียญรางวัล</CardTitle></CardHeader>
-                    <CardContent className="grid min-w-0 gap-4">
-                      {medalRow && (
-                        <ul className="grid grid-cols-3 gap-2" aria-label="เหรียญของทีม">
-                          {medals.map(({ type, label, className }) => (
-                            <li key={type} className={`grid min-w-0 justify-items-center gap-1 rounded-xl p-2 text-center ${className}`}>
-                              <Medal size={18} aria-hidden="true" />
-                              <span className="text-xs font-semibold [overflow-wrap:anywhere]">{label}</span>
-                              <strong className="font-display text-3xl font-extrabold italic leading-none">{medalRow[type]}</strong>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      {placements.length > 0 && (
-                        <ul className="divide-y divide-border">
-                          {placements.map(({ id, divisionId, rank, medalType }) => {
-                            const medal = medals.find(({ type }) => type === medalType);
-                            return (
-                              <li key={id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-2 text-sm [overflow-wrap:anywhere]">
-                                <span className="min-w-0 font-medium">{label(divisionId) || 'รุ่นการแข่งขัน'}</span>
-                                <Badge variant="outline" className={medal?.className}>
-                                  อันดับ {rank}{medal && ` · เหรียญ${medal.label}`}
-                                </Badge>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
-                      {data.medals.length > 0 && (
-                        <div className="min-w-0 overflow-hidden rounded-xl border border-border [&_caption]:!m-0 [&_caption]:!px-3 [&_caption]:!py-2 [&_caption]:!text-sm [&_col:last-child]:!w-[20%] [&_table]:!border-spacing-y-0 [&_th]:[overflow-wrap:anywhere] [&_thead_th]:!bg-muted [&_thead_th]:!py-2">
-                          <MedalTable rows={data.medals} label={event.teamLabel} />
-                        </div>
-                      )}
-                      {!placements.length && !data.medals.length && <Empty>ยังไม่มีอันดับและเหรียญรางวัลของทีม</Empty>}
-                    </CardContent>
-                  </section>
-                </Card>
+              <div className="hidden min-w-0 gap-5 md:grid lg:gap-6">
+                {sportsCard}
+                {placementsCard}
               </div>
             </div>
           </div>
@@ -409,7 +468,7 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
                 </TabsContent>
               ))}
             </Tabs>
-            <Button className="justify-self-start" onClick={() => setView('home')}>
+            <Button className="hidden justify-self-start md:inline-flex" onClick={() => setView('home')}>
               <ArrowLeft size={16} aria-hidden="true" /> กลับพื้นที่ทีม
             </Button>
           </div>
@@ -435,6 +494,67 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
                 </Card>
               </>
             ) : <Empty>ไม่พบแมตช์ของทีม</Empty>}
+          </div>
+        )}
+
+        {view === 'more' && (
+          <div className="grid max-w-2xl gap-6">
+            {(team || isPublic) && (
+              <section className="grid gap-2" aria-labelledby="team-more-competition">
+                <h2 id="team-more-competition" className="font-bold">การแข่งขัน</h2>
+                {team && (
+                  <>
+                    <Button className={moreAction} onClick={() => setView('sports')}>
+                      <Trophy size={17} aria-hidden="true" /> กีฬาและรุ่นที่เข้าร่วม
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </Button>
+                    <Button className={moreAction} onClick={() => setView('placements')}>
+                      <Medal size={17} aria-hidden="true" /> อันดับและเหรียญรางวัล
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </Button>
+                  </>
+                )}
+                {teamSelection && (
+                  <Card className={`${styles.surface} p-3`}>{teamSelection}</Card>
+                )}
+                {isPublic && (
+                  <Action href={publicPath} className={moreAction}>
+                    <ExternalLink size={17} aria-hidden="true" /> เว็บไซต์สาธารณะของงาน
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </Action>
+                )}
+              </section>
+            )}
+            <section className="grid gap-2" aria-labelledby="team-more-account">
+              <h2 id="team-more-account" className="font-bold">บัญชีและการตั้งค่า</h2>
+              <Button className={moreAction} onClick={() => openPreview('more')}>
+                <Palette size={17} aria-hidden="true" /> ดูตัวอย่างธีม (อ่านอย่างเดียว)
+                <ChevronRight size={16} aria-hidden="true" />
+              </Button>
+              <Button className="w-full justify-start text-left" aria-pressed={mode === 'dark'} onClick={toggleMode}>
+                {mode === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+                โหมดมืด
+                <span className="ml-auto text-xs text-muted-foreground" aria-hidden="true">{mode === 'dark' ? 'เปิด' : 'ปิด'}</span>
+              </Button>
+              <Action href="/workspace" className={moreAction}>
+                <PanelsTopLeft size={17} aria-hidden="true" /> เลือกพื้นที่ทำงาน
+                <ChevronRight size={16} aria-hidden="true" />
+              </Action>
+              <Action href="/account" className={moreAction}>
+                <UserRound size={17} aria-hidden="true" /> บัญชีของฉัน
+                <ChevronRight size={16} aria-hidden="true" />
+              </Action>
+              <div className="[&>button]:w-full [&>button]:justify-start"><LogoutActions /></div>
+            </section>
+          </div>
+        )}
+
+        {(view === 'sports' || view === 'placements') && (
+          <div className="grid max-w-2xl gap-4">
+            <Button className="justify-self-start" onClick={() => setView('more')}>
+              <ArrowLeft size={16} aria-hidden="true" /> กลับเมนูเพิ่มเติม
+            </Button>
+            {view === 'sports' ? sportsCard : placementsCard}
           </div>
         )}
 
@@ -477,15 +597,16 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
                 </div>
               </ThemeScope>
             </Card>
-            <Button className="justify-self-start" onClick={() => setView('home')}>
-              <ArrowLeft size={16} aria-hidden="true" /> กลับพื้นที่ทีม
+            <Button className="justify-self-start" onClick={() => setView(previewOrigin)}>
+              <ArrowLeft size={16} aria-hidden="true" />
+              {previewOrigin === 'more' ? 'กลับเมนูเพิ่มเติม' : 'กลับพื้นที่ทีม'}
             </Button>
           </div>
         )}
       </main>
       <nav
         aria-label="พื้นที่ทำงานและบัญชี"
-        className={`${styles.rail} border-t border-[var(--tm-field-line)] px-4 py-4 md:px-6 xl:col-start-1 xl:row-start-2 xl:border-r xl:border-t-0 xl:px-4 xl:pt-0`}
+        className={`${styles.rail} hidden border-t border-[var(--tm-field-line)] px-4 py-4 md:block md:px-6 xl:col-start-1 xl:row-start-2 xl:border-r xl:border-t-0 xl:px-4 xl:pt-0`}
       >
         <div className="flex flex-wrap items-start gap-1 xl:flex-col xl:border-t xl:border-[var(--tm-field-line)] xl:pt-4 [&>button]:!justify-start [&>button]:!border-transparent [&>button]:!bg-transparent [&>button]:!px-3 [&>button]:!text-[var(--tm-field-muted)] hover:[&>button]:!bg-[var(--tm-field)] xl:[&>button]:w-full">
           {isPublic && (
