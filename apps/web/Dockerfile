@@ -1,7 +1,11 @@
 # syntax=docker/dockerfile:1
+# Multi-stage build — final `runner` image uses a minimal Alpine 3.21 + system
+# Node 22 runtime (no npm/yarn/corepack/headers) with Next.js standalone output.
+
 FROM node:22-alpine AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
+ENV CI=true
 RUN corepack enable
 
 FROM base AS builder
@@ -23,11 +27,16 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm turbo run build --filter=@versport/web...
-# Remove server debugging artifacts before copying into the final image layer.
-RUN find apps/web/.next/standalone -type f \
-    \( -name '*.js.map' -o -name '*.mjs.map' -o -name '*.cjs.map' -o -name '*.d.ts.map' \) -delete
+# Remove debugging artifacts, declarations, and docs before copying into the final layer.
+RUN find apps/web/.next/standalone apps/web/.next/static -type f \( \
+      -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' \
+      -o -iname 'README*' -o -iname 'CHANGELOG*' \
+    \) -delete
 
-FROM node:22-alpine AS runner
+FROM alpine:3.21 AS runner
+RUN apk add --no-cache nodejs \
+    && addgroup -g 1000 node \
+    && adduser -u 1000 -G node -s /sbin/nologin -D node
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1

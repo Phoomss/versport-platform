@@ -34,12 +34,20 @@ coverage
 *.log
 logs
 
-# Non-runtime directories
+# Non-runtime directories & root files
 docs
 tests
 playwright-report
 test-results
 blob-report
+*.md
+*.png
+*.ps1
+.editorconfig
+.prettierrc
+.prettierignore
+eslint.config.mjs
+uper admin management screens*
 
 # Local caches and test-only files are not needed to compile production apps.
 **/.turbo
