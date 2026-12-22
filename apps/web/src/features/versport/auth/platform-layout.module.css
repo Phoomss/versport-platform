@@ -232,7 +232,7 @@
     box-shadow: inset 0 1px var(--platform-edge-light), var(--platform-shadow-card);
   }
 
-  .nav[data-active-path='/account']::before {
+  .nav[data-active-path='/me/account']::before {
     transform: translateX(var(--pill-distance));
   }
 
@@ -276,11 +276,11 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .nav[data-active-path='/workspace']::before {
+    .nav[data-active-path='/me/workspaces']::before {
       animation: select-workspace 200ms ease-out;
     }
 
-    .nav[data-active-path='/account']::before {
+    .nav[data-active-path='/me/account']::before {
       animation: select-account 200ms ease-out;
     }
   }

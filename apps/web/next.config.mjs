@@ -11,6 +11,12 @@ const nextConfig = {
   distDir: process.env.VERSPORT_NEXT_DIST_DIR ?? '.next',
   output: 'standalone',
   transpilePackages: ['@versport/shared'],
+  async redirects() {
+    return [
+      { source: '/workspace', destination: '/me/workspaces', permanent: true },
+      { source: '/account', destination: '/me/account', permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

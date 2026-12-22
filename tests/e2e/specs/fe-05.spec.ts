@@ -11,7 +11,7 @@ async function login(page: Page, path: string = events, user = 'demo') {
   await page.getByLabel('บัญชีผู้ใช้').fill(user);
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
-  await expect(page).toHaveURL(user === 'demo' ? new RegExp(`${path}$`) : /\/workspace$/);
+  await expect(page).toHaveURL(user === 'demo' ? new RegExp(`${path}$`) : /\/me\/workspaces$/);
 }
 
 async function openAccounts(page: Page) {

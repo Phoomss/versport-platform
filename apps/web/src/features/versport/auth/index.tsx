@@ -1,7 +1,9 @@
 'use client';
 
 import { Card } from '@/components/ui/card';
+import { useSearchParams } from 'next/navigation';
 import type { ScreenRoute } from '../routes';
+import { personalPaths } from '../routes';
 import { AuthLayout } from '../layouts';
 import { Skeleton } from '../primitives';
 import { Account, SessionGate } from './account';
@@ -33,6 +35,7 @@ export function AuthLoading() {
 
 export function AuthScreen({ route }: { route: ScreenRoute }) {
   const { profile, state } = useAuth();
+  const params = useSearchParams();
   if (route.section === 'login') return <Login />;
   if (route.section === 'workspace' || route.section === 'account') {
     if (state.status === 'recovering') {
@@ -45,7 +48,11 @@ export function AuthScreen({ route }: { route: ScreenRoute }) {
         </PlatformLayout>
       );
     }
-    if (!profile) return <SessionGate pathname={`/${route.section}`} />;
+    if (!profile) {
+      const pathname = personalPaths[route.section];
+      return <SessionGate pathname={route.section === 'account' && params.get('change') === '1'
+        ? `${pathname}?change=1` : pathname} />;
+    }
     return route.section === 'account' || profile.mustChangePassword ? (
       <Account profile={profile} />
     ) : (

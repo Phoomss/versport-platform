@@ -256,6 +256,7 @@ export interface Workspace {
   institutionName?: string;
   eventStatus?: 'draft' | 'pending' | 'active' | 'suspended' | 'archived';
   teamName?: string | null;
+  teamNames?: string[];
   assignedSports?: string[];
 }
 

@@ -65,8 +65,8 @@ export function AppearanceOptions() {
 }
 
 const navigation = [
-  { href: '/workspace', label: 'เลือกพื้นที่ทำงาน', Icon: LayoutGrid },
-  { href: '/account', label: 'บัญชีของฉัน', Icon: UserRound },
+  { href: '/me/workspaces', label: 'พื้นที่ทำงานของฉัน', Icon: LayoutGrid },
+  { href: '/me/account', label: 'บัญชีของฉัน', Icon: UserRound },
 ] as const;
 
 export function PlatformLayout({

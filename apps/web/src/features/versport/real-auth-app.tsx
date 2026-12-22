@@ -325,7 +325,7 @@ function RealThemeScreen({
               คำเรียกทีม <strong>{result.data.teamLabel}</strong>
             </p>
           </ThemeScope>
-          <Action href="/workspace">กลับไปเลือกพื้นที่ทำงาน</Action>
+          <Action href="/me/workspaces">กลับไปเลือกพื้นที่ทำงาน</Action>
         </main>
       );
     return (
@@ -431,7 +431,7 @@ function RealManagementScreen({
             เข้าสู่ระบบ
           </Action>
         )}
-        <Action href="/workspace">เลือกพื้นที่ทำงาน</Action>
+        <Action href="/me/workspaces">พื้นที่ทำงานของฉัน</Action>
       </main>
     );
   }

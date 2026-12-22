@@ -74,9 +74,9 @@ export function SessionGate({ pathname, forbidden }: { pathname: string; forbidd
           </Notice>
           <div className="grid gap-2.5">
             {forbidden ? (
-              <Action href="/workspace" primary>
+              <Action href="/me/workspaces" primary>
                 <ArrowLeftRight size={15} aria-hidden="true" />
-                เลือกพื้นที่ทำงาน
+                พื้นที่ทำงานของฉัน
               </Action>
             ) : (
               <Action href={`/login?${new URLSearchParams({ returnTo: pathname })}`} primary>
@@ -143,7 +143,7 @@ export function Account({ profile }: { profile: Session }) {
           <Button primary type="submit" disabled={submission.pending}>
             {submission.pending ? <AuthSpinner label="กำลังบันทึก…" /> : 'บันทึก'}
           </Button>
-          {!profile.mustChangePassword && <Action href="/account">ยกเลิก</Action>}
+          {!profile.mustChangePassword && <Action href="/me/account">ยกเลิก</Action>}
         </div>
       </form>
     </TableCard>
@@ -164,7 +164,7 @@ export function Account({ profile }: { profile: Session }) {
       heading="เปลี่ยนรหัสผ่าน"
       subtitle="หลังเปลี่ยนรหัสผ่าน ระบบจะออกจากระบบทุกอุปกรณ์เพื่อให้คุณเข้าสู่ระบบใหม่"
       actions={
-        <Action href="/account">
+        <Action href="/me/account">
           <ArrowLeft size={15} aria-hidden="true" />
           กลับบัญชีของฉัน
         </Action>

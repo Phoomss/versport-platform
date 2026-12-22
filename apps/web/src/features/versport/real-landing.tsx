@@ -27,12 +27,12 @@ export function RealLandingPortal() {
 
   const primaryHref = profile
     ? profile.mustChangePassword
-      ? '/account?change=1'
+      ? '/me/account?change=1'
       : profile.isSuperAdmin
         ? '/super-admin/events'
         : profile.workspaces[0]
           ? workspacePath(profile.workspaces[0])
-          : '/workspace'
+          : '/me/workspaces'
     : '/login';
 
   const primaryLabel = profile
@@ -42,7 +42,7 @@ export function RealLandingPortal() {
         ? 'เปิด Super Admin Control Panel'
         : profile.workspaces[0]
           ? 'เข้าสู่พื้นที่ทำงานของคุณ'
-          : 'เลือกพื้นที่ทำงาน'
+          : 'พื้นที่ทำงานของฉัน'
     : 'เข้าสู่ระบบ';
 
   const roleMeta = (audience: 'super-admin' | 'manage' | 'scorekeeper' | 'team-manager') => {
@@ -67,7 +67,7 @@ export function RealLandingPortal() {
             {profile ? (
               <>
                 <Link
-                  href="/account"
+                  href="/me/account"
                   className="hidden min-h-[40px] items-center gap-2 rounded-xl border border-border bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-accent sm:inline-flex"
                 >
                   <UserCog size={15} aria-hidden="true" />
@@ -123,7 +123,7 @@ export function RealLandingPortal() {
               </Action>
               {profile ? (
                 <Link
-                  href="/workspace"
+                  href="/me/workspaces"
                   className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
                 >
                   เลือกพื้นที่ทำงานทั้งหมด
@@ -150,7 +150,7 @@ export function RealLandingPortal() {
                 <CardDescription>เลือกเข้าจัดการงานกีฬาหรือแพลตฟอร์มได้ทันที</CardDescription>
               </div>
               <Link
-                href="/workspace"
+                href="/me/workspaces"
                 className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-border bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-accent"
               >
                 <span>ทั้งหมด ({profile.workspaces.length})</span>
