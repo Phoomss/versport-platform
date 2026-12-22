@@ -2,14 +2,7 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import {
-  Check,
-  ChevronLeft,
-  Copy,
-  Download,
-  Share2,
-  Shield,
-} from 'lucide-react';
+import { Check, ChevronLeft, Copy, Download, Share2, Shield } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useState, type ChangeEvent, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -86,10 +79,7 @@ export function Heading({
         </Link>
       )}
       <div className="flex flex-wrap items-center gap-2.5">
-        <span
-          aria-hidden="true"
-          className="h-6 w-[4px] shrink-0 rounded-full bg-primary sm:h-7"
-        />
+        <span aria-hidden="true" className="h-6 w-[4px] shrink-0 rounded-full bg-primary sm:h-7" />
         <h1 className="text-xl font-extrabold leading-tight tracking-tight text-foreground sm:text-2xl">
           {title}
         </h1>
@@ -335,20 +325,16 @@ export function PublicMatchCard({
       >
         <Link
           href={href}
-          aria-label={`ดูรายละเอียด · เปิดแมตช์ ${match.id} ${homeName} พบ ${awayName}`}
           className="flex flex-col gap-3 rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:p-5"
         >
+          <span className="sr-only">เปิดแมตช์ {match.id}</span>
           {inner}
         </Link>
       </Card>
     );
   }
 
-  return (
-    <Card className="flex flex-col gap-3 border-border bg-card p-5 sm:p-6">
-      {inner}
-    </Card>
-  );
+  return <Card className="flex flex-col gap-3 border-border bg-card p-5 sm:p-6">{inner}</Card>;
 }
 
 export function PublicShareButton({

@@ -117,7 +117,15 @@ function VersportWordmark() {
 
 const ACTIVE_CARD_ICONS = [Trophy, Medal, Award] as const;
 
-function EventCardArtwork({ event, index }: { event: SportEvent; index: number }) {
+function EventCardArtwork({
+  event,
+  index,
+  featured = false,
+}: {
+  event: SportEvent;
+  index: number;
+  featured?: boolean;
+}) {
   const [imageError, setImageError] = useState(false);
   const logoSrc = event.theme.assets?.logo?.src;
   const isArchived = event.status === 'archived';
@@ -125,7 +133,10 @@ function EventCardArtwork({ event, index }: { event: SportEvent; index: number }
 
   return (
     <div
-      className="flex h-[84px] w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#eaf1e8] text-[#2c5238] sm:h-[96px] sm:w-[96px]"
+      className={cn(
+        'flex h-[84px] w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#eaf1e8] text-[#2c5238] sm:h-[96px] sm:w-[96px]',
+        featured && 'sm:h-32 sm:w-32',
+      )}
       aria-hidden="true"
     >
       {logoSrc && !imageError ? (
@@ -142,7 +153,15 @@ function EventCardArtwork({ event, index }: { event: SportEvent; index: number }
   );
 }
 
-function EventDirectoryCard({ event, index }: { event: SportEvent; index: number }) {
+function EventDirectoryCard({
+  event,
+  index,
+  featured = false,
+}: {
+  event: SportEvent;
+  index: number;
+  featured?: boolean;
+}) {
   const isArchived = event.status === 'archived';
   const dateRange = formatThaiEventDateRange(event.startsAt, event.endsAt);
 
@@ -151,46 +170,78 @@ function EventDirectoryCard({ event, index }: { event: SportEvent; index: number
       asChild
       className="group border-[#e2e7e0] bg-white shadow-[0_1px_3px_rgba(17,23,16,0.03)] transition-all duration-150 hover:border-[#b7cab2] hover:shadow-[0_8px_24px_rgba(17,23,16,0.06)]"
     >
-      <Link
-        href={eventPath(event.slug)}
-        className="flex min-h-[124px] items-center gap-4 rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#44634f] focus-visible:ring-offset-2 sm:p-5"
-      >
-        <EventCardArtwork event={event} index={index} />
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-          <Badge
-            className={cn(
-              'rounded-full px-2.5 py-0.5 text-[0.72rem] font-semibold leading-4',
-              isArchived ? 'bg-[#eaedeb] text-[#3e4742]' : 'bg-[#e0f0da] text-[#1f4f2d]',
-            )}
-          >
-            {isArchived ? 'เก็บถาวร' : 'เปิดให้เข้าชม'}
-          </Badge>
-
-          <h3 className="mt-0.5 line-clamp-2 text-base font-bold leading-snug text-[#111710] sm:text-[1.125rem]">
-            {event.title}
-          </h3>
-
-          <p className="flex max-w-full items-center gap-1.5 text-xs text-[#4b564d] sm:text-sm">
-            <Landmark className="h-3.5 w-3.5 shrink-0 text-[#4b564d]" aria-hidden="true" />
-            <span className="truncate">{event.institution}</span>
-          </p>
-
-          {dateRange && (
-            <p className="flex max-w-full items-center gap-1.5 text-xs text-[#4b564d] sm:text-sm">
-              <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[#4b564d]" aria-hidden="true" />
-              <span className="truncate">{dateRange}</span>
-            </p>
+      <article className="overflow-hidden rounded-2xl">
+        <Link
+          href={eventPath(event.slug)}
+          className={cn(
+            'flex min-h-[124px] items-center gap-4 rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:p-5',
+            featured && 'sm:gap-6 sm:p-7',
           )}
+        >
+          <EventCardArtwork event={event} index={index} featured={featured} />
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+            <Badge
+              className={cn(
+                'rounded-full px-2.5 py-0.5 text-[0.72rem] font-semibold leading-4',
+                isArchived ? 'bg-[#eaedeb] text-[#3e4742]' : 'bg-[#e0f0da] text-[#1f4f2d]',
+              )}
+            >
+              {isArchived ? 'งานย้อนหลัง' : 'งานปัจจุบัน'}
+            </Badge>
 
-          <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-[#111710] transition-colors group-hover:text-[#2c5238] sm:text-sm">
-            {isArchived ? 'ดูข้อมูลย้อนหลัง' : 'ดูตารางและผลการแข่งขัน'}
-            <ChevronRight
-              className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
-              aria-hidden="true"
-            />
-          </span>
-        </div>
-      </Link>
+            <h3
+              className={cn(
+                'mt-0.5 line-clamp-2 text-base font-bold leading-snug text-[#111710] sm:text-[1.125rem]',
+                featured && 'sm:text-2xl',
+              )}
+            >
+              {event.title}
+            </h3>
+
+            <p className="flex max-w-full items-center gap-1.5 text-xs text-[#4b564d] sm:text-sm">
+              <Landmark className="h-3.5 w-3.5 shrink-0 text-[#4b564d]" aria-hidden="true" />
+              <span className="truncate">{event.institution}</span>
+            </p>
+
+            {dateRange && (
+              <p className="flex max-w-full items-center gap-1.5 text-xs text-[#4b564d] sm:text-sm">
+                <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[#4b564d]" aria-hidden="true" />
+                <span className="truncate">{dateRange}</span>
+              </p>
+            )}
+
+            {featured && event.description && (
+              <p className="mt-1 hidden text-sm text-muted-foreground sm:line-clamp-2">
+                {event.description}
+              </p>
+            )}
+            <span className="mt-1.5 inline-flex min-h-11 items-center gap-1 text-sm font-bold text-accent-foreground">
+              {isArchived ? 'เข้าชมงานย้อนหลัง' : 'เข้าชมงานกีฬา'}
+              <ChevronRight
+                className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </span>
+          </div>
+        </Link>
+        <nav
+          aria-label={`ทางลัด ${event.title}`}
+          className="flex flex-wrap gap-2 border-t border-border px-4 py-3 sm:px-5"
+        >
+          <ShadcnButton asChild size="sm">
+            <Link href={eventPath(event.slug, '/schedule')}>
+              <CalendarDays className="h-4 w-4" aria-hidden="true" />
+              ตารางแข่ง
+            </Link>
+          </ShadcnButton>
+          <ShadcnButton asChild size="sm">
+            <Link href={eventPath(event.slug, '/results')}>
+              <Medal className="h-4 w-4" aria-hidden="true" />
+              ผลการแข่งขัน
+            </Link>
+          </ShadcnButton>
+        </nav>
+      </article>
     </Card>
   );
 }
@@ -228,6 +279,8 @@ export interface PublicDirectoryViewProps {
   statusFilter: PublicDirectoryFilter;
   onStatusFilterChange: (value: PublicDirectoryFilter) => void;
   totalCount?: number;
+  counts?: PublicDirectoryCounts;
+  onResetFilters?: () => void;
   loading?: boolean;
   fetching?: boolean;
   error?: string | null;
@@ -244,8 +297,8 @@ export interface PublicDirectoryViewProps {
 
 const FILTER_OPTIONS: readonly { value: PublicDirectoryFilter; label: string }[] = [
   { value: 'all', label: 'ทั้งหมด' },
-  { value: 'active', label: 'เปิดให้เข้าชม' },
-  { value: 'archived', label: 'เก็บถาวร' },
+  { value: 'active', label: 'งานปัจจุบัน' },
+  { value: 'archived', label: 'ดูย้อนหลัง' },
 ];
 
 export function PublicDirectoryView({
@@ -255,6 +308,8 @@ export function PublicDirectoryView({
   statusFilter,
   onStatusFilterChange,
   totalCount,
+  counts,
+  onResetFilters,
   loading = false,
   fetching = false,
   error = null,
@@ -268,9 +323,9 @@ export function PublicDirectoryView({
 
   const sectionLabel =
     statusFilter === 'active'
-      ? 'เปิดให้เข้าชม'
+      ? 'งานปัจจุบัน'
       : statusFilter === 'archived'
-        ? 'เก็บถาวร'
+        ? 'งานกีฬาย้อนหลัง'
         : 'งานกีฬาทั้งหมด';
 
   return (
@@ -312,11 +367,12 @@ export function PublicDirectoryView({
             <ShadcnButton
               asChild
               variant="outline"
-              size="icon"
-              className="rounded-xl border-[#cdd5cb] bg-white text-[#111710] shadow-none hover:bg-[#f4f7f2] sm:hidden"
+              size="sm"
+              className="gap-1.5 rounded-xl border-[#cdd5cb] bg-white text-[#111710] shadow-none hover:bg-[#f4f7f2] sm:hidden"
             >
-              <Link href={staffHref} aria-label={staffLabel}>
+              <Link href={staffHref}>
                 <User className="h-5 w-5" aria-hidden="true" />
+                <span>{staffLabel === 'เข้าสู่ระบบเจ้าหน้าที่' ? 'เจ้าหน้าที่' : 'จัดการงาน'}</span>
               </Link>
             </ShadcnButton>
           </div>
@@ -343,7 +399,7 @@ export function PublicDirectoryView({
                 ค้นหางานกีฬา
               </h1>
               <p className="mt-1 text-sm font-medium text-[#4a564d] sm:text-base">
-                ติดตามตารางและผลการแข่งขัน
+                เลือกงานกีฬา แล้วดูตารางแข่ง ผลการแข่งขัน และข่าวสารได้ทันที
               </p>
             </div>
           </div>
@@ -356,6 +412,7 @@ export function PublicDirectoryView({
             />
             <ShadcnInput
               type="search"
+              maxLength={100}
               value={searchQuery}
               onChange={(event) => onSearchQueryChange(event.target.value)}
               placeholder="ค้นหาชื่องาน หรือมหาวิทยาลัย"
@@ -397,6 +454,7 @@ export function PublicDirectoryView({
                   )}
                 >
                   {option.label}
+                  {counts && <span className="ml-1 tabular-nums">({counts[option.value]})</span>}
                 </ShadcnButton>
               );
             })}
@@ -404,14 +462,22 @@ export function PublicDirectoryView({
         </section>
 
         {/* Events Section Header & List */}
-        <section className="mt-7 sm:mt-8" aria-label={sectionLabel}>
+        <section className="mt-7 sm:mt-8" aria-label={sectionLabel} aria-busy={fetching || loading}>
           <div className="mb-4 flex items-center gap-3">
             <h2 className="text-lg font-extrabold tracking-tight text-[#111710] sm:text-[1.3rem]">
               {sectionLabel}
             </h2>
             <span aria-hidden="true" className="h-5 w-[3px] rounded-full bg-[#99d61f]" />
-            <span className="text-sm font-medium text-[#525e55] sm:text-base">
-              {loading ? 'กำลังโหลด…' : `${displayCount} งาน`}
+            <span
+              className="text-sm font-medium text-[#525e55] sm:text-base"
+              role="status"
+              aria-atomic="true"
+            >
+              {error
+                ? 'ยังไม่สามารถแสดงจำนวนงานได้'
+                : loading || fetching
+                  ? 'กำลังโหลด…'
+                  : `${displayCount} งาน`}
             </span>
             {fetching && !loading && (
               <span className="ml-auto text-xs font-medium text-[#525e55]" role="status">
@@ -421,7 +487,10 @@ export function PublicDirectoryView({
           </div>
 
           {error ? (
-            <Card className="flex flex-col items-center gap-3 border-[#e2e7e0] bg-white px-6 py-10 text-center">
+            <Card
+              role="alert"
+              className="flex flex-col items-center gap-3 border-[#e2e7e0] bg-white px-6 py-10 text-center"
+            >
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fee2e2] text-[#991b1b]">
                 <AlertCircle className="h-6 w-6" aria-hidden="true" />
               </div>
@@ -434,6 +503,7 @@ export function PublicDirectoryView({
                   type="button"
                   variant="outline"
                   onClick={onRetry}
+                  disabled={fetching}
                   className="mt-1 rounded-xl border-[#cdd5cb] bg-white text-sm font-semibold text-[#111710] hover:bg-[#f4f7f2]"
                 >
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -444,9 +514,14 @@ export function PublicDirectoryView({
           ) : loading ? (
             <DirectorySkeletonGrid />
           ) : events.length > 0 ? (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className={cn('grid grid-cols-1 gap-4', events.length > 1 && 'md:grid-cols-2')}>
               {events.map((event, index) => (
-                <EventDirectoryCard key={event.slug} event={event} index={index} />
+                <EventDirectoryCard
+                  key={event.slug}
+                  event={event}
+                  index={index}
+                  featured={events.length === 1}
+                />
               ))}
             </div>
           ) : (
@@ -456,7 +531,13 @@ export function PublicDirectoryView({
               </div>
               <div className="space-y-1">
                 <p className="text-base font-bold text-[#111710]">
-                  {hasFilters ? 'ไม่พบงานกีฬาที่ตรงกับคำค้นหา' : 'ยังไม่มีงานกีฬาที่เผยแพร่'}
+                  {searchQuery.trim()
+                    ? 'ไม่พบงานกีฬาที่ตรงกับคำค้นหา'
+                    : statusFilter === 'archived'
+                      ? 'ยังไม่มีงานกีฬาย้อนหลัง'
+                      : statusFilter === 'active'
+                        ? 'ยังไม่มีงานกีฬาปัจจุบัน'
+                        : 'ยังไม่มีงานกีฬาที่เผยแพร่'}
                 </p>
                 <p className="text-sm text-[#525e55]">
                   {hasFilters
@@ -469,6 +550,10 @@ export function PublicDirectoryView({
                   type="button"
                   variant="outline"
                   onClick={() => {
+                    if (onResetFilters) {
+                      onResetFilters();
+                      return;
+                    }
                     onSearchQueryChange('');
                     onStatusFilterChange('all');
                   }}
@@ -591,9 +676,26 @@ export function Directory({ events }: { events: SportEvent[] }) {
       });
   }, [publicEvents, searchQuery, statusFilter]);
 
+  const counts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const matched = publicEvents.filter(
+      (event) =>
+        !q ||
+        [event.title, event.institution, event.slug].some((value) =>
+          value.toLowerCase().includes(q),
+        ),
+    );
+    return {
+      all: matched.length,
+      active: matched.filter((event) => event.status === 'active').length,
+      archived: matched.filter((event) => event.status === 'archived').length,
+    };
+  }, [publicEvents, searchQuery]);
+
   return (
     <PublicDirectoryView
       events={filteredEvents}
+      counts={counts}
       totalCount={filteredEvents.length}
       searchQuery={searchQuery}
       onSearchQueryChange={setSearchQuery}

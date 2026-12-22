@@ -221,6 +221,18 @@ export interface PublicMediaItem {
   createdAt: string;
 }
 
+export type PublicDataSection =
+  | 'sports'
+  | 'venues'
+  | 'teams'
+  | 'news'
+  | 'tickers'
+  | 'media'
+  | 'matches'
+  | 'medals'
+  | 'entries'
+  | 'placements';
+
 export type EventData = { [K in keyof PublicRecords]: PublicRecords[K][] } & {
   event: SportEvent;
   matches: Match[];
@@ -231,6 +243,7 @@ export type EventData = { [K in keyof PublicRecords]: PublicRecords[K][] } & {
   placementsByDivision?: Record<string, SetupRecords['placements'][]>;
   tickers?: SetupRecords['news'][];
   media?: PublicMediaItem[];
+  unavailableSections?: PublicDataSection[];
 };
 
 export interface ManagementData extends EventData {
@@ -247,8 +260,19 @@ export type TeamWorkspaceData = {
   sports: Entity[];
   venues: Entity[];
   opponentNames: Record<string, string>;
-  matches: Pick<Match, 'id' | 'divisionId' | 'homeId' | 'awayId' | 'venueId' | 'round' |
-    'startsAt' | 'matchStatus' | 'resultStatus' | 'scoreDisplay'>[];
+  matches: Pick<
+    Match,
+    | 'id'
+    | 'divisionId'
+    | 'homeId'
+    | 'awayId'
+    | 'venueId'
+    | 'round'
+    | 'startsAt'
+    | 'matchStatus'
+    | 'resultStatus'
+    | 'scoreDisplay'
+  >[];
   placements: Pick<SetupRecords['placements'], 'id' | 'divisionId' | 'rank' | 'medalType'>[];
   medals: MedalRow[];
 };

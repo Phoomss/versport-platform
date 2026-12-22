@@ -267,21 +267,41 @@ export async function loadPublicEventData(slug: string, signal?: AbortSignal): P
   const eventDto = await getPublicEventProfile(slug, signal);
   const event = eventFromThemeDto(eventDto);
 
-  // Only the profile request may classify the event as missing. A failed child
-  // request must reach the retry state, even when that endpoint returns 403/404.
+  const unavailable = new Set<NonNullable<EventData['unavailableSections']>[number]>();
+  async function read<T>(
+    section: NonNullable<EventData['unavailableSections']>[number],
+    request: Promise<T>,
+    empty: T,
+  ): Promise<T> {
+    try {
+      return await request;
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      unavailable.add(section);
+      return empty;
+    }
+  }
+
+  // Only the profile request may classify the event as missing. Child failures
+  // are marked unavailable so the UI can preserve the sections that succeeded.
   const [sportDtos, venueDtos, teamDtos, news, tickerDtos, mediaDto, matchDtos, medalsDto] =
     await Promise.all([
-      getPublicSports(slug, eventDto.id, undefined, signal),
-      getPublicVenues(slug, eventDto.id, signal),
-      getPublicTeams(slug, eventDto.id, signal),
-      getPublicNews(slug, eventDto.id, undefined, signal),
-      getPublicTickers(slug, eventDto.id, signal),
-      getPublicMedia(slug, eventDto.id, signal),
-      getPublicMatches(slug, eventDto.id, signal),
-      getPublicMedals(slug, eventDto.id, signal),
-    ]).catch((cause: unknown) => {
-      throw new Error('ไม่สามารถโหลดข้อมูลงานกีฬาได้ครบถ้วน', { cause });
-    });
+      read('sports', getPublicSports(slug, eventDto.id, undefined, signal), []),
+      read('venues', getPublicVenues(slug, eventDto.id, signal), []),
+      read('teams', getPublicTeams(slug, eventDto.id, signal), []),
+      read('news', getPublicNews(slug, eventDto.id, undefined, signal), []),
+      read('tickers', getPublicTickers(slug, eventDto.id, signal), []),
+      read('media', getPublicMedia(slug, eventDto.id, signal), {
+        items: [],
+        pagination: { page: 1, limit: 100, total: 0, totalPages: 0 },
+      }),
+      read('matches', getPublicMatches(slug, eventDto.id, signal), []),
+      read('medals', getPublicMedals(slug, eventDto.id, signal), {
+        eventId: eventDto.id,
+        calculatedAt: '',
+        standings: [],
+      }),
+    ]);
 
   const tickers = tickerDtos
     .filter((item) => !item.tickerExpiresAt || Date.parse(item.tickerExpiresAt) > Date.now())
@@ -348,16 +368,16 @@ export async function loadPublicEventData(slug: string, signal?: AbortSignal): P
   // Fetch per-division entries & placements so Teams and division-scoped Medals stay accurate
   const [divisionEntriesResults, divisionPlacementsResults] = await Promise.all([
     Promise.all(
-      divisions.map((division) => getPublicDivisionEntries(slug, eventDto.id, division.id, signal)),
+      divisions.map((division) =>
+        read('entries', getPublicDivisionEntries(slug, eventDto.id, division.id, signal), []),
+      ),
     ),
     Promise.all(
       divisions.map((division) =>
-        getPublicDivisionPlacements(slug, eventDto.id, division.id, signal),
+        read('placements', getPublicDivisionPlacements(slug, eventDto.id, division.id, signal), []),
       ),
     ),
-  ]).catch((cause: unknown) => {
-    throw new Error('ไม่สามารถโหลดข้อมูลรุ่นการแข่งขันได้ครบถ้วน', { cause });
-  });
+  ]);
 
   const entriesMap = new Map<string, SetupRecords['entries']>();
   for (const res of divisionEntriesResults) {
@@ -485,6 +505,7 @@ export async function loadPublicEventData(slug: string, signal?: AbortSignal): P
 
   return {
     event,
+    unavailableSections: [...unavailable],
     sports,
     divisions,
     teams,

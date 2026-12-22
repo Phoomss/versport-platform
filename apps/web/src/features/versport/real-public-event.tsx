@@ -16,7 +16,7 @@ export default function RealPublicEvent({ slug, route }: { slug: string; route: 
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { retry: false, refetchOnWindowFocus: false },
+          queries: { retry: false, refetchOnWindowFocus: true },
         },
       }),
   );
@@ -33,7 +33,7 @@ function PublicEventLoadingShell() {
   return (
     <div className="flex min-h-[100dvh] flex-col bg-[#f8faf7] text-[#111710]">
       <header className="sticky top-0 z-30 border-b border-[#e5eae3] bg-white/95">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <ShadcnSkeleton className="h-6 w-44 rounded-lg bg-[#e8ede6]" />
           <ShadcnSkeleton className="hidden h-9 w-72 rounded-full bg-[#eef2ec] md:block" />
           <ShadcnSkeleton className="h-9 w-24 rounded-xl bg-[#eef2ec]" />
@@ -41,23 +41,23 @@ function PublicEventLoadingShell() {
       </header>
       <main
         id="main-content"
-        className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-7 sm:px-6 lg:px-8"
+        className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-7 sm:px-6 lg:px-8"
         role="status"
         aria-label="กำลังโหลดข้อมูลงานกีฬา"
       >
         <span className="sr-only">กำลังโหลดข้อมูลงานกีฬา</span>
-        <div className="space-y-2">
-          <ShadcnSkeleton className="h-8 w-56 rounded-lg bg-[#e8ede6]" />
-          <ShadcnSkeleton className="h-4 w-48 rounded-md bg-[#eef2ec]" />
-        </div>
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <ShadcnSkeleton className="h-60 rounded-2xl bg-white lg:col-span-7" />
-          <ShadcnSkeleton className="h-60 rounded-2xl bg-white lg:col-span-5" />
-          <div className="grid grid-cols-2 gap-3 lg:col-span-12 lg:grid-cols-4">
-            <ShadcnSkeleton className="h-24 rounded-2xl bg-white" />
-            <ShadcnSkeleton className="h-24 rounded-2xl bg-white" />
-            <ShadcnSkeleton className="h-24 rounded-2xl bg-white" />
-            <ShadcnSkeleton className="h-24 rounded-2xl bg-white" />
+        <ShadcnSkeleton className="h-44 rounded-3xl bg-white" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-8">
+            <ShadcnSkeleton className="h-72 rounded-2xl bg-white" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <ShadcnSkeleton className="h-44 rounded-2xl bg-white" />
+              <ShadcnSkeleton className="h-44 rounded-2xl bg-white" />
+            </div>
+          </div>
+          <div className="space-y-4 lg:col-span-4">
+            <ShadcnSkeleton className="h-60 rounded-2xl bg-white" />
+            <ShadcnSkeleton className="h-52 rounded-2xl bg-white" />
           </div>
         </div>
       </main>
@@ -70,15 +70,13 @@ function RealPublicEventContent({ slug, route }: { slug: string; route: ScreenRo
     queryKey: ['versport', 'public', 'event-data', slug],
     queryFn: ({ signal }) => loadPublicEventData(slug, signal),
     staleTime: 15_000,
-    refetchInterval: (query) =>
-      query.state.data?.matches.some((m) => m.matchStatus === 'live') ? 30_000 : false,
+    refetchInterval: (query) => (query.state.data?.event.status === 'archived' ? false : 30_000),
     retry: false,
   });
 
-  if (result.isError && !result.isFetching) {
-    const status = 'status' in result.error ? result.error.status : undefined;
-    const missing = status === 404 || status === 403;
-
+  const errorStatus = result.error && 'status' in result.error ? result.error.status : undefined;
+  const missing = errorStatus === 404 || errorStatus === 403;
+  if (missing || (result.isError && !result.isFetching && !result.data)) {
     return (
       <div className="flex min-h-[100dvh] flex-col bg-[#f8faf7] text-[#111710]">
         <main
@@ -131,7 +129,17 @@ function RealPublicEventContent({ slug, route }: { slug: string; route: ScreenRo
   }
 
   if (result.data) {
-    return <PublicEvent route={route} data={result.data} real />;
+    return (
+      <PublicEvent
+        route={route}
+        data={result.data}
+        real
+        onRetry={() => void result.refetch()}
+        refreshing={result.isFetching}
+        refreshError={result.isError}
+        updatedAt={result.dataUpdatedAt}
+      />
+    );
   }
 
   return <PublicEventLoadingShell />;
