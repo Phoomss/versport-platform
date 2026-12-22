@@ -7,8 +7,10 @@ import {
   Medal,
   Network,
   RotateCcw,
+  Search,
   SlidersHorizontal,
   Trophy,
+  X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { ShadcnButton } from '@/components/ui/button';
@@ -62,6 +64,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
   const { params, setFilters, clear } = useFilters();
   const panelId = useId();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [keyword, setKeyword] = useState('');
 
   const day = params.get('date') ?? '';
   const sport = params.get('sport') ?? '';
@@ -70,7 +73,9 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
   const status = params.get('status') ?? '';
   const division = params.get('division') ?? '';
 
-  const activeFilterCount = [day, sport, team, venue, status, division].filter(Boolean).length;
+  const activeFilterCount =
+    [day, sport, team, venue, status, division].filter(Boolean).length +
+    (keyword.trim() ? 1 : 0);
   const sports = data.sports.map((item): Option => [item.id, item.name]);
   const divisions = data.divisions
     .filter((item) => !sport || item.sportId === sport)
@@ -90,16 +95,33 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
   ].sort();
 
   const sportByDivision = new Map(data.divisions.map((item) => [item.id, item.sportId]));
+  const sportNameById = new Map(data.sports.map((item) => [item.id, item.name]));
+  const teamNameById = new Map(data.teams.map((item) => [item.id, item.name]));
+  const venueNameById = new Map(data.venues.map((item) => [item.id, item.name]));
+  const normalizedKeyword = keyword.trim().toLowerCase();
+
   const matched = baseline
-    .filter(
-      (match) =>
-        (!day || isoDay(match.startsAt) === day) &&
-        (!sport || sportByDivision.get(match.divisionId) === sport) &&
-        (!team || [match.homeId, match.awayId].includes(team)) &&
-        (!venue || match.venueId === venue) &&
-        (!division || match.divisionId === division) &&
-        (!status || (results ? match.resultStatus : match.matchStatus) === status),
-    )
+    .filter((match) => {
+      if (day && isoDay(match.startsAt) !== day) return false;
+      if (sport && sportByDivision.get(match.divisionId) !== sport) return false;
+      if (team && ![match.homeId, match.awayId].includes(team)) return false;
+      if (venue && match.venueId !== venue) return false;
+      if (division && match.divisionId !== division) return false;
+      if (status && (results ? match.resultStatus : match.matchStatus) !== status) return false;
+      if (normalizedKeyword) {
+        const haystack = [
+          teamNameById.get(match.homeId) ?? data.opponentNames?.[match.homeId] ?? '',
+          teamNameById.get(match.awayId) ?? data.opponentNames?.[match.awayId] ?? '',
+          sportNameById.get(sportByDivision.get(match.divisionId) ?? '') ?? '',
+          venueNameById.get(match.venueId) ?? '',
+          match.round,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(normalizedKeyword)) return false;
+      }
+      return true;
+    })
     .sort(
       (a, b) =>
         (results
@@ -204,7 +226,32 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
       <Card className="border-[#e3e8e1] bg-white p-3.5 shadow-[0_1px_3px_rgba(17,23,16,0.03)] sm:p-4">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="min-w-[160px] flex-1">
+            <div className="relative min-w-[200px] flex-[1.3]">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4a564d]"
+                aria-hidden="true"
+              />
+              <ShadcnInput
+                type="search"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder={`ค้นหาชื่อ${data.event.teamLabel} กีฬา หรือสนาม`}
+                aria-label="ค้นหาการแข่งขัน"
+                className="min-h-[44px] rounded-xl border-[#d4dbd2] bg-white pl-10 pr-10 text-sm text-[#111710] placeholder:text-[#667168] focus-visible:border-[#44634f] focus-visible:ring-[#99d61f]/40"
+              />
+              {keyword.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setKeyword('')}
+                  aria-label="ล้างคำค้นหา"
+                  className="absolute right-0.5 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-[#525e55] hover:bg-[#f0f4ee]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <div className="min-w-[150px] flex-1">
               <FilterSelect
                 aria-label="กีฬา"
                 all="กีฬา: ทั้งหมด"
@@ -238,7 +285,10 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
               <ShadcnButton
                 type="button"
                 variant="ghost"
-                onClick={clear}
+                onClick={() => {
+                  setKeyword('');
+                  clear();
+                }}
                 className="rounded-xl px-3 text-xs font-semibold text-[#4a564d] hover:bg-[#f2f6f0] hover:text-[#111710] sm:text-sm"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -377,7 +427,10 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
             <ShadcnButton
               type="button"
               variant="outline"
-              onClick={clear}
+              onClick={() => {
+                setKeyword('');
+                clear();
+              }}
               className="mt-1 rounded-full border-[#cdd5cb] bg-white px-5 text-sm font-semibold text-[#111710] hover:bg-[#f2f6f0]"
             >
               ล้างตัวกรอง

@@ -12,7 +12,15 @@ import {
   teamItemSchema,
   venueItemSchema,
 } from '../../lib/api-event-admin';
-import type { BracketSlot, EventData, Match, MedalRow, SetupRecords, SportEvent } from './contracts';
+import type {
+  BracketSlot,
+  EventData,
+  Match,
+  MedalRow,
+  PublicMediaItem,
+  SetupRecords,
+  SportEvent,
+} from './contracts';
 import { toMatchRecord } from './event-admin/real-adapter';
 import { toNewsRecord } from './news-record';
 import { eventFromThemeDto } from './theme';
@@ -204,6 +212,38 @@ export function getPublicDivisionEntries(
   });
 }
 
+const publicMediaAssetSchema = z.object({
+  id: uuidSchema,
+  eventId: uuidSchema,
+  fileUrl: z.string(),
+  caption: z.string().nullable(),
+  mimeType: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+const paginatedPublicMediaSchema = z.object({
+  items: z.array(publicMediaAssetSchema),
+  pagination: z.object({
+    page: z.number().int().min(1),
+    limit: z.number().int().min(1),
+    total: z.number().int().min(0),
+    totalPages: z.number().int().min(0),
+  }),
+});
+
+export function getPublicMedia(slug: string, eventId: string, signal?: AbortSignal) {
+  return apiFetch(`/public/e/${slug}/media`, {
+    page: 1,
+    signal,
+    decode: (value) =>
+      paginatedPublicMediaSchema
+        .extend({
+          items: z.array(publicMediaAssetSchema.refine((item) => item.eventId === eventId)),
+        })
+        .parse(value),
+  });
+}
+
 export function getPublicDivisionPlacements(
   slug: string,
   eventId: string,
@@ -227,21 +267,42 @@ export async function loadPublicEventData(slug: string, signal?: AbortSignal): P
   const eventDto = await getPublicEventProfile(slug, signal);
   const event = eventFromThemeDto(eventDto);
 
-  const [sportsRes, venuesRes, teamsRes, newsRes, matchesRes, medalsRes] = await Promise.allSettled(
-    [
+  const [sportsRes, venuesRes, teamsRes, newsRes, tickersRes, mediaRes, matchesRes, medalsRes] =
+    await Promise.allSettled([
       getPublicSports(slug, eventDto.id, undefined, signal),
       getPublicVenues(slug, eventDto.id, signal),
       getPublicTeams(slug, eventDto.id, signal),
       getPublicNews(slug, eventDto.id, undefined, signal),
+      getPublicTickers(slug, eventDto.id, signal),
+      getPublicMedia(slug, eventDto.id, signal),
       getPublicMatches(slug, eventDto.id, signal),
       getPublicMedals(slug, eventDto.id, signal),
-    ],
-  );
+    ]);
 
   const sportDtos = sportsRes.status === 'fulfilled' ? sportsRes.value : [];
   const venueDtos = venuesRes.status === 'fulfilled' ? venuesRes.value : [];
   const teamDtos = teamsRes.status === 'fulfilled' ? teamsRes.value : [];
   const news = newsRes.status === 'fulfilled' ? newsRes.value : [];
+  const tickers =
+    tickersRes.status === 'fulfilled'
+      ? tickersRes.value
+          .filter(
+            (item) => !item.tickerExpiresAt || Date.parse(item.tickerExpiresAt) > Date.now(),
+          )
+          .map((item) => toNewsRecord(item))
+      : [];
+  const media: PublicMediaItem[] =
+    mediaRes.status === 'fulfilled'
+      ? mediaRes.value.items
+          .filter((item) => !item.mimeType || item.mimeType.startsWith('image/'))
+          .slice(0, 12)
+          .map((item) => ({
+            id: item.id,
+            url: item.fileUrl,
+            caption: item.caption,
+            createdAt: item.createdAt,
+          }))
+      : [];
   const matchDtos = matchesRes.status === 'fulfilled' ? matchesRes.value : [];
   const medalsDto = medalsRes.status === 'fulfilled' ? medalsRes.value : null;
 
@@ -438,5 +499,7 @@ export async function loadPublicEventData(slug: string, signal?: AbortSignal): P
     medals,
     medalsByDivision,
     placementsByDivision,
+    tickers,
+    media,
   };
 }

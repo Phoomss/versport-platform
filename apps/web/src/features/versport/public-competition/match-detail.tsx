@@ -80,7 +80,7 @@ export function MatchDetail({
       </Heading>
 
       {/* Main Scoreboard */}
-      <PublicMatchCard match={match} data={data} scoreOnly large />
+      <PublicMatchCard match={match} data={data} scoreOnly large linkTeams />
 
       {/* Set Breakdown (when sets-based sport like Volleyball/Badminton) */}
       {setsBreakdown && setsBreakdown.length > 0 && (

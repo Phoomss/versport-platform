@@ -214,6 +214,13 @@ export type PublicRecords = Pick<
   SetupRecords,
   'sports' | 'divisions' | 'teams' | 'venues' | 'news' | 'entries'
 >;
+export interface PublicMediaItem {
+  id: string;
+  url: string;
+  caption?: string | null;
+  createdAt: string;
+}
+
 export type EventData = { [K in keyof PublicRecords]: PublicRecords[K][] } & {
   event: SportEvent;
   matches: Match[];
@@ -222,6 +229,8 @@ export type EventData = { [K in keyof PublicRecords]: PublicRecords[K][] } & {
   medals: MedalRow[];
   medalsByDivision?: Record<string, MedalRow[]>;
   placementsByDivision?: Record<string, SetupRecords['placements'][]>;
+  tickers?: SetupRecords['news'][];
+  media?: PublicMediaItem[];
 };
 
 export interface ManagementData extends EventData {

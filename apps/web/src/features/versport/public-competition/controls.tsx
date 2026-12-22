@@ -137,14 +137,16 @@ export function FilterSelect({
 export function PublicTeamCrest({
   name,
   logoUrl,
+  href,
   size = 'md',
 }: {
   name: string;
   logoUrl?: string;
+  href?: string;
   size?: 'md' | 'lg';
 }) {
-  return (
-    <div className="flex flex-col items-center gap-2">
+  const inner = (
+    <>
       {logoUrl ? (
         <img
           src={logoUrl}
@@ -172,8 +174,21 @@ export function PublicTeamCrest({
       >
         {name}
       </span>
-    </div>
+    </>
   );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className="flex flex-col items-center gap-2 rounded-2xl p-2 transition-colors hover:bg-[#f2f6f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#44634f]"
+      >
+        {inner}
+      </Link>
+    );
+  }
+
+  return <div className="flex flex-col items-center gap-2">{inner}</div>;
 }
 
 export function PublicMatchCard({
@@ -183,6 +198,7 @@ export function PublicMatchCard({
   scoreOnly = false,
   showDate = false,
   large = false,
+  linkTeams = false,
 }: {
   match: Match;
   data: EventData;
@@ -190,6 +206,7 @@ export function PublicMatchCard({
   scoreOnly?: boolean;
   showDate?: boolean;
   large?: boolean;
+  linkTeams?: boolean;
 }) {
   const division = data.divisions.find((row) => row.id === match.divisionId);
   const sport = data.sports.find((row) => row.id === division?.sportId);
@@ -260,6 +277,11 @@ export function PublicMatchCard({
         <PublicTeamCrest
           name={homeName}
           logoUrl={homeTeam?.logoUrl}
+          href={
+            linkTeams && !href && homeTeam
+              ? `/e/${encodeURIComponent(data.event.slug)}/teams/${encodeURIComponent(homeTeam.id)}`
+              : undefined
+          }
           size={large ? 'lg' : 'md'}
         />
 
@@ -281,6 +303,11 @@ export function PublicMatchCard({
         <PublicTeamCrest
           name={awayName}
           logoUrl={awayTeam?.logoUrl}
+          href={
+            linkTeams && !href && awayTeam
+              ? `/e/${encodeURIComponent(data.event.slug)}/teams/${encodeURIComponent(awayTeam.id)}`
+              : undefined
+          }
           size={large ? 'lg' : 'md'}
         />
       </div>

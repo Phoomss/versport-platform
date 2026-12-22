@@ -247,11 +247,11 @@ export function PublicLayout({
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[#e5eae3] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
-          {/* Left: Back to Directory + Event Title */}
+          {/* Left: Back button (Directory on home, Event Home on subpages) + Event Title */}
           <div className="flex min-w-0 items-center gap-1 sm:gap-2">
             <Link
-              href="/"
-              aria-label="กลับหน้ารายการงานกีฬา"
+              href={selected === 'home' ? '/' : eventPath(slug)}
+              aria-label={selected === 'home' ? 'กลับหน้ารายการงานกีฬา' : 'กลับหน้าแรกงานกีฬา'}
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#111710] transition-colors hover:bg-[#f2f6f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#44634f]"
             >
               <ChevronLeft className="h-5 w-5" aria-hidden="true" />

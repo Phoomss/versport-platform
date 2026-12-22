@@ -79,7 +79,8 @@ export async function apiFetch<T>(
     query = qs ? `?${qs}` : '';
   } else {
     const [slug, section, article, extra, tail] = path.slice(publicEventPrefix.length).split('/');
-    const newsList = section === 'news' && article === undefined;
+    const paginatedSection =
+      (section === 'news' || section === 'media') && article === undefined;
     const isDivisionSubresource =
       section === 'divisions' &&
       article !== undefined &&
@@ -90,6 +91,7 @@ export async function apiFetch<T>(
       (section === undefined ||
         section === 'news' ||
         section === 'tickers' ||
+        section === 'media' ||
         section === 'sports' ||
         section === 'venues' ||
         section === 'teams' ||
@@ -107,7 +109,7 @@ export async function apiFetch<T>(
       options.status !== undefined ||
       options.search !== undefined ||
       (options.page !== undefined &&
-        (!newsList || !Number.isSafeInteger(options.page) || options.page < 1))
+        (!paginatedSection || !Number.isSafeInteger(options.page) || options.page < 1))
     ) {
       throw new ApiError('configuration', 'Expected a public event API path');
     }
