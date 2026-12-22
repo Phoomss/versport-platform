@@ -10,7 +10,7 @@ COPY pnpm-workspace.yaml pnpm-lock.yaml package.json turbo.json tsconfig.base.js
 COPY packages/shared/package.json packages/shared/
 COPY apps/web/package.json apps/web/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile || pnpm install
+    pnpm install --frozen-lockfile --store-dir /pnpm/store
 
 COPY packages/shared packages/shared
 COPY apps/web apps/web
@@ -23,6 +23,9 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm turbo run build --filter=@versport/web...
+# Remove server debugging artifacts before copying into the final image layer.
+RUN find apps/web/.next/standalone -type f \
+    \( -name '*.js.map' -o -name '*.mjs.map' -o -name '*.cjs.map' -o -name '*.d.ts.map' \) -delete
 
 FROM node:22-alpine AS runner
 WORKDIR /app

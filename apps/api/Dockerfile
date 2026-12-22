@@ -14,7 +14,7 @@ RUN apk add --no-cache openssl && corepack enable
 WORKDIR /app
 
 # ---------------------------------------------------------------------------
-# Builder: full install + build, then strip devDependencies in place
+# Builder: full install + build; production dependencies are installed separately
 # ---------------------------------------------------------------------------
 FROM base AS builder
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json turbo.json tsconfig.base.json ./
@@ -22,13 +22,16 @@ COPY packages/shared/package.json packages/shared/
 COPY packages/database/package.json packages/database/
 COPY apps/api/package.json apps/api/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile || pnpm install
+    pnpm install --frozen-lockfile --store-dir /pnpm/store
 
 COPY packages/shared packages/shared
 COPY packages/database packages/database
 COPY apps/api apps/api
 RUN pnpm --filter @versport/database db:generate
 RUN pnpm turbo run build --filter=@versport/api...
+# Runtime does not consume TypeScript declarations or source maps.
+RUN find apps/api/dist packages/shared/dist packages/database/dist -type f \
+    \( -name '*.map' -o -name '*.d.ts' -o -name '*.tsbuildinfo' \) -delete
 
 # Stash the generated Prisma client so the prod-deps stage can reuse it
 RUN cp -r "$(realpath packages/database/node_modules/@prisma/client)/../../.prisma" /prisma-client
@@ -42,11 +45,13 @@ COPY packages/shared/package.json packages/shared/
 COPY packages/database/package.json packages/database/
 COPY apps/api/package.json apps/api/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --prod --frozen-lockfile --filter "@versport/api..." || \
-    pnpm install --prod --filter "@versport/api..."
-COPY --from=builder /prisma-client /tmp/prisma-client
-RUN cp -r /tmp/prisma-client "$(realpath packages/database/node_modules/@prisma/client)/../../.prisma" \
-    && rm -rf /tmp/prisma-client
+    pnpm install --prod --frozen-lockfile --filter "@versport/api..." --store-dir /pnpm/store
+# Mount the generated client instead of adding a temporary copy to an image layer.
+RUN --mount=type=bind,from=builder,source=/prisma-client,target=/tmp/prisma-client \
+    mkdir -p "$(realpath packages/database/node_modules/@prisma/client)/../../.prisma" \
+    && cp -r /tmp/prisma-client/. "$(realpath packages/database/node_modules/@prisma/client)/../../.prisma/" \
+    && find /app -type f \
+    \( -name '*.js.map' -o -name '*.mjs.map' -o -name '*.cjs.map' -o -name '*.d.ts.map' \) -delete
 
 # ---------------------------------------------------------------------------
 # Migrate target: Prisma CLI + tsx seed (used by the compose `migrate` service)
@@ -55,8 +60,7 @@ FROM base AS migrate
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
 COPY packages/database/package.json packages/database/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --filter @versport/database || \
-    pnpm install --filter @versport/database
+    pnpm install --frozen-lockfile --filter @versport/database --store-dir /pnpm/store
 COPY packages/database packages/database
 RUN pnpm --filter @versport/database db:generate
 CMD ["pnpm", "--filter", "@versport/database", "db:migrate:deploy"]

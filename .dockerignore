@@ -4,6 +4,9 @@
 .zed
 .vscode
 .idea
+.agents
+.codex
+.aws
 .DS_Store
 Thumbs.db
 
@@ -26,6 +29,8 @@ coverage
 .env
 .env.local
 .env.*.local
+**/.env
+**/.env.*
 *.log
 logs
 
@@ -35,3 +40,14 @@ tests
 playwright-report
 test-results
 blob-report
+
+# Local caches and test-only files are not needed to compile production apps.
+**/.turbo
+**/.cache
+**/coverage
+**/test
+**/tests
+**/__tests__
+**/*.spec.ts
+**/*.test.ts
+**/*.test.tsx

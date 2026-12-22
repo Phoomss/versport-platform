@@ -17,13 +17,16 @@ COPY packages/shared/package.json packages/shared/
 COPY packages/database/package.json packages/database/
 COPY apps/worker/package.json apps/worker/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile || pnpm install
+    pnpm install --frozen-lockfile --store-dir /pnpm/store
 
 COPY packages/shared packages/shared
 COPY packages/database packages/database
 COPY apps/worker apps/worker
 RUN pnpm --filter @versport/database db:generate
 RUN pnpm turbo run build --filter=@versport/worker...
+# Runtime does not consume TypeScript declarations or source maps.
+RUN find apps/worker/dist packages/shared/dist packages/database/dist -type f \
+    \( -name '*.map' -o -name '*.d.ts' -o -name '*.tsbuildinfo' \) -delete
 
 # Stash the generated Prisma client so the prod-deps stage can reuse it
 RUN cp -r "$(realpath packages/database/node_modules/@prisma/client)/../../.prisma" /prisma-client
@@ -35,11 +38,13 @@ COPY packages/shared/package.json packages/shared/
 COPY packages/database/package.json packages/database/
 COPY apps/worker/package.json apps/worker/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --prod --frozen-lockfile --filter "@versport/worker..." || \
-    pnpm install --prod --filter "@versport/worker..."
-COPY --from=builder /prisma-client /tmp/prisma-client
-RUN cp -r /tmp/prisma-client "$(realpath packages/database/node_modules/@prisma/client)/../../.prisma" \
-    && rm -rf /tmp/prisma-client
+    pnpm install --prod --frozen-lockfile --filter "@versport/worker..." --store-dir /pnpm/store
+# Mount the generated client instead of adding a temporary copy to an image layer.
+RUN --mount=type=bind,from=builder,source=/prisma-client,target=/tmp/prisma-client \
+    mkdir -p "$(realpath packages/database/node_modules/@prisma/client)/../../.prisma" \
+    && cp -r /tmp/prisma-client/. "$(realpath packages/database/node_modules/@prisma/client)/../../.prisma/" \
+    && find /app -type f \
+    \( -name '*.js.map' -o -name '*.mjs.map' -o -name '*.cjs.map' -o -name '*.d.ts.map' \) -delete
 
 FROM node:22-alpine AS runner
 RUN apk add --no-cache openssl

@@ -106,20 +106,77 @@ describe('EventsModule HTTP Integration (FR-01.1, FR-01.2, FR-13.4, BR-001)', ()
         }
         return null;
       }),
-      findMany: jest.fn(async ({ where = {} }: { where?: Record<string, unknown> }) =>
-        Array.from(events.values()).filter((e) => {
-          if (where.status && e.status !== where.status) return false;
-          if (where.isPublic !== undefined && e.isPublic !== where.isPublic) return false;
-          return true;
-        }),
-      ),
-      count: jest.fn(
-        async ({ where = {} }: { where?: Record<string, unknown> }) =>
-          Array.from(events.values()).filter((e) => {
-            if (where.status && e.status !== where.status) return false;
-            if (where.isPublic !== undefined && e.isPublic !== where.isPublic) return false;
+      findMany: jest.fn(
+        async ({
+          where = {},
+          skip = 0,
+          take,
+        }: {
+          where?: Record<string, unknown>;
+          skip?: number;
+          take?: number;
+        }) => {
+          const matchesWhere = (e: Event, clause: Record<string, unknown>): boolean => {
+            if (clause.status) {
+              if (typeof clause.status === 'string' && e.status !== clause.status) return false;
+              if (
+                typeof clause.status === 'object' &&
+                clause.status !== null &&
+                'in' in clause.status &&
+                Array.isArray((clause.status as { in: unknown[] }).in) &&
+                !(clause.status as { in: EventStatus[] }).in.includes(e.status)
+              ) {
+                return false;
+              }
+            }
+            if (clause.isPublic !== undefined && e.isPublic !== clause.isPublic) return false;
+            if (Array.isArray(clause.OR)) {
+              const orMatched = (clause.OR as Array<Record<string, { contains?: string }>>).some(
+                (cond) =>
+                  Object.entries(cond).some(([field, expr]) => {
+                    const needle = expr?.contains?.toLowerCase();
+                    if (!needle) return false;
+                    const value = e[field as keyof Event];
+                    return typeof value === 'string' && value.toLowerCase().includes(needle);
+                  }),
+              );
+              if (!orMatched) return false;
+            }
             return true;
-          }).length,
+          };
+          const filtered = Array.from(events.values()).filter((e) => matchesWhere(e, where));
+          return take !== undefined ? filtered.slice(skip, skip + take) : filtered.slice(skip);
+        },
+      ),
+      count: jest.fn(async ({ where = {} }: { where?: Record<string, unknown> }) =>
+        Array.from(events.values()).filter((e) => {
+          if (where.status) {
+            if (typeof where.status === 'string' && e.status !== where.status) return false;
+            if (
+              typeof where.status === 'object' &&
+              where.status !== null &&
+              'in' in where.status &&
+              Array.isArray((where.status as { in: unknown[] }).in) &&
+              !(where.status as { in: EventStatus[] }).in.includes(e.status)
+            ) {
+              return false;
+            }
+          }
+          if (where.isPublic !== undefined && e.isPublic !== where.isPublic) return false;
+          if (Array.isArray(where.OR)) {
+            const orMatched = (where.OR as Array<Record<string, { contains?: string }>>).some(
+              (cond) =>
+                Object.entries(cond).some(([field, expr]) => {
+                  const needle = expr?.contains?.toLowerCase();
+                  if (!needle) return false;
+                  const value = e[field as keyof Event];
+                  return typeof value === 'string' && value.toLowerCase().includes(needle);
+                }),
+            );
+            if (!orMatched) return false;
+          }
+          return true;
+        }).length,
       ),
       create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
         const created: Event = {
@@ -790,5 +847,155 @@ describe('EventsModule HTTP Integration (FR-01.1, FR-01.2, FR-13.4, BR-001)', ()
       .set('Authorization', `Bearer ${superToken}`)
       .send({ status: 'pending' })
       .expect(409);
+  });
+
+  it('lists only public active/archived events with search, status filter, and counts on GET /api/v1/public/events (PERM-PUB-01)', async () => {
+    const superToken = await signTokenFor(superAdminId);
+
+    const createAndSetStatus = async (
+      payload: {
+        slug: string;
+        institutionName: string;
+        name: string;
+        isPublic?: boolean;
+        startDate?: string;
+        endDate?: string;
+      },
+      status?: 'active' | 'archived' | 'pending' | 'suspended',
+    ) => {
+      const res = await request(app.getHttpServer())
+        .post('/api/v1/admin/events')
+        .set('Authorization', `Bearer ${superToken}`)
+        .send(payload)
+        .expect(201);
+      const id = res.body.id as string;
+      if (status === 'pending') {
+        await request(app.getHttpServer())
+          .patch(`/api/v1/admin/events/${id}/status`)
+          .set('Authorization', `Bearer ${superToken}`)
+          .send({ status: 'pending' })
+          .expect(200);
+      } else if (status === 'active') {
+        await request(app.getHttpServer())
+          .patch(`/api/v1/admin/events/${id}/status`)
+          .set('Authorization', `Bearer ${superToken}`)
+          .send({ status: 'active' })
+          .expect(200);
+      } else if (status === 'archived') {
+        await request(app.getHttpServer())
+          .patch(`/api/v1/admin/events/${id}/status`)
+          .set('Authorization', `Bearer ${superToken}`)
+          .send({ status: 'active' })
+          .expect(200);
+        await request(app.getHttpServer())
+          .patch(`/api/v1/admin/events/${id}/status`)
+          .set('Authorization', `Bearer ${superToken}`)
+          .send({ status: 'archived' })
+          .expect(200);
+      } else if (status === 'suspended') {
+        await request(app.getHttpServer())
+          .patch(`/api/v1/admin/events/${id}/status`)
+          .set('Authorization', `Bearer ${superToken}`)
+          .send({ status: 'active' })
+          .expect(200);
+        await request(app.getHttpServer())
+          .patch(`/api/v1/admin/events/${id}/status`)
+          .set('Authorization', `Bearer ${superToken}`)
+          .send({ status: 'suspended' })
+          .expect(200);
+      }
+      return id;
+    };
+
+    await createAndSetStatus(
+      {
+        slug: 'npru-games',
+        institutionName: 'มหาวิทยาลัยราชภัฏนครปฐม',
+        name: 'NPRU Sport Games',
+        startDate: '2026-12-07',
+        endDate: '2026-12-10',
+      },
+      'active',
+    );
+    await createAndSetStatus(
+      {
+        slug: 'university-cup',
+        institutionName: 'มหาวิทยาลัยตัวอย่าง',
+        name: 'University Cup',
+      },
+      'active',
+    );
+    await createAndSetStatus(
+      {
+        slug: 'npru-games-2568',
+        institutionName: 'มหาวิทยาลัยราชภัฏนครปฐม',
+        name: 'NPRU Games 2568',
+      },
+      'archived',
+    );
+    // Must NEVER appear in public directory
+    await createAndSetStatus({
+      slug: 'draft-hidden',
+      institutionName: 'Hidden Uni',
+      name: 'Draft Event',
+    });
+    await createAndSetStatus(
+      {
+        slug: 'private-hidden',
+        institutionName: 'Hidden Uni',
+        name: 'Private Active Event',
+        isPublic: false,
+      },
+      'active',
+    );
+    await createAndSetStatus(
+      {
+        slug: 'suspended-hidden',
+        institutionName: 'Hidden Uni',
+        name: 'Suspended Event',
+      },
+      'suspended',
+    );
+
+    // Default listing (no auth required): only 3 public active/archived events
+    const allRes = await request(app.getHttpServer()).get('/api/v1/public/events').expect(200);
+    expect(allRes.body.items.map((e: { slug: string }) => e.slug)).toEqual([
+      'npru-games',
+      'university-cup',
+      'npru-games-2568',
+    ]);
+    expect(allRes.body.counts).toEqual({ all: 3, active: 2, archived: 1 });
+    expect(allRes.body.pagination.total).toBe(3);
+
+    // Filter by status=active
+    const activeRes = await request(app.getHttpServer())
+      .get('/api/v1/public/events?status=active')
+      .expect(200);
+    expect(activeRes.body.items.map((e: { slug: string }) => e.slug)).toEqual([
+      'npru-games',
+      'university-cup',
+    ]);
+    expect(activeRes.body.counts).toEqual({ all: 3, active: 2, archived: 1 });
+
+    // Filter by status=archived
+    const archivedRes = await request(app.getHttpServer())
+      .get('/api/v1/public/events?status=archived')
+      .expect(200);
+    expect(archivedRes.body.items.map((e: { slug: string }) => e.slug)).toEqual([
+      'npru-games-2568',
+    ]);
+
+    // Search by institutionName
+    const searchRes = await request(app.getHttpServer())
+      .get(`/api/v1/public/events?search=${encodeURIComponent('นครปฐม')}`)
+      .expect(200);
+    expect(searchRes.body.items.map((e: { slug: string }) => e.slug)).toEqual([
+      'npru-games',
+      'npru-games-2568',
+    ]);
+    expect(searchRes.body.counts).toEqual({ all: 2, active: 1, archived: 1 });
+
+    // Invalid status filter (draft) rejected with 422
+    await request(app.getHttpServer()).get('/api/v1/public/events?status=draft').expect(422);
   });
 });

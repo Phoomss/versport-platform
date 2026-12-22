@@ -74,3 +74,13 @@ export interface CloneEventResult {
 }
 
 export type PaginatedEvents = PaginatedResult<EventSummaryItem>;
+
+export interface PublicEventDirectoryCounts {
+  all: number;
+  active: number;
+  archived: number;
+}
+
+export interface PaginatedPublicEvents extends PaginatedResult<PublicEventProfile> {
+  counts: PublicEventDirectoryCounts;
+}

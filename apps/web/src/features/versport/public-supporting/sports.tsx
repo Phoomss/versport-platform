@@ -1,7 +1,20 @@
+'use client';
+
+import Link from 'next/link';
+import {
+  BarChart3,
+  CalendarDays,
+  FileText,
+  MapPin,
+  Network,
+  Trophy,
+} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { ShadcnButton } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import type { EventData, SetupRecords } from '../contracts';
 import { Heading } from '../public-competition/controls';
 import { eventPath } from '../routes';
-import { Action, Empty } from '../ui';
 import {
   MissingDetail,
   PublicImage,
@@ -21,39 +34,61 @@ const formats: Record<SetupRecords['divisions']['format'], string> = {
 export function Sports({ data, resourceId }: { data: EventData; resourceId?: string }) {
   const slug = data.event.slug;
   const base = eventPath(slug, '/sports');
+
   if (!resourceId) {
     return (
-      <>
-        <Heading title="กีฬา">ชนิดกีฬาที่เปิดแสดงผล</Heading>
-        {data.sports.length ? (
-          data.sports.map((sport) => (
-            <SupportingRecord
-              key={sport.id}
-              href={`${base}/${encodeURIComponent(sport.slug)}`}
-              title={sport.name}
-              icon={<span className="vs-supporting-icon vs-sport-icon" aria-hidden="true" />}
-            >
-              <p>
-                {data.divisions.filter((division) => division.sportId === sport.id).length}{' '}
-                รุ่นการแข่งขัน
-              </p>
-            </SupportingRecord>
-          ))
+      <div className="space-y-5">
+        <Heading
+          title="ชนิดกีฬา"
+          badge={
+            <Badge className="rounded-full bg-[#eaf1e8] px-3 py-0.5 text-xs font-semibold text-[#235431]">
+              {data.sports.length} ชนิดกีฬา
+            </Badge>
+          }
+        >
+          เลือกชนิดกีฬาเพื่อดูรุ่นการแข่งขัน ตาราง สายแข่ง และระเบียบการ
+        </Heading>
+
+        {data.sports.length > 0 ? (
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+            {data.sports.map((sport) => {
+              const divisionCount = data.divisions.filter(
+                (division) => division.sportId === sport.id,
+              ).length;
+              return (
+                <SupportingRecord
+                  key={sport.id}
+                  href={`${base}/${encodeURIComponent(sport.slug)}`}
+                  title={sport.name}
+                  icon={<Trophy className="h-5 w-5" strokeWidth={1.8} />}
+                >
+                  <span>{divisionCount} รุ่นการแข่งขัน</span>
+                </SupportingRecord>
+              );
+            })}
+          </div>
         ) : (
-          <Empty>ยังไม่มีชนิดกีฬาที่เผยแพร่</Empty>
+          <Card className="flex flex-col items-center gap-3 border-dashed border-[#cfd7cd] bg-white/80 px-6 py-12 text-center shadow-none">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eaf1e8] text-[#2c5238]">
+              <Trophy className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <p className="text-base font-bold text-[#111710]">ยังไม่มีชนิดกีฬาที่เผยแพร่</p>
+          </Card>
         )}
-      </>
+      </div>
     );
   }
+
   const sport = data.sports.find((item) => item.slug === resourceId);
   if (!sport) {
     return (
-      <>
-        <Heading title="กีฬา" />
+      <div className="space-y-5">
+        <Heading title="ชนิดกีฬา" backHref={base} backLabel="กลับรายการกีฬา" />
         <MissingDetail message="ไม่พบชนิดกีฬา" back={base} label="กลับรายการกีฬา" />
-      </>
+      </div>
     );
   }
+
   const divisions = data.divisions.filter((item) => item.sportId === sport.id);
   const venue = data.venues.find((item) => item.id === sport.venueId);
   const bracketMatches = new Set(data.bracket.map((slot) => slot.matchId));
@@ -66,80 +101,183 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
   if (divisions.length === 1 && firstDivision) query.set('division', firstDivision.id);
   const pdf =
     publicHttpsUrl(sport.ruleUrl) ??
-    (/^data:application\/pdf;base64,[a-z0-9+/=]+$/i.test(sport.ruleUrl)
+    (/^http:\/\/(localhost|127\.0\.0\.1):9000\/versport-public\//i.test(sport.ruleUrl)
       ? sport.ruleUrl
-      : undefined);
+      : /^data:application\/pdf;base64,[a-z0-9+/=]+$/i.test(sport.ruleUrl)
+        ? sport.ruleUrl
+        : undefined);
+
   return (
-    <>
-      <Heading title={sport.name}>รุ่นและระเบียบการแข่งขัน</Heading>
-      <section className="vs-card vs-supporting-panel">
-        <h2>ข้อมูลกีฬา</h2>
+    <div className="space-y-5">
+      <Heading title={sport.name} backHref={base} backLabel="กลับรายการกีฬา">
+        รุ่นการแข่งขันและระเบียบการ
+      </Heading>
+
+      {/* Sport Overview Card */}
+      <Card className="space-y-4 border-[#e3e8e1] bg-white p-5 shadow-[0_1px_3px_rgba(17,23,16,0.03)]">
         <PublicImage
           key={sport.imageUrl}
           src={publicImageSource(sport.imageUrl)}
-          className="vs-cover"
+          className="max-h-72 w-full rounded-xl object-cover"
         />
-        {venue && <p>สนามหลัก · {venue.name}</p>}
-        {divisions.length ? (
-          <ul aria-label="รุ่นการแข่งขัน">
-            {divisions.map((division) => (
-              <li key={division.id}>
-                {division.name} · {formats[division.format]}
-                {divisions.length > 1 && (
-                  <div className="vs-actions">
-                    <Action
-                      href={eventPath(
-                        slug,
-                        `/schedule?${new URLSearchParams({ sport: sport.id, division: division.id })}`,
-                      )}
+
+        {venue && (
+          <Link
+            href={eventPath(slug, `/venues/${venue.id}`)}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#f8faf7] px-3.5 py-2 text-sm font-semibold text-[#111710] transition-colors hover:bg-[#edf3eb]"
+          >
+            <MapPin className="h-4 w-4 text-[#2c5238]" aria-hidden="true" />
+            <span>สนามหลัก · {venue.name}</span>
+          </Link>
+        )}
+
+        {sport.description && (
+          <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#3b463e]">
+            {sport.description}
+          </p>
+        )}
+
+        {/* Divisions */}
+        <div className="space-y-3 pt-1">
+          <h2 className="text-base font-extrabold text-[#111710]">
+            รุ่นการแข่งขัน ({divisions.length})
+          </h2>
+          {divisions.length > 0 ? (
+            <div className="grid grid-cols-1 gap-3" aria-label="รุ่นการแข่งขัน">
+              {divisions.map((division) => (
+                <div
+                  key={division.id}
+                  className="flex flex-col gap-3 rounded-xl border border-[#e5eae3] bg-[#f8faf7] p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="text-sm font-bold text-[#111710] sm:text-base">{division.name}</p>
+                    <Badge className="mt-1 rounded-full bg-[#eaf1e8] px-2.5 py-0.5 text-xs font-semibold text-[#235431]">
+                      {formats[division.format]}
+                    </Badge>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ShadcnButton
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="rounded-xl border-[#cdd5cb] bg-white text-xs font-semibold text-[#111710] shadow-none hover:bg-[#eff4ee]"
                     >
-                      ตารางของรุ่น {division.name}
-                    </Action>
-                    <Action
-                      href={eventPath(
-                        slug,
-                        `/results?${new URLSearchParams({ sport: sport.id, division: division.id })}`,
-                      )}
+                      <Link
+                        href={eventPath(
+                          slug,
+                          `/schedule?${new URLSearchParams({ sport: sport.id, division: division.id })}`,
+                        )}
+                      >
+                        <CalendarDays className="h-3.5 w-3.5 text-[#2c5238]" aria-hidden="true" />
+                        <span>ตาราง</span>
+                      </Link>
+                    </ShadcnButton>
+                    <ShadcnButton
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="rounded-xl border-[#cdd5cb] bg-white text-xs font-semibold text-[#111710] shadow-none hover:bg-[#eff4ee]"
                     >
-                      ผลของรุ่น {division.name}
-                    </Action>
+                      <Link
+                        href={eventPath(
+                          slug,
+                          `/results?${new URLSearchParams({ sport: sport.id, division: division.id })}`,
+                        )}
+                      >
+                        <BarChart3 className="h-3.5 w-3.5 text-[#2c5238]" aria-hidden="true" />
+                        <span>ผลแข่ง</span>
+                      </Link>
+                    </ShadcnButton>
                     {bracketDivisions.has(division.id) && (
-                      <Action href={eventPath(slug, `/bracket/${encodeURIComponent(division.id)}`)}>
-                        สายของรุ่น {division.name}
-                      </Action>
+                      <ShadcnButton
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="rounded-xl border-[#cdd5cb] bg-white text-xs font-semibold text-[#111710] shadow-none hover:bg-[#eff4ee]"
+                      >
+                        <Link href={eventPath(slug, `/bracket/${encodeURIComponent(division.id)}`)}>
+                          <Network className="h-3.5 w-3.5 text-[#2c5238]" aria-hidden="true" />
+                          <span>สายแข่ง</span>
+                        </Link>
+                      </ShadcnButton>
                     )}
                   </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Empty>ยังไม่มีข้อมูลรุ่นการแข่งขัน</Empty>
-        )}
-        {sport.description && <p className="vs-muted">{sport.description}</p>}
-      </section>
-      <section className="vs-card vs-supporting-panel">
-        <h2>ระเบียบการแข่งขัน</h2>
-        {pdf ? (
-          <a
-            className="vs-supporting-inline"
-            href={pdf}
-            download={pdf.startsWith('data:') ? 'competition-rules.pdf' : undefined}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-[#525e55]">ยังไม่มีข้อมูลรุ่นการแข่งขัน</p>
+          )}
+        </div>
+      </Card>
+
+      {/* Rulebook PDF */}
+      <Card className="flex flex-col gap-3 border-[#e3e8e1] bg-white p-5 shadow-[0_1px_3px_rgba(17,23,16,0.03)] sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eaf1e8] text-[#2c5238]">
+            <FileText className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 className="text-sm font-bold text-[#111710]">ระเบียบการแข่งขัน</h2>
+            <p className="text-xs text-[#525e55]">
+              {pdf ? 'เอกสาร PDF สำหรับผู้เข้าแข่งขันและผู้ชม' : 'ยังไม่มีไฟล์ระเบียบการแข่งขัน PDF'}
+            </p>
+          </div>
+        </div>
+        {pdf && (
+          <ShadcnButton
+            asChild
+            variant="outline"
+            size="sm"
+            className="rounded-xl border-[#cdd5cb] bg-white text-xs font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
           >
-            {sport.name} · PDF
-          </a>
-        ) : (
-          <p className="vs-muted">ยังไม่มีไฟล์ระเบียบการแข่งขัน PDF</p>
+            <a
+              href={pdf}
+              target={pdf.startsWith('data:') ? undefined : '_blank'}
+              rel={pdf.startsWith('data:') ? undefined : 'noopener noreferrer'}
+              download={pdf.startsWith('data:') ? 'competition-rules.pdf' : undefined}
+            >
+              เปิดระเบียบการ PDF
+            </a>
+          </ShadcnButton>
         )}
-      </section>
-      <Action href={eventPath(slug, `/schedule?${query}`)}>เปิดตารางการแข่งขัน</Action>
-      {featuredBracket && (
-        <Action href={eventPath(slug, `/bracket/${encodeURIComponent(featuredBracket.id)}`)}>
-          สายการแข่งขัน
-        </Action>
-      )}
-      <Action href={eventPath(slug, `/results?${query}`)}>ดูผลการแข่งขัน</Action>
-      <Action href={base}>กลับรายการกีฬา</Action>
-    </>
+      </Card>
+
+      {/* Quick Actions */}
+      <div className="flex flex-wrap items-center gap-3">
+        <ShadcnButton
+          asChild
+          className="rounded-xl bg-[#44634f] text-sm font-semibold text-white hover:bg-[#385341]"
+        >
+          <Link href={eventPath(slug, `/schedule?${query}`)}>
+            <CalendarDays className="h-4 w-4" aria-hidden="true" />
+            <span>เปิดตารางการแข่งขัน</span>
+          </Link>
+        </ShadcnButton>
+        {featuredBracket && (
+          <ShadcnButton
+            asChild
+            variant="outline"
+            className="rounded-xl border-[#cdd5cb] bg-white text-sm font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
+          >
+            <Link href={eventPath(slug, `/bracket/${encodeURIComponent(featuredBracket.id)}`)}>
+              <Network className="h-4 w-4 text-[#2c5238]" aria-hidden="true" />
+              <span>สายการแข่งขัน</span>
+            </Link>
+          </ShadcnButton>
+        )}
+        <ShadcnButton
+          asChild
+          variant="outline"
+          className="rounded-xl border-[#cdd5cb] bg-white text-sm font-semibold text-[#111710] shadow-none hover:bg-[#f2f6f0]"
+        >
+          <Link href={eventPath(slug, `/results?${query}`)}>
+            <BarChart3 className="h-4 w-4 text-[#2c5238]" aria-hidden="true" />
+            <span>ดูผลการแข่งขัน</span>
+          </Link>
+        </ShadcnButton>
+      </div>
+    </div>
   );
 }

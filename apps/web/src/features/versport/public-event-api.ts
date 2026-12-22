@@ -2,13 +2,20 @@ import { slugSchema, uuidSchema } from '@versport/shared';
 import { z } from 'zod';
 import { apiFetch } from '../../lib/api-client';
 import {
+  entryItemSchema,
+  matchItemSchema,
+  medalsResponseSchema,
   newsItemSchema,
   paginatedNewsSchema,
+  placementItemSchema,
   sportItemSchema,
+  teamItemSchema,
   venueItemSchema,
 } from '../../lib/api-event-admin';
-import type { SportEvent } from './contracts';
+import type { BracketSlot, EventData, Match, MedalRow, SetupRecords, SportEvent } from './contracts';
+import { toMatchRecord } from './event-admin/real-adapter';
 import { toNewsRecord } from './news-record';
+import { eventFromThemeDto } from './theme';
 
 const publicStatus = ['active', 'archived'] as const satisfies readonly SportEvent['status'][];
 
@@ -39,6 +46,45 @@ const profile = z.object({
   registrationOpenAt: z.string().datetime().nullable(),
   registrationCloseAt: z.string().datetime().nullable(),
 });
+
+const publicEventsDirectorySchema = z.object({
+  items: z.array(profile),
+  pagination: z.object({
+    page: z.number().int().min(1),
+    limit: z.number().int().min(1),
+    total: z.number().int().min(0),
+    totalPages: z.number().int().min(0),
+  }),
+  counts: z.object({
+    all: z.number().int().min(0),
+    active: z.number().int().min(0),
+    archived: z.number().int().min(0),
+  }),
+});
+
+export type PublicEventProfileDto = z.infer<typeof profile>;
+export type PublicEventsDirectoryDto = z.infer<typeof publicEventsDirectorySchema>;
+
+export function listPublicEvents(
+  options: {
+    status?: 'active' | 'archived';
+    search?: string;
+    page?: number;
+    limit?: number;
+  } = {},
+  signal?: AbortSignal,
+) {
+  return apiFetch('/public/events', {
+    method: 'GET',
+    audience: 'anonymous',
+    status: options.status,
+    search: options.search,
+    page: options.page ?? 1,
+    limit: options.limit ?? 100,
+    signal,
+    decode: (value) => publicEventsDirectorySchema.parse(value),
+  });
+}
 
 export function getPublicEventProfile(slug: string, signal?: AbortSignal) {
   return apiFetch(`/public/e/${slug}`, {
@@ -114,4 +160,283 @@ export function getPublicSports(
     signal,
     decode: (value) => z.array(schema).parse(value),
   });
+}
+
+export function getPublicTeams(slug: string, eventId: string, signal?: AbortSignal) {
+  return apiFetch(`/public/e/${slug}/teams`, {
+    signal,
+    decode: (value) =>
+      z.array(teamItemSchema.refine((team) => team.eventId === eventId)).parse(value),
+  });
+}
+
+export function getPublicMatches(slug: string, eventId: string, signal?: AbortSignal) {
+  return apiFetch(`/public/e/${slug}/matches`, {
+    signal,
+    decode: (value) =>
+      z.array(matchItemSchema.refine((match) => match.eventId === eventId)).parse(value),
+  });
+}
+
+export function getPublicMedals(slug: string, eventId: string, signal?: AbortSignal) {
+  return apiFetch(`/public/e/${slug}/medals`, {
+    signal,
+    decode: (value) => medalsResponseSchema.refine((res) => res.eventId === eventId).parse(value),
+  });
+}
+
+export function getPublicDivisionEntries(
+  slug: string,
+  eventId: string,
+  divisionId: string,
+  signal?: AbortSignal,
+) {
+  return apiFetch(`/public/e/${slug}/divisions/${divisionId}/entries`, {
+    signal,
+    decode: (value) =>
+      z
+        .array(
+          entryItemSchema.refine(
+            (entry) => entry.eventId === eventId && entry.divisionId === divisionId,
+          ),
+        )
+        .parse(value),
+  });
+}
+
+export function getPublicDivisionPlacements(
+  slug: string,
+  eventId: string,
+  divisionId: string,
+  signal?: AbortSignal,
+) {
+  return apiFetch(`/public/e/${slug}/divisions/${divisionId}/placements`, {
+    signal,
+    decode: (value) =>
+      z
+        .array(
+          placementItemSchema.refine(
+            (placement) => placement.eventId === eventId && placement.divisionId === divisionId,
+          ),
+        )
+        .parse(value),
+  });
+}
+
+export async function loadPublicEventData(slug: string, signal?: AbortSignal): Promise<EventData> {
+  const eventDto = await getPublicEventProfile(slug, signal);
+  const event = eventFromThemeDto(eventDto);
+
+  const [sportsRes, venuesRes, teamsRes, newsRes, matchesRes, medalsRes] = await Promise.allSettled(
+    [
+      getPublicSports(slug, eventDto.id, undefined, signal),
+      getPublicVenues(slug, eventDto.id, signal),
+      getPublicTeams(slug, eventDto.id, signal),
+      getPublicNews(slug, eventDto.id, undefined, signal),
+      getPublicMatches(slug, eventDto.id, signal),
+      getPublicMedals(slug, eventDto.id, signal),
+    ],
+  );
+
+  const sportDtos = sportsRes.status === 'fulfilled' ? sportsRes.value : [];
+  const venueDtos = venuesRes.status === 'fulfilled' ? venuesRes.value : [];
+  const teamDtos = teamsRes.status === 'fulfilled' ? teamsRes.value : [];
+  const news = newsRes.status === 'fulfilled' ? newsRes.value : [];
+  const matchDtos = matchesRes.status === 'fulfilled' ? matchesRes.value : [];
+  const medalsDto = medalsRes.status === 'fulfilled' ? medalsRes.value : null;
+
+  const sports: SetupRecords['sports'][] = sportDtos.map((dto) => ({
+    id: dto.id,
+    name: dto.name,
+    slug: dto.slug,
+    sportCategory: dto.sportCategory,
+    description: dto.description ?? '',
+    venueId: dto.defaultVenueId ?? '',
+    active: dto.isActive,
+    minAthletesPerTeam: dto.minAthletesPerTeam ?? undefined,
+    maxAthletesPerTeam: dto.maxAthletesPerTeam ?? undefined,
+    defaultMatchDurationMin: dto.defaultMatchDurationMin,
+    contactInfo: dto.contactInfo ?? undefined,
+    ruleUrl: dto.rulebookUrl ?? '',
+    imageUrl: dto.coverImage ?? undefined,
+  }));
+
+  const divisions: SetupRecords['divisions'][] = sportDtos.flatMap((sport) =>
+    (sport.divisions ?? []).map((div) => ({
+      id: div.id,
+      name: div.name,
+      sportId: div.sportId,
+      format: div.format,
+      scoreType: div.scoreType,
+      thirdPlace: div.thirdPlaceRule,
+    })),
+  );
+  const divisionsById = new Map(divisions.map((d) => [d.id, d]));
+
+  const venues: SetupRecords['venues'][] = venueDtos.map((dto) => ({
+    id: dto.id,
+    name: dto.name,
+    notes: dto.locationNote ?? '',
+    latitude: dto.mapLat,
+    longitude: dto.mapLng,
+    mapUrl: dto.mapImageUrl ?? '',
+    googleMapsUrl: dto.googleMapsUrl,
+    qrCodeToken: dto.qrCodeToken,
+  }));
+
+  const teams: SetupRecords['teams'][] = teamDtos.map((dto) => ({
+    id: dto.id,
+    name: dto.name,
+    abbreviation: dto.shortName ?? '',
+    color: dto.colorHex ?? '#2c5238',
+    description: '',
+    logoUrl: dto.logoUrl ?? undefined,
+  }));
+  const teamsById = new Map(teams.map((t) => [t.id, t]));
+
+  // Fetch per-division entries & placements so Teams and division-scoped Medals stay accurate
+  const [divisionEntriesResults, divisionPlacementsResults] = await Promise.all([
+    Promise.allSettled(
+      divisions.map((division) =>
+        getPublicDivisionEntries(slug, eventDto.id, division.id, signal),
+      ),
+    ),
+    Promise.allSettled(
+      divisions.map((division) =>
+        getPublicDivisionPlacements(slug, eventDto.id, division.id, signal),
+      ),
+    ),
+  ]);
+
+  const entriesMap = new Map<string, SetupRecords['entries']>();
+  for (const res of divisionEntriesResults) {
+    if (res.status !== 'fulfilled') continue;
+    for (const dto of res.value) {
+      entriesMap.set(dto.id, {
+        id: dto.id,
+        name: dto.team?.name ?? teamsById.get(dto.teamId)?.name ?? dto.teamId,
+        teamId: dto.teamId,
+        divisionId: dto.divisionId,
+        seedNumber: dto.seedNumber,
+        groupName: dto.groupName,
+        status: dto.status,
+      });
+    }
+  }
+
+  const placementsByDivision: Record<string, SetupRecords['placements'][]> = {};
+  const medalsByDivision: Record<string, MedalRow[]> = {};
+  divisions.forEach((division, index) => {
+    const res = divisionPlacementsResults[index];
+    if (!res || res.status !== 'fulfilled' || !res.value.length) return;
+    const divisionPlacements: SetupRecords['placements'][] = res.value.map((dto) => ({
+      id: dto.id,
+      name: dto.teamName ?? teamsById.get(dto.teamId ?? '')?.name ?? dto.entryId,
+      divisionId: dto.divisionId,
+      teamId: dto.teamId ?? '',
+      rank: dto.rank,
+      entryId: dto.entryId,
+      medalType: dto.medalType,
+      points: dto.points,
+    }));
+    placementsByDivision[division.id] = divisionPlacements;
+
+    const tally = new Map<string, MedalRow>();
+    for (const item of divisionPlacements) {
+      if (!item.teamId) continue;
+      const existing = tally.get(item.teamId) ?? {
+        teamId: item.teamId,
+        team: item.name,
+        rank: item.rank,
+        gold: 0,
+        silver: 0,
+        bronze: 0,
+        totalPoints: 0,
+      };
+      if (item.medalType === 'gold') existing.gold += 1;
+      if (item.medalType === 'silver') existing.silver += 1;
+      if (item.medalType === 'bronze') existing.bronze += 1;
+      existing.totalPoints += item.points ?? 0;
+      existing.rank = Math.min(existing.rank, item.rank);
+      tally.set(item.teamId, existing);
+    }
+    const sorted = [...tally.values()].sort(
+      (a, b) =>
+        b.gold - a.gold ||
+        b.silver - a.silver ||
+        b.bronze - a.bronze ||
+        b.totalPoints - a.totalPoints ||
+        a.rank - b.rank,
+    );
+    if (sorted.length) {
+      medalsByDivision[division.id] = sorted.map((row, idx) => ({ ...row, rank: idx + 1 }));
+    }
+  });
+
+  const opponentNames: Record<string, string> = {};
+  const emptyMembers = new Map<string, SetupRecords['members']>();
+
+  const matches: Match[] = matchDtos.map((dto) => {
+    for (const slot of dto.entries) {
+      if (slot.teamId && !entriesMap.has(slot.entryId)) {
+        entriesMap.set(slot.entryId, {
+          id: slot.entryId,
+          name: slot.teamName ?? teamsById.get(slot.teamId)?.name ?? slot.teamId,
+          teamId: slot.teamId,
+          divisionId: dto.divisionId,
+          status: 'active',
+        });
+      }
+      if (slot.teamId && slot.teamName) {
+        opponentNames[slot.teamId] = slot.teamName;
+      }
+    }
+    return toMatchRecord(dto, divisionsById, emptyMembers);
+  });
+
+  const bracket: BracketSlot[] = matches
+    .filter((m) => m.bracketConfigured || Boolean(m.nextMatchId))
+    .map((m) => ({
+      matchId: m.id,
+      label: m.round,
+      home:
+        teamsById.get(m.homeId)?.name ??
+        opponentNames[m.homeId] ??
+        (m.isBye ? 'บาย' : 'รอคู่แข่งขัน'),
+      away:
+        teamsById.get(m.awayId)?.name ??
+        opponentNames[m.awayId] ??
+        (m.isBye ? 'บาย' : 'รอคู่แข่งขัน'),
+      nextMatchId: m.nextMatchId ?? '',
+      nextSlot: m.nextSlot === 1 ? 'home' : m.nextSlot === 2 ? 'away' : undefined,
+      loserNextMatchId: m.loserNextMatchId ?? undefined,
+      loserNextSlot: m.loserNextSlot === 1 ? 'home' : m.loserNextSlot === 2 ? 'away' : undefined,
+      bye: m.isBye,
+    }));
+
+  const medals: MedalRow[] = (medalsDto?.standings ?? []).map((row) => ({
+    teamId: row.teamId,
+    team: row.teamName,
+    rank: row.rank,
+    gold: row.gold,
+    silver: row.silver,
+    bronze: row.bronze,
+    totalPoints: row.totalPoints,
+  }));
+
+  return {
+    event,
+    sports,
+    divisions,
+    teams,
+    venues,
+    news,
+    entries: [...entriesMap.values()],
+    matches,
+    opponentNames,
+    bracket,
+    medals,
+    medalsByDivision,
+    placementsByDivision,
+  };
 }

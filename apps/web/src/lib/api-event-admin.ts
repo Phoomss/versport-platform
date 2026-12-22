@@ -213,7 +213,7 @@ const deletedVenueSchema = z.object({
 // 5. Teams & Entries
 // ---------------------------------------------------------------------------
 
-const teamItemSchema = z.object({
+export const teamItemSchema = z.object({
   id: uuidSchema,
   eventId: uuidSchema,
   name: z.string(),
@@ -234,7 +234,7 @@ const deletedTeamSchema = z.object({
   teamId: uuidSchema,
 });
 
-const entryItemSchema = z.object({
+export const entryItemSchema = z.object({
   id: uuidSchema,
   eventId: uuidSchema,
   divisionId: uuidSchema,
@@ -281,7 +281,7 @@ const matchEntryViewSchema = z.object({
   version: z.number().int(),
 });
 
-const matchItemSchema = z.object({
+export const matchItemSchema = z.object({
   id: uuidSchema,
   eventId: uuidSchema,
   divisionId: uuidSchema,
@@ -345,7 +345,7 @@ const unlockCascadeResultSchema = z.object({
 // 7. Placements & Medals
 // ---------------------------------------------------------------------------
 
-const placementItemSchema = z.object({
+export const placementItemSchema = z.object({
   id: uuidSchema,
   eventId: uuidSchema,
   divisionId: uuidSchema,
@@ -375,7 +375,7 @@ const medalRowSchema = z.object({
   totalPoints: z.number().int(),
 });
 
-const medalsResponseSchema = z.object({
+export const medalsResponseSchema = z.object({
   eventId: uuidSchema,
   cached: z.boolean(),
   calculatedAt: z.string(),

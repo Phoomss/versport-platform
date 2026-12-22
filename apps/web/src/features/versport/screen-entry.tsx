@@ -19,12 +19,7 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
   if (DevelopmentScreen && mode === 'mock') {
     return <DevelopmentScreen route={route} />;
   }
-  if (
-    mode === 'real' &&
-    route.audience === 'public' &&
-    ['home', 'news', 'sports'].includes(route.section) &&
-    route.slug
-  ) {
+  if (mode === 'real' && route.audience === 'public' && route.slug) {
     return (
       <RealPublicEvent
         key={`${route.slug}:${route.section}:${route.resourceId ?? ''}`}
