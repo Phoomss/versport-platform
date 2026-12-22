@@ -258,6 +258,27 @@
   }
 }
 
+@media (width < 768px) {
+  .viewNav.mobileNav {
+    --tm-nav-event: var(--tm-ambient);
+    --tm-nav-active: color-mix(in srgb, var(--tm-nav-event) 14%, var(--tm-nav-solid));
+    --tm-nav-accent: color-mix(in srgb, var(--tm-nav-event) 25%, var(--tm-nav-ink));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .mobileNav > button[aria-current='page'] {
+    box-shadow:
+      inset 0 1px var(--tm-edge-light),
+      0 1px 8px color-mix(in srgb, var(--tm-nav-event) 18%, transparent);
+  }
+
+  @media (forced-colors: active) {
+    .mobileNav > button[aria-current='page'] {
+      box-shadow: inset 0 -2px Highlight;
+    }
+  }
+}
+
 .pitch::before,
 .pitch::after {
   content: '';
