@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import {
   CalendarDays,
   ChevronRight,
@@ -93,10 +94,80 @@ function resolveFullTeamName(data: EventData, teamId: string): string {
 export function PublicScoreStrip({ data }: { data: EventData }) {
   const { event } = data;
   const liveCount = data.matches.filter((m) => m.matchStatus === 'live').length;
-  const stripMatches = pickFeaturedMatches(data.matches, 8);
+  const stripMatches = pickFeaturedMatches(data.matches, 12);
 
   if (stripMatches.length === 0 || publicDataUnavailable(data, ['matches', 'sports', 'teams']))
     return null;
+
+  function renderMatchCard(match: Match, key: string, isDuplicate: boolean) {
+    const division = data.divisions.find((d) => d.id === match.divisionId);
+    const sport = data.sports.find((s) => s.id === division?.sportId);
+    const home = resolveTeamName(data, match.homeId);
+    const away = resolveTeamName(data, match.awayId);
+    const isLive = match.matchStatus === 'live';
+    const isFinished = match.matchStatus === 'finished';
+    const scoreOrTime =
+      match.scoreDisplay ??
+      (match.matchStatus === 'scheduled' && match.startsAt ? timeLabel(match.startsAt) : '–');
+
+    return (
+      <Link
+        key={key}
+        href={eventPath(event.slug, `/matches/${encodeURIComponent(match.id)}`)}
+        tabIndex={isDuplicate ? -1 : undefined}
+        aria-hidden={isDuplicate ? true : undefined}
+        className={cn(
+          'inline-flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-xl border px-3 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          isLive
+            ? 'border-red-400/50 bg-red-500/15 hover:bg-red-500/25'
+            : 'border-white/15 bg-white/5 hover:bg-white/15',
+          isDuplicate && 'vs-score-marquee-duplicate',
+        )}
+      >
+        <div className="flex flex-col leading-tight">
+          <span className="max-w-[110px] truncate text-[0.65rem] font-semibold text-white/75">
+            {sport?.name ?? 'กีฬา'}
+          </span>
+          <span className="font-bold text-white">
+            {match.rankedEntries ? (
+              'รอบจัดอันดับ'
+            ) : (
+              <>
+                {home} <span className="font-normal text-white/60">vs</span> {away}
+              </>
+            )}
+          </span>
+        </div>
+        <div className="flex flex-col items-end leading-tight">
+          <span
+            className={cn(
+              'rounded px-1.5 py-0.5 text-[0.65rem] font-extrabold tabular-nums',
+              isLive
+                ? 'bg-red-600 text-white'
+                : isFinished
+                  ? 'bg-white/15 text-white'
+                  : 'bg-primary text-primary-foreground',
+            )}
+          >
+            {scoreOrTime}
+          </span>
+          <span className="mt-0.5 text-[0.6rem] font-semibold text-white/70">
+            {isLive ? 'สด' : isFinished ? 'จบแล้ว' : 'กำหนดการ'}
+          </span>
+          {match.matchStatus === 'scheduled' && match.startsAt && (
+            <span className="mt-1 text-[0.65rem] text-white/90">
+              {dateLabel(match.startsAt, 'medium')}
+            </span>
+          )}
+          <PublicResultLabel match={match} />
+        </div>
+      </Link>
+    );
+  }
+
+  const shouldAnimate = stripMatches.length >= 2;
+  const repeatCount = Math.max(1, Math.ceil(5 / stripMatches.length));
+  const durationSeconds = stripMatches.length * repeatCount * 5;
 
   return (
     <section
@@ -127,72 +198,40 @@ export function PublicScoreStrip({ data }: { data: EventData }) {
           )}
         </Link>
 
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {stripMatches.map((match) => {
-            const division = data.divisions.find((d) => d.id === match.divisionId);
-            const sport = data.sports.find((s) => s.id === division?.sportId);
-            const home = resolveTeamName(data, match.homeId);
-            const away = resolveTeamName(data, match.awayId);
-            const isLive = match.matchStatus === 'live';
-            const isFinished = match.matchStatus === 'finished';
-            const scoreOrTime =
-              match.scoreDisplay ??
-              (match.matchStatus === 'scheduled' && match.startsAt
-                ? timeLabel(match.startsAt)
-                : '–');
-
-            return (
-              <Link
-                key={match.id}
-                href={eventPath(event.slug, `/matches/${encodeURIComponent(match.id)}`)}
-                className={cn(
-                  'inline-flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-xl border px-3 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  isLive
-                    ? 'border-red-400/50 bg-red-500/15 hover:bg-red-500/25'
-                    : 'border-white/15 bg-white/5 hover:bg-white/15',
-                )}
-              >
-                <div className="flex flex-col leading-tight">
-                  <span className="max-w-[110px] truncate text-[0.65rem] font-semibold text-white/75">
-                    {sport?.name ?? 'กีฬา'}
-                  </span>
-                  <span className="font-bold text-white">
-                    {match.rankedEntries ? (
-                      'รอบจัดอันดับ'
-                    ) : (
-                      <>
-                        {home} <span className="font-normal text-white/60">vs</span> {away}
-                      </>
-                    )}
-                  </span>
-                </div>
-                <div className="flex flex-col items-end leading-tight">
-                  <span
-                    className={cn(
-                      'rounded px-1.5 py-0.5 text-[0.65rem] font-extrabold tabular-nums',
-                      isLive
-                        ? 'bg-red-600 text-white'
-                        : isFinished
-                          ? 'bg-white/15 text-white'
-                          : 'bg-primary text-primary-foreground',
-                    )}
-                  >
-                    {scoreOrTime}
-                  </span>
-                  <span className="mt-0.5 text-[0.6rem] font-semibold text-white/70">
-                    {isLive ? 'สด' : isFinished ? 'จบแล้ว' : 'กำหนดการ'}
-                  </span>
-                  {match.matchStatus === 'scheduled' && match.startsAt && (
-                    <span className="mt-1 text-[0.65rem] text-white/90">
-                      {dateLabel(match.startsAt, 'medium')}
-                    </span>
+        {shouldAnimate ? (
+          <div className="vs-score-marquee min-w-0 flex-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div
+              className="vs-score-marquee-track"
+              style={{ '--vs-marquee-duration': `${durationSeconds}s` } as CSSProperties}
+            >
+              {[0, 1].map((halfIndex) => (
+                <div
+                  key={halfIndex}
+                  aria-hidden={halfIndex === 1 ? true : undefined}
+                  className={cn(
+                    'flex shrink-0 items-center gap-2 pr-2',
+                    halfIndex === 1 && 'vs-score-marquee-duplicate',
                   )}
-                  <PublicResultLabel match={match} />
+                >
+                  {Array.from({ length: repeatCount }, (_, repeatIndex) =>
+                    stripMatches.map((match) => {
+                      const isDuplicate = halfIndex > 0 || repeatIndex > 0;
+                      return renderMatchCard(
+                        match,
+                        `${halfIndex}-${repeatIndex}-${match.id}`,
+                        isDuplicate,
+                      );
+                    }),
+                  )}
                 </div>
-              </Link>
-            );
-          })}
-        </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {stripMatches.map((match) => renderMatchCard(match, match.id, false))}
+          </div>
+        )}
 
         <Link
           href={eventPath(event.slug, '/schedule')}

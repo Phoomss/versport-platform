@@ -657,6 +657,7 @@ export async function adminAppointEventMemberApi(
     userId: string;
     role: 'event_admin' | 'scorekeeper' | 'team_manager';
     teamId?: string | null;
+    sportIds?: string[];
   },
   signal?: AbortSignal,
 ) {
@@ -674,6 +675,7 @@ export async function adminAppointEventMemberApi(
           userId: body.userId,
           role: body.role,
           ...(body.teamId !== undefined ? { teamId: body.teamId } : {}),
+          ...(body.sportIds !== undefined ? { sportIds: body.sportIds } : {}),
         }),
       },
       decode: (payload) => createEventMembershipResultSchema.parse(payload),

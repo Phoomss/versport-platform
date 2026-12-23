@@ -190,13 +190,18 @@ export interface SuperAdminAdapter {
   ): Promise<PlatformUser>;
   appointMember(
     eventId: string,
-    input: { userId: string; role: 'event_admin' | 'scorekeeper' | 'team_manager' },
+    input: { userId: string; role: Membership['role']; teamId?: string; sportIds?: string[] },
   ): Promise<void>;
+  listMembershipScope?(
+    slug: string,
+    kind: 'sports' | 'teams',
+  ): Promise<{ id: string; name: string }[]>;
   updateMembership?(
     eventId: string,
     membershipId: string,
     input: {
-      role?: 'event_admin' | 'scorekeeper' | 'team_manager';
+      role?: Membership['role'];
+      teamId?: string;
       isActive?: boolean;
       reason?: string;
     },

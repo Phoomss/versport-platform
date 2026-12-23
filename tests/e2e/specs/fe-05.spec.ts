@@ -238,7 +238,7 @@ test('UX-SA-02 appoints Event Admin and leaves membership status intact across g
   await page.getByRole('dialog').getByRole('button', { name: 'ยืนยัน', exact: true }).click();
   await expect(page.getByText('เปิดใช้งานบัญชีอีกครั้งแล้ว', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'แต่งตั้ง Event Admin' }).click();
+  await page.getByRole('button', { name: 'กำหนดบทบาทในงาน', exact: true }).click();
   await expect(
     page.getByLabel('งานกีฬา', { exact: true }).locator('option', { hasText: 'NPRU Games 2568' }),
   ).toHaveCount(0);
