@@ -1,0 +1,40 @@
+.logo {
+  display: inline-flex;
+  max-inline-size: 100%;
+  vertical-align: middle;
+}
+
+.surface,
+.light,
+.dark {
+  inline-size: 100%;
+  block-size: 100%;
+  align-items: center;
+}
+
+.surface {
+  display: flex;
+}
+
+.light {
+  display: var(--brand-logo-light-display, flex);
+}
+
+.dark {
+  display: var(--brand-logo-dark-display, none);
+}
+
+.image {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.fallback {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  font-weight: 700;
+}

@@ -92,7 +92,7 @@ export function PlatformLayout({
     >
       <header className={styles.header}>
         <div className={styles.headerContent}>
-          <Brand />
+          <Brand logoAppearance="dark" />
           <nav
             aria-label="เมนูแพลตฟอร์ม"
             className={styles.nav}

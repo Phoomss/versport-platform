@@ -248,7 +248,7 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
     >
       <header className={`${styles.rail} border-b border-[var(--tm-field-line)] xl:border-b-0 xl:border-r xl:px-4 xl:pb-5`}>
         <div className="flex min-h-16 items-center justify-between gap-2 px-4 md:px-6 xl:min-h-24 xl:px-3">
-          <div className="[&>a]:min-h-11"><Brand /></div>
+          <div className="[&>a]:min-h-11"><Brand logoAppearance="dark" /></div>
         </div>
         <nav
           aria-label="เมนูผู้จัดการทีม"

@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { CalendarDays, ChevronRight, Ellipsis, House, Trophy } from 'lucide-react';
 import QRCode from 'qrcode';
+import { BrandLogo } from './brand-logo';
 import type { EventData, Match, MatchStatus, ResultStatus, SportEvent } from './contracts';
 import { eventPath } from './routes';
 import {
@@ -54,11 +55,17 @@ export const resultStatusLabels: Record<ResultStatus, string> = {
   disputed: 'อยู่ระหว่างพิจารณา',
 };
 
-export function Brand() {
+export function Brand({ logoAppearance }: { logoAppearance?: 'light' | 'dark' | 'auto' } = {}) {
   return (
     <Link href="/" className="vs-brand">
-      <span className="vs-art vs-art-brand" aria-hidden="true" />
-      versport
+      {logoAppearance ? (
+        <BrandLogo appearance={logoAppearance} size="sm" alt="versport" />
+      ) : (
+        <>
+          <span className="vs-art vs-art-brand" aria-hidden="true" />
+          versport
+        </>
+      )}
     </Link>
   );
 }

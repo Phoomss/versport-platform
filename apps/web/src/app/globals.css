@@ -5,6 +5,16 @@
 @tailwind components;
 @tailwind utilities;
 
+[data-versport-theme$=' / Light'] {
+  --brand-logo-light-display: flex;
+  --brand-logo-dark-display: none;
+}
+
+[data-versport-theme$=' / Dark'] {
+  --brand-logo-light-display: none;
+  --brand-logo-dark-display: flex;
+}
+
 /* Component-facing aliases are resolved inside each theme scope. */
 :root,
 [data-versport-theme] {
