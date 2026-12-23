@@ -2661,3 +2661,17 @@ Directory cards distinguish entering the event homepage from direct Schedule and
 | Production build | Compilation, lint/types and static generation PASS; standalone packaging remains BLOCKED by Windows symlink `EPERM` under `.next/public-directory-production/standalone`; complete build exits unsuccessfully |
 
 The original `localhost:3000` listener belongs to Docker Desktop. Docker CLI access to the engine is denied in this session, so its container was not rebuilt or replaced. A separate development preview runs on port 3102. Figma MCP/document sessions were unavailable; the user-authorized presentation changes reuse existing components and are not a Figma parity sign-off. No backend, database, dependencies or infrastructure configuration was changed.
+
+### BRAND-01 Platform logo assets
+
+- Verified all 60 lossless WebPs against the supplied PNG masters. Checks covered
+  intrinsic dimensions, cropped alpha, neutral colors, and the absence of lime
+  pixels in the blue, purple, and orange variants. Repeat generation produced
+  the same files, and the original and compatibility PNGs matched the checkpoint.
+- Microsoft Edge covered the preview, missing-image fallbacks, and the personal
+  workspace, account, and Team Manager headers after Mock sign-in at 390, 768,
+  and 1440 px in light and dark modes. The Team Manager check also rendered an
+  existing faculty crest.
+- Web ESLint, TypeScript, and the Linux Docker production build passed.
+  The production image served the new and legacy assets and returned 404 for
+  the development preview.
