@@ -8,6 +8,7 @@ test('Automatic schedule preserves zero rest, invalidates changed previews and c
   page,
 }, info) => {
   const writes: { path: string; body: unknown }[] = [];
+  let rejectNextPreview = false;
   const division = {
     id: id(50),
     eventId: id(20),
@@ -150,6 +151,21 @@ test('Automatic schedule preserves zero rest, invalidates changed previews and c
       return send({ items: [], meta: { page: 1, limit: 100, total: 0, totalPages: 1 } });
     if (endpoint.includes('/auto-schedule/')) {
       writes.push({ path: endpoint, body: route.request().postDataJSON() });
+      if (rejectNextPreview && endpoint.endsWith('/preview')) {
+        rejectNextPreview = false;
+        return route.fulfill({
+          status: 422,
+          json: {
+            error: {
+              code: 'INSUFFICIENT_SCHEDULE_SLOTS',
+              message: 'Unable to fit all matches',
+              details: [{ field: 'venueWindows', code: 'UNSCHEDULED_MATCH', message: 'R1-M1' }],
+              request_id: 'test-request',
+              timestamp: ts,
+            },
+          },
+        });
+      }
       const preview = {
         divisionId: id(50),
         format: 'round_robin',
@@ -231,6 +247,26 @@ test('Automatic schedule preserves zero rest, invalidates changed previews and c
   await expect(page.getByText('ยังไม่มีข้อมูลคะแนนสำหรับรุ่นนี้')).toBeVisible();
   expect((await auditAccessiblePage(page)).violations).toEqual([]);
   await page.getByRole('button', { name: 'จัดตารางอัตโนมัติ', exact: true }).click();
+  await page.getByRole('button', { name: 'เพิ่มช่วงเวลาสนาม' }).click();
+  await expect(page.getByLabel('เริ่มช่วงที่ 2 (เวลาไทย)')).toHaveValue('2026-12-21T09:00');
+  await expect(page.getByLabel('สิ้นสุดช่วงที่ 2 (เวลาไทย)')).toHaveValue('2026-12-21T18:00');
+  await previewButton.click();
+  await expect(commit).toBeEnabled();
+  expect(writes.at(-1)?.body).toMatchObject({
+    venueWindows: [
+      { venueId: id(80), startAt: '2026-12-20T02:00:00.000Z', endAt: '2026-12-20T11:00:00.000Z' },
+      { venueId: id(80), startAt: '2026-12-21T02:00:00.000Z', endAt: '2026-12-21T11:00:00.000Z' },
+    ],
+  });
+  rejectNextPreview = true;
+  await previewButton.click();
+  await expect(page.getByText(/ยังจัดเวลาไม่ได้ 1 แมตช์/)).toBeVisible();
+  await expect(commit).toBeDisabled();
+  await page.getByRole('button', { name: 'ล้างช่วงเวลาเพื่อจัดเฉพาะคู่แข่งขัน' }).click();
+  await expect(page.getByLabel('เริ่มช่วงเวลาสนาม (เวลาไทย)')).toHaveValue('');
+  await previewButton.click();
+  await expect(commit).toBeEnabled();
+  expect(writes.at(-1)?.body).toMatchObject({ venueWindows: [] });
   await page.screenshot({
     path: info.outputPath('auto-schedule.png'),
     fullPage: true,

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { CalendarClock, CheckCircle2, Play, Table2 } from 'lucide-react';
+import { CalendarClock, CheckCircle2, Play, Plus, Table2, Trash2 } from 'lucide-react';
 import { useState, useRef } from 'react';
 import {
   tenantAutoScheduleCommitApi,
@@ -11,14 +11,86 @@ import {
   type AutoSchedulePreviewDto,
 } from '../../../lib/api-event-admin-extended';
 import { Card, CardContent } from '@/components/ui/card';
+import { ApiError } from '../../../lib/api-http';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
 import { EmptyPanel, StatusDotBadge, TableCard } from '../control-ui';
 import { Button, Dialog, FormField, Input, Select } from '../primitives';
 import { Action, dateLabel, ErrorNotice, Notice, timeLabel } from '../ui';
 import { eventPath } from '../routes';
-import { fromBangkok } from './dates';
+import { fromBangkok, toBangkok } from './dates';
 import { isReadonly } from './shell';
+
+interface VenueWindowDraft {
+  id: number;
+  venueId: string;
+  start: string;
+  end: string;
+}
+
+function isWindowEmpty(w: VenueWindowDraft): boolean {
+  return !w.venueId && !w.start && !w.end;
+}
+
+function isWindowComplete(w: VenueWindowDraft): boolean {
+  const s = fromBangkok(w.start);
+  const e = fromBangkok(w.end);
+  return Boolean(w.venueId && s && e && Date.parse(e) > Date.parse(s));
+}
+
+function shiftBangkokDay(value: string): string {
+  const iso = fromBangkok(value);
+  return iso ? toBangkok(new Date(Date.parse(iso) + 86_400_000).toISOString()) : '';
+}
+
+function AutoScheduleError({
+  error,
+  onClearWindow,
+  onAddWindow,
+}: {
+  error: unknown;
+  onClearWindow?: () => void;
+  onAddWindow?: () => void;
+}) {
+  if (!(error instanceof ApiError) || error.status !== 422) return <ErrorNotice error={error} />;
+
+  const backend = error.failure.backend;
+  if (backend?.code === 'INSUFFICIENT_SCHEDULE_SLOTS') {
+    const count = backend.details.filter(({ code }) => code === 'UNSCHEDULED_MATCH').length;
+    return (
+      <div className="grid justify-items-start gap-2">
+        <Notice kind="error">
+          {count ? `ยังจัดเวลาไม่ได้ ${count} แมตช์` : 'ช่วงเวลาสนามไม่พอจัดครบทุกแมตช์'} กรุณาขยายช่วงเวลา
+          หรือสร้างเฉพาะคู่แข่งขันแล้วกำหนดสนามและเวลาภายหลัง
+        </Notice>
+        {(onAddWindow || onClearWindow) && (
+          <div className="flex flex-wrap gap-2">
+            {onAddWindow && (
+              <Button type="button" onClick={onAddWindow}>
+                เพิ่มช่วงเวลาสนามอีก 1 ช่วง
+              </Button>
+            )}
+            {onClearWindow && (
+              <Button type="button" onClick={onClearWindow}>
+                ล้างช่วงเวลาเพื่อจัดเฉพาะคู่แข่งขัน
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (backend?.details.some(({ field }) => field === 'divisionId')) {
+    return <Notice kind="error">รุ่นนี้ต้องมีรายการสมัครที่ใช้งานอย่างน้อย 2 รายการก่อนจัดตาราง</Notice>;
+  }
+
+  return (
+    <Notice kind="error">
+      {backend?.message ?? 'ระบบจัดตารางจากค่าที่ระบุไม่ได้ กรุณาตรวจรุ่นการแข่งขัน เวลา และสนาม'}
+    </Notice>
+  );
+}
 
 export function AutoScheduleAndStandings(props: {
   data: ManagementData;
@@ -39,17 +111,23 @@ function AutoScheduleWorkspace({
 }) {
   const slug = data.event.slug;
   const readOnly = isReadonly(data.event);
+  function defaultDuration(id: string) {
+    const sportId = data.divisions.find((division) => division.id === id)?.sportId;
+    return String(data.sports.find((sport) => sport.id === sportId)?.defaultMatchDurationMin ?? 60);
+  }
+
   const [divisionId, setDivisionId] = useState(data.divisions[0]?.id ?? '');
   const [tab, setTab] = useState<'scheduler' | 'standings'>('scheduler');
 
   // Auto-scheduler options
-  const [durationMinutes, setDurationMinutes] = useState('60');
+  const [durationMinutes, setDurationMinutes] = useState(() => defaultDuration(divisionId));
   const [minRestMinutes, setMinRestMinutes] = useState('30');
   const [doubleRoundRobin, setDoubleRoundRobin] = useState(false);
   const [replaceExisting, setReplaceExisting] = useState(false);
-  const [windowVenueId, setWindowVenueId] = useState('');
-  const [windowStart, setWindowStart] = useState('');
-  const [windowEnd, setWindowEnd] = useState('');
+  const [venueWindows, setVenueWindows] = useState<VenueWindowDraft[]>([
+    { id: 1, venueId: '', start: '', end: '' },
+  ]);
+  const nextWindowId = useRef(2);
   const [preview, setPreview] = useState<AutoSchedulePreviewDto | null>(null);
   const [commitMessage, setCommitMessage] = useState('');
   const [previewInput, setPreviewInput] = useState<AutoScheduleInput>();
@@ -61,9 +139,7 @@ function AutoScheduleWorkspace({
     minRestMinutes,
     doubleRoundRobin,
     replaceExisting,
-    windowVenueId,
-    windowStart,
-    windowEnd,
+    venueWindows.map(({ venueId, start, end }) => [venueId, start, end]),
   ]);
   const [previewFingerprint, setPreviewFingerprint] = useState('');
   const currentPreview = preview && previewFingerprint === fingerprint;
@@ -76,14 +152,8 @@ function AutoScheduleWorkspace({
     Number.isInteger(Number(minRestMinutes)) &&
     Number(minRestMinutes) >= 0 &&
     Number(minRestMinutes) <= 480;
-  const validWindow =
-    (!windowVenueId && !windowStart && !windowEnd) ||
-    Boolean(
-      windowVenueId &&
-      fromBangkok(windowStart) &&
-      fromBangkok(windowEnd) &&
-      Date.parse(fromBangkok(windowEnd)!) > Date.parse(fromBangkok(windowStart)!),
-    );
+  const validWindow = venueWindows.every((w) => isWindowEmpty(w) || isWindowComplete(w));
+  const hasAnyWindow = venueWindows.some((w) => !isWindowEmpty(w));
 
   const activeDivision = data.divisions.find((d) => d.id === divisionId);
   const sportName = (sportId: string) => data.sports.find((s) => s.id === sportId)?.name ?? '';
@@ -91,18 +161,17 @@ function AutoScheduleWorkspace({
     id ? (data.venues.find((v) => v.id === id)?.name ?? id) : 'ยังไม่ระบุสนาม';
 
   function buildInput(): AutoScheduleInput {
-    const startIso = windowStart ? fromBangkok(windowStart) : null;
-    const endIso = windowEnd ? fromBangkok(windowEnd) : null;
-    const venueWindows =
-      windowVenueId && startIso && endIso
-        ? [{ venueId: windowVenueId, startAt: startIso, endAt: endIso }]
-        : [];
+    const windows = venueWindows.filter(isWindowComplete).map((w) => ({
+      venueId: w.venueId,
+      startAt: fromBangkok(w.start)!,
+      endAt: fromBangkok(w.end)!,
+    }));
     return {
       durationMinutes: Number(durationMinutes),
       minRestMinutes: Number(minRestMinutes),
       doubleRoundRobin,
       replaceExisting,
-      venueWindows,
+      venueWindows: windows,
     };
   }
 
@@ -134,6 +203,43 @@ function AutoScheduleWorkspace({
     },
   });
   const busy = previewMutation.isPending || commitMutation.isPending;
+
+  function clearWindows() {
+    setVenueWindows([{ id: nextWindowId.current++, venueId: '', start: '', end: '' }]);
+    previewMutation.reset();
+  }
+
+  function addWindow() {
+    if (venueWindows.length >= 100) return;
+    const last = venueWindows[venueWindows.length - 1];
+    const nextDraft: VenueWindowDraft = last?.venueId
+      ? {
+          id: nextWindowId.current++,
+          venueId: last.venueId,
+          start: shiftBangkokDay(last.start),
+          end: shiftBangkokDay(last.end),
+        }
+      : { id: nextWindowId.current++, venueId: '', start: '', end: '' };
+    setVenueWindows((prev) => [...prev, nextDraft]);
+    previewMutation.reset();
+  }
+
+  function updateWindow(id: number, patch: Partial<Omit<VenueWindowDraft, 'id'>>) {
+    if (venueWindows.length === 1 && patch.venueId === '') {
+      clearWindows();
+      return;
+    }
+    setVenueWindows((prev) => prev.map((w) => (w.id === id ? { ...w, ...patch } : w)));
+  }
+
+  function removeWindow(id: number) {
+    if (venueWindows.length <= 1) {
+      clearWindows();
+      return;
+    }
+    setVenueWindows((prev) => prev.filter((w) => w.id !== id));
+    previewMutation.reset();
+  }
 
   const standingsQuery = useQuery({
     queryKey: ['versport', 'private', 'manage', slug, 'standings', divisionId],
@@ -174,6 +280,7 @@ function AutoScheduleWorkspace({
                   disabled={busy}
                   onChange={(e) => {
                     setDivisionId(e.target.value);
+                    setDurationMinutes(defaultDuration(e.target.value));
                     setPreview(null);
                     setPreviewInput(undefined);
                     previewMutation.reset();
@@ -230,8 +337,14 @@ function AutoScheduleWorkspace({
               </p>
             )}
             {commitMessage && <Notice kind="success">{commitMessage}</Notice>}
-            {previewMutation.isError && <ErrorNotice error={previewMutation.error} />}
-            {commitMutation.isError && <ErrorNotice error={commitMutation.error} />}
+            {previewMutation.isError && (
+              <AutoScheduleError
+                error={previewMutation.error}
+                onClearWindow={clearWindows}
+                onAddWindow={data.venues.length > 0 ? addWindow : undefined}
+              />
+            )}
+            {commitMutation.isError && <AutoScheduleError error={commitMutation.error} />}
 
             <fieldset
               disabled={busy || readOnly}
@@ -255,31 +368,83 @@ function AutoScheduleWorkspace({
                   onChange={(e) => setMinRestMinutes(e.target.value)}
                 />
               </FormField>
-              <FormField label="สนามสำหรับจัดเวลา (ไม่บังคับ)">
-                <Select value={windowVenueId} onChange={(e) => setWindowVenueId(e.target.value)}>
-                  <option value="">ไม่กำหนดช่วงเวลาสนามอัตโนมัติ</option>
-                  {data.venues.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
-              <FormField label="เริ่มช่วงเวลาสนาม (เวลาไทย)">
-                <Input
-                  type="datetime-local"
-                  value={windowStart}
-                  onChange={(e) => setWindowStart(e.target.value)}
-                />
-              </FormField>
-              <FormField label="สิ้นสุดช่วงเวลาสนาม (เวลาไทย)">
-                <Input
-                  type="datetime-local"
-                  value={windowEnd}
-                  onChange={(e) => setWindowEnd(e.target.value)}
-                />
-              </FormField>
-              <div className="vs-stack">
+              <div className="grid gap-3 sm:col-span-2">
+                {venueWindows.map((win, index) => (
+                  <div
+                    key={win.id}
+                    className={
+                      venueWindows.length > 1
+                        ? 'grid grid-cols-1 gap-3 rounded-lg border border-border/70 p-3 sm:grid-cols-3'
+                        : 'grid grid-cols-1 gap-4 sm:grid-cols-3'
+                    }
+                  >
+                    <FormField
+                      label={
+                        index === 0 ? 'สนามสำหรับจัดเวลา (ไม่บังคับ)' : `สนามช่วงที่ ${index + 1}`
+                      }
+                    >
+                      <Select
+                        value={win.venueId}
+                        onChange={(e) => updateWindow(win.id, { venueId: e.target.value })}
+                      >
+                        <option value="">ไม่กำหนดช่วงเวลาสนามอัตโนมัติ</option>
+                        {data.venues.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </FormField>
+                    <FormField
+                      label={
+                        index === 0
+                          ? 'เริ่มช่วงเวลาสนาม (เวลาไทย)'
+                          : `เริ่มช่วงที่ ${index + 1} (เวลาไทย)`
+                      }
+                    >
+                      <Input
+                        type="datetime-local"
+                        value={win.start}
+                        onChange={(e) => updateWindow(win.id, { start: e.target.value })}
+                      />
+                    </FormField>
+                    <FormField
+                      label={
+                        index === 0
+                          ? 'สิ้นสุดช่วงเวลาสนาม (เวลาไทย)'
+                          : `สิ้นสุดช่วงที่ ${index + 1} (เวลาไทย)`
+                      }
+                    >
+                      <Input
+                        type="datetime-local"
+                        value={win.end}
+                        onChange={(e) => updateWindow(win.id, { end: e.target.value })}
+                      />
+                    </FormField>
+                    {venueWindows.length > 1 && (
+                      <div className="flex justify-end sm:col-span-3">
+                        <Button type="button" onClick={() => removeWindow(win.id)}>
+                          <Trash2 size={15} aria-hidden="true" />
+                          ลบช่วงเวลานี้
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    disabled={
+                      busy || readOnly || venueWindows.length >= 100 || data.venues.length === 0
+                    }
+                    onClick={addWindow}
+                  >
+                    <Plus size={15} aria-hidden="true" />
+                    เพิ่มช่วงเวลาสนาม
+                  </Button>
+                </div>
+              </div>
+              <div className="vs-stack sm:col-span-2">
                 <label className="vs-member-option flex min-h-[44px] cursor-pointer items-center gap-2">
                   <Input
                     type="checkbox"
@@ -309,7 +474,7 @@ function AutoScheduleWorkspace({
                 หรือล้างทั้งสามช่องเพื่อสร้างเฉพาะคู่แข่งขัน
               </Notice>
             )}
-            {!windowVenueId && !windowStart && !windowEnd && (
+            {!hasAnyWindow && (
               <Notice>
                 ยังไม่กำหนดช่วงเวลาสนาม ระบบจะสร้างคู่แข่งขันก่อน แล้วจึงกำหนดสนามและเวลาในหน้าตารางแข่งขัน
               </Notice>
@@ -491,7 +656,7 @@ function AutoScheduleWorkspace({
                 ? 'ระบบจะนำตารางเดิมของรุ่นนี้ออกและสร้างใหม่ อนุญาตเฉพาะแมตช์ที่ยังอยู่สถานะรอแข่งและยังไม่มีผลตามเงื่อนไขของ service'
                 : 'ระบบจะตรวจข้อมูลล่าสุดอีกครั้งก่อนสร้างตาราง หากรุ่นนี้มีแมตช์อยู่แล้ว อาจไม่สามารถสร้างซ้ำได้'}
             </Notice>
-            {commitMutation.isError && <ErrorNotice error={commitMutation.error} />}
+            {commitMutation.isError && <AutoScheduleError error={commitMutation.error} />}
             <div className="flex flex-wrap gap-2">
               <Button
                 primary

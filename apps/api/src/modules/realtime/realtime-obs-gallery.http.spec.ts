@@ -499,7 +499,13 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
             skip = 0,
             take = 20,
           }: {
-            where: { eventId: string; deletedAt?: null; matchId?: string; newsId?: string };
+            where: {
+              eventId: string;
+              deletedAt?: null;
+              matchId?: string;
+              newsId?: string;
+              category?: string | null;
+            };
             skip?: number;
             take?: number;
           }) => {
@@ -508,6 +514,7 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
               if (where.deletedAt === null && m.deletedAt !== null) return false;
               if (where.matchId && m.matchId !== where.matchId) return false;
               if (where.newsId && m.newsId !== where.newsId) return false;
+              if (where.category !== undefined && m.category !== where.category) return false;
               return true;
             });
             return Promise.resolve(filtered.slice(skip, skip + take));
@@ -517,7 +524,13 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
           ({
             where,
           }: {
-            where: { eventId: string; deletedAt?: null; matchId?: string; newsId?: string };
+            where: {
+              eventId: string;
+              deletedAt?: null;
+              matchId?: string;
+              newsId?: string;
+              category?: string | null;
+            };
           }) =>
             Promise.resolve(
               mediaRows.filter((m) => {
@@ -525,6 +538,7 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
                 if (where.deletedAt === null && m.deletedAt !== null) return false;
                 if (where.matchId && m.matchId !== where.matchId) return false;
                 if (where.newsId && m.newsId !== where.newsId) return false;
+                if (where.category !== undefined && m.category !== where.category) return false;
                 return true;
               }).length,
             ),
@@ -540,6 +554,46 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
               ) ?? null,
             ),
         ),
+        groupBy: jest.fn(({ where }: { where: { eventId: string } }) =>
+          [
+            ...new Set(
+              mediaRows
+                .filter(
+                  (row) =>
+                    row.eventId === where.eventId &&
+                    row.deletedAt === null &&
+                    row.category !== null,
+                )
+                .map(({ category }) => category),
+            ),
+          ].map((category) => ({ category })),
+        ),
+        updateMany: jest.fn(
+          ({
+            where,
+            data,
+          }: {
+            where: Pick<MediaAsset, 'id' | 'eventId' | 'deletedAt' | 'category'>;
+            data: Pick<MediaAsset, 'category'>;
+          }) => {
+            const index = mediaRows.findIndex(
+              (item) =>
+                item.id === where.id &&
+                item.eventId === where.eventId &&
+                item.deletedAt === where.deletedAt &&
+                item.category === where.category,
+            );
+            if (index < 0) return { count: 0 };
+            mediaRows[index] = { ...mediaRows[index]!, ...data };
+            return { count: 1 };
+          },
+        ),
+        findFirstOrThrow: jest.fn(({ where }: { where: { id: string; eventId: string } }) =>
+          mediaRows.find(
+            (item) =>
+              item.id === where.id && item.eventId === where.eventId && item.deletedAt === null,
+          )!,
+        ),
         create: jest.fn(({ data }: { data: Partial<MediaAsset> }) => {
           const row: MediaAsset = {
             id: generateUuidV7(),
@@ -548,6 +602,7 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
             newsId: data.newsId ?? null,
             fileUrl: data.fileUrl!,
             caption: data.caption ?? null,
+            category: data.category ?? null,
             mimeType: data.mimeType ?? null,
             fileSizeBytes: data.fileSizeBytes ?? null,
             uploadedBy: data.uploadedBy!,
@@ -914,12 +969,14 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
         .set('Authorization', `Bearer ${adminToken}`)
         .field('matchId', matchId)
         .field('caption', 'Final match highlight')
+        .field('category', '  พิธี   เปิด  ')
         .attach('file', VALID_PNG, 'highlight.png')
         .expect(201);
 
       uploadedMediaId = uploadRes.body.id;
       expect(uploadRes.body.matchId).toBe(matchId);
       expect(uploadRes.body.caption).toBe('Final match highlight');
+      expect(uploadRes.body.category).toBe('พิธี เปิด');
       expect(enqueueMediaSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           targetTable: 'media_assets',
@@ -934,6 +991,7 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
         .expect(200);
       expect(pubRes.body.items).toHaveLength(1);
       expect(pubRes.body.items[0].id).toBe(uploadedMediaId);
+      expect(pubRes.body.items[0]).not.toHaveProperty('category');
 
       // Tenant gallery list
       const adminList = await request(app.getHttpServer())
@@ -941,6 +999,77 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
       expect(adminList.body.items).toHaveLength(1);
+
+      const gallery = '/api/v1/e/su-live/media';
+      const auth = `Bearer ${adminToken}`;
+      const categoryPath = `${gallery}/${uploadedMediaId}/category`;
+      const otherEventImage = {
+        ...mediaRows.find(({ id }) => id === uploadedMediaId)!,
+        id: generateUuidV7(),
+        eventId: eventPrivateId,
+        category: 'Other event category',
+      };
+      mediaRows.push(otherEventImage);
+      await request(app.getHttpServer())
+        .patch(`${gallery}/${otherEventImage.id}/category`)
+        .set('Authorization', auth)
+        .send({ category: 'Other event changed' })
+        .expect(404);
+      await request(app.getHttpServer())
+        .get(`${gallery}/categories`)
+        .set('Authorization', auth)
+        .expect(200)
+        .expect(({ body }) => expect(body).toEqual(['พิธี เปิด']));
+      await request(app.getHttpServer())
+        .get(gallery)
+        .query({ category: 'พิธี เปิด' })
+        .set('Authorization', auth)
+        .expect(200)
+        .expect(({ body }) => expect(body.pagination.total).toBe(1));
+      await request(app.getHttpServer())
+        .patch(categoryPath)
+        .set('Authorization', auth)
+        .send({ category: 'x'.repeat(81) })
+        .expect(422);
+      await request(app.getHttpServer())
+        .patch(categoryPath)
+        .set('Authorization', auth)
+        .send({ category: 'การแข่งขัน' })
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({
+            category: 'การแข่งขัน',
+            fileUrl: uploadRes.body.fileUrl,
+            matchId,
+          }),
+        );
+      expect(auditLogs).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            action: 'MEDIA_ASSET_CATEGORY_UPDATED',
+            oldValue: expect.objectContaining({ category: 'พิธี เปิด' }),
+            newValue: expect.objectContaining({ category: 'การแข่งขัน' }),
+          }),
+        ]),
+      );
+      await request(app.getHttpServer())
+        .patch(categoryPath)
+        .set('Authorization', auth)
+        .send({ category: null })
+        .expect(200);
+      await request(app.getHttpServer())
+        .get(gallery)
+        .query({ uncategorized: 'true' })
+        .set('Authorization', auth)
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body.items).toEqual([expect.objectContaining({ category: null })]),
+        );
+      await request(app.getHttpServer())
+        .get(`${gallery}/categories`)
+        .set('Authorization', auth)
+        .expect(200)
+        .expect(({ body }) => expect(body).toEqual([]));
 
       // Soft-delete hides it from public & tenant gallery
       await request(app.getHttpServer())

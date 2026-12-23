@@ -29,6 +29,7 @@ async function installService(
       newsId: null as string | null,
       fileUrl: 'https://files.example.test/gallery.png',
       caption: 'Opening ceremony',
+      category: null as string | null,
       mimeType: 'image/png',
       fileSizeBytes: 100,
       uploadedBy: id(10),
@@ -211,11 +212,21 @@ async function installService(
           ...mediaItems[0],
           id: id(801),
           caption: field('caption') ?? '',
+          category: field('category'),
           matchId: field('matchId'),
           newsId: field('newsId'),
         };
         mediaItems.push(item);
         return send(item, 201);
+      }
+      if (
+        endpoint.startsWith('/media/') &&
+        endpoint.endsWith('/category') &&
+        req.method() === 'PATCH'
+      ) {
+        const item = mediaItems.find((media) => media.id === endpoint.split('/')[2])!;
+        item.category = body.category;
+        return send(item);
       }
       if (endpoint.startsWith('/media/') && req.method() === 'DELETE') {
         const itemId = endpoint.split('/')[2];
@@ -373,12 +384,18 @@ async function installService(
         ),
       );
     }
+    if (endpoint === '/media/categories')
+      return send([...new Set(mediaItems.flatMap(({ category }) => (category ? [category] : [])))]);
     if (endpoint === '/media')
       return send(
         paginate(
           mediaItems.filter(
             (item) =>
-              !url.searchParams.get('matchId') || item.matchId === url.searchParams.get('matchId'),
+              (!url.searchParams.get('matchId') ||
+                item.matchId === url.searchParams.get('matchId')) &&
+              (!url.searchParams.get('category') ||
+                item.category === url.searchParams.get('category')) &&
+              (!url.searchParams.get('uncategorized') || item.category === null),
           ),
           24,
         ),
@@ -1015,6 +1032,8 @@ test('Media validates files, previews an upload, filters server data and confirm
   await file.setInputFiles({ name: 'activity.png', mimeType: 'image/png', buffer: png });
   await expect(page.getByRole('img', { name: 'ภาพตัวอย่างก่อนอัปโหลด' })).toBeVisible();
   await page.getByLabel('คำบรรยายภาพ (ไม่บังคับ)').fill('  Final match photo  ');
+  await page.getByLabel('หมวดภาพ', { exact: true }).selectOption('new');
+  await page.getByLabel('ชื่อหมวดใหม่').fill('ฟุตบอล');
   await page.getByLabel('ผูกกับแมตช์ (ไม่บังคับ)').selectOption(id(100));
   await page.getByRole('button', { name: 'อัปโหลดภาพ', exact: true }).click();
   await expect(page.getByText('Final match photo', { exact: true })).toBeVisible();
@@ -1022,13 +1041,29 @@ test('Media validates files, previews an upload, filters server data and confirm
   expect(service.uploadBodies[0]).toContain('filename="activity.png"');
   expect(service.uploadBodies[0]).toContain('name="caption"\r\n\r\nFinal match photo');
   expect(service.uploadBodies[0]).toContain(`name="matchId"\r\n\r\n${id(100)}`);
+  expect(service.uploadBodies[0]).toContain('name="category"\r\n\r\nฟุตบอล');
+  await page.getByLabel('กรองภาพตามหมวด').selectOption('category:ฟุตบอล');
+  await expect(page.getByText('Opening ceremony', { exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'เปลี่ยนหมวด', exact: true }).click();
+  const categoryDialog = page.getByRole('dialog', { name: 'เปลี่ยนหมวดภาพ' });
+  await categoryDialog.getByLabel('หมวดภาพ', { exact: true }).selectOption('new');
+  await categoryDialog.getByLabel('ชื่อหมวดใหม่').fill('รอบชิงชนะเลิศ');
+  await categoryDialog.getByRole('button', { name: 'บันทึกหมวดภาพ' }).click();
+  await expect(page.getByText('บันทึกหมวดภาพแล้ว')).toBeVisible();
+  await expect(page.getByText('ไม่พบภาพตามตัวกรอง')).toBeVisible();
+  expect(service.writes.at(-1)).toEqual({
+    path: `/media/${id(801)}/category`,
+    body: { category: 'รอบชิงชนะเลิศ' },
+  });
+  await page.getByLabel('กรองภาพตามหมวด').selectOption('category:รอบชิงชนะเลิศ');
+  await expect(page.getByText('Final match photo', { exact: true })).toBeVisible();
   await expect(file).toHaveValue('');
   await page.getByLabel('กรองภาพตามแมตช์').selectOption(id(100));
   await expect(page.getByText('Opening ceremony', { exact: true })).toBeHidden();
   await page.getByRole('button', { name: 'ลบภาพ', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'ยืนยันลบภาพจากคลังสื่อ' });
   await expect(dialog).toContainText('Final match photo');
-  expect(service.writes).toHaveLength(1);
+  expect(service.writes).toHaveLength(2);
   await dialog.getByRole('button', { name: 'เก็บภาพไว้' }).click();
   await page.getByRole('button', { name: 'ลบภาพ', exact: true }).click();
   await dialog.getByRole('button', { name: 'ยืนยันลบภาพ', exact: true }).click();
@@ -1083,6 +1118,7 @@ test('Media in archived events exposes images without upload or delete', async (
   const service = await installService(page, true, false, false, false, false, false, false, true);
   await expect(page.getByRole('button', { name: 'อัปโหลดภาพ', exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'ลบภาพ', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'เปลี่ยนหมวด', exact: true })).toBeHidden();
   expect(service.writes).toEqual([]);
 });
 

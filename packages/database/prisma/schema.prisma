@@ -761,6 +761,7 @@ model MediaAsset {
   newsId        String?   @map("news_id") @db.Uuid
   fileUrl       String    @map("file_url") @db.VarChar(512)
   caption       String?   @db.VarChar(500)
+  category      String?   @db.VarChar(80)
   mimeType      String?   @map("mime_type") @db.VarChar(128)
   fileSizeBytes Int?      @map("file_size_bytes")
   uploadedBy    String    @map("uploaded_by") @db.Uuid
@@ -773,6 +774,7 @@ model MediaAsset {
   uploader User   @relation("MediaAssetUploadedBy", fields: [uploadedBy], references: [id], onDelete: Restrict)
 
   @@index([eventId])
+  @@index([eventId, category, createdAt])
   @@index([matchId, eventId])
   @@index([newsId, eventId])
   @@index([uploadedBy])

@@ -3,6 +3,17 @@ import { z } from 'zod';
 export const competitionTrackSchema = z.enum(['sport', 'academic']);
 export type CompetitionTrack = z.infer<typeof competitionTrackSchema>;
 
+export const mediaCategorySchema = z
+  .string()
+  .transform((value) => value.normalize('NFC').replace(/\s+/g, ' ').trim())
+  .pipe(
+    z
+      .string()
+      .min(1)
+      .max(80)
+      .refine((value) => !/\p{Cc}/u.test(value)),
+  );
+
 export const uuidSchema = z.string().uuid();
 
 export const slugSchema = z

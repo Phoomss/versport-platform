@@ -178,6 +178,27 @@ describe('Sprint 3.1 Pure Domain — Auto-Scheduler Engine (FR-05.3, BR-004, DEC
     }
   });
 
+  it('fits six 90-minute round-robin matches with 30-minute rests in a ten-hour window', () => {
+    const startAt = new Date('2026-12-15T09:00:00Z');
+    const endAt = new Date('2026-12-15T19:00:00Z');
+    const minute = 60_000;
+    const plan = generateAutoSchedulePlan({
+      format: DivisionFormat.round_robin,
+      thirdPlaceRule: ThirdPlaceRule.shared,
+      entries: makeEntries(4),
+      durationMinutes: 90,
+      minRestMinutes: 30,
+      venueWindows: [{ venueId: 'venue-1', startAt, endAt }],
+      existingScheduledMatches: [],
+    });
+
+    expect(plan.unscheduledMatches).toEqual([]);
+    expect(
+      plan.matches.map((match) => (match.startAt!.getTime() - startAt.getTime()) / minute),
+    ).toEqual([0, 90, 210, 300, 420, 510]);
+    expect(plan.matches.at(-1)?.scheduledEndAt).toEqual(endAt);
+  });
+
   it('reports unscheduledMatches when venue windows are too narrow & supports ranking format', () => {
     const tightPlan = generateAutoSchedulePlan({
       format: DivisionFormat.round_robin,
