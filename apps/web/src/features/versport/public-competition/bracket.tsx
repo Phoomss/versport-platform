@@ -163,9 +163,12 @@ export function BracketBoard({
   selectedRound?: string;
   onSelect?: (id: string, button: HTMLButtonElement) => void;
   published?: boolean;
-}) {  const matchNumbers = new Map([...rounds.values()].flatMap((records) =>
-    records.map(({ match }) => [match.id, match.matchNumber] as const),
-  ));
+}) {
+  const matchNumbers = new Map(
+    [...rounds.values()].flatMap((records) =>
+      records.map(({ match }) => [match.id, match.matchNumber] as const),
+    ),
+  );
 
   const visibleRounds = [...rounds].filter(
     ([round]) => !selectedRound || selectedRound === round,
@@ -201,16 +204,16 @@ export function BracketBoard({
               {records.map(({ slot, match }) => (
                 <li key={slot.matchId}>
                   <BracketCard slot={slot} match={match} slug={slug} onSelect={onSelect} />
-                    {published && slot.nextMatchId && (
-                      <Link href={eventPath(slug, `/matches/${slot.nextMatchId}`)}>
-                        ผู้ชนะ → แมตช์ {matchNumbers.get(slot.nextMatchId)}
-                      </Link>
-                    )}
-                    {published && slot.loserNextMatchId && (
-                      <Link href={eventPath(slug, `/matches/${slot.loserNextMatchId}`)}>
-                        ผู้แพ้ → แมตช์ {matchNumbers.get(slot.loserNextMatchId)}
-                      </Link>
-                    )}
+                  {published && slot.nextMatchId && (
+                    <Link href={eventPath(slug, `/matches/${slot.nextMatchId}`)}>
+                      ผู้ชนะ → แมตช์ {matchNumbers.get(slot.nextMatchId)}
+                    </Link>
+                  )}
+                  {published && slot.loserNextMatchId && (
+                    <Link href={eventPath(slug, `/matches/${slot.loserNextMatchId}`)}>
+                      ผู้แพ้ → แมตช์ {matchNumbers.get(slot.loserNextMatchId)}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ol>

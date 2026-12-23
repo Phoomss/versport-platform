@@ -276,7 +276,10 @@ export function PublicLayout({
   return (
     <ThemeScope
       theme={theme}
-      className={cn("vs-event-home flex min-h-[100dvh] flex-col bg-background font-sans text-foreground", published && "vs-published-event")}
+      className={cn(
+        'vs-event-home flex min-h-[100dvh] flex-col bg-background font-sans text-foreground',
+        published && 'vs-published-event',
+      )}
     >
       {/* Top Live Scoreboard Ribbon across all /e/[slug]/* pages */}
       {navigation && eventData && <PublicScoreStrip data={eventData} />}
