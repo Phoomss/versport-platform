@@ -95,6 +95,20 @@ pnpm docker:up
 # หรือ: docker compose up -d --build
 ```
 
+Docker builds use the frozen lockfile and a shared pnpm cache. Runtime images
+omit dependency source maps and compiled workspace declarations/source maps;
+API/worker images retain the generated Prisma client and native libraries.
+TypeScript source-map stack traces are therefore unavailable in runtime images.
+All containers rotate logs at 10 MB per file and keep three files, in both
+Compose configurations.
+
+After changing Dockerfiles, run `docker compose build` followed by
+`docker compose up -d` to apply the new images and log settings. Use
+`docker compose images` to inspect image sizes and `docker stats --no-stream`
+to measure CPU/RAM. Smaller image files do not guarantee lower RAM use;
+measure runtime resources with a representative workload.
+
+
 | บริการ                                   | ช่องทางเข้าถึง (ค่าเริ่มต้น)                             |
 | --------------------------------------- | ------------------------------------------------- |
 | Reverse Proxy (`caddy` → `web` + `api`) | `http://localhost` (พอร์ต `80`)                    |

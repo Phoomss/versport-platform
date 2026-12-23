@@ -89,6 +89,7 @@ import {
   type VersportAdapter,
 } from '../contracts';
 import { toNewsRecord } from '../news-record';
+import { listPublicEvents } from '../public-event-api';
 import { eventFromThemeDto, themeAppearanceChanged, themeConfigPatch } from '../theme';
 import type { NewsStatus } from './contracts';
 import { ScheduleConflict, type ScheduleCollision } from './schedule-model';
@@ -540,7 +541,8 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
 
   return {
     async directory() {
-      throw new AdapterError('UNAVAILABLE', 'หน้ารายการงานสาธารณะยังไม่เปิดใช้งานในโหมดนี้');
+      const result = await listPublicEvents({ page: 1, limit: 100 });
+      return result.items.map((item) => eventFromThemeDto(item));
     },
 
     async publicEvent() {

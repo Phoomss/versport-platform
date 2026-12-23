@@ -11,7 +11,7 @@ export function isCompetitionScreen(section: string) {
   return ['schedule', 'matches', 'results', 'bracket', 'medals'].includes(section);
 }
 
-export function PublicCompetition(props: { route: ScreenRoute; data: EventData }) {
+export function PublicCompetition(props: { route: ScreenRoute; data: EventData; real?: boolean }) {
   switch (props.route.section) {
     case 'schedule':
     case 'results':

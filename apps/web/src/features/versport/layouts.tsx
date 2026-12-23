@@ -15,12 +15,18 @@ import {
   BarChart3,
   CalendarClock,
   CalendarDays,
+  Check,
+  ChevronLeft,
   ClipboardCheck,
+  Copy,
+  Download,
+  Ellipsis,
   ExternalLink,
   FileBadge,
   FileSpreadsheet,
   GitBranch,
   History,
+  House,
   IdCard,
   Images,
   Layers,
@@ -32,6 +38,7 @@ import {
   Palette,
   Scale,
   Settings,
+  Share2,
   Shield,
   ShieldCheck,
   Smartphone,
@@ -41,33 +48,218 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
+import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode, Ref } from 'react';
+import { ShadcnButton } from '@/components/ui/button';
+import {
+  ShadcnDialog,
+  ShadcnDialogContent,
+  ShadcnDialogDescription,
+  ShadcnDialogHeader,
+  ShadcnDialogTitle,
+} from '@/components/ui/dialog';
+import { ShadcnInput } from '@/components/ui/input';
 import { ShadcnSelect } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { cn } from '@/lib/utils';
 import { useAdminSwitcherEvents } from './admin-events-context';
-import type { EventTheme, Session, SportEvent } from './contracts';
+import type { EventData, EventTheme, Session, SportEvent } from './contracts';
+import { getBracketHref, PublicScoreStrip } from './public-newsroom';
 import { adminSections, eventPath, type ScreenRoute } from './routes';
 import { ThemeScope } from './theme-scope';
-import { Action, Brand, EventIdentity, PublicNav } from './ui';
+import { Action, Brand } from './ui';
 import { useAuth, useAuthMode } from './auth/provider';
 import { ScorekeeperAccountMenu } from './scorekeeper/header-actions';
 import { ScorekeeperNetworkBadge } from './scorekeeper-status';
 
+function PublicEventShareTrigger({ slug, title }: { slug: string; title: string }) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState('');
+  const [qr, setQr] = useState('');
+  const [qrFailed, setQrFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
+
+  const handleOpen = () => {
+    const shareUrl = new URL(eventPath(slug), window.location.origin).href;
+    setUrl(shareUrl);
+    setQr('');
+    setQrFailed(false);
+    setCopied(false);
+    setCopyError(false);
+    setOpen(true);
+    void QRCode.toDataURL(shareUrl, { margin: 2, width: 240 }).then(
+      (dataUrl) => setQr(dataUrl),
+      () => setQrFailed(true),
+    );
+  };
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setCopyError(false);
+    } catch {
+      setCopied(false);
+      setCopyError(true);
+    }
+  };
+
+  return (
+    <>
+      <ShadcnButton
+        ref={triggerRef}
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={handleOpen}
+        aria-label="แชร์ / QR งานกีฬา"
+        className="min-h-[44px] gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-foreground hover:bg-accent hover:text-accent-foreground sm:px-3 sm:text-sm"
+      >
+        <Share2 className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
+        <span>แชร์ / QR</span>
+      </ShadcnButton>
+
+      <ShadcnDialog open={open} onOpenChange={setOpen}>
+        <ShadcnDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            triggerRef.current?.focus();
+          }}
+          className="border-border bg-popover text-foreground"
+        >
+          <ShadcnDialogHeader>
+            <ShadcnDialogTitle className="text-foreground">แชร์งานกีฬา</ShadcnDialogTitle>
+            <ShadcnDialogDescription className="text-muted-foreground">
+              สแกน QR Code หรือคัดลอกลิงก์เพื่อเปิดหน้า {title}
+            </ShadcnDialogDescription>
+          </ShadcnDialogHeader>
+
+          <div className="grid gap-4">
+            {qr ? (
+              <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-background p-4">
+                <img
+                  src={qr}
+                  width={200}
+                  height={200}
+                  alt={`QR สำหรับเปิดหน้างาน ${title}`}
+                  className="rounded-xl bg-white p-2 shadow-xs"
+                />
+                <ShadcnButton
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl border-border bg-popover text-xs font-semibold text-foreground hover:bg-accent"
+                >
+                  <a download={`${slug}-qr.png`} href={qr}>
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <span>ดาวน์โหลด QR</span>
+                  </a>
+                </ShadcnButton>
+              </div>
+            ) : qrFailed ? (
+              <p className="rounded-xl bg-[var(--color-status-warning-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--color-status-warning-fg)]">
+                สร้าง QR ไม่สำเร็จ สามารถคัดลอกลิงก์ด้านล่างเพื่อแชร์ได้ทันที
+              </p>
+            ) : null}
+
+            <div className="grid gap-1.5">
+              <label
+                htmlFor={`share-url-${slug}`}
+                className="text-xs font-semibold text-muted-foreground"
+              >
+                ลิงก์สำหรับแชร์
+              </label>
+              <ShadcnInput
+                id={`share-url-${slug}`}
+                readOnly
+                value={url}
+                onFocus={(event) => event.currentTarget.select()}
+                className="rounded-xl border-border bg-background text-sm text-foreground"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <ShadcnButton
+                type="button"
+                variant="default"
+                onClick={() => void handleCopy()}
+                className="flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:brightness-95"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                    <span>คัดลอกลิงก์แล้ว</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" aria-hidden="true" />
+                    <span>คัดลอกลิงก์</span>
+                  </>
+                )}
+              </ShadcnButton>
+            </div>
+            {copyError && (
+              <p className="text-xs font-medium text-[var(--color-status-danger-fg)]" role="alert">
+                คัดลอกอัตโนมัติไม่ได้ กรุณาคัดลอกจากช่องลิงก์ด้านบน
+              </p>
+            )}
+          </div>
+        </ShadcnDialogContent>
+      </ShadcnDialog>
+    </>
+  );
+}
+
+const PUBLIC_NAV_ITEMS: readonly {
+  key: string;
+  label: string;
+  tail: string;
+  Icon: LucideIcon;
+}[] = [
+  { key: 'home', label: 'หน้าแรก', tail: '', Icon: House },
+  { key: 'news', label: 'ข่าว', tail: '/news', Icon: Newspaper },
+  { key: 'schedule', label: 'ตาราง', tail: '/schedule', Icon: CalendarDays },
+  { key: 'results', label: 'ผลแข่ง', tail: '/results', Icon: Trophy },
+  { key: 'more', label: 'เพิ่มเติม', tail: '/more', Icon: Ellipsis },
+];
+
 export function PublicLayout({
   event,
+  eventData,
   theme = event.theme,
   selected,
+  activeSection,
   navigation = true,
   children,
 }: {
   event: SportEvent;
+  eventData?: EventData;
   theme?: EventTheme;
   selected: string;
+  activeSection?: string;
   navigation?: boolean;
   children: ReactNode;
 }) {
   const { slug, title } = event;
   const favicon = event.theme.assets?.favicon?.src;
+  const logo = event.theme.assets?.logo?.src;
+  const sectionKey = activeSection ?? selected;
+  const bracketHref = eventData ? getBracketHref(eventData) : eventPath(slug, '/sports');
+  const sectionLinks = [
+    { key: 'home', label: 'หน้าแรกข่าวกีฬา', href: eventPath(slug) },
+    { key: 'news', label: 'ข่าวสารและประกาศ', href: eventPath(slug, '/news') },
+    { key: 'schedule', label: 'ตารางแข่ง', href: eventPath(slug, '/schedule') },
+    { key: 'results', label: 'ผลการแข่งขัน', href: eventPath(slug, '/results') },
+    { key: 'bracket', label: 'สายแข่งขัน', href: bracketHref },
+    { key: 'medals', label: 'ตารางเหรียญ', href: eventPath(slug, '/medals') },
+    { key: 'sports', label: 'ชนิดกีฬา', href: eventPath(slug, '/sports') },
+    { key: 'teams', label: event.teamLabel || 'ทีม', href: eventPath(slug, '/teams') },
+    { key: 'venues', label: 'สนามแข่งขัน', href: eventPath(slug, '/venues') },
+  ] as const;
+
   useEffect(() => {
     if (!favicon) return;
     const link = document.createElement('link');
@@ -77,28 +269,265 @@ export function PublicLayout({
     document.head.append(link);
     return () => link.remove();
   }, [slug, favicon]);
+
   return (
-    <ThemeScope theme={theme} className="vs-surface vs-event-home">
-      <main id="main-content" className="vs-public">
-        <header className="vs-public-header mb-3 flex min-h-12 items-center justify-between gap-3">
-          <Link
-            className="vs-event-label flex min-h-11 min-w-0 items-center gap-3 text-base font-bold leading-[1.4]"
-            href={eventPath(slug)}
-          >
-            <EventIdentity title={title} theme={theme} />
-          </Link>
-          {navigation && (
+    <ThemeScope
+      theme={theme}
+      className="vs-event-home flex min-h-[100dvh] flex-col bg-background font-sans text-foreground"
+    >
+      {/* Top Live Scoreboard Ribbon across all /e/[slug]/* pages */}
+      {navigation && eventData && <PublicScoreStrip data={eventData} />}
+
+      {/* Sports News Masthead Header */}
+      <header className="sticky top-0 z-30 border-b border-border bg-popover/95 shadow-xs backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+          {/* Left: Back button (Directory on home, Event Home on subpages) + Masthead Brand */}
+          <div className="flex min-w-0 items-center gap-1 sm:gap-2.5">
             <Link
-              className="vs-menu-link inline-flex min-h-12 min-w-12 items-center justify-center text-sm font-semibold"
-              href={eventPath(slug, '/more')}
+              href={selected === 'home' ? '/' : eventPath(slug)}
+              aria-label={selected === 'home' ? 'กลับหน้ารายการงานกีฬา' : 'กลับหน้าแรกงานกีฬา'}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              เมนู
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </Link>
+            <Link
+              href={eventPath(slug)}
+              className="flex min-w-0 items-center gap-2.5 rounded-xl py-1 pr-2 transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {logo && (
+                <img
+                  src={logo}
+                  alt=""
+                  width={34}
+                  height={34}
+                  className="hidden h-9 w-9 shrink-0 rounded-lg object-contain sm:block"
+                />
+              )}
+              <div className="min-w-0 leading-tight">
+                <span className="block truncate text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                  {title || 'ชื่องานกีฬา'}
+                </span>
+                {event.institution && (
+                  <span className="hidden truncate text-[0.7rem] font-medium text-muted-foreground sm:block">
+                    {event.institution} · ศูนย์ข่าวและการแข่งขัน
+                  </span>
+                )}
+              </div>
+            </Link>
+          </div>
+
+          {/* Center: Desktop Primary Navigation */}
+          {navigation && (
+            <nav aria-label="เมนูงานกีฬา" className="vs-public-nav hidden items-center gap-1 md:flex">
+              {PUBLIC_NAV_ITEMS.map(({ key, label, tail, Icon }) => {
+                const active = key === selected;
+                return (
+                  <Link
+                    key={key}
+                    href={eventPath(slug, tail)}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      active
+                        ? 'bg-primary font-bold text-primary-foreground shadow-xs'
+                        : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground',
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
           )}
-        </header>
+
+          {/* Right: Share / QR */}
+          <div className="flex shrink-0 items-center">
+            <PublicEventShareTrigger slug={slug} title={title} />
+          </div>
+        </div>
+
+        {/* Secondary Editorial Section Strip (Newsroom Sections) */}
+        {navigation && (
+          <nav
+            aria-label="หมวดหมู่ข่าวและการแข่งขัน"
+            className="border-t border-border/80 bg-background/80"
+          >
+            <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-3 sm:px-6 lg:px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {sectionLinks.map((item) => {
+                const isActive = sectionKey === item.key;
+                return (
+                  <Link
+                    key={item.key}
+                    href={item.href}
+                    className={cn(
+                      'relative inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:text-[0.8rem]',
+                      isActive
+                        ? 'font-extrabold text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-primary'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
+        )}
+      </header>
+
+      {/* Main Content */}
+      <main
+        id="main-content"
+        className={cn(
+          'mx-auto w-full max-w-7xl flex-1 px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8',
+          navigation ? 'pb-28 md:pb-12' : 'pb-12',
+        )}
+      >
         {children}
-        {navigation && <PublicNav slug={slug} selected={selected} />}
       </main>
+
+      {/* Editorial Footer */}
+      <footer
+        className={cn(
+          'border-t border-border bg-popover',
+          navigation ? 'pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0' : '',
+        )}
+      >
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-12">
+            <div className="space-y-2 lg:col-span-5">
+              <p className="text-base font-extrabold tracking-tight text-foreground">{title}</p>
+              {event.institution && (
+                <p className="text-xs font-medium text-muted-foreground">{event.institution}</p>
+              )}
+              <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
+                ศูนย์รวมข่าวสารประชาสัมพันธ์ โปรแกรมแข่งขัน รายงานผลสด สายการแข่งขัน
+                และสรุปตารางเหรียญรางวัลอย่างเป็นทางการ
+              </p>
+              <div className="pt-1">
+                <ShadcnButton
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl border-border bg-card text-xs font-semibold text-foreground shadow-none hover:bg-accent"
+                >
+                  <Link href="/">
+                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>ดูงานกีฬาทั้งหมด</span>
+                  </Link>
+                </ShadcnButton>
+              </div>
+            </div>
+
+            {navigation && (
+              <>
+                <div className="space-y-2 lg:col-span-3">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-foreground">
+                    ข่าวและการแข่งขัน
+                  </p>
+                  <ul className="space-y-1.5 text-xs text-muted-foreground">
+                    <li>
+                      <Link href={eventPath(slug, '/news')} className="hover:text-foreground">
+                        ข่าวสารและประกาศ
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href={eventPath(slug, '/schedule')} className="hover:text-foreground">
+                        ตารางการแข่งขัน
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href={eventPath(slug, '/results')} className="hover:text-foreground">
+                        ผลการแข่งขัน
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href={eventPath(slug, '/medals')} className="hover:text-foreground">
+                        ตารางเหรียญรางวัล
+                      </Link>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="space-y-2 lg:col-span-4">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-foreground">
+                    สำรวจข้อมูลงาน
+                  </p>
+                  <ul className="space-y-1.5 text-xs text-muted-foreground">
+                    <li>
+                      <Link href={eventPath(slug, '/sports')} className="hover:text-foreground">
+                        ชนิดกีฬาและรุ่นการแข่งขัน
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href={eventPath(slug, '/teams')} className="hover:text-foreground">
+                        รายชื่อ{event.teamLabel || 'ทีม'}
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href={eventPath(slug, '/venues')} className="hover:text-foreground">
+                        สนามแข่งขันและแผนที่
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/login" className="hover:text-foreground">
+                        เข้าสู่ระบบสำหรับเจ้าหน้าที่
+                      </Link>
+                    </li>
+                  </ul>
+                </div>
+              </>
+            )}
+          </div>
+
+          <Separator className="my-5 bg-border" />
+          <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+            <p>© VERSPORT Platform · ระบบบริหารจัดการแข่งขันกีฬาส่วนกลาง</p>
+            <p
+              className="inline-flex items-center gap-1.5 font-medium text-muted-foreground"
+              lang="en"
+            >
+              <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-primary" />
+              Every Sport. Every Scale.
+            </p>
+          </div>
+        </div>
+      </footer>
+
+      {/* Mobile Bottom Navigation */}
+      {navigation && (
+        <nav
+          aria-label="เมนูงานกีฬามือถือ"
+          className="vs-public-nav fixed inset-x-0 bottom-0 z-30 border-t border-border bg-popover/95 px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur-md md:hidden"
+        >
+          <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+            {PUBLIC_NAV_ITEMS.map(({ key, label, tail, Icon }) => {
+              const active = key === selected;
+              return (
+                <Link
+                  key={key}
+                  href={eventPath(slug, tail)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1.5 text-[0.7rem] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    active
+                      ? 'bg-primary font-bold text-primary-foreground'
+                      : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground',
+                  )}
+                >
+                  <Icon
+                    className="h-5 w-5 shrink-0"
+                    strokeWidth={active ? 2.1 : 1.75}
+                    aria-hidden="true"
+                  />
+                  <span className="leading-none">{label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </ThemeScope>
   );
 }

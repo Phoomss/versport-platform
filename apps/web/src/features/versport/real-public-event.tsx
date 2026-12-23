@@ -1,239 +1,146 @@
 'use client';
 
+import Link from 'next/link';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react';
 import { Suspense, useState } from 'react';
-import { PublicLayout } from './layouts';
-import { Button, Skeleton } from './primitives';
-import {
-  getPublicEventProfile,
-  getPublicNews,
-  getPublicTickers,
-  getPublicSports,
-} from './public-event-api';
-import { News } from './public-supporting/news';
-import { divisionFormats, divisionScores } from './division-config';
-import { publicHttpsUrl, publicImageSource, PublicImage } from './public-supporting/components';
-import './public-supporting/screens.css';
-import { eventFromThemeDto } from './theme';
-import { eventPath, type ScreenRoute } from './routes';
-import { Action, dateLabel, Hero, Notice, Share } from './ui';
+import { ShadcnButton } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { ShadcnSkeleton } from '@/components/ui/skeleton';
+import { loadPublicEventData } from './public-event-api';
+import { PublicEvent } from './public-screens';
+import type { ScreenRoute } from './routes';
 
 export default function RealPublicEvent({ slug, route }: { slug: string; route: ScreenRoute }) {
-  const [client] = useState(() => new QueryClient());
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: { retry: false, refetchOnWindowFocus: true },
+        },
+      }),
+  );
   return (
     <QueryClientProvider client={client}>
-      <PublicEventProfile slug={slug} route={route} />
+      <Suspense fallback={<PublicEventLoadingShell />}>
+        <RealPublicEventContent slug={slug} route={route} />
+      </Suspense>
     </QueryClientProvider>
   );
 }
 
-function PublicEventProfile({ slug, route }: { slug: string; route: ScreenRoute }) {
-  const result = useQuery({
-    queryKey: ['versport', 'public', 'event-profile', slug],
-    queryFn: ({ signal }) => getPublicEventProfile(slug, signal),
-    refetchOnWindowFocus: false,
-    retry: false,
-  });
-  const event = result.data && eventFromThemeDto(result.data);
-  if (event && result.data && route.section === 'sports') {
-    return (
-      <PublicLayout event={event} selected="more" navigation={false}>
-        <PublicSportsSection slug={slug} eventId={result.data.id} sportSlug={route.resourceId} />
-      </PublicLayout>
-    );
-  }
-  if (event && result.data && route.section === 'news') {
-    return (
-      <PublicLayout event={event} selected="more" navigation={false}>
-        <Suspense fallback={<Skeleton />}>
-          <PublicNewsSection event={event} eventId={result.data.id} article={route.resourceId} />
-        </Suspense>
-      </PublicLayout>
-    );
-  }
-  const status = result.error && 'status' in result.error ? result.error.status : undefined;
-  const missing = status === 404 || status === 403;
-
-  const dates = [event?.startsAt, event?.endsAt].flatMap((date) => (date ? [dateLabel(date)] : []));
-  if (event)
-    return (
-      <PublicLayout event={event} selected="home" navigation={false}>
-        <div className="vs-home-content">
-          {result.data && <PublicNewsTicker slug={slug} eventId={result.data.id} />}
-          <Hero event={event} profile="public" />
-          {(event.description || dates.length > 0) && (
-            <section className="vs-card vs-stack">
-              <h2>รายละเอียดงาน</h2>
-              {event.description && <p className="whitespace-pre-wrap">{event.description}</p>}
-              {dates.length > 0 && <p>{dates.join(' – ')}</p>}
-            </section>
-          )}
-          <Action href={eventPath(slug, '/sports')}>ชนิดกีฬาและรุ่นการแข่งขัน</Action>
-          <Share path={eventPath(slug)} label="แชร์งานกีฬา / QR" />
-          <Action href={eventPath(slug, '/news')}>ข่าวสารของงาน</Action>
+function PublicEventLoadingShell() {
+  return (
+    <div className="flex min-h-[100dvh] flex-col bg-[#f8faf7] text-[#111710]">
+      <header className="sticky top-0 z-30 border-b border-[#e5eae3] bg-white/95">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <ShadcnSkeleton className="h-6 w-44 rounded-lg bg-[#e8ede6]" />
+          <ShadcnSkeleton className="hidden h-9 w-72 rounded-full bg-[#eef2ec] md:block" />
+          <ShadcnSkeleton className="h-9 w-24 rounded-xl bg-[#eef2ec]" />
         </div>
-      </PublicLayout>
-    );
-
-  return (
-    <main id="main-content" className="vs-public vs-stack">
-      {result.isError && !result.isFetching ? (
-        <>
-          <h1>{missing ? 'ไม่พบหน้าเว็บงานกีฬา' : 'โหลดข้อมูลไม่ได้'}</h1>
-          {!missing && (
-            <>
-              <Notice kind="warning">บริการอาจขัดข้องชั่วคราว</Notice>
-              <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
-            </>
-          )}
-          <Action href="/">กลับหน้าแรก</Action>
-        </>
-      ) : (
-        <Skeleton />
-      )}
-    </main>
-  );
-}
-
-function PublicNewsTicker({ slug, eventId }: { slug: string; eventId: string }) {
-  const result = useQuery({
-    queryKey: ['versport', 'public', 'tickers', slug],
-    queryFn: ({ signal }) => getPublicTickers(slug, eventId, signal),
-    retry: false,
-    refetchInterval: 60_000,
-  });
-  const items = result.data?.filter(
-    (item) => !item.tickerExpiresAt || Date.parse(item.tickerExpiresAt) > Date.now(),
-  );
-  if (!items?.length) return null;
-  return (
-    <section className="vs-card vs-stack" aria-label="ประกาศสำคัญ">
-      <h2>ประกาศสำคัญ</h2>
-      <div className="vs-actions">
-        {items.map((item) => (
-          <Action key={item.id} href={eventPath(slug, `/news/${item.slug}`)}>
-            {item.title}
-          </Action>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function PublicNewsSection({
-  event,
-  eventId,
-  article,
-}: {
-  event: ReturnType<typeof eventFromThemeDto>;
-  eventId: string;
-  article?: string;
-}) {
-  const result = useQuery({
-    queryKey: ['versport', 'public', 'news', event.slug, article],
-    queryFn: ({ signal }) => getPublicNews(event.slug, eventId, article, signal),
-    retry: false,
-  });
-  if (result.isPending) return <Skeleton />;
-  if (result.isError) {
-    const missing = 'status' in result.error && result.error.status === 404;
-    return missing ? (
-      <News data={{ event, news: [] }} resourceId={article} real />
-    ) : (
-      <div className="vs-stack">
-        <Notice kind="error">โหลดข่าวสารไม่ได้ กรุณาลองอีกครั้ง</Notice>
-        <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
-      </div>
-    );
-  }
-  return <News data={{ event, news: result.data }} resourceId={article} real />;
-}
-
-function PublicSportsSection({
-  slug,
-  eventId,
-  sportSlug,
-}: {
-  slug: string;
-  eventId: string;
-  sportSlug?: string;
-}) {
-  const result = useQuery({
-    queryKey: ['versport', 'public', 'sports', slug, sportSlug],
-    queryFn: ({ signal }) => getPublicSports(slug, eventId, sportSlug, signal),
-    retry: false,
-  });
-  if (result.isPending) return <Skeleton />;
-  if (result.isError)
-    return (
-      <div className="vs-stack">
-        <Notice kind="error">
-          {'status' in result.error && result.error.status === 404
-            ? 'ไม่พบกีฬาที่เปิดแสดงผล'
-            : 'โหลดข้อมูลกีฬาไม่ได้'}
-        </Notice>
-        <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
-        <Action href={eventPath(slug, '/sports')}>กลับรายการกีฬา</Action>
-      </div>
-    );
-  return (
-    <div className="vs-stack">
-      <h1>{sportSlug ? result.data[0]?.name : 'ชนิดกีฬา'}</h1>
-      {!result.data.length && <p>ยังไม่มีชนิดกีฬาที่เปิดแสดงผล</p>}
-      {result.data.map((sport) => (
-        <article key={sport.id} className="vs-card vs-stack">
-          {!sportSlug ? (
-            <Action href={eventPath(slug, `/sports/${sport.slug}`)}>
-              {sport.name} · {sport.divisions?.length ?? 0} รุ่น
-            </Action>
-          ) : (
-            <>
-              <PublicImage
-                key={sport.coverImage}
-                className="vs-cover"
-                src={publicImageSource(sport.coverImage ?? undefined)}
-              />
-              {sport.description && <p className="whitespace-pre-wrap">{sport.description}</p>}
-              <h2>รุ่นการแข่งขัน</h2>
-              {sport.divisions?.length ? (
-                <ul>
-                  {sport.divisions.map((division) => (
-                    <li
-                      key={division.id}
-                      className="vs-public-division grid gap-[0.3rem] border-b border-border py-3"
-                    >
-                      <strong>{division.name}</strong>
-                      <span>
-                        {divisionFormats[division.format]} · {divisionScores[division.scoreType]} ·{' '}
-                        {division.thirdPlaceRule === 'shared' ? 'อันดับสามร่วม' : 'ชิงอันดับสาม'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>ยังไม่มีรุ่นการแข่งขัน</p>
-              )}
-              {sport.rulebookUrl &&
-                (publicHttpsUrl(sport.rulebookUrl) ||
-                  /^http:\/\/(localhost|127\.0\.0\.1):9000\/versport-public\//i.test(
-                    sport.rulebookUrl,
-                  )) && (
-                  <a
-                    className="vs-button"
-                    href={sport.rulebookUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    เปิดระเบียบการแข่งขัน PDF
-                  </a>
-                )}
-            </>
-          )}
-        </article>
-      ))}
-      <Action href={eventPath(slug, sportSlug ? '/sports' : '')}>
-        {sportSlug ? 'กลับรายการกีฬา' : 'กลับหน้างาน'}
-      </Action>
+      </header>
+      <main
+        id="main-content"
+        className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-7 sm:px-6 lg:px-8"
+        role="status"
+        aria-label="กำลังโหลดข้อมูลงานกีฬา"
+      >
+        <span className="sr-only">กำลังโหลดข้อมูลงานกีฬา</span>
+        <ShadcnSkeleton className="h-44 rounded-3xl bg-white" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-8">
+            <ShadcnSkeleton className="h-72 rounded-2xl bg-white" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <ShadcnSkeleton className="h-44 rounded-2xl bg-white" />
+              <ShadcnSkeleton className="h-44 rounded-2xl bg-white" />
+            </div>
+          </div>
+          <div className="space-y-4 lg:col-span-4">
+            <ShadcnSkeleton className="h-60 rounded-2xl bg-white" />
+            <ShadcnSkeleton className="h-52 rounded-2xl bg-white" />
+          </div>
+        </div>
+      </main>
     </div>
   );
+}
+
+function RealPublicEventContent({ slug, route }: { slug: string; route: ScreenRoute }) {
+  const result = useQuery({
+    queryKey: ['versport', 'public', 'event-data', slug],
+    queryFn: ({ signal }) => loadPublicEventData(slug, signal),
+    staleTime: 15_000,
+    refetchInterval: (query) => (query.state.data?.event.status === 'archived' ? false : 30_000),
+    retry: false,
+  });
+
+  const errorStatus = result.error && 'status' in result.error ? result.error.status : undefined;
+  const missing = errorStatus === 404 || errorStatus === 403;
+  if (missing || (result.isError && !result.isFetching && !result.data)) {
+    return (
+      <div className="flex min-h-[100dvh] flex-col bg-[#f8faf7] text-[#111710]">
+        <main
+          id="main-content"
+          className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-4 py-16"
+        >
+          <Card
+            role="alert"
+            className="flex w-full flex-col items-center gap-4 border-[#e2e7e0] bg-white px-6 py-10 text-center"
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fee2e2] text-[#991b1b]">
+              <AlertCircle className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1.5">
+              <h1 className="text-xl font-bold text-[#111710]">
+                {missing ? 'ไม่พบหน้าเว็บงานกีฬา' : 'ไม่สามารถโหลดข้อมูลงานกีฬาได้'}
+              </h1>
+              <p className="text-sm text-[#525e55]">
+                {missing
+                  ? 'งานกีฬานี้อาจยังไม่เปิดให้เข้าชมหรือลิงก์ไม่ถูกต้อง'
+                  : 'บริการอาจขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง'}
+              </p>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+              {!missing && (
+                <ShadcnButton
+                  type="button"
+                  variant="outline"
+                  onClick={() => void result.refetch()}
+                  className="rounded-xl border-[#cdd5cb] bg-white text-sm font-semibold text-[#111710] hover:bg-[#f2f6f0]"
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  <span>ลองอีกครั้ง</span>
+                </ShadcnButton>
+              )}
+              <ShadcnButton
+                asChild
+                className="rounded-xl bg-[#44634f] text-sm font-semibold text-white hover:bg-[#385341]"
+              >
+                <Link href="/">
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>กลับหน้ารายการงานกีฬา</span>
+                </Link>
+              </ShadcnButton>
+            </div>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
+  if (result.data) {
+    return (
+      <PublicEvent
+        route={route}
+        data={result.data}
+        real
+        onRetry={() => void result.refetch()}
+        refreshing={result.isFetching}
+        refreshError={result.isError}
+        updatedAt={result.dataUpdatedAt}
+      />
+    );
+  }
+
+  return <PublicEventLoadingShell />;
 }

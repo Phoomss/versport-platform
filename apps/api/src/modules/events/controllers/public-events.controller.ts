@@ -1,19 +1,39 @@
-import { Controller, Get, Param } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../../common/decorators';
-import type { PublicEventProfile } from '../interfaces/events.interfaces';
+import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
+import { type ListPublicEventsQuery, listPublicEventsQuerySchema } from '../dto/events.schemas';
+import type { PaginatedPublicEvents, PublicEventProfile } from '../interfaces/events.interfaces';
 import { EventsService } from '../services/events.service';
 
 /**
- * Public Zero-Login Event Profile Controller (`/api/v1/public/e/:slug` — PERM-PUB-01).
+ * Public Zero-Login Event Directory & Profile Controller (PERM-PUB-01).
+ * - `GET /api/v1/public/events`: Public event directory (active & archived, isPublic=true only)
+ * - `GET /api/v1/public/e/:slug`: Public event profile and theme config
  */
 @ApiTags('Public Events')
 @Public()
-@Controller('public/e/:slug')
+@Controller('public')
 export class PublicEventsController {
   constructor(private readonly eventsService: EventsService) {}
 
-  @Get()
+  @Get('events')
+  @ApiOperation({
+    summary:
+      'List public events for the public directory (Zero-Login, active/archived & public only)',
+  })
+  @ApiQuery({ name: 'status', required: false, enum: ['active', 'archived'] })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiResponse({ status: 200, description: 'Paginated public event directory returned' })
+  listPublicEvents(
+    @Query(new ZodValidationPipe(listPublicEventsQuerySchema)) query: ListPublicEventsQuery,
+  ): Promise<PaginatedPublicEvents> {
+    return this.eventsService.listPublicEvents(query);
+  }
+
+  @Get('e/:slug')
   @ApiOperation({
     summary:
       'Get public event profile and theme config (Zero-Login, active/archived & public only)',
