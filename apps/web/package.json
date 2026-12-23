@@ -4,7 +4,7 @@
   "private": true,
   "description": "Versport Frontend — Next.js App Router Mobile-First PWA (SRS v1.1.0 / CR-001)",
   "scripts": {
-    "dev": "next dev -p 3000",
+    "dev": "pnpm --filter @versport/shared build && next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
     "lint": "eslint src",

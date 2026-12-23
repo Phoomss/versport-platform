@@ -2609,3 +2609,55 @@ The 55 automated cases above use controlled API responses. Physical-device/brows
 - More groups the existing sports and divisions, placement and medal summaries, team selection when multiple teams are assigned, public event link for published events, read-only theme preview, display mode, Workspace, My Account, and logout. The mobile display toggle affects the workspace only. The preview reads the saved event theme.
 - The competition workspace remains **MOCK_ONLY**. Real Team Manager competition parity remains **CONTRACT_PENDING**.
 - Verification covered mobile tab selection, contextual Back, authorized team switching, Workspace and My Account navigation, logout, an emulated safe area, and content clearance above the dock. Playwright exercised both themes, reduced motion and transparency, forced colors, keyboard and touch, and layout widths from 320 to 1440px. Light and Dark More screenshots are in the ignored test artifacts under `tests/e2e/test-results/tm-03-icons`.
+### 14.4 Public journey corrections — 2026-12-22
+
+User-authorized fixes cover failed public reads, division medal ties and the public directory's 100-item pagination boundary. Existing public endpoints are REAL_API; the new regression evidence uses controlled responses and does not establish live API/DB readiness.
+
+- Public event loading now rejects failed child reads, including division entries and placements, instead of treating them as successful empty collections. The existing error view announces the failure and offers retry. Only a failed event-profile request can classify the event as missing; a child endpoint's 403/404 reaches retry. Failed background reads also surface the error instead of silently retaining an apparently current page. The loader requires all of its public reads to succeed before displaying event data; this includes ticker and gallery reads.
+- Division-scoped medal presentation uses the backend's existing Olympic ordering and competition ranks: equal gold, silver, bronze and points share a rank, with subsequent positions skipped (for example `1, 2, 3, 3, 5`). Thai team-name ordering stabilizes equal rows. Backend placements and overall-event standings remain authoritative.
+- The real directory requests the selected API page, exposes previous/next controls and page status, disables pagination during loading/search debounce and resets to page one when search or status changes. Error retry retains the selected page. Mock directory behavior remains unchanged.
+
+Validation: frontend TypeScript and ESLint PASS; `public-journey-regressions.spec.ts` PASS **24/24** (12 mobile and 12 desktop cases), using installed Microsoft Edge through Playwright. Tests cover ten child-endpoint failures and recovery, child 404 classification, shared medal ranks, navigation beyond the first 100 events, directory read failure/retry and page resets after search/status changes. Axe audits of the directory PASS in both browser projects. Mobile and desktop pagination screenshots were inspected under ignored `tests/e2e/test-results/public-journey-regressions/`.
+
+Real-transport production build passed compilation, lint/type validation and static page generation. Standalone packaging is BLOCKED by Windows `EPERM` while creating dependency symlinks under `.next/public-journey-production/standalone`; the complete build command therefore exited unsuccessfully. No packaging configuration was changed.
+
+Figma MCP and connected document sessions were unavailable. Pagination reuses existing buttons and layout; no Figma parity claim or full-public-journey production acceptance is made. Live backend/DB verification remains NOT RUN.
+
+### 14.5 Public Home usability and resilience — 2026-12-22
+
+The user explicitly authorized correcting the five Home review findings and improving the public journey. This is the documented reason for making competition actions more prominent within the existing newsroom layout. Existing public contracts remain REAL_API; no backend, database, dependency or infrastructure changes were made. Figma MCP and connected document sessions were unavailable, so this is not a Figma parity sign-off.
+
+This slice supersedes the all-or-nothing loader behavior recorded in §14.4. Failed public child reads are recorded as unavailable sections. Home preserves successful content, identifies the affected sections and offers retry; unavailable content is not presented as a successful empty state or a zero count. Dependent detail/list routes show an unavailable state while other routes remain usable. An event-profile 403/404 still removes event content. A temporary failed profile refresh preserves previously loaded content with an explicit stale-data warning.
+
+Active events poll every 30 seconds even when the initial match list has no live match; focus refetch and manual refresh are supported. Archived events do not poll. The page displays the latest successful load time. Score ribbon and sidebar identify official versus provisional results and retain the backend result status. Shared medal ranks from §14.4 remain covered.
+
+Home now prioritizes the schedule/live action, provides four direct competition shortcuts, elevates live matches ahead of news and gives actionable sport/venue links for an empty schedule. The match count opens the schedule. News category and ticker controls and sidebar sport links meet the 44px target. Share naming includes the visible label, closing the share dialog restores trigger focus, match-card names retain their visible content and the score ribbon is a named landmark.
+
+| Check | Evidence |
+|---|---|
+| Frontend TypeScript and ESLint | PASS |
+| `public-journey-regressions.spec.ts` | PASS **34/34**, 17 mobile and 17 desktop, installed Microsoft Edge through Playwright; output `tests/e2e/test-results/public-home-friendly-final/` |
+| Controlled public journey | Ten child-read failures/recovery, preserved Home and usable schedule during news failure, failed matches versus empty schedule, scheduled-to-live polling with browser clock, stale refresh warning, access revocation, shared medal ranks, directory paging/filter resets, news category selection, share URL/focus and Home → Schedule → Match → Schedule |
+| Accessibility and layout | Axe audits PASS for rich Home and directory in both projects; exercised Home links/buttons ≥44px and no horizontal overflow |
+| Screenshots | Mobile and desktop Home captures under ignored `tests/e2e/test-results/public-home-friendly-screenshots/`; no Figma comparison claim |
+| Real-transport production build | Compilation, lint/type validation and static generation PASS; standalone packaging BLOCKED by Windows symlink `EPERM` under `.next/public-home-production/standalone`; overall build command exits unsuccessfully |
+
+Evidence uses controlled API responses and does not establish live backend/DB interoperability, physical-device coverage, measured task success or the 4G load-time acceptance criterion. Those release gates remain open.
+
+### 14.6 Root public directory usability — 2026-12-23
+
+The user explicitly requested improving the root homepage `/` after reviewing the event-directory journey. The directory now reads search, status and page from URL parameters. Search changes replace the current history entry with a 250ms request debounce; filter and page changes add history entries. Back, forward and reload restore the selected view. Search/status changes reset pagination and a shared URL beyond the final page is corrected to an available page. Reset clears all three parameters together.
+
+Directory cards distinguish entering the event homepage from direct Schedule and Results links, with sibling links rather than nested anchors. A sole event spans the results width with a larger desktop identity panel. The mobile staff action includes visible text. Filter labels use “งานปัจจุบัน” and “ดูย้อนหลัง”, with counts from the verified existing public-directory response; this does not infer that a match is live. Archived-empty, current-empty and search-empty messages are distinct. Error/loading counts do not imply a successful zero result, API errors use recovery copy and successful result counts are announced accessibly. Mock directory counts are computed only from authorized synthetic public events.
+
+| Check | Result |
+|---|---|
+| Frontend lint, TypeScript, changed-source formatting and diff whitespace | PASS |
+| `public-journey-regressions.spec.ts` | PASS **44/44**, 22 mobile + 22 desktop, Microsoft Edge through Playwright; `tests/e2e/test-results/public-directory-final/` |
+| New directory coverage | URL state across reload, event entry and Back/Forward; direct Schedule/Results and return; counts, archive/search empty states and reset; invalid-page recovery; API error announcements without a zero count; single/multiple cards, long title, staff label and axe checks |
+| Responsive geometry | No horizontal overflow and visible targets ≥44px at 360, 390, 430, 768, 1280 and 1440px |
+| Visual inspection | Featured-card mobile/desktop captures inspected under ignored `tests/e2e/test-results/public-directory-friendly/` |
+| Real API smoke | The local preview at `http://localhost:3102/` successfully read the existing directory and rendered the current event and counts; broader automated evidence uses controlled responses |
+| Production build | Compilation, lint/types and static generation PASS; standalone packaging remains BLOCKED by Windows symlink `EPERM` under `.next/public-directory-production/standalone`; complete build exits unsuccessfully |
+
+The original `localhost:3000` listener belongs to Docker Desktop. Docker CLI access to the engine is denied in this session, so its container was not rebuilt or replaced. A separate development preview runs on port 3102. Figma MCP/document sessions were unavailable; the user-authorized presentation changes reuse existing components and are not a Figma parity sign-off. No backend, database, dependencies or infrastructure configuration was changed.

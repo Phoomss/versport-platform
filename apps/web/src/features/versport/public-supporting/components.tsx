@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { AlertCircle, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Action, Notice } from '../ui';
+import { ShadcnButton } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 
 export function SupportingRecord({
   href,
@@ -16,16 +18,38 @@ export function SupportingRecord({
   icon?: ReactNode;
 }) {
   return (
-    <Link className="vs-card vs-supporting-record" href={href}>
-      <div className="vs-supporting-identity">
-        {icon}
-        <div>
-          <strong>{title}</strong>
-          {children}
+    <Card
+      asChild
+      className="group border-border bg-card transition-all duration-150 hover:border-accent-foreground/40 hover:bg-accent/40 hover:shadow-md"
+    >
+      <Link
+        href={href}
+        className="flex min-h-[76px] items-center justify-between gap-3.5 rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      >
+        <div className="flex min-w-0 items-center gap-3.5">
+          {icon && (
+            <div
+              className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-accent text-accent-foreground"
+              aria-hidden="true"
+            >
+              {icon}
+            </div>
+          )}
+          <div className="min-w-0">
+            <strong className="block truncate text-sm font-bold text-foreground sm:text-base">
+              {title}
+            </strong>
+            {children && (
+              <div className="mt-0.5 text-xs text-muted-foreground sm:text-sm">{children}</div>
+            )}
+          </div>
         </div>
-      </div>
-      <span className="vs-supporting-accent">ดูรายละเอียด</span>
-    </Link>
+        <ChevronRight
+          className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+          aria-hidden="true"
+        />
+      </Link>
+    </Card>
   );
 }
 
@@ -39,10 +63,19 @@ export function MissingDetail({
   label: string;
 }) {
   return (
-    <>
-      <Notice kind="error">{message}</Notice>
-      <Action href={back}>{label}</Action>
-    </>
+    <Card className="flex flex-col items-center gap-3 border-border bg-card px-6 py-10 text-center">
+      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-status-danger-bg)] text-[var(--color-status-danger-fg)]">
+        <AlertCircle className="h-6 w-6" aria-hidden="true" />
+      </div>
+      <p className="text-base font-bold text-foreground">{message}</p>
+      <ShadcnButton
+        asChild
+        variant="outline"
+        className="mt-1 rounded-xl border-border bg-popover text-sm font-semibold text-foreground shadow-none hover:bg-accent"
+      >
+        <Link href={back}>{label}</Link>
+      </ShadcnButton>
+    </Card>
   );
 }
 
@@ -57,8 +90,9 @@ export function publicHttpsUrl(value?: string) {
 }
 
 export function publicImageSource(value?: string) {
-  return value && (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(value) ||
-    /^http:\/\/(localhost|127\.0\.0\.1):9000\/versport-public\//i.test(value))
+  return value &&
+    (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(value) ||
+      /^http:\/\/(localhost|127\.0\.0\.1):9000\/versport-public\//i.test(value))
     ? value
     : publicHttpsUrl(value);
 }

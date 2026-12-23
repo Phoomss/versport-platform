@@ -29,6 +29,7 @@ import type {
   CloneEventInput,
   CreateEventInput,
   ListPlatformEventsQuery,
+  ListPublicEventsQuery,
   UpdateEventSettingsInput,
   UpdateEventStatusInput,
 } from '../dto/events.schemas';
@@ -36,6 +37,7 @@ import type {
   CloneEventResult,
   EventSummaryItem,
   PaginatedEvents,
+  PaginatedPublicEvents,
   PlatformEventDetail,
   PublicEventProfile,
   UploadedFilePayload,
@@ -630,6 +632,58 @@ export class EventsService {
   // Public Zero-Login Event API (ROLE-01, PERM-PUB-01)
   // ===========================================================================
 
+  async listPublicEvents(query: ListPublicEventsQuery): Promise<PaginatedPublicEvents> {
+    const searchFilter: Prisma.EventWhereInput = query.search
+      ? {
+          OR: [
+            { name: { contains: query.search, mode: 'insensitive' } },
+            { institutionName: { contains: query.search, mode: 'insensitive' } },
+            { slug: { contains: query.search, mode: 'insensitive' } },
+          ],
+        }
+      : {};
+
+    const baseWhere: Prisma.EventWhereInput = {
+      isPublic: true,
+      ...searchFilter,
+    };
+
+    const where: Prisma.EventWhereInput = {
+      ...baseWhere,
+      status: query.status
+        ? query.status
+        : { in: [EventStatus.active, EventStatus.archived] },
+    };
+
+    const skip = (query.page - 1) * query.limit;
+
+    const [rows, total, activeCount, archivedCount] = await Promise.all([
+      this.prisma.platform.event.findMany({
+        where,
+        orderBy: [{ status: 'asc' }, { startDate: 'desc' }, { createdAt: 'desc' }],
+        skip,
+        take: query.limit,
+      }),
+      this.prisma.platform.event.count({ where }),
+      this.prisma.platform.event.count({
+        where: { ...baseWhere, status: EventStatus.active },
+      }),
+      this.prisma.platform.event.count({
+        where: { ...baseWhere, status: EventStatus.archived },
+      }),
+    ]);
+
+    return {
+      items: rows.map((row) => this.mapPublicEventProfile(row)),
+      pagination: buildPaginationMeta(query.page, query.limit, total),
+      counts: {
+        all: activeCount + archivedCount,
+        active: activeCount,
+        archived: archivedCount,
+      },
+    };
+  }
+
   async getPublicEventBySlug(slug: string): Promise<PublicEventProfile> {
     const normalized = slug.trim().toLowerCase();
     const event = await this.prisma.platform.event.findUnique({
@@ -647,6 +701,10 @@ export class EventsService {
       });
     }
 
+    return this.mapPublicEventProfile(event);
+  }
+
+  private mapPublicEventProfile(event: Event): PublicEventProfile {
     return {
       id: event.id,
       slug: event.slug,

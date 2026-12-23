@@ -16,17 +16,17 @@ export type CompetitionMatch = Pick<
   | 'scoreDisplay'
   | 'isBye'
 > &
-  Partial<Pick<Match, 'score'>> & { unsupportedParticipants?: boolean };
+  Partial<Pick<Match, 'score' | 'scoreSummary'>> & { unsupportedParticipants?: boolean };
 
 export type CompetitionData = Pick<
   EventData,
-  'event' | 'bracket' | 'medals' | 'medalsByDivision'
+  'event' | 'bracket' | 'medals' | 'medalsByDivision' | 'opponentNames'
 > & {
   sports: Pick<EventData['sports'][number], 'id' | 'name'>[];
   divisions: (Pick<EventData['divisions'][number], 'id' | 'name' | 'sportId'> & {
     format: EventData['divisions'][number]['format'] | 'ranking' | 'esports';
   })[];
-  teams: Pick<EventData['teams'][number], 'id' | 'name'>[];
+  teams: (Pick<EventData['teams'][number], 'id' | 'name'> & { logoUrl?: string | null })[];
   venues: Pick<EventData['venues'][number], 'id' | 'name'>[];
   matches: CompetitionMatch[];
   published?: boolean;

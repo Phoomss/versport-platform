@@ -363,7 +363,7 @@ export function EventList({
                           <span className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-[0.73rem] text-foreground/80">
                             {event.slug}
                           </span>
-                          {mode === 'real' && (
+                          {canPreviewPublic && mode === 'real' && (
                             <ShadcnButton
                               variant="ghost"
                               type="button"
@@ -1117,6 +1117,7 @@ export function EventDetail({
   const summary = data.cloneSummaries[event.id];
   const admins = administrators(data, event.id);
   const transitions = (mode === 'real' ? realEventTransitions : mockEventTransitions)[event.status];
+  const canPreviewPublic = event.isPublic && ['active', 'archived'].includes(event.status);
 
   const activeStepIndex =
     event.status === 'suspended'
@@ -1298,7 +1299,7 @@ export function EventDetail({
           <TableCard className="p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-foreground">ข้อมูลงานกีฬา</h2>
-              {mode === 'real' && (
+              {canPreviewPublic && mode === 'real' && (
                 <ShadcnButton
                   variant="ghost"
                   type="button"

@@ -21,6 +21,7 @@ const isoDateTimeTransformSchema = z
 const nullableUrlSchema = z.string().url().max(512).nullable();
 
 export const eventStatusSchema = z.enum(['draft', 'pending', 'active', 'suspended', 'archived']);
+export const publicEventStatusSchema = z.enum(['active', 'archived']);
 export const eventAssetTypeSchema = z.enum(EVENT_ASSET_TYPES);
 export const eventUuidParamSchema = uuidSchema;
 
@@ -112,6 +113,13 @@ export const listPlatformEventsQuerySchema = paginationQuerySchema.extend({
 });
 
 export type ListPlatformEventsQuery = z.infer<typeof listPlatformEventsQuerySchema>;
+
+export const listPublicEventsQuerySchema = paginationQuerySchema.extend({
+  status: publicEventStatusSchema.optional(),
+  search: z.string().trim().min(1).max(100).optional(),
+});
+
+export type ListPublicEventsQuery = z.infer<typeof listPublicEventsQuerySchema>;
 
 /**
  * Tenant Event Settings Update Schema (FR-01.2, PERM-EVT-02).

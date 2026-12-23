@@ -170,6 +170,18 @@ export function resolveTheme({ preset, mode, brand, font, publishedColors }: The
   const effectiveMode = mode === 'dark' ? 'dark' : 'light';
   const effectiveFont = eventFonts.find((candidate) => candidate === font);
   const custom = brand && opaqueHex.test(brand) ? brand.toUpperCase() : undefined;
+  const customAccent = custom
+    ? effectiveMode === 'dark'
+      ? `color-mix(in srgb, ${custom} 78%, #ffffff)`
+      : brandContrasts(custom).white >= 4.5
+        ? custom
+        : `color-mix(in srgb, ${custom} 72%, #111710)`
+    : undefined;
+  const customAccentSurface = custom
+    ? effectiveMode === 'dark'
+      ? `color-mix(in srgb, ${custom} 20%, #1a201b)`
+      : `color-mix(in srgb, ${custom} 13%, #ffffff)`
+    : undefined;
   return {
     modeName: `${effectivePreset} / ${effectiveMode === 'dark' ? 'Dark' : 'Light'}`,
     style: {
@@ -177,6 +189,9 @@ export function resolveTheme({ preset, mode, brand, font, publishedColors }: The
       colorScheme: effectiveMode,
       '--color-brand': custom,
       '--color-on-brand': custom ? contrastText(custom) : undefined,
+      '--color-hero-accent': custom,
+      '--color-accent': customAccent,
+      '--color-accent-surface': customAccentSurface,
       '--versport-font': effectiveFont ? `"${effectiveFont}", var(--vs-font-body)` : undefined,
     } as CSSProperties,
   };

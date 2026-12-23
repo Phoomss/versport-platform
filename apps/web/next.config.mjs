@@ -11,6 +11,33 @@ const nextConfig = {
   distDir: process.env.VERSPORT_NEXT_DIST_DIR ?? '.next',
   output: 'standalone',
   transpilePackages: ['@versport/shared'],
+  experimental: {
+    // Exclude build-time toolchain packages that Next.js 14 NFT otherwise pulls
+    // into `.next/standalone` (~25 MB savings in the production web image).
+    outputFileTracingExcludes: {
+      '*': [
+        'node_modules/.pnpm/@esbuild+*/**',
+        'node_modules/.pnpm/esbuild@*/**',
+        'node_modules/.pnpm/webpack@*/**',
+        'node_modules/.pnpm/webpack-sources@*/**',
+        'node_modules/.pnpm/terser@*/**',
+        'node_modules/.pnpm/terser-webpack-plugin@*/**',
+        'node_modules/.pnpm/@webassemblyjs+*/**',
+        'node_modules/.pnpm/caniuse-lite@*/**',
+        'node_modules/.pnpm/browserslist@*/**',
+        'node_modules/.pnpm/electron-to-chromium@*/**',
+        'node_modules/.pnpm/postcss@*/**',
+        'node_modules/.pnpm/watchpack@*/**',
+        'node_modules/.pnpm/enhanced-resolve@*/**',
+        'node_modules/.pnpm/acorn*/**',
+        'node_modules/.pnpm/eslint-scope@*/**',
+        'node_modules/.pnpm/jest-worker@*/**',
+        'node_modules/.pnpm/schema-utils@*/**',
+        'node_modules/.pnpm/ajv*/**',
+        'node_modules/.pnpm/@swc+core*/**',
+      ],
+    },
+  },
   async headers() {
     return [
       {
