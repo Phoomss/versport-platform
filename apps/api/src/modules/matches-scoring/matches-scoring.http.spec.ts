@@ -53,6 +53,7 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
   let app: INestApplication;
   let jwtService: JwtService;
   let redisDelSpy: jest.Mock;
+  let divisionFormat: DivisionFormat;
 
   const eventId = generateUuidV7();
   const eventAdminId = generateUuidV7();
@@ -157,6 +158,7 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
       name: 'Football',
       slug: 'football',
       sportCategory: SportCategory.team,
+      competitionTrack: 'sport',
       iconUrl: null,
       coverImage: null,
       description: null,
@@ -178,7 +180,9 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
       eventId,
       sportId,
       name: 'Men Knockout',
-      format: DivisionFormat.knockout,
+      get format() {
+        return divisionFormat;
+      },
       thirdPlaceRule: ThirdPlaceRule.single,
       scoreType: ScoreType.points,
       tieBreakerRules: { schema_version: 1, criteria: ['points'] },
@@ -718,6 +722,7 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
   });
 
   beforeEach(() => {
+    divisionFormat = DivisionFormat.knockout;
     matches.length = 0;
     matchEntries.length = 0;
     placements.length = 0;
@@ -741,6 +746,59 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
     };
     return jwtService.signAsync(payload, { expiresIn: '15m' });
   };
+
+  it('requires all ranked entries and publishes tied ranks with decimal scores', async () => {
+    divisionFormat = DivisionFormat.ranking;
+    const token = await signTokenFor(eventAdminId);
+    const entries = [entry1Id, entry2Id, entry3Id];
+    const created = await request(app.getHttpServer())
+      .post('/api/v1/e/event-a/matches')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        divisionId,
+        roundNumber: 1,
+        matchNumber: 1,
+        entries: entries.map((entryId, index) => ({ entryId, slot: index + 1 })),
+      })
+      .expect(201);
+
+    const path = `/api/v1/e/event-a/matches/${created.body.id}`;
+    const scores = entries.map((entryId, index) => ({
+      entryId,
+      scoreNumeric: index < 2 ? 98.125 : 0,
+    }));
+    for (const invalid of [
+      scores.slice(0, 2),
+      [scores[0], scores[0], scores[2]],
+      [{ ...scores[0], scoreNumeric: 98.1256 }, ...scores.slice(1)],
+    ]) {
+      await request(app.getHttpServer())
+        .post(`${path}/submit`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ version: created.body.version, entries: invalid })
+        .expect(422);
+    }
+    const submitted = await request(app.getHttpServer())
+      .post(`${path}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ version: created.body.version, entries: scores })
+      .expect(200);
+    expect(
+      submitted.body.entries.map(({ rankPosition }: { rankPosition: number }) => rankPosition),
+    ).toEqual([1, 1, 3]);
+
+    const verified = await request(app.getHttpServer())
+      .post(`${path}/verify`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ version: submitted.body.version, note: 'Reviewed ranking scores' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`${path}/officialize`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ version: verified.body.version })
+      .expect(200)
+      .expect(({ body }) => expect(body.resultStatus).toBe('official'));
+  });
 
   it('runs end-to-end bracket creation, conflict check, 6-state scoring, ACID auto-advance, and Controlled Unlock Cascade (T05a, T07, T10)', async () => {
     const eaToken = await signTokenFor(eventAdminId);

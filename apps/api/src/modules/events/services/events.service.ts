@@ -295,6 +295,7 @@ export class EventsService {
             name: sport.name,
             slug: sport.slug,
             sportCategory: sport.sportCategory,
+            competitionTrack: sport.competitionTrack,
             iconUrl: sport.iconUrl,
             coverImage: sport.coverImage,
             description: sport.description,

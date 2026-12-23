@@ -1,3 +1,4 @@
+import type { CompetitionTrack } from '@versport/shared';
 import type { QualificationConfigV1, ScoringConfigV1, TieBreakerRulesV1 } from '@versport/shared';
 import type { Audience } from './routes';
 import type { MembersAdapter } from './event-admin/member-contracts';
@@ -61,6 +62,7 @@ export interface SetupRecords {
   sports: Entity & {
     slug: string;
     sportCategory?: 'team' | 'individual';
+    competitionTrack?: CompetitionTrack;
     description: string;
     venueId: string;
     active: boolean;
@@ -86,6 +88,7 @@ export interface SetupRecords {
   entries: Entity & {
     teamId: string;
     divisionId: string;
+    athleteId?: string | null;
     seedNumber?: number | null;
     groupName?: string | null;
     status?: EntryStatus;
@@ -148,6 +151,15 @@ export type ScoreValue =
   | { type: 'time'; homeSeconds: number; awaySeconds: number }
   | { type: 'esports'; home: number; away: number; map: string };
 
+export interface RankedEntry {
+  entryId: string;
+  slot: number;
+  teamId?: string;
+  teamName?: string;
+  scoreNumeric: number | null;
+  rankPosition: number | null;
+}
+
 export interface Match {
   id: string;
   divisionId: string;
@@ -174,6 +186,7 @@ export interface Match {
   score: ScoreValue | null;
   scoreDisplay: string | null;
   scoreSummary?: [number, number];
+  rankedEntries?: RankedEntry[];
   locked: boolean;
   version: number;
   exception?: 'walkover' | 'forfeit' | 'disqualified' | 'cancelled' | 'postponed';
@@ -411,6 +424,7 @@ export interface VersportAdapter extends MembersAdapter {
   directory(): Promise<SportEvent[]>;
   publicEvent(slug: string): Promise<EventData>;
   management(slug: string): Promise<ManagementData>;
+  listEntryParticipants?(slug: string, teamId: string): Promise<Entity[]>;
   assigned(slug: string, matchId?: string): Promise<EventData>;
   saveAssignedScore(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
   submitAssignedResult(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;

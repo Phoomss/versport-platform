@@ -157,7 +157,13 @@ export function PublicScoreStrip({ data }: { data: EventData }) {
                     {sport?.name ?? 'กีฬา'}
                   </span>
                   <span className="font-bold text-white">
-                    {home} <span className="font-normal text-white/60">vs</span> {away}
+                    {match.rankedEntries ? (
+                      'รอบจัดอันดับ'
+                    ) : (
+                      <>
+                        {home} <span className="font-normal text-white/60">vs</span> {away}
+                      </>
+                    )}
                   </span>
                 </div>
                 <div className="flex flex-col items-end leading-tight">
@@ -289,11 +295,15 @@ export function PublicEditorialSidebar({
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2 text-xs font-bold text-foreground">
-                      <span className="min-w-0 flex-1 truncate">{home}</span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {match.rankedEntries ? 'รอบจัดอันดับ' : home}
+                      </span>
                       <span className="shrink-0 rounded-md bg-background px-2 py-0.5 font-extrabold tabular-nums text-foreground">
                         {scoreText}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-right">{away}</span>
+                      <span className="min-w-0 flex-1 truncate text-right">
+                        {match.rankedEntries ? null : away}
+                      </span>
                     </div>
                     <PublicResultLabel match={match} />
                   </Link>

@@ -164,6 +164,7 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
       name: 'Basketball',
       slug: 'basketball',
       sportCategory: SportCategory.team,
+      competitionTrack: 'sport',
       iconUrl: null,
       coverImage: null,
       description: null,

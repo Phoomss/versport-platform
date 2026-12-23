@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+export const competitionTrackSchema = z.enum(['sport', 'academic']);
+export type CompetitionTrack = z.infer<typeof competitionTrackSchema>;
+
 export const uuidSchema = z.string().uuid();
 
 export const slugSchema = z

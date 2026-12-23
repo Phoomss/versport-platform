@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  competitionTrackSchema,
+  type CompetitionTrack,
   paginationQuerySchema,
   qualificationConfigV1Schema,
   scoringConfigV1Schema,
@@ -27,6 +29,7 @@ export const createSportSchema = z
     name: z.string().trim().min(2).max(255),
     slug: slugSchema,
     sportCategory: sportCategorySchema.default('team'),
+    competitionTrack: competitionTrackSchema.default('sport'),
     iconUrl: z.string().url().max(512).nullable().optional(),
     coverImage: z.string().url().max(512).nullable().optional(),
     description: z.string().trim().max(5000).nullable().optional(),
@@ -58,6 +61,7 @@ export const updateSportSchema = z
     name: z.string().trim().min(2).max(255).optional(),
     slug: slugSchema.optional(),
     sportCategory: sportCategorySchema.optional(),
+    competitionTrack: competitionTrackSchema.optional(),
     iconUrl: z.string().url().max(512).nullable().optional(),
     coverImage: z.string().url().max(512).nullable().optional(),
     description: z.string().trim().max(5000).nullable().optional(),
@@ -79,6 +83,7 @@ export type UpdateSportInput = z.infer<typeof updateSportSchema>;
 
 export const listSportsQuerySchema = paginationQuerySchema.extend({
   category: sportCategorySchema.optional(),
+  competitionTrack: competitionTrackSchema.optional(),
   includeInactive: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
@@ -129,6 +134,9 @@ export class CreateSportSwaggerDto {
   @ApiPropertyOptional({ enum: ['team', 'individual'], default: 'team' })
   sportCategory?: 'team' | 'individual';
 
+  @ApiPropertyOptional({ enum: competitionTrackSchema.options, default: 'sport' })
+  competitionTrack?: CompetitionTrack;
+
   @ApiPropertyOptional({ format: 'uuid' })
   defaultVenueId?: string | null;
 
@@ -143,6 +151,9 @@ export class CreateSportSwaggerDto {
 }
 
 export class UpdateSportSwaggerDto {
+  @ApiPropertyOptional({ enum: competitionTrackSchema.options })
+  competitionTrack?: CompetitionTrack;
+
   @ApiPropertyOptional()
   name?: string;
 

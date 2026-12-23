@@ -67,6 +67,7 @@ import {
   type TenantVenueItemDto,
 } from '../../../lib/api-event-admin';
 import {
+  tenantListAthletesApi,
   tenantRotateMatchObsTokenApi,
   tenantRotateVenueQrApi,
 } from '../../../lib/api-event-admin-extended';
@@ -131,6 +132,7 @@ export function toSportRecord(dto: TenantSportItemDto): SetupRecords['sports'] {
     name: dto.name,
     slug: dto.slug,
     sportCategory: dto.sportCategory,
+    competitionTrack: dto.competitionTrack,
     description: dto.description ?? '',
     venueId: dto.defaultVenueId ?? '',
     active: dto.isActive,
@@ -193,7 +195,8 @@ function toEntryRecord(
 ): SetupRecords['entries'] {
   return {
     id: dto.id,
-    name: dto.team?.name ?? teamsById.get(dto.teamId)?.name ?? dto.teamId,
+    name: dto.athleteName ?? dto.team?.name ?? teamsById.get(dto.teamId)?.name ?? dto.teamId,
+    athleteId: dto.athleteId,
     teamId: dto.teamId,
     divisionId: dto.divisionId,
     seedNumber: dto.seedNumber,
@@ -294,7 +297,25 @@ export function toMatchRecord(
   const home = sortedEntries.find((e) => e.slot === 1);
   const away = sortedEntries.find((e) => e.slot === 2);
   const division = divisionsById.get(dto.divisionId);
-  const { score, scoreDisplay } = reconstructScore(sortedEntries, division?.scoreType ?? 'points');
+  const rankedEntries =
+    division?.format === 'ranking'
+      ? sortedEntries.map(({ entryId, slot, teamId, teamName, scoreNumeric, rankPosition }) => ({
+          entryId,
+          slot,
+          teamId,
+          teamName,
+          scoreNumeric,
+          rankPosition,
+        }))
+      : undefined;
+  const rankedScoreCount =
+    rankedEntries?.filter(({ scoreNumeric }) => scoreNumeric !== null).length ?? 0;
+  const { score, scoreDisplay } = rankedEntries
+    ? {
+        score: null,
+        scoreDisplay: rankedScoreCount ? `บันทึกคะแนนแล้ว ${rankedScoreCount} รายการ` : null,
+      }
+    : reconstructScore(sortedEntries, division?.scoreType ?? 'points');
 
   const winner = sortedEntries.find(
     (e) => e.outcome === 'win' || e.outcome === 'walkover' || e.outcome === 'bye',
@@ -323,6 +344,7 @@ export function toMatchRecord(
     roundNumber: dto.roundNumber,
     matchNumber: dto.matchNumber,
     entries: sortedEntries.map((entry) => ({ entryId: entry.entryId, slot: entry.slot })),
+    rankedEntries,
     bracketConfigured: Boolean(
       dto.nextMatchId || dto.loserNextMatchId || dto.isBye || division?.format === 'knockout',
     ),
@@ -341,7 +363,7 @@ export function toMatchRecord(
     score,
     scoreDisplay,
     scoreSummary:
-      home && away && home.scoreNumeric !== null && away.scoreNumeric !== null
+      !rankedEntries && home && away && home.scoreNumeric !== null && away.scoreNumeric !== null
         ? [home.scoreNumeric, away.scoreNumeric]
         : undefined,
     locked: ['verified', 'official'].includes(dto.resultStatus) && !dto.isUnlocked,
@@ -565,6 +587,21 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
       throw new AdapterError('UNAVAILABLE', 'พื้นที่ผู้จัดการทีมยังไม่เปิดใช้งานในโหมดนี้');
     },
 
+    async listEntryParticipants(slug, teamId) {
+      try {
+        const participants = await fetchAllPages(async (page) => {
+          const result = await request((token) =>
+            tenantListAthletesApi(token, slug, { teamId, page, limit: 100 }),
+          );
+          return { items: result.items, totalPages: result.pagination.totalPages };
+        });
+        return participants
+          .filter((participant) => !participant.anonymizedAt)
+          .map(({ id, fullName }) => ({ id, name: fullName }));
+      } catch (error) {
+        throw mapAdapterError(error, 'โหลดรายชื่อผู้เข้าแข่งขันไม่สำเร็จ');
+      }
+    },
     async management(slug: string): Promise<ManagementData> {
       try {
         const [
@@ -856,6 +893,7 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
             name: sport.name,
             slug: sport.slug,
             sportCategory: sport.sportCategory ?? 'team',
+            competitionTrack: sport.competitionTrack,
             description: sport.description || null,
             defaultVenueId: sport.venueId || null,
             contactInfo: sport.contactInfo || null,
@@ -962,6 +1000,7 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
             await request((token) =>
               tenantCreateEntryApi(token, slug, entry.divisionId, {
                 teamId: entry.teamId,
+                athleteId: entry.athleteId,
                 groupName: entry.groupName ?? null,
                 seedNumber: entry.seedNumber ?? null,
                 status: entry.status ?? 'active',

@@ -148,6 +148,7 @@ describe('Sprint 3.3 HTTP Integration — Notifications Outbox, Official Exports
       name: 'Futsal',
       slug: 'futsal',
       sportCategory: SportCategory.team,
+      competitionTrack: 'sport',
       iconUrl: null,
       coverImage: null,
       description: null,

@@ -1,4 +1,6 @@
 import {
+  competitionTrackSchema,
+  type CompetitionTrack,
   qualificationConfigV1Schema,
   scoreDetailV1Schema,
   scoringConfigV1Schema,
@@ -150,6 +152,7 @@ export const sportItemSchema = z.object({
   name: z.string(),
   slug: z.string(),
   sportCategory: sportCategorySchema,
+  competitionTrack: competitionTrackSchema.default('sport'),
   iconUrl: z.string().nullable(),
   coverImage: z.string().nullable(),
   description: z.string().nullable(),
@@ -240,6 +243,7 @@ export const entryItemSchema = z.object({
   divisionId: uuidSchema,
   teamId: uuidSchema,
   athleteId: uuidSchema.nullable(),
+  athleteName: z.string().optional(),
   groupName: z.string().nullable(),
   seedNumber: z.number().int().nullable(),
   status: entryStatusSchema,
@@ -863,6 +867,7 @@ export async function tenantCreateSportApi(
     name: string;
     slug: string;
     sportCategory?: 'team' | 'individual';
+    competitionTrack?: CompetitionTrack;
     description?: string | null;
     defaultVenueId?: string | null;
     contactInfo?: string | null;
@@ -884,6 +889,7 @@ export async function tenantCreateSportApi(
         name: body.name,
         slug: body.slug,
         ...(body.sportCategory !== undefined ? { sportCategory: body.sportCategory } : {}),
+        ...(body.competitionTrack !== undefined ? { competitionTrack: body.competitionTrack } : {}),
         ...(body.description !== undefined ? { description: body.description } : {}),
         ...(body.defaultVenueId !== undefined ? { defaultVenueId: body.defaultVenueId } : {}),
         ...(body.contactInfo !== undefined ? { contactInfo: body.contactInfo } : {}),
@@ -911,6 +917,7 @@ export async function tenantUpdateSportApi(
     name?: string;
     slug?: string;
     sportCategory?: 'team' | 'individual';
+    competitionTrack?: CompetitionTrack;
     description?: string | null;
     defaultVenueId?: string | null;
     contactInfo?: string | null;
@@ -934,6 +941,9 @@ export async function tenantUpdateSportApi(
           ...(body.name !== undefined ? { name: body.name } : {}),
           ...(body.slug !== undefined ? { slug: body.slug } : {}),
           ...(body.sportCategory !== undefined ? { sportCategory: body.sportCategory } : {}),
+          ...(body.competitionTrack !== undefined
+            ? { competitionTrack: body.competitionTrack }
+            : {}),
           ...(body.description !== undefined ? { description: body.description } : {}),
           ...(body.defaultVenueId !== undefined ? { defaultVenueId: body.defaultVenueId } : {}),
           ...(body.contactInfo !== undefined ? { contactInfo: body.contactInfo } : {}),

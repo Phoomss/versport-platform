@@ -156,6 +156,7 @@ describe('Sprint 3.1 HTTP Integration — Auto-Scheduler & Round-Robin Standings
       name: 'Football',
       slug: 'football',
       sportCategory: SportCategory.team,
+      competitionTrack: 'sport',
       iconUrl: null,
       coverImage: null,
       description: null,

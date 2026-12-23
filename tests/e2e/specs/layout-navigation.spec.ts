@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { auditAccessiblePage } from '../support/accessibility';
 
+const eventManage = '/e/npru-games/manage';
+
 for (const [persona, path, platform] of [
   ['demo', '/super-admin/events', true],
-  ['event-admin', '/e/npru-games/manage', false],
+  ['event-admin', eventManage, false],
   ['limited', '/workspace', false],
 ] as const) {
   test(`Layout navigation for ${persona}: responsive targets, role scope and drawer recovery`, async ({
@@ -57,9 +59,31 @@ for (const [persona, path, platform] of [
     const headerMenu = page.getByRole('button', { name: 'เปิดเมนูจัดการงาน', includeHidden: true });
     await headerMenu.click();
     await expect(headerMenu).toHaveAttribute('aria-expanded', 'true');
+    await expect(drawer.locator('a[href="/account"]')).toHaveCount(1);
     await drawer.getByRole('link', { name: 'บัญชีของฉัน', exact: true }).click();
     await expect(page).toHaveURL('/account');
     await expect(page.locator('main h1')).toHaveText('บัญชีของฉัน');
     await expect(page.getByRole('dialog')).toBeHidden();
   });
 }
+
+test('Super Admin can return to platform management from an event', async ({ page }) => {
+  await page.goto('/login?returnTo=' + encodeURIComponent(eventManage));
+  await page.getByLabel('บัญชีผู้ใช้').fill('demo');
+  await page.getByLabel('รหัสผ่าน', { exact: true }).fill('versport-demo');
+  await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
+  await expect(page).toHaveURL(eventManage);
+  await expect(page.locator('main h1')).toBeVisible();
+
+  const mobileMenu = page.getByRole('button', { name: 'เปิดเมนูจัดการงาน' });
+  if (await mobileMenu.isVisible()) await mobileMenu.click();
+  const navigation = page.getByRole('navigation', { name: 'เมนูจัดการงาน' });
+  await expect(navigation.locator('a[href^="/super-admin/"]')).toHaveCount(1);
+  await expect(navigation.getByRole('link', { name: 'ภาพรวม', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await navigation.getByRole('link', { name: 'กลับไปจัดการแพลตฟอร์ม' }).click();
+  await expect(page).toHaveURL('/super-admin/events');
+  await expect(page.locator('main h1')).toBeVisible();
+});

@@ -211,12 +211,12 @@ test('workspace, account recovery and platform navigation', async ({ page }) => 
   if (await mobileMenu.isVisible()) await mobileMenu.click();
   await accounts.click();
   await expect(page).toHaveURL(/\/super-admin\/accounts$/);
-  await expect(page.getByRole('heading', { name: 'จัดการบัญชีกลาง' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'บัญชีผู้ใช้', level: 1 })).toBeVisible();
   await expect(page.getByRole('searchbox', { name: 'ค้นหาบัญชี' })).toBeVisible();
   if (await mobileMenu.isVisible()) await mobileMenu.click();
   await page.getByRole('link', { name: 'บัญชีของฉัน', exact: true }).click();
   await expect(page).toHaveURL(/\/account$/);
-  await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: 'ออกจากระบบ', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
 

@@ -95,12 +95,15 @@ export class EntriesService {
     const rows = await this.prisma.withTenant(eventId, (tx) =>
       tx.entry.findMany({
         where,
-        include: { team: true },
+        include: { team: true, athlete: { select: { fullName: true } } },
         orderBy: [{ seedNumber: 'asc' }, { groupName: 'asc' }, { createdAt: 'asc' }],
       }),
     );
 
-    return rows.map((row) => this.mapEntry(row, row.team));
+    return rows.map((row) => ({
+      ...this.mapEntry(row, row.team),
+      ...(row.athlete?.fullName ? { athleteName: row.athlete.fullName } : {}),
+    }));
   }
 
   async getEntryById(eventId: string, entryId: string): Promise<EntryItem> {

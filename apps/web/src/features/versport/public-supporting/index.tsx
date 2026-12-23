@@ -28,27 +28,21 @@ import { Venues } from './venues';
 
 const developers = ['นายนรงศ์ศักดิ์ ภูมิประเสริฐ', 'นายสมหมาย สุภาวงศ์']; // SRS v1.1.0, document control
 
-const MORE_META: Record<
-  (typeof publicMore)[number][0],
-  { Icon: LucideIcon; description: string }
-> = {
-  bracket: { Icon: Network, description: 'ดูผังประกบคู่และเส้นทางสู่รอบชิงชนะเลิศ' },
-  medals: { Icon: Medal, description: 'สรุปอันดับเหรียญทอง เงิน ทองแดง' },
-  news: { Icon: Newspaper, description: 'ประกาศสำคัญและข่าวสารจากผู้จัดงาน' },
-  sports: { Icon: Trophy, description: 'ชนิดกีฬา รุ่นการแข่งขัน และระเบียบการ' },
-  teams: { Icon: Users, description: 'รายชื่อทีมที่เข้าร่วมและโปรแกรมแข่ง' },
-  venues: { Icon: MapPin, description: 'สถานที่แข่งขัน พิกัด และแผนที่สนาม' },
-  about: { Icon: Info, description: 'ข้อมูลแพลตฟอร์มและทีมผู้พัฒนา' },
-};
+const MORE_META: Record<(typeof publicMore)[number][0], { Icon: LucideIcon; description: string }> =
+  {
+    bracket: { Icon: Network, description: 'ดูผังประกบคู่และเส้นทางสู่รอบชิงชนะเลิศ' },
+    medals: { Icon: Medal, description: 'สรุปอันดับเหรียญทอง เงิน ทองแดง' },
+    news: { Icon: Newspaper, description: 'ประกาศสำคัญและข่าวสารจากผู้จัดงาน' },
+    sports: { Icon: Trophy, description: 'ชนิดกีฬา รุ่นการแข่งขัน และระเบียบการ' },
+    teams: { Icon: Users, description: 'รายชื่อทีมที่เข้าร่วมและโปรแกรมแข่ง' },
+    venues: { Icon: MapPin, description: 'สถานที่แข่งขัน พิกัด และแผนที่สนาม' },
+    about: { Icon: Info, description: 'ข้อมูลแพลตฟอร์มและทีมผู้พัฒนา' },
+  };
 
 function About({ slug }: { slug: string }) {
   return (
     <div className="space-y-5">
-      <Heading
-        title="เกี่ยวกับผู้พัฒนา"
-        backHref={eventPath(slug, '/more')}
-        backLabel="กลับหน้าเพิ่มเติม"
-      >
+      <Heading title="เกี่ยวกับผู้พัฒนา" backHref={eventPath(slug, '/more')} backLabel="กลับหน้าเพิ่มเติม">
         Versport · Every Sport. Every Scale.
       </Heading>
 
@@ -65,17 +59,14 @@ function About({ slug }: { slug: string }) {
           </div>
         </div>
         <p className="pt-1 text-sm text-muted-foreground">
-          แพลตฟอร์มบริหารจัดการการแข่งขันกีฬาที่รองรับหลายสถาบัน ตั้งแต่การจัดการสนาม ชนิดกีฬา
-          ตารางแข่งขัน บันทึกคะแนนสด ไปจนถึงการประกาศผลและตารางเหรียญรางวัลแบบเรียลไทม์
+          แพลตฟอร์มบริหารจัดการการแข่งขันกีฬาที่รองรับหลายสถาบัน ตั้งแต่การจัดการสนาม ชนิดกีฬา ตารางแข่งขัน
+          บันทึกคะแนนสด ไปจนถึงการประกาศผลและตารางเหรียญรางวัลแบบเรียลไทม์
         </p>
       </Card>
 
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
         {developers.map((name) => (
-          <Card
-            key={name}
-            className="flex items-center gap-3.5 border-border bg-card p-5"
-          >
+          <Card key={name} className="flex items-center gap-3.5 border-border bg-card p-5">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
               <Code2 className="h-5 w-5" aria-hidden="true" />
             </div>
@@ -125,7 +116,12 @@ function More({ data }: { data: EventData }) {
             slug,
             key === 'bracket' ? `/bracket/${encodeURIComponent(divisionId!)}` : `/${key}`,
           );
-          const displayLabel = key === 'teams' && teamLabel !== 'ทีม' ? `ทีม / ${teamLabel}` : label;
+          const displayLabel =
+            key === 'sports' && data.sports.some((sport) => sport.competitionTrack === 'academic')
+              ? 'กีฬาและทักษะวิชาการ'
+              : key === 'teams' && teamLabel !== 'ทีม'
+                ? `ทีม / ${teamLabel}`
+                : label;
 
           return (
             <Card

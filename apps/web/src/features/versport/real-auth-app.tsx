@@ -438,11 +438,13 @@ function RealManagementScreen({
       heading={
         route.section === 'overview'
           ? 'ภาพรวมงานกีฬา'
-          : route.section === 'placements'
-            ? 'จัดการอันดับและรางวัล'
-            : route.section === 'results' && route.resourceId
-              ? `ตรวจผลการแข่งขัน ${route.resourceId}`
-              : undefined
+          : route.section === 'sports'
+            ? 'กีฬาและทักษะวิชาการ'
+            : route.section === 'placements'
+              ? 'จัดการอันดับและรางวัล'
+              : route.section === 'results' && route.resourceId
+                ? `ตรวจผลการแข่งขัน ${route.resourceId}`
+                : undefined
       }
       headingMeta={
         route.section === 'overview' ? <DashboardHeaderMeta event={data.event} /> : undefined

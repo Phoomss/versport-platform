@@ -4,6 +4,7 @@ import {
   SidebarLogout,
   type NavItem,
   type NavGroup,
+  type QuickNavItem,
 } from './control-layout';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -37,7 +38,6 @@ import {
   Newspaper,
   Palette,
   Scale,
-  Settings,
   Share2,
   Shield,
   ShieldCheck,
@@ -248,6 +248,9 @@ export function PublicLayout({
   const logo = event.theme.assets?.logo?.src;
   const sectionKey = activeSection ?? selected;
   const bracketHref = eventData ? getBracketHref(eventData) : eventPath(slug, '/sports');
+  const competitionLabel = eventData?.sports.some((item) => item.competitionTrack === 'academic')
+    ? 'กีฬาและทักษะวิชาการ'
+    : 'ชนิดกีฬา';
   const sectionLinks = [
     { key: 'home', label: 'หน้าแรกข่าวกีฬา', href: eventPath(slug) },
     { key: 'news', label: 'ข่าวสารและประกาศ', href: eventPath(slug, '/news') },
@@ -255,7 +258,7 @@ export function PublicLayout({
     { key: 'results', label: 'ผลการแข่งขัน', href: eventPath(slug, '/results') },
     { key: 'bracket', label: 'สายแข่งขัน', href: bracketHref },
     { key: 'medals', label: 'ตารางเหรียญ', href: eventPath(slug, '/medals') },
-    { key: 'sports', label: 'ชนิดกีฬา', href: eventPath(slug, '/sports') },
+    { key: 'sports', label: competitionLabel, href: eventPath(slug, '/sports') },
     { key: 'teams', label: event.teamLabel || 'ทีม', href: eventPath(slug, '/teams') },
     { key: 'venues', label: 'สนามแข่งขัน', href: eventPath(slug, '/venues') },
   ] as const;
@@ -457,7 +460,7 @@ export function PublicLayout({
                   <ul className="space-y-1.5 text-xs text-muted-foreground">
                     <li>
                       <Link href={eventPath(slug, '/sports')} className="hover:text-foreground">
-                        ชนิดกีฬาและรุ่นการแข่งขัน
+                        {competitionLabel}
                       </Link>
                     </li>
                     <li>
@@ -703,12 +706,40 @@ const adminSectionIcons: Record<keyof typeof adminSections, LucideIcon> = {
   members: ShieldCheck,
 };
 
-function buildPlatformAdminItems(realMode: boolean): NavItem[] {
-  return [
-    { key: 'events', href: '/super-admin/events', label: 'งานกีฬา', icon: Trophy },
-    { key: 'accounts', href: '/super-admin/accounts', label: 'บัญชีผู้ใช้', icon: Users },
-    ...(realMode
-      ? [
+const workspaceItem: NavItem = {
+  key: 'workspace',
+  href: '/workspace',
+  label: 'เลือกพื้นที่ทำงาน',
+  icon: ArrowLeftRight,
+};
+
+const accountItem: NavItem = {
+  key: 'account',
+  href: '/account',
+  label: 'บัญชีของฉัน',
+  icon: UserCog,
+};
+
+const workspaceGroup: NavGroup = {
+  title: 'บัญชีและพื้นที่ทำงาน',
+  items: [workspaceItem, accountItem],
+};
+
+function buildNavGroups(platform: boolean, slug: string, realMode: boolean): NavGroup[] {
+  if (platform) {
+    const groups: NavGroup[] = [
+      {
+        title: 'จัดการแพลตฟอร์ม',
+        items: [
+          { key: 'events', href: '/super-admin/events', label: 'งานกีฬา', icon: Trophy },
+          { key: 'accounts', href: '/super-admin/accounts', label: 'บัญชีผู้ใช้', icon: Users },
+        ],
+      },
+    ];
+    if (realMode) {
+      groups.push({
+        title: 'รายงานและประวัติ',
+        items: [
           {
             key: 'reports',
             href: '/super-admin/reports',
@@ -721,32 +752,12 @@ function buildPlatformAdminItems(realMode: boolean): NavItem[] {
             label: 'บันทึกเหตุการณ์ระบบ',
             icon: History,
           },
-        ]
-      : []),
-  ];
-}
-
-function buildNavGroups(
-  platform: boolean,
-  slug: string,
-  realMode: boolean,
-  includePlatformGroup = false,
-): NavGroup[] {
-  if (platform) {
-    return [
-      {
-        title: 'จัดการแพลตฟอร์ม',
-        items: buildPlatformAdminItems(realMode),
-      },
-      {
-        title: 'บัญชีและพื้นที่ทำงาน',
-        items: [
-          { key: 'account', href: '/account', label: 'บัญชีของฉัน', icon: UserCog },
-          { key: 'workspace', href: '/workspace', label: 'เลือกพื้นที่ทำงาน', icon: ArrowLeftRight },
         ],
-      },
-    ];
+      });
+    }
+    return [...groups, workspaceGroup];
   }
+
   const manage = eventPath(slug, '/manage');
   const sectionItem = (key: keyof typeof adminSections): NavItem => ({
     key,
@@ -754,123 +765,81 @@ function buildNavGroups(
     label: adminSections[key][1],
     icon: adminSectionIcons[key],
   });
+  const realItem = (key: string, label: string, icon: LucideIcon): NavItem[] =>
+    realMode ? [{ key, href: `${manage}/${key}`, label, icon }] : [];
+
   return [
-    ...(includePlatformGroup
-      ? [
-          {
-            title: 'จัดการแพลตฟอร์ม (Super Admin)',
-            items: buildPlatformAdminItems(realMode).map((item) => ({
-              ...item,
-              key: `platform-${item.key}`,
-            })),
-          },
-        ]
-      : []),
     {
-      title: 'ภาพรวมและตั้งค่า',
-      items: [
-        { key: 'overview', href: manage, label: 'ภาพรวม', icon: LayoutDashboard },
-        sectionItem('theme'),
-        sectionItem('news'),
-      ],
+      items: [{ key: 'overview', href: manage, label: 'ภาพรวม', icon: LayoutDashboard }],
     },
     {
-      title: 'ข้อมูลการแข่งขัน',
+      title: 'เตรียมการแข่งขัน',
       items: [
-        sectionItem('sports'),
+        { ...sectionItem('sports'), label: 'กีฬาและทักษะวิชาการ' },
         sectionItem('divisions'),
         sectionItem('teams'),
-        ...(realMode
-          ? [{ key: 'athletes', href: `${manage}/athletes`, label: 'นักกีฬาและ E-ID', icon: IdCard }]
-          : []),
+        ...realItem('athletes', 'นักกีฬาและ E-ID', IdCard),
         sectionItem('venues'),
       ],
     },
     {
-      title: 'ตารางและผลการแข่งขัน',
+      title: 'จัดการแข่งขัน',
       items: [
         sectionItem('schedule'),
-        ...(realMode
-          ? [
-              {
-                key: 'auto-schedule',
-                href: `${manage}/auto-schedule`,
-                label: 'จัดตารางอัตโนมัติ',
-                icon: CalendarClock,
-              },
-            ]
-          : []),
+        ...realItem('auto-schedule', 'จัดตารางอัตโนมัติ', CalendarClock),
         sectionItem('bracket'),
-        ...(realMode
-          ? [
-              {
-                key: 'checkin',
-                href: `${manage}/checkin`,
-                label: 'เช็กชื่อข้างสนาม',
-                icon: UserCheck,
-              },
-            ]
-          : []),
+        ...realItem('checkin', 'เช็กชื่อข้างสนาม', UserCheck),
+      ],
+    },
+    {
+      title: 'ตรวจผลและสรุปอันดับ',
+      items: [
         sectionItem('results'),
-        ...(realMode
-          ? [
-              {
-                key: 'disputes',
-                href: `${manage}/disputes`,
-                label: 'คำประท้วงผล',
-                icon: Scale,
-              },
-            ]
-          : []),
+        ...realItem('disputes', 'คำประท้วงผล', Scale),
         sectionItem('placements'),
       ],
+    },
+    {
+      title: 'หน้าเว็บและข่าวสาร',
+      items: [
+        sectionItem('theme'),
+        sectionItem('news'),
+        ...realItem('media', 'คลังสื่อ', Images),
+        { key: 'public', href: eventPath(slug), label: 'หน้าสาธารณะ', icon: ExternalLink },
+      ],
+    },
+    {
+      title: 'ทีมงาน',
+      items: [sectionItem('members')],
     },
     ...(realMode
       ? [
           {
-            title: 'เอกสาร สื่อ และประวัติ',
+            title: 'เอกสารและประวัติ',
+            collapsible: true,
             items: [
-              {
-                key: 'certificates',
-                href: `${manage}/certificates`,
-                label: 'เกียรติบัตร E-Cert',
-                icon: FileBadge,
-              },
-              {
-                key: 'exports',
-                href: `${manage}/exports`,
-                label: 'ส่งออกรายงาน',
-                icon: FileSpreadsheet,
-              },
-              {
-                key: 'media',
-                href: `${manage}/media`,
-                label: 'คลังสื่อ',
-                icon: Images,
-              },
-              {
-                key: 'audit-logs',
-                href: `${manage}/audit-logs`,
-                label: 'บันทึกเหตุการณ์',
-                icon: History,
-              },
+              ...realItem('certificates', 'เกียรติบัตร E-Cert', FileBadge),
+              ...realItem('exports', 'ส่งออกรายงาน', FileSpreadsheet),
+              ...realItem('audit-logs', 'บันทึกเหตุการณ์', History),
             ],
           },
         ]
       : []),
-    {
-      title: 'ทีมงานและบัญชี',
-      items: [
-        sectionItem('members'),
-        ...(slug
-          ? [{ key: 'public', href: eventPath(slug), label: 'หน้าสาธารณะ', icon: ExternalLink }]
-          : []),
-        { key: 'account', href: '/account', label: 'บัญชีของฉัน', icon: UserCog },
-        { key: 'workspace', href: '/workspace', label: 'เลือกพื้นที่ทำงาน', icon: ArrowLeftRight },
-      ],
-    },
+    workspaceGroup,
   ];
 }
+
+function buildQuickNav(groups: NavGroup[], shortcuts: Record<string, string>): QuickNavItem[] {
+  const items = groups.flatMap((group) => group.items);
+  return Object.entries(shortcuts).flatMap(([key, label]) => {
+    const item = items.find((candidate) => candidate.key === key);
+    return item ? [{ ...item, label, ariaLabel: `เมนูลัด ${label}` }] : [];
+  });
+}
+
+const platformShortcuts = { events: 'งานกีฬา', accounts: 'ผู้ใช้', reports: 'รายงาน' };
+const eventShortcuts = { overview: 'ภาพรวม', sports: 'กีฬา', schedule: 'ตาราง', results: 'ตรวจผล' };
+const accountShortcuts = { workspace: 'พื้นที่ทำงาน', account: 'บัญชีของฉัน' };
 
 function buildBreadcrumbs(route: ScreenRoute, heading: string): { label: string; href?: string }[] {
   if (route.audience === 'super-admin') {
@@ -885,7 +854,7 @@ function buildBreadcrumbs(route: ScreenRoute, heading: string): { label: string;
   if (route.section === 'overview') return [];
   const items: { label: string; href?: string }[] = [{ label: 'ภาพรวม', href: manage }];
   if (route.section === 'divisions' && route.parentId) {
-    items.push({ label: 'ชนิดกีฬา', href: `${manage}/sports` });
+    items.push({ label: 'รุ่นการแข่งขัน', href: `${manage}/divisions` });
     items.push({ label: heading });
   } else if (route.section === 'news' && (route.mode === 'new' || route.resourceId)) {
     items.push({ label: 'ข่าวสาร', href: `${manage}/news` });
@@ -902,56 +871,15 @@ function buildBreadcrumbs(route: ScreenRoute, heading: string): { label: string;
   return items;
 }
 
-function sidebarInitials(name?: string, email?: string) {
-  const source = (name || email || 'U').trim();
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase();
-  return source.slice(0, 2).toUpperCase() || 'U';
-}
-
-function SidebarProfileCard({
-  profile,
-  roleLabel,
-  onSelect,
-}: {
-  profile?: Session | null;
-  roleLabel: string;
-  onSelect?: () => void;
-}) {
-  if (!profile) return null;
-  return (
-    <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-border bg-background/70 px-2.5 py-2">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background"
-          aria-hidden="true"
-        >
-          {sidebarInitials(profile.name, profile.email)}
-        </span>
-        <div className="grid min-w-0 leading-tight">
-          <strong className="truncate text-xs font-semibold text-foreground">{profile.name}</strong>
-          <small className="truncate text-[0.7rem] text-muted-foreground">{roleLabel}</small>
-        </div>
-      </div>
-      <Link
-        href="/account"
-        onClick={onSelect}
-        aria-label="ตั้งค่าบัญชีผู้ใช้"
-        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-      >
-        <Settings size={15} aria-hidden="true" />
-      </Link>
-    </div>
-  );
-}
-
 function SidebarEventSwitcher({
   currentSlug,
+  currentTitle,
   isSuperAdmin,
   onNavigate,
   onSelect,
 }: {
   currentSlug: string;
+  currentTitle?: string;
   isSuperAdmin: boolean;
   onNavigate?: (href: string) => boolean;
   onSelect?: () => void;
@@ -960,54 +888,55 @@ function SidebarEventSwitcher({
   const events = useAdminSwitcherEvents();
   const mode = useAuthMode();
 
-  if (mode !== 'real') return null;
-  if (!isSuperAdmin && events.length <= 1) return null;
-  if (isSuperAdmin && events.length === 0) return null;
+  if (mode !== 'real' && !isSuperAdmin) return null;
 
-  const value = currentSlug || (isSuperAdmin ? '__platform__' : '__workspace__');
-
+  const canSwitchEvents = events.some((event) => event.slug !== currentSlug);
   return (
-    <div className="mb-3 grid gap-1.5 rounded-xl border border-border bg-background/75 p-2.5">
-      <span className="flex items-center gap-1.5 px-0.5 text-[0.7rem] font-semibold text-muted-foreground">
-        <ArrowLeftRight size={12} aria-hidden="true" />
-        สลับขอบเขตงานกีฬา
-      </span>
-      <ShadcnSelect
-        aria-label="เลือกงานกีฬาที่จะจัดการ"
-        value={value}
-        className="min-h-[44px] rounded-lg bg-card px-2.5 py-1.5 text-xs font-semibold"
-        onChange={(event) => {
-          const next = event.target.value;
-          if (next === '__workspace__') return;
-          const targetHref =
-            next === '__platform__' ? '/super-admin/events' : eventPath(next, '/manage');
-          if (onNavigate && !onNavigate(targetHref)) return;
-          onSelect?.();
-          router.push(targetHref);
-        }}
-      >
-        {isSuperAdmin ? (
-          <option value="__platform__">แพลตฟอร์มส่วนกลาง (Super Admin)</option>
-        ) : (
-          !currentSlug && <option value="__workspace__">เลือกงานกีฬาที่ต้องการ…</option>
-        )}
-        {events.map((ev) => (
-          <option key={ev.slug} value={ev.slug}>
-            {ev.name} ({ev.slug})
-          </option>
-        ))}
-      </ShadcnSelect>
+    <>
       {isSuperAdmin && currentSlug && (
-        <Link
-          href="/super-admin/events"
-          onClick={onSelect}
-          className="mt-0.5 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
-        >
-          <ArrowLeft size={13} aria-hidden="true" />
-          กลับสู่แพลตฟอร์มหลัก
-        </Link>
+        <ShadcnButton asChild variant="outline" className="w-full justify-start px-3 text-sm">
+          <Link href="/super-admin/events" onClick={onSelect}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            กลับไปจัดการแพลตฟอร์ม
+          </Link>
+        </ShadcnButton>
       )}
-    </div>
+      {canSwitchEvents && (
+        <label className="grid min-w-0 gap-1.5 rounded-xl border border-border bg-background p-2.5">
+          <span className="flex items-center gap-1.5 px-0.5 text-xs font-semibold text-muted-foreground">
+            <ArrowLeftRight size={14} aria-hidden="true" />
+            {currentSlug ? 'สลับงานกีฬา' : 'เปิดงานกีฬา'}
+          </span>
+          <ShadcnSelect
+            aria-label="เลือกงานกีฬาที่จะจัดการ"
+            value={currentSlug}
+            className="min-h-11 w-full rounded-lg bg-card px-2.5 py-1.5 text-xs font-semibold"
+            onChange={(event) => {
+              const next = event.target.value;
+              if (!next) return;
+              const href = eventPath(next, '/manage');
+              const canNavigate = onNavigate?.(href) ?? true;
+              onSelect?.();
+              if (canNavigate) router.push(href);
+            }}
+          >
+            {!currentSlug && (
+              <option value="" disabled>
+                เลือกงานกีฬา
+              </option>
+            )}
+            {currentSlug && !events.some((event) => event.slug === currentSlug) && (
+              <option value={currentSlug}>{currentTitle ?? currentSlug}</option>
+            )}
+            {events.map((event) => (
+              <option key={event.slug} value={event.slug}>
+                {event.name} ({event.slug})
+              </option>
+            ))}
+          </ShadcnSelect>
+        </label>
+      )}
+    </>
   );
 }
 
@@ -1039,9 +968,13 @@ export function ManagementLayout({
   const [drawer, setDrawer] = useState(false);
   const platform = route.audience === 'super-admin';
   const slug = route.slug ?? '';
-  const manage = eventPath(slug, '/manage');
-  const isSuperAdmin = Boolean(profile?.isSuperAdmin);
-  const groups = buildNavGroups(platform, slug, mode === 'real', mode === 'real' && isSuperAdmin);
+  const isSuperAdmin =
+    Boolean(profile?.isSuperAdmin) ||
+    (mode !== 'real' &&
+      Boolean(profile?.workspaces.some((item) => item.audience === 'super-admin')));
+  const roleLabel = platform || isSuperAdmin ? 'Super Admin' : 'Event Admin';
+  const groups = buildNavGroups(platform, slug, mode === 'real');
+  const quickNavItems = buildQuickNav(groups, platform ? platformShortcuts : eventShortcuts);
   const breadcrumbs = buildBreadcrumbs(route, heading);
 
   function intercept(event: MouseEvent<HTMLDivElement>) {
@@ -1072,97 +1005,23 @@ export function ManagementLayout({
         switcher={
           <SidebarEventSwitcher
             currentSlug={platform ? '' : slug}
+            currentTitle={title}
             isSuperAdmin={isSuperAdmin}
             onNavigate={onNavigate}
             onSelect={onSelect}
           />
         }
         footer={
-          <>
-            <SidebarProfileCard
-              profile={profile}
-              roleLabel={platform || isSuperAdmin ? 'Super Admin' : 'Event Admin'}
-              onSelect={onSelect}
-            />
-            {navigationAction && (
-              <SidebarLogout>
-                <LogOut size={15} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-                {navigationAction}
-              </SidebarLogout>
-            )}
-          </>
+          navigationAction && (
+            <SidebarLogout>
+              <LogOut size={15} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+              {navigationAction}
+            </SidebarLogout>
+          )
         }
       />
     );
   }
-
-  const quickNavItems: {
-    key: string;
-    href: string;
-    label: string;
-    ariaLabel: string;
-    icon: LucideIcon;
-  }[] = platform
-    ? [
-        {
-          key: 'events',
-          href: '/super-admin/events',
-          label: 'งานกีฬา',
-          ariaLabel: 'เมนูลัด งานกีฬา',
-          icon: Trophy,
-        },
-        {
-          key: 'accounts',
-          href: '/super-admin/accounts',
-          label: 'บัญชี',
-          ariaLabel: 'เมนูลัด บัญชีผู้ใช้',
-          icon: Users,
-        },
-        {
-          key: 'workspace',
-          href: '/workspace',
-          label: 'พื้นที่',
-          ariaLabel: 'เลือกพื้นที่ทำงาน',
-          icon: ArrowLeftRight,
-        },
-        {
-          key: 'account',
-          href: '/account',
-          label: 'บัญชีฉัน',
-          ariaLabel: 'บัญชีของฉัน',
-          icon: UserCog,
-        },
-      ]
-    : [
-        {
-          key: 'overview',
-          href: manage,
-          label: 'ภาพรวม',
-          ariaLabel: 'เมนูลัด ภาพรวม',
-          icon: LayoutDashboard,
-        },
-        {
-          key: 'schedule',
-          href: `${manage}/schedule`,
-          label: 'ตาราง',
-          ariaLabel: 'เมนูลัด ตารางแข่งขัน',
-          icon: CalendarDays,
-        },
-        {
-          key: 'results',
-          href: `${manage}/results`,
-          label: 'ตรวจผล',
-          ariaLabel: 'เมนูลัด ตรวจผล',
-          icon: ClipboardCheck,
-        },
-        {
-          key: 'sports',
-          href: `${manage}/sports`,
-          label: 'กีฬา',
-          ariaLabel: 'เมนูลัด กีฬา',
-          icon: Medal,
-        },
-      ];
 
   return (
     <ControlPanelFrame
@@ -1172,13 +1031,13 @@ export function ManagementLayout({
       navigation={navigation}
       context={
         <>
-          <p>{platform ? 'PLATFORM CONTROL' : title}</p>
-          {!platform && <small>Event Admin · {slug}</small>}
+          <p>{platform ? 'จัดการแพลตฟอร์ม' : title}</p>
+          <small>{roleLabel}</small>
         </>
       }
       mobileLabel={platform ? 'Super Admin' : title}
-      drawerDescription={platform ? 'Platform Control · Super Admin' : 'Event Admin · ' + title}
-      topbarTitle={platform ? title : 'Event Admin / ' + title}
+      drawerDescription={platform ? 'Super Admin · จัดการแพลตฟอร์ม' : `${roleLabel} · ${title}`}
+      topbarTitle={platform ? title : `${roleLabel} / ${title}`}
       scopeLabel={
         platform
           ? mode === 'real'
@@ -1239,106 +1098,15 @@ export function AccountControlLayout({
         primaryManage.label))
     : '';
   const slug = primaryManage?.slug ?? '';
-  const manage = slug ? eventPath(slug, '/manage') : '';
 
-  const groups: NavGroup[] = isPlatformAdmin
-    ? buildNavGroups(true, '', mode === 'real')
-    : primaryManage
-      ? buildNavGroups(false, slug, mode === 'real')
-      : [
-          {
-            title: 'บัญชีและพื้นที่ทำงาน',
-            items: [
-              { key: 'workspace', href: '/workspace', label: 'เลือกพื้นที่ทำงาน', icon: ArrowLeftRight },
-              { key: 'account', href: '/account', label: 'บัญชีของฉัน', icon: UserCog },
-            ],
-          },
-        ];
-
-  const quickNavItems: {
-    key: string;
-    href: string;
-    label: string;
-    ariaLabel: string;
-    icon: LucideIcon;
-  }[] = isPlatformAdmin
-    ? [
-        {
-          key: 'events',
-          href: '/super-admin/events',
-          label: 'งานกีฬา',
-          ariaLabel: 'เมนูลัด งานกีฬา',
-          icon: Trophy,
-        },
-        {
-          key: 'accounts',
-          href: '/super-admin/accounts',
-          label: 'บัญชีผู้ใช้',
-          ariaLabel: 'เมนูลัด บัญชีผู้ใช้',
-          icon: Users,
-        },
-        {
-          key: 'workspace',
-          href: '/workspace',
-          label: 'พื้นที่',
-          ariaLabel: 'เลือกพื้นที่ทำงาน',
-          icon: ArrowLeftRight,
-        },
-        {
-          key: 'account',
-          href: '/account',
-          label: 'บัญชีฉัน',
-          ariaLabel: 'บัญชีของฉัน',
-          icon: UserCog,
-        },
-      ]
-    : primaryManage
-      ? [
-          {
-            key: 'overview',
-            href: manage,
-            label: 'ภาพรวม',
-            ariaLabel: 'เมนูลัด ภาพรวม',
-            icon: LayoutDashboard,
-          },
-          {
-            key: 'schedule',
-            href: `${manage}/schedule`,
-            label: 'ตาราง',
-            ariaLabel: 'เมนูลัด ตารางแข่งขัน',
-            icon: CalendarDays,
-          },
-          {
-            key: 'workspace',
-            href: '/workspace',
-            label: 'พื้นที่',
-            ariaLabel: 'เลือกพื้นที่ทำงาน',
-            icon: ArrowLeftRight,
-          },
-          {
-            key: 'account',
-            href: '/account',
-            label: 'บัญชีฉัน',
-            ariaLabel: 'บัญชีของฉัน',
-            icon: UserCog,
-          },
-        ]
-      : [
-          {
-            key: 'workspace',
-            href: '/workspace',
-            label: 'พื้นที่ทำงาน',
-            ariaLabel: 'เลือกพื้นที่ทำงาน',
-            icon: ArrowLeftRight,
-          },
-          {
-            key: 'account',
-            href: '/account',
-            label: 'บัญชีของฉัน',
-            ariaLabel: 'บัญชีของฉัน',
-            icon: UserCog,
-          },
-        ];
+  const groups =
+    isPlatformAdmin || primaryManage
+      ? buildNavGroups(isPlatformAdmin, slug, mode === 'real')
+      : [workspaceGroup];
+  const quickNavItems = buildQuickNav(
+    groups,
+    isPlatformAdmin ? platformShortcuts : primaryManage ? eventShortcuts : accountShortcuts,
+  );
 
   function navigation(onSelect?: () => void) {
     return (
@@ -1354,19 +1122,12 @@ export function AccountControlLayout({
           />
         }
         footer={
-          <>
-            <SidebarProfileCard
-              profile={profile}
-              roleLabel={isPlatformAdmin ? 'Super Admin' : primaryManage ? 'Event Admin' : 'ผู้ใช้งาน'}
-              onSelect={onSelect}
-            />
-            {navigationAction && (
-              <SidebarLogout>
-                <LogOut size={15} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-                {navigationAction}
-              </SidebarLogout>
-            )}
-          </>
+          navigationAction && (
+            <SidebarLogout>
+              <LogOut size={15} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+              {navigationAction}
+            </SidebarLogout>
+          )
         }
       />
     );
@@ -1384,7 +1145,10 @@ export function AccountControlLayout({
         navigation={navigation}
         context={
           isPlatformAdmin ? (
-            <p>PLATFORM CONTROL</p>
+            <>
+              <p>จัดการแพลตฟอร์ม</p>
+              <small>Super Admin</small>
+            </>
           ) : primaryManage ? (
             <>
               <p>{primaryManageTitle}</p>
@@ -1402,7 +1166,7 @@ export function AccountControlLayout({
         }
         drawerDescription={
           isPlatformAdmin
-            ? 'Platform Control · Super Admin'
+            ? 'Super Admin · จัดการแพลตฟอร์ม'
             : primaryManage
               ? 'Event Admin · ' + primaryManageTitle
               : profile.email

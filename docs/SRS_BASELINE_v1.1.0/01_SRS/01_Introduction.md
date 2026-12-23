@@ -1,5 +1,7 @@
 # 01 — บทนำ (SRS เวอร์ชัน 1.1.0 — ฉบับภาษาไทย · NestJS + Next.js)
 
+> ขอบเขตเพิ่มเติมสำหรับงานที่มีการแข่งขันทักษะวิชาการ เช่น พ.จ.น.ก. สัมพันธ์ ดู [CR-002 การแข่งขันทักษะวิชาการ](../00_Change_Control/CR-002_Academic_Competitions.md)
+
 > **โครงการ:** Versport — ระบบบริหารจัดการการแข่งขันกีฬาส่วนกลาง (Central Sports Competition Management System)
 > **เวอร์ชันเอกสาร:** **`v1.1.0-RC`** *(ปรับปรุงจาก `v1.0.0` ภายใต้คำขอเปลี่ยนแปลง `CR-001`)*
 > **สถานะเอกสาร:** **`PENDING APPROVAL (CR-001)`** *(รอลงนามรับรอง `CR-001` ใน `00_Change_Control/CR-001_TechStack_NestJS_NextJS_and_Thai_Localization.md` · ชุด `SRS_BASELINE/` v1.0.0 เดิมยังคงถูกแช่แข็งไม่ถูกแก้ไขทับ)*

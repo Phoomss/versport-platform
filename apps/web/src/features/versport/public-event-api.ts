@@ -321,6 +321,7 @@ export async function loadPublicEventData(slug: string, signal?: AbortSignal): P
     name: dto.name,
     slug: dto.slug,
     sportCategory: dto.sportCategory,
+    competitionTrack: dto.competitionTrack,
     description: dto.description ?? '',
     venueId: dto.defaultVenueId ?? '',
     active: dto.isActive,

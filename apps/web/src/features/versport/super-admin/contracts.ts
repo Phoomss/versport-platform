@@ -167,6 +167,10 @@ export interface SuperAdminAdapter {
     eventId: string,
     input: { status: EventStatus; reason?: string },
   ): Promise<PlatformEvent>;
+  updateEventVisibility?(
+    slug: string,
+    isPublic: boolean,
+  ): Promise<Pick<PlatformEvent, 'id' | 'status' | 'isPublic'>>;
   createUser(
     input: CreateUserInput,
   ): Promise<{ user: PlatformUser; activationEmailQueued: boolean }>;

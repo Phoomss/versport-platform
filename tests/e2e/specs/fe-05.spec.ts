@@ -133,17 +133,23 @@ test('UX-SA-01 validates dates and slugs, creates once and confirms the lifecycl
 
   const activate = page.getByRole('button', { name: 'เปิดใช้งานงานกีฬา' });
   await activate.click();
-  await expect(page.getByRole('dialog')).toContainText('Draft → Active');
+  await expect(page.getByRole('dialog')).toContainText('ฉบับร่าง → เปิดใช้งาน');
   await page.keyboard.press('Escape');
   await expect(activate).toBeFocused();
   await activate.click();
-  await page.getByRole('dialog').getByRole('button', { name: 'ยืนยัน', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'ยืนยันเปิดใช้งานงานกีฬา', exact: true })
+    .click();
   await expect(page.getByText('เปิดใช้งานงานกีฬาแล้ว')).toBeVisible();
 
   await page.getByRole('button', { name: 'เก็บถาวรงานกีฬา' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Active → Archived');
+  await expect(page.getByRole('dialog')).toContainText('เปิดใช้งาน → เก็บถาวร');
   await page.getByRole('dialog').getByLabel('เหตุผล (ไม่บังคับ)').fill('จบการแข่งขัน');
-  await page.getByRole('dialog').getByRole('button', { name: 'ยืนยัน', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'ยืนยันเก็บถาวรงานกีฬา', exact: true })
+    .click();
   await expect(page.getByText('เก็บถาวรงานกีฬาแล้ว')).toBeVisible();
   await expect(page.getByText('อ่านอย่างเดียว', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: 'เก็บถาวรงานกีฬา' })).toHaveCount(0);

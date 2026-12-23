@@ -231,22 +231,24 @@ export function MatchDetail({
             </Link>
           </ShadcnButton>
         )}
-        {real && (match.scoreDisplay !== null || match.matchStatus === 'finished') && (
-          <ShadcnButton
-            asChild
-            variant="outline"
-            className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
-          >
-            <a
-              href={`/api/v1/public/e/${encodeURIComponent(data.event.slug)}/matches/${encodeURIComponent(match.id)}/social-card.png`}
-              target="_blank"
-              rel="noopener noreferrer"
+        {real &&
+          !match.rankedEntries &&
+          (match.scoreDisplay !== null || match.matchStatus === 'finished') && (
+            <ShadcnButton
+              asChild
+              variant="outline"
+              className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
             >
-              <ImageDown className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
-              <span>การ์ดผลแข่ง PNG</span>
-            </a>
-          </ShadcnButton>
-        )}
+              <a
+                href={`/api/v1/public/e/${encodeURIComponent(data.event.slug)}/matches/${encodeURIComponent(match.id)}/social-card.png`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ImageDown className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
+                <span>การ์ดผลแข่ง PNG</span>
+              </a>
+            </ShadcnButton>
+          )}
       </div>
     </div>
   );

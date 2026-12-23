@@ -44,11 +44,13 @@ import {
 import {
   canEnterScore,
   initialScore,
+  isScoreEditable,
   resultParticipants,
   resultProtected,
   scoreEntries,
 } from './result-model';
 import { ScoreInputs } from './score-inputs';
+import { RankedResults } from '../ranked-results';
 import { ScheduleConflict } from './schedule-model';
 import { isReadonly } from './shell';
 
@@ -61,7 +63,9 @@ type Props = {
 const teamName = (data: EventData, id: string) =>
   data.teams.find((team) => team.id === id)?.name ?? 'รอคู่แข่งขัน';
 const matchName = (data: EventData, match: Match) =>
-  `${teamName(data, match.homeId)} — ${teamName(data, match.awayId)}`;
+  match.rankedEntries
+    ? `${match.rankedEntries.length} รายการสมัคร`
+    : `${teamName(data, match.homeId)} — ${teamName(data, match.awayId)}`;
 const resultMessage = {
   score: 'บันทึกคะแนนชั่วคราวแล้ว (จำลอง)',
   submit: 'ส่งผลจบแมตช์แล้ว (จำลอง)',
@@ -348,6 +352,12 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
   const busy = useRef(false);
   const division = data.divisions.find(({ id }) => id === match.divisionId);
   const readonly = isReadonly(data.event);
+  const rankedEntries = match.rankedEntries;
+  const rankedScoreType =
+    division?.scoreType === 'points' || division?.scoreType === 'time'
+      ? division.scoreType
+      : undefined;
+  const participantNames = new Map(data.entries.map(({ id, name }) => [id, name]));
   const save = useMutation({
     async mutationFn(input: Submission) {
       if (!navigator.onLine) throw new AdapterError('UNAVAILABLE', 'ออฟไลน์ กรุณาเชื่อมต่อก่อนบันทึก');
@@ -423,7 +433,18 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
     <div className="vs-stack vs-results-admin">
       {success && <Notice kind="success">{success}</Notice>}
       {save.isPending && <Notice>กำลังบันทึกผลการแข่งขัน</Notice>}
-      <MatchCard match={match} data={data} scoreOnly />
+      {rankedEntries ? (
+        <Card className="grid gap-3 p-4 sm:p-6">
+          <h2 className="text-base font-semibold">คะแนนและอันดับการแข่งขัน</h2>
+          <RankedResults
+            entries={rankedEntries}
+            participantNames={participantNames}
+            time={rankedScoreType === 'time'}
+          />
+        </Card>
+      ) : (
+        <MatchCard match={match} data={data} scoreOnly />
+      )}
       <Card asChild className="p-4 sm:p-6">
         <section className="vs-card vs-stack">
           <h2>สถานะผลการแข่งขัน</h2>
@@ -445,9 +466,10 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
           {resultProtected(match) && (
             <Notice kind="warning">ผลนี้เปิดให้อ่านอย่างเดียวสำหรับการแก้ไขปกติ</Notice>
           )}
-          {division && resultParticipants(match).length !== 2 && !resultProtected(match) && (
-            <Notice>บันทึกคะแนนได้เมื่อมีคู่แข่งขันที่รองรับครบสองช่อง</Notice>
-          )}
+          {division &&
+            !rankedEntries &&
+            resultParticipants(match).length !== 2 &&
+            !resultProtected(match) && <Notice>บันทึกคะแนนได้เมื่อมีคู่แข่งขันที่รองรับครบสองช่อง</Notice>}
           {!confirmation && !exception && error}
           <div className="vs-actions vs-result-actions [&>a]:flex-[1_1_100%] [&>button]:flex-[1_1_100%] min-[761px]:[&>a]:flex-[0_1_15rem] min-[761px]:[&>button]:flex-[0_1_15rem]">
             {!readonly && match.resultStatus === 'submitted' && !resultProtected(match) && (
@@ -501,6 +523,21 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
           </div>
         </section>
       </Card>
+      {!readonly &&
+        rankedEntries &&
+        rankedScoreType &&
+        rankedEntries.length >= 2 &&
+        isScoreEditable(match) && (
+          <RankedScoreForm
+            key={match.version}
+            match={match}
+            entries={rankedEntries}
+            participantNames={participantNames}
+            type={rankedScoreType}
+            disabled={save.isPending || needsReload}
+            submit={send}
+          />
+        )}
       {!readonly && division && canEnterScore(match) && (
         <ResultScoreForm
           key={match.version}
@@ -697,6 +734,78 @@ function ObsControls({
           </div>
         </Modal>
       )}
+    </Card>
+  );
+}
+
+function RankedScoreForm({
+  match,
+  entries,
+  participantNames,
+  type,
+  disabled,
+  submit,
+}: {
+  match: Match;
+  entries: NonNullable<Match['rankedEntries']>;
+  participantNames: ReadonlyMap<string, string>;
+  type: 'points' | 'time';
+  disabled: boolean;
+  submit: (input: Submission) => void;
+}) {
+  const scoreLabel = type === 'time' ? 'เวลา (วินาที)' : 'คะแนน';
+  return (
+    <Card asChild className="p-4 sm:p-6">
+      <form
+        className="vs-card vs-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const trigger = (event.nativeEvent as SubmitEvent).submitter;
+          submit({
+            operation: trigger?.getAttribute('value') === 'submit' ? 'submit' : 'score',
+            command: {
+              version: match.version,
+              client_request_id: crypto.randomUUID(),
+              entries: entries.map(({ entryId }) => ({
+                entryId,
+                scoreNumeric: Number(form.get(entryId)),
+                scoreDetail: { schema_version: 1, score_type: type },
+              })),
+            },
+          });
+        }}
+      >
+        <h2>บันทึกคะแนนรอบจัดอันดับ</h2>
+        <fieldset className="m-0 grid gap-3 border-0 p-0" disabled={disabled}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {entries.map(({ entryId, slot, teamName, scoreNumeric }) => (
+              <Field
+                key={entryId}
+                label={`${scoreLabel} · ${participantNames.get(entryId) ?? teamName ?? 'ผู้เข้าแข่งขัน'} · ลำดับที่ ${slot}`}
+              >
+                <Input
+                  name={entryId}
+                  type="number"
+                  min={type === 'time' ? 0.001 : 0}
+                  max={999999999.999}
+                  step={0.001}
+                  required
+                  defaultValue={scoreNumeric ?? undefined}
+                />
+              </Field>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" value="score">
+              บันทึกคะแนนชั่วคราว
+            </Button>
+            <Button primary type="submit" value="submit">
+              ส่งผลจบการแข่งขัน
+            </Button>
+          </div>
+        </fieldset>
+      </form>
     </Card>
   );
 }

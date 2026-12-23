@@ -23,6 +23,7 @@ import {
   type AdminEventSummaryDto,
   type AdminUserSummaryDto,
 } from '../../../lib/api-super-admin';
+import { tenantUpdateSettingsApi } from '../../../lib/api-event-admin';
 import { ApiError } from '../../../lib/api-http';
 import { AuthError } from '../auth/contracts';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
@@ -283,6 +284,17 @@ export function createRealSuperAdminAdapter(request: AuthorizedRequestFn): Super
         return toPlatformEvent(updated);
       } catch (error) {
         throw mapPlatformError(error, 'ไม่สามารถเปลี่ยนสถานะงานกีฬาได้');
+      }
+    },
+
+    async updateEventVisibility(slug, isPublic) {
+      try {
+        const updated = await request((token) =>
+          tenantUpdateSettingsApi(token, slug, { isPublic }),
+        );
+        return { id: updated.id, status: updated.status, isPublic: updated.isPublic };
+      } catch (error) {
+        throw mapPlatformError(error, 'ไม่สามารถบันทึกการมองเห็นของงานกีฬาได้');
       }
     },
 

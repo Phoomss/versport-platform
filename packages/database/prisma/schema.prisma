@@ -52,6 +52,13 @@ enum SportCategory {
   @@map("sport_category")
 }
 
+enum CompetitionTrack {
+  sport
+  academic
+
+  @@map("competition_track")
+}
+
 enum DivisionFormat {
   knockout
   round_robin
@@ -345,7 +352,8 @@ model Sport {
   eventId                 String        @map("event_id") @db.Uuid
   name                    String        @db.VarChar(255)
   slug                    String        @db.VarChar(100)
-  sportCategory           SportCategory @default(team) @map("sport_category")
+  sportCategory           SportCategory    @default(team) @map("sport_category")
+  competitionTrack        CompetitionTrack @default(sport) @map("competition_track")
   iconUrl                 String?       @map("icon_url") @db.VarChar(512)
   coverImage              String?       @map("cover_image") @db.VarChar(512)
   description             String?       @db.Text

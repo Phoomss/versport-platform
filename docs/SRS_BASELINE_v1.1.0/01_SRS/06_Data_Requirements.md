@@ -8,6 +8,8 @@
 
 ---
 
+> โครงสร้างเพิ่มเติมใช้ `sports.competition_track` ค่า `sport | academic` ค่าเริ่มต้น `sport` ดู [CR-002 การแข่งขันทักษะวิชาการ](../00_Change_Control/CR-002_Academic_Competitions.md)
+
 ## 6.1 มาตรฐานสถาปัตยกรรมฐานข้อมูล (`PostgreSQL 16` + `Prisma ORM` บน `NestJS` Modular Monolith)
 - **ระบบจัดการฐานข้อมูล:** `PostgreSQL 16` ร่วมกับ `Redis 7+` (ตัวเดียวทำ 4 หน้าที่: Cache / Socket.IO Pub-Sub / Rate Limit / `BullMQ`) และจัดการ Schema/Migration ผ่าน **Prisma ORM** ภายใน `apps/api` และ `apps/worker`
 - **มาตรฐานคีย์หลัก (`DEC-DB-002`):** ใช้ **`UUID v7`** (`uuidv7`) ทุกตารางทั้ง 25 ตาราง

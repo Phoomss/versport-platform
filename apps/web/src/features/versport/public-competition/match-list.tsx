@@ -74,8 +74,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
   const division = params.get('division') ?? '';
 
   const activeFilterCount =
-    [day, sport, team, venue, status, division].filter(Boolean).length +
-    (keyword.trim() ? 1 : 0);
+    [day, sport, team, venue, status, division].filter(Boolean).length + (keyword.trim() ? 1 : 0);
   const sports = data.sports.map((item): Option => [item.id, item.name]);
   const divisions = data.divisions
     .filter((item) => !sport || item.sportId === sport)
@@ -104,14 +103,19 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
     .filter((match) => {
       if (day && isoDay(match.startsAt) !== day) return false;
       if (sport && sportByDivision.get(match.divisionId) !== sport) return false;
-      if (team && ![match.homeId, match.awayId].includes(team)) return false;
+      const matchTeamIds = match.rankedEntries?.map(({ teamId }) => teamId ?? '') ?? [
+        match.homeId,
+        match.awayId,
+      ];
+      if (team && !matchTeamIds.includes(team)) return false;
       if (venue && match.venueId !== venue) return false;
       if (division && match.divisionId !== division) return false;
       if (status && (results ? match.resultStatus : match.matchStatus) !== status) return false;
       if (normalizedKeyword) {
         const haystack = [
-          teamNameById.get(match.homeId) ?? data.opponentNames?.[match.homeId] ?? '',
-          teamNameById.get(match.awayId) ?? data.opponentNames?.[match.awayId] ?? '',
+          ...matchTeamIds.map(
+            (teamId) => teamNameById.get(teamId) ?? data.opponentNames?.[teamId] ?? '',
+          ),
           sportNameById.get(sportByDivision.get(match.divisionId) ?? '') ?? '',
           venueNameById.get(match.venueId) ?? '',
           match.round,
@@ -298,11 +302,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
           </div>
 
           {/* Quick Status Pills */}
-          <div
-            className="flex flex-wrap items-center gap-2"
-            role="group"
-            aria-label="กรองตามสถานะ"
-          >
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="กรองตามสถานะ">
             {quickStatusOptions.map((option) => {
               const active = status === option.value;
               return (
@@ -420,9 +420,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
                   : 'ยังไม่มีรายการแข่งขัน'}
             </p>
             {baseline.length > 0 && (
-              <p className="text-sm text-muted-foreground">
-                ลองเปลี่ยนเงื่อนไขหรือล้างตัวกรองเพื่อดูทั้งหมด
-              </p>
+              <p className="text-sm text-muted-foreground">ลองเปลี่ยนเงื่อนไขหรือล้างตัวกรองเพื่อดูทั้งหมด</p>
             )}
           </div>
           {activeFilterCount > 0 && (

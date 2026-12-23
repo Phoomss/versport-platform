@@ -1,14 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import {
-  BarChart3,
-  CalendarDays,
-  FileText,
-  MapPin,
-  Network,
-  Trophy,
-} from 'lucide-react';
+import { BarChart3, BookOpen, CalendarDays, FileText, MapPin, Network, Trophy } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { ShadcnButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -36,37 +29,53 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
   const base = eventPath(slug, '/sports');
 
   if (!resourceId) {
+    const academic = data.sports.filter((sport) => sport.competitionTrack === 'academic');
+    const groups = [
+      { label: 'กีฬา', items: data.sports.filter((sport) => sport.competitionTrack !== 'academic') },
+      { label: 'ทักษะวิชาการ', items: academic },
+    ].filter(({ items }) => items.length > 0);
     return (
       <div className="space-y-5">
         <Heading
-          title="ชนิดกีฬา"
+          title={academic.length ? 'กีฬาและทักษะวิชาการ' : 'ชนิดกีฬา'}
           badge={
             <Badge className="rounded-full bg-accent px-3 py-0.5 text-xs font-semibold text-accent-foreground">
-              {data.sports.length} ชนิดกีฬา
+              {data.sports.length} {academic.length ? 'รายการ' : 'ชนิดกีฬา'}
             </Badge>
           }
         >
-          เลือกชนิดกีฬาเพื่อดูรุ่นการแข่งขัน ตาราง สายแข่ง และระเบียบการ
+          เลือกรายการเพื่อดูรุ่นการแข่งขัน ตาราง ผล และระเบียบการ
         </Heading>
 
         {data.sports.length > 0 ? (
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-            {data.sports.map((sport) => {
-              const divisionCount = data.divisions.filter(
-                (division) => division.sportId === sport.id,
-              ).length;
-              return (
-                <SupportingRecord
-                  key={sport.id}
-                  href={`${base}/${encodeURIComponent(sport.slug)}`}
-                  title={sport.name}
-                  icon={<Trophy className="h-5 w-5" strokeWidth={1.8} />}
-                >
-                  <span>{divisionCount} รุ่นการแข่งขัน</span>
-                </SupportingRecord>
-              );
-            })}
-          </div>
+          groups.map(({ label, items }) => (
+            <section className="space-y-3" key={label}>
+              {academic.length > 0 && <h2 className="text-lg font-bold">{label}</h2>}
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                {items.map((sport) => {
+                  const divisionCount = data.divisions.filter(
+                    (division) => division.sportId === sport.id,
+                  ).length;
+                  return (
+                    <SupportingRecord
+                      key={sport.id}
+                      href={`${base}/${encodeURIComponent(sport.slug)}`}
+                      title={sport.name}
+                      icon={
+                        sport.competitionTrack === 'academic' ? (
+                          <BookOpen className="h-5 w-5" strokeWidth={1.8} />
+                        ) : (
+                          <Trophy className="h-5 w-5" strokeWidth={1.8} />
+                        )
+                      }
+                    >
+                      <span>{divisionCount} รุ่นการแข่งขัน</span>
+                    </SupportingRecord>
+                  );
+                })}
+              </div>
+            </section>
+          ))
         ) : (
           <Card className="flex flex-col items-center gap-3 border-dashed border-border bg-card/80 px-6 py-12 text-center shadow-none">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
@@ -89,6 +98,7 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
     );
   }
 
+  const academic = sport.competitionTrack === 'academic';
   const divisions = data.divisions.filter((item) => item.sportId === sport.id);
   const venue = data.venues.find((item) => item.id === sport.venueId);
   const bracketMatches = new Set(data.bracket.map((slot) => slot.matchId));
@@ -109,8 +119,8 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
 
   return (
     <div className="space-y-5">
-      <Heading title={sport.name} backHref={base} backLabel="กลับรายการกีฬา">
-        รุ่นการแข่งขันและระเบียบการ
+      <Heading title={sport.name} backHref={base} backLabel="กลับรายการแข่งขัน">
+        {academic ? 'ทักษะวิชาการ' : 'กีฬา'} · รุ่นการแข่งขันและระเบียบการ
       </Heading>
 
       {/* Sport Overview Card */}
@@ -127,7 +137,9 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-background/70 px-3.5 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
           >
             <MapPin className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
-            <span>สนามหลัก · {venue.name}</span>
+            <span>
+              {academic ? 'สถานที่แข่งขัน' : 'สนามหลัก'} · {venue.name}
+            </span>
           </Link>
         )}
 
@@ -171,7 +183,10 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
                           `/schedule?${new URLSearchParams({ sport: sport.id, division: division.id })}`,
                         )}
                       >
-                        <CalendarDays className="h-3.5 w-3.5 text-accent-foreground" aria-hidden="true" />
+                        <CalendarDays
+                          className="h-3.5 w-3.5 text-accent-foreground"
+                          aria-hidden="true"
+                        />
                         <span>ตาราง</span>
                       </Link>
                     </ShadcnButton>
@@ -187,7 +202,10 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
                           `/results?${new URLSearchParams({ sport: sport.id, division: division.id })}`,
                         )}
                       >
-                        <BarChart3 className="h-3.5 w-3.5 text-accent-foreground" aria-hidden="true" />
+                        <BarChart3
+                          className="h-3.5 w-3.5 text-accent-foreground"
+                          aria-hidden="true"
+                        />
                         <span>ผลแข่ง</span>
                       </Link>
                     </ShadcnButton>
@@ -199,7 +217,10 @@ export function Sports({ data, resourceId }: { data: EventData; resourceId?: str
                         className="rounded-xl border-border bg-popover text-xs font-semibold text-foreground shadow-none hover:bg-accent"
                       >
                         <Link href={eventPath(slug, `/bracket/${encodeURIComponent(division.id)}`)}>
-                          <Network className="h-3.5 w-3.5 text-accent-foreground" aria-hidden="true" />
+                          <Network
+                            className="h-3.5 w-3.5 text-accent-foreground"
+                            aria-hidden="true"
+                          />
                           <span>สายแข่ง</span>
                         </Link>
                       </ShadcnButton>

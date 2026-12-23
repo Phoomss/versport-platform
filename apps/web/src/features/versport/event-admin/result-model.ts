@@ -86,12 +86,13 @@ export function resultParticipants(match: Match) {
 
 export const resultProtected = (match: Match) =>
   match.locked || match.isBye || ['verified', 'official', 'disputed'].includes(match.resultStatus);
-export const canEnterScore = (match: Match) =>
+export const isScoreEditable = (match: Match) =>
   !match.scoreEntryBlockedReason &&
   !resultProtected(match) &&
-  resultParticipants(match).length === 2 &&
   ['scheduled', 'live', 'finished'].includes(match.matchStatus) &&
   match.resultStatus !== 'submitted';
+export const canEnterScore = (match: Match) =>
+  !match.rankedEntries && isScoreEditable(match) && resultParticipants(match).length === 2;
 
 export function initialScore(type: ScoreType, score: Match['score'], value = NaN): ScoreValue {
   if (score?.type === type) return score;

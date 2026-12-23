@@ -1,5 +1,5 @@
 import type { DivisionFormat, ScoreType, SportCategory, ThirdPlaceRule } from '@versport/database';
-import type { PaginatedResult } from '@versport/shared';
+import type { CompetitionTrack, PaginatedResult } from '@versport/shared';
 
 export interface DivisionItem {
   id: string;
@@ -22,6 +22,7 @@ export interface SportItem {
   name: string;
   slug: string;
   sportCategory: SportCategory;
+  competitionTrack: CompetitionTrack;
   iconUrl: string | null;
   coverImage: string | null;
   description: string | null;

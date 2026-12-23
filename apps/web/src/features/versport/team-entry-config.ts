@@ -34,6 +34,7 @@ const entrySchema = z.object({
   id: z.string().min(1),
   teamId: z.string().min(1),
   divisionId: z.string().min(1),
+  athleteId: z.string().uuid().optional(),
   groupName: z.string().trim().min(1).max(64).nullish(),
   seedNumber: z.number().int().min(1).max(64).nullish(),
   status: z.enum(['active', 'withdrawn', 'disqualified']).optional(),

@@ -803,6 +803,7 @@ describe('User Management HTTP Integration (FR-13.1, FR-13.3, PERM-ACC-01..03, D
       name: 'Football',
       slug: 'football',
       sportCategory: 'team',
+      competitionTrack: 'sport',
       iconUrl: null,
       coverImage: null,
       description: null,

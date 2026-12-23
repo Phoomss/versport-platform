@@ -26,7 +26,6 @@ import {
   PauseCircle,
   Plus,
   Settings,
-  ShieldAlert,
   Sparkles,
   Tag,
   Trophy,
@@ -34,7 +33,7 @@ import {
   Users,
   Wand2,
 } from 'lucide-react';
-import { useState, type FormEvent, type ReactElement } from 'react';
+import { useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthMode } from '../auth/provider';
 import {
@@ -76,7 +75,7 @@ const statusThaiLabels: Record<EventStatus, string> = {
   suspended: 'ถูกระงับ',
   archived: 'เก็บถาวร',
 };
-export const eventStatusTones: Record<
+const eventStatusTones: Record<
   EventStatus,
   'neutral' | 'warning' | 'live' | 'danger' | 'finished'
 > = {
@@ -1085,61 +1084,236 @@ const changeSuccessLabels: Record<EventStatus, string> = {
   suspended: 'ระงับงานกีฬาชั่วคราวแล้ว',
   archived: 'เก็บถาวรงานกีฬาแล้ว',
 };
-const changeWarnings: Record<EventStatus, string> = {
-  draft: 'งานจะกลับเป็นฉบับร่างและยังไม่เปิดให้เข้าชมสาธารณะ',
-  pending: 'งานจะอยู่ในสถานะรออนุมัติและเปิดให้อ่านอย่างเดียวจนกว่าจะเปิดใช้งาน',
-  active: 'งานจะเปิดให้เข้าชมตามการมองเห็นที่ตั้งไว้',
-  suspended: 'งานจะถูกระงับชั่วคราว ผู้ดูแลงานไม่สามารถแก้ไขข้อมูลได้จนกว่าจะเปิดใช้งานอีกครั้ง',
-  archived: 'งานจะเป็นแบบอ่านอย่างเดียวถาวร ข้อมูลการแข่งขันจะยังอยู่',
+const changeWarnings: Record<Exclude<EventStatus, 'active'>, string> = {
+  draft: 'งานจะกลับเป็นฉบับร่าง ผู้ชมทั่วไปยังเข้าชมไม่ได้',
+  pending: 'งานจะอยู่ในรายการรออนุมัติ ผู้ชมทั่วไปยังเข้าชมไม่ได้',
+  suspended: 'ผู้ชมทั่วไปจะเข้าชมไม่ได้ และผู้ดูแลงานจะยังแก้ไขข้อมูลไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง',
+  archived: 'งานจะเก็บถาวรและอ่านได้อย่างเดียว',
 };
 
-const lifecycleSteps: readonly { key: EventStatus; label: string; caption: string }[] = [
-  { key: 'draft', label: 'Draft', caption: 'ฉบับร่าง' },
-  { key: 'pending', label: 'Pending', caption: 'รออนุมัติ' },
-  { key: 'active', label: 'Active', caption: 'เปิดใช้งาน' },
-  { key: 'archived', label: 'Archived', caption: 'เก็บถาวร' },
-];
+type PublicationChange = { status: EventStatus } | { isPublic: boolean };
+type PublicationResult = Pick<PlatformEvent, 'id' | 'status' | 'isPublic'>;
+
+function EventPublication({
+  event,
+  adapter,
+  onChange,
+}: {
+  event: PlatformEvent;
+  adapter: SuperAdminAdapter;
+  onChange: (updated: PublicationResult) => Promise<void>;
+}) {
+  const mode = useAuthMode();
+  const [next, setNext] = useState<PublicationChange>();
+  const [success, setSuccess] = useState('');
+  const [copyResult, setCopyResult] = useState<'copied' | 'failed'>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const transitions = (mode === 'real' ? realEventTransitions : mockEventTransitions)[event.status];
+  const isPublished = event.isPublic && ['active', 'archived'].includes(event.status);
+  const canSetVisibility =
+    Boolean(adapter.updateEventVisibility) && !['archived', 'suspended'].includes(event.status);
+  const activationLabel =
+    event.status === 'suspended'
+      ? event.isPublic
+        ? 'เปิดใช้งานและเผยแพร่อีกครั้ง'
+        : 'เปิดใช้งานอีกครั้ง'
+      : event.isPublic
+        ? 'อนุมัติและเผยแพร่งานกีฬา'
+        : canSetVisibility
+          ? 'เปิดใช้งานเฉพาะภายใน'
+          : changeLabels.active;
+  const visibilityLabel = (isPublic: boolean) =>
+    isPublic
+      ? event.status === 'active'
+        ? 'เผยแพร่งานกีฬา'
+        : 'เตรียมเผยแพร่งานกีฬา'
+      : 'เปลี่ยนเป็นงานภายใน';
+  const selectedStatus = next && 'status' in next ? next.status : undefined;
+  const selectedVisibility = next && 'isPublic' in next ? next.isPublic : undefined;
+  const actionLabel = selectedStatus
+    ? selectedStatus === 'active'
+      ? activationLabel
+      : changeLabels[selectedStatus]
+    : selectedVisibility !== undefined
+      ? visibilityLabel(selectedVisibility)
+      : '';
+  const publicOutcome = 'เมื่อยืนยัน ผู้ชมทั่วไปจะเข้าชมหน้าสาธารณะและพบงานในรายการงานกีฬาได้ทันที';
+  let outcome = '';
+  if (selectedStatus === 'active') {
+    outcome = event.isPublic
+      ? publicOutcome
+      : 'งานจะเปิดใช้งานสำหรับผู้มีสิทธิ์ ผู้ชมทั่วไปยังเข้าชมไม่ได้จนกว่าจะเผยแพร่';
+  } else if (selectedStatus) {
+    outcome = changeWarnings[selectedStatus];
+    if (selectedStatus === 'archived') {
+      outcome += event.isPublic ? ' ผู้ชมทั่วไปจะเข้าชมงานที่เก็บถาวรได้' : ' ผู้ชมทั่วไปจะเข้าชมไม่ได้';
+    }
+  } else if (selectedVisibility) {
+    outcome =
+      event.status === 'active'
+        ? publicOutcome
+        : 'ระบบจะตั้งการมองเห็นเป็นสาธารณะ เมื่ออนุมัติเปิดใช้งานแล้วผู้ชมจึงจะเข้าชมได้';
+  } else if (selectedVisibility === false) {
+    outcome = 'ผู้ชมทั่วไปจะเข้าชมงานไม่ได้ ผู้ดูแลงานยังเข้าถึงได้ตามสิทธิ์';
+  }
+  const guidance =
+    event.status === 'archived'
+      ? 'อ่านอย่างเดียว · งานนี้เก็บถาวรแล้ว'
+      : event.status === 'suspended'
+        ? 'เปิดใช้งานอีกครั้งเพื่อให้ผู้ดูแลกลับมาจัดการงานได้'
+        : isPublished
+          ? 'ผู้ชมทั่วไปเข้าชมหน้าสาธารณะของงานนี้ได้'
+          : event.status === 'active'
+            ? 'งานเปิดใช้งานแล้ว หากพร้อมให้ผู้ชมเข้าชม ให้กดเผยแพร่งานกีฬา'
+            : event.isPublic
+              ? 'งานพร้อมเผยแพร่ เมื่ออนุมัติแล้วผู้ชมทั่วไปจะเข้าชมได้ทันที'
+              : 'งานตั้งเป็นภายใน หากต้องการเปิดให้ผู้ชมเข้าชม ให้เตรียมเผยแพร่ก่อนอนุมัติ';
+  const offerPrepare =
+    canSetVisibility &&
+    !event.isPublic &&
+    (event.status === 'active' || transitions.includes('active'));
+
+  function openChange(change: PublicationChange) {
+    setSuccess('');
+    setCopyResult(undefined);
+    setNext(change);
+  }
+
+  return (
+    <TableCard className="grid gap-4 p-4 sm:p-5">
+      <div className="grid gap-2">
+        <h2 ref={heading} tabIndex={-1} className="text-lg font-bold text-foreground">
+          อนุมัติและเผยแพร่งานกีฬา
+        </h2>
+        <div className="flex flex-wrap gap-2">
+          <StatusDotBadge status={eventStatusTones[event.status]}>
+            {statusThaiLabels[event.status]}
+          </StatusDotBadge>
+          <StatusDotBadge status={isPublished ? 'live' : 'neutral'}>
+            {isPublished ? 'เผยแพร่แล้ว' : 'ผู้ชมยังเข้าชมไม่ได้'}
+          </StatusDotBadge>
+        </div>
+        <p className="text-sm text-muted-foreground">{guidance}</p>
+      </div>
+      {success && <Notice kind="success">{success}</Notice>}
+      <div className="flex flex-wrap gap-2">
+        {offerPrepare && (
+          <Button primary onClick={() => openChange({ isPublic: true })}>
+            <Globe size={16} aria-hidden="true" />
+            {visibilityLabel(true)}
+          </Button>
+        )}
+        {transitions.includes('active') && (
+          <Button primary={!offerPrepare} onClick={() => openChange({ status: 'active' })}>
+            {activationLabel}
+          </Button>
+        )}
+        {isPublished && mode === 'real' && (
+          <>
+            <Action primary href={tenantEventPath(event.slug)}>
+              <ExternalLink size={16} aria-hidden="true" />
+              เปิดหน้าสาธารณะ
+            </Action>
+            <Button
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(
+                    new URL(tenantEventPath(event.slug), window.location.origin).href,
+                  );
+                  setCopyResult('copied');
+                } catch {
+                  setCopyResult('failed');
+                }
+              }}
+            >
+              <Copy size={16} aria-hidden="true" />
+              คัดลอกลิงก์งาน
+            </Button>
+          </>
+        )}
+      </div>
+      {copyResult === 'copied' && <Notice kind="success">คัดลอกลิงก์แล้ว</Notice>}
+      {copyResult === 'failed' && (
+        <Notice kind="warning">คัดลอกลิงก์ไม่สำเร็จ คุณสามารถคัดลอกจากแถบที่อยู่ของหน้าสาธารณะได้</Notice>
+      )}
+      {(transitions.some((status) => status !== 'active') ||
+        (canSetVisibility && event.isPublic)) && (
+        <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+          {canSetVisibility && event.isPublic && (
+            <Button onClick={() => openChange({ isPublic: false })}>
+              {visibilityLabel(false)}
+            </Button>
+          )}
+          {transitions
+            .filter((status) => status !== 'active')
+            .map((status) => (
+              <Button key={status} onClick={() => openChange({ status })}>
+                {changeLabels[status]}
+              </Button>
+            ))}
+        </div>
+      )}
+      {next && (
+        <ConfirmChange
+          title={actionLabel}
+          confirmLabel={`ยืนยัน${actionLabel}`}
+          reasonMax={'status' in next ? 1000 : undefined}
+          onClose={() => setNext(undefined)}
+          onConfirm={async (reason) => {
+            const updated =
+              'status' in next
+                ? await adapter.updateEventStatus(event.id, { status: next.status, reason })
+                : await adapter.updateEventVisibility?.(event.slug, next.isPublic);
+            if (!updated) throw new PlatformError('ไม่สามารถบันทึกการมองเห็นของงานกีฬาได้');
+            await onChange(updated);
+          }}
+          onSuccess={() => {
+            setSuccess(
+              selectedStatus === 'active' && event.isPublic
+                ? 'อนุมัติและเผยแพร่งานกีฬาแล้ว'
+                : selectedStatus
+                  ? changeSuccessLabels[selectedStatus]
+                  : selectedVisibility
+                    ? event.status === 'active'
+                      ? 'เผยแพร่งานกีฬาแล้ว'
+                      : 'ตั้งการมองเห็นเป็นสาธารณะแล้ว พร้อมสำหรับการอนุมัติ'
+                    : 'เปลี่ยนเป็นงานภายในแล้ว',
+            );
+            setNext(undefined);
+            requestAnimationFrame(() => heading.current?.focus());
+          }}
+        >
+          <p className="text-sm font-semibold">{event.name}</p>
+          {selectedStatus && (
+            <p className="text-sm text-muted-foreground">
+              {statusThaiLabels[event.status]} → {statusThaiLabels[selectedStatus]}
+            </p>
+          )}
+          <Notice>{outcome}</Notice>
+        </ConfirmChange>
+      )}
+    </TableCard>
+  );
+}
 
 export function EventDetail({
   data,
   adapter,
-  refresh,
   event,
   created,
-}: EventProps & {
+  onPublicationChange,
+}: Omit<EventProps, 'refresh'> & {
   event: PlatformEvent;
   created: boolean;
+  onPublicationChange: (updated: PublicationResult) => Promise<void>;
 }) {
   const mode = useAuthMode();
-  const [next, setNext] = useState<EventStatus>();
-  const [success, setSuccess] = useState('');
-  const [copiedSlug, setCopiedSlug] = useState(false);
   const summary = data.cloneSummaries[event.id];
   const admins = administrators(data, event.id);
-  const transitions = (mode === 'real' ? realEventTransitions : mockEventTransitions)[event.status];
-  const canPreviewPublic = event.isPublic && ['active', 'archived'].includes(event.status);
-
-  const activeStepIndex =
-    event.status === 'suspended'
-      ? 2
-      : Math.max(
-          0,
-          lifecycleSteps.findIndex((s) => s.key === event.status),
-        );
-
-  function copySlugUrl() {
-    const url =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}${tenantEventPath(event.slug)}`
-        : tenantEventPath(event.slug);
-    void navigator.clipboard?.writeText(url);
-    setCopiedSlug(true);
-    window.setTimeout(() => setCopiedSlug(false), 2000);
-  }
 
   return (
     <div className="vs-stack">
-      {(success || created) && (
+      {created && event.status === 'draft' && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 text-emerald-950">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-2.5">
@@ -1150,18 +1324,12 @@ export function EventDetail({
               />
               <div>
                 <strong className="block text-sm font-bold">
-                  {success ||
-                    (mode === 'real'
-                      ? summary
-                        ? 'โคลนงานสำเร็จ'
-                        : 'สร้างงานสำเร็จ'
-                      : summary
-                        ? 'โคลนงานสำเร็จ (จำลอง)'
-                        : 'สร้างงานสำเร็จ (จำลอง)')}
+                  {summary ? 'โคลนงานสำเร็จ' : 'สร้างงานสำเร็จ'}
+                  {mode !== 'real' && ' (จำลอง)'}
                 </strong>
                 {created && (
                   <p className="mt-0.5 text-xs text-emerald-900/80">
-                    คุณสามารถเข้าสู่พื้นที่จัดการงานเพื่อตั้งค่าธีม สนาม และกีฬา หรือกดเปิดใช้งานงานกีฬาได้ทันที
+                    ตั้งค่าธีม สนาม และรายการแข่งขันก่อนเปิดให้ผู้ชมเข้าชม
                   </p>
                 )}
               </div>
@@ -1178,72 +1346,7 @@ export function EventDetail({
         </div>
       )}
 
-      {event.status === 'archived' && (
-        <Notice kind="warning">
-          อ่านอย่างเดียว · เก็บข้อมูลการแข่งขันไว้ การแสดงผลสาธารณะขึ้นกับการมองเห็นของงาน
-        </Notice>
-      )}
-      {event.status === 'suspended' && (
-        <Notice kind="warning">งานนี้ถูกระงับชั่วคราว · พื้นที่จัดการเปิดให้อ่านอย่างเดียว</Notice>
-      )}
-      {event.status === 'draft' && <Notice kind="warning">งานฉบับร่างยังไม่เปิดให้เข้าชมสาธารณะ</Notice>}
-
-      <TableCard className="p-4 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              สถานะวงจรชีวิตงานกีฬา
-            </span>
-            <StatusDotBadge status={eventStatusTones[event.status]}>
-              {statusLabels[event.status]} · {statusThaiLabels[event.status]}
-            </StatusDotBadge>
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            {event.isPublic ? (
-              <Globe size={13} aria-hidden="true" />
-            ) : (
-              <Lock size={13} aria-hidden="true" />
-            )}
-            การมองเห็น: {visibilityLabel(event)}
-          </span>
-        </div>
-        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {lifecycleSteps.map((step, idx) => {
-            const isCurrent = event.status === step.key;
-            const isPast = idx < activeStepIndex;
-            return (
-              <li
-                key={step.key}
-                className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs ${
-                  isCurrent
-                    ? 'border-accent-foreground bg-accent/80 text-foreground'
-                    : isPast
-                      ? 'border-border bg-muted/35 text-foreground/80'
-                      : 'border-border/70 bg-card text-muted-foreground'
-                }`}
-              >
-                <span
-                  className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.7rem] font-bold ${
-                    isCurrent
-                      ? 'bg-accent text-accent-foreground'
-                      : isPast
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-muted text-muted-foreground'
-                  }`}
-                >
-                  {isPast ? <Check size={12} aria-hidden="true" /> : idx + 1}
-                </span>
-                <div className="min-w-0">
-                  <strong className="block truncate font-semibold">{step.label}</strong>
-                  <span className="block truncate text-[0.7rem] text-muted-foreground">
-                    {step.caption}
-                  </span>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      </TableCard>
+      <EventPublication event={event} adapter={adapter} onChange={onPublicationChange} />
 
       {mode === 'real' && (
         <StatStrip
@@ -1297,29 +1400,7 @@ export function EventDetail({
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <div className="vs-stack">
           <TableCard className="p-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-foreground">ข้อมูลงานกีฬา</h2>
-              {canPreviewPublic && mode === 'real' && (
-                <ShadcnButton
-                  variant="ghost"
-                  type="button"
-                  onClick={copySlugUrl}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
-                >
-                  {copiedSlug ? (
-                    <>
-                      <Check size={13} className="text-emerald-600" aria-hidden="true" />
-                      <span className="text-emerald-700">คัดลอกลิงก์แล้ว</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy size={13} aria-hidden="true" />
-                      <span>คัดลอกลิงก์งาน</span>
-                    </>
-                  )}
-                </ShadcnButton>
-              )}
-            </div>
+            <h2 className="mb-4 text-base font-bold text-foreground">ข้อมูลงานกีฬา</h2>
             <dl className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
                 <dt className="text-xs font-medium text-muted-foreground">Slug</dt>
@@ -1456,51 +1537,6 @@ export function EventDetail({
         </div>
 
         <div className="vs-stack">
-          <TableCard className="p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <ShieldAlert size={16} className="text-accent-foreground" aria-hidden="true" />
-              <h2 className="text-base font-bold text-foreground">ควบคุมสถานะงานกีฬา</h2>
-            </div>
-            {transitions.length > 0 ? (
-              <div className="space-y-3">
-                {transitions.map((status: EventStatus) => {
-                  const isDanger = status === 'suspended' || status === 'archived';
-                  return (
-                    <div
-                      key={status}
-                      className={`rounded-xl border p-3.5 ${
-                        status === 'active'
-                          ? 'border-accent-foreground/30 bg-accent/35'
-                          : isDanger
-                            ? 'border-red-200/80 bg-red-50/35'
-                            : 'border-border bg-muted/20'
-                      }`}
-                    >
-                      <p className="mb-2.5 text-xs text-muted-foreground">
-                        {changeWarnings[status]}
-                      </p>
-                      <Button
-                        primary={status === 'active'}
-                        onClick={() => setNext(status)}
-                        className={
-                          isDanger
-                            ? 'w-full justify-center border-red-200 text-red-800 hover:bg-red-50'
-                            : 'w-full justify-center'
-                        }
-                      >
-                        {changeLabels[status]}
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="rounded-xl border border-dashed border-border bg-muted/20 p-4 text-xs text-muted-foreground">
-                งานนี้อยู่ในสถานะเก็บถาวร (Archived) แล้ว ไม่สามารถเปลี่ยนสถานะได้อีก
-              </p>
-            )}
-          </TableCard>
-
           {mode === 'real' && (
             <TableCard className="p-5">
               <h2 className="mb-3 text-base font-bold text-foreground">ทางลัดเข้าจัดการงาน</h2>
@@ -1586,31 +1622,6 @@ export function EventDetail({
         )}
         <Action href={eventsPath}>กลับรายการงาน</Action>
       </div>
-
-      {next && (
-        <ConfirmChange
-          title={`ยืนยัน${changeLabels[next]}`}
-          reasonMax={1000}
-          onClose={() => setNext(undefined)}
-          onConfirm={async (reason) => {
-            await adapter.updateEventStatus(event.id, { status: next, reason });
-            await refresh();
-          }}
-          onSuccess={() => {
-            setSuccess(changeSuccessLabels[next]);
-            setNext(undefined);
-          }}
-        >
-          <p>
-            {event.name} · {statusLabels[event.status]} → {statusLabels[next]}
-          </p>
-          <Notice kind="warning">{changeWarnings[next]}</Notice>
-        </ConfirmChange>
-      )}
     </div>
   );
-}
-
-export function eventSubtitle(event: PlatformEvent) {
-  return `${event.slug} · ${statusLabels[event.status]}`;
 }
