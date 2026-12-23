@@ -32,8 +32,7 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    ".next/scorekeeper-responsive/types/**/*.ts",
-    ".next-sync-dev/types/**/*.ts"
+    ".next/scorekeeper-responsive/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

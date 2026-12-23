@@ -5,6 +5,7 @@ node_modules/
 # Build & Cache outputs
 .turbo/
 .next/
+/apps/web/.next-sync-dev/
 out/
 dist/
 build/
