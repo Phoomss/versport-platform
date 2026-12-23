@@ -1,0 +1,429 @@
+{
+  "palettes": {
+    "athletic": {
+      "accents": {
+        "light": "#C6F432",
+        "dark": "#C6F432"
+      },
+      "variants": {
+        "emblem": {
+          "light": {
+            "src": "/brand/athletic/emblem-on-light.webp",
+            "width": 244,
+            "height": 146
+          },
+          "dark": {
+            "src": "/brand/athletic/emblem-on-dark.webp",
+            "width": 244,
+            "height": 146
+          }
+        },
+        "horizontal": {
+          "light": {
+            "src": "/brand/athletic/horizontal-on-light.webp",
+            "width": 2015,
+            "height": 397
+          },
+          "dark": {
+            "src": "/brand/athletic/horizontal-on-dark.webp",
+            "width": 2000,
+            "height": 368
+          }
+        },
+        "wordmark": {
+          "light": {
+            "src": "/brand/athletic/wordmark-on-light.webp",
+            "width": 1487,
+            "height": 397
+          },
+          "dark": {
+            "src": "/brand/athletic/wordmark-on-dark.webp",
+            "width": 1482,
+            "height": 363
+          }
+        },
+        "stacked": {
+          "light": {
+            "src": "/brand/athletic/stacked-on-light.webp",
+            "width": 903,
+            "height": 550
+          },
+          "dark": {
+            "src": "/brand/athletic/stacked-on-dark.webp",
+            "width": 897,
+            "height": 544
+          }
+        },
+        "tagline": {
+          "light": {
+            "src": "/brand/athletic/tagline-on-light.webp",
+            "width": 929,
+            "height": 605
+          },
+          "dark": {
+            "src": "/brand/athletic/tagline-on-dark.webp",
+            "width": 926,
+            "height": 605
+          }
+        }
+      }
+    },
+    "sport-tech": {
+      "accents": {
+        "light": "#2563EB",
+        "dark": "#93C5FD"
+      },
+      "variants": {
+        "emblem": {
+          "light": {
+            "src": "/brand/sport-tech/emblem-on-light.webp",
+            "width": 244,
+            "height": 146
+          },
+          "dark": {
+            "src": "/brand/sport-tech/emblem-on-dark.webp",
+            "width": 244,
+            "height": 146
+          }
+        },
+        "horizontal": {
+          "light": {
+            "src": "/brand/sport-tech/horizontal-on-light.webp",
+            "width": 2015,
+            "height": 397
+          },
+          "dark": {
+            "src": "/brand/sport-tech/horizontal-on-dark.webp",
+            "width": 2000,
+            "height": 368
+          }
+        },
+        "wordmark": {
+          "light": {
+            "src": "/brand/sport-tech/wordmark-on-light.webp",
+            "width": 1487,
+            "height": 397
+          },
+          "dark": {
+            "src": "/brand/sport-tech/wordmark-on-dark.webp",
+            "width": 1482,
+            "height": 363
+          }
+        },
+        "stacked": {
+          "light": {
+            "src": "/brand/sport-tech/stacked-on-light.webp",
+            "width": 903,
+            "height": 550
+          },
+          "dark": {
+            "src": "/brand/sport-tech/stacked-on-dark.webp",
+            "width": 897,
+            "height": 544
+          }
+        },
+        "tagline": {
+          "light": {
+            "src": "/brand/sport-tech/tagline-on-light.webp",
+            "width": 929,
+            "height": 605
+          },
+          "dark": {
+            "src": "/brand/sport-tech/tagline-on-dark.webp",
+            "width": 926,
+            "height": 605
+          }
+        }
+      }
+    },
+    "future": {
+      "accents": {
+        "light": "#7C3AED",
+        "dark": "#C4B5FD"
+      },
+      "variants": {
+        "emblem": {
+          "light": {
+            "src": "/brand/future/emblem-on-light.webp",
+            "width": 244,
+            "height": 146
+          },
+          "dark": {
+            "src": "/brand/future/emblem-on-dark.webp",
+            "width": 244,
+            "height": 146
+          }
+        },
+        "horizontal": {
+          "light": {
+            "src": "/brand/future/horizontal-on-light.webp",
+            "width": 2015,
+            "height": 397
+          },
+          "dark": {
+            "src": "/brand/future/horizontal-on-dark.webp",
+            "width": 2000,
+            "height": 368
+          }
+        },
+        "wordmark": {
+          "light": {
+            "src": "/brand/future/wordmark-on-light.webp",
+            "width": 1487,
+            "height": 397
+          },
+          "dark": {
+            "src": "/brand/future/wordmark-on-dark.webp",
+            "width": 1482,
+            "height": 363
+          }
+        },
+        "stacked": {
+          "light": {
+            "src": "/brand/future/stacked-on-light.webp",
+            "width": 903,
+            "height": 550
+          },
+          "dark": {
+            "src": "/brand/future/stacked-on-dark.webp",
+            "width": 897,
+            "height": 544
+          }
+        },
+        "tagline": {
+          "light": {
+            "src": "/brand/future/tagline-on-light.webp",
+            "width": 929,
+            "height": 605
+          },
+          "dark": {
+            "src": "/brand/future/tagline-on-dark.webp",
+            "width": 926,
+            "height": 605
+          }
+        }
+      }
+    },
+    "energy": {
+      "accents": {
+        "light": "#EA580C",
+        "dark": "#FDBA74"
+      },
+      "variants": {
+        "emblem": {
+          "light": {
+            "src": "/brand/energy/emblem-on-light.webp",
+            "width": 244,
+            "height": 146
+          },
+          "dark": {
+            "src": "/brand/energy/emblem-on-dark.webp",
+            "width": 244,
+            "height": 146
+          }
+        },
+        "horizontal": {
+          "light": {
+            "src": "/brand/energy/horizontal-on-light.webp",
+            "width": 2015,
+            "height": 397
+          },
+          "dark": {
+            "src": "/brand/energy/horizontal-on-dark.webp",
+            "width": 2000,
+            "height": 368
+          }
+        },
+        "wordmark": {
+          "light": {
+            "src": "/brand/energy/wordmark-on-light.webp",
+            "width": 1487,
+            "height": 397
+          },
+          "dark": {
+            "src": "/brand/energy/wordmark-on-dark.webp",
+            "width": 1482,
+            "height": 363
+          }
+        },
+        "stacked": {
+          "light": {
+            "src": "/brand/energy/stacked-on-light.webp",
+            "width": 903,
+            "height": 550
+          },
+          "dark": {
+            "src": "/brand/energy/stacked-on-dark.webp",
+            "width": 897,
+            "height": 544
+          }
+        },
+        "tagline": {
+          "light": {
+            "src": "/brand/energy/tagline-on-light.webp",
+            "width": 929,
+            "height": 605
+          },
+          "dark": {
+            "src": "/brand/energy/tagline-on-dark.webp",
+            "width": 926,
+            "height": 605
+          }
+        }
+      }
+    },
+    "universal": {
+      "accents": {
+        "light": "#059669",
+        "dark": "#6EE7B7"
+      },
+      "variants": {
+        "emblem": {
+          "light": {
+            "src": "/brand/universal/emblem-on-light.webp",
+            "width": 244,
+            "height": 146
+          },
+          "dark": {
+            "src": "/brand/universal/emblem-on-dark.webp",
+            "width": 244,
+            "height": 146
+          }
+        },
+        "horizontal": {
+          "light": {
+            "src": "/brand/universal/horizontal-on-light.webp",
+            "width": 2015,
+            "height": 397
+          },
+          "dark": {
+            "src": "/brand/universal/horizontal-on-dark.webp",
+            "width": 2000,
+            "height": 368
+          }
+        },
+        "wordmark": {
+          "light": {
+            "src": "/brand/universal/wordmark-on-light.webp",
+            "width": 1487,
+            "height": 397
+          },
+          "dark": {
+            "src": "/brand/universal/wordmark-on-dark.webp",
+            "width": 1482,
+            "height": 363
+          }
+        },
+        "stacked": {
+          "light": {
+            "src": "/brand/universal/stacked-on-light.webp",
+            "width": 903,
+            "height": 550
+          },
+          "dark": {
+            "src": "/brand/universal/stacked-on-dark.webp",
+            "width": 897,
+            "height": 544
+          }
+        },
+        "tagline": {
+          "light": {
+            "src": "/brand/universal/tagline-on-light.webp",
+            "width": 929,
+            "height": 605
+          },
+          "dark": {
+            "src": "/brand/universal/tagline-on-dark.webp",
+            "width": 926,
+            "height": 605
+          }
+        }
+      }
+    },
+    "monochrome": {
+      "accents": {
+        "light": "#000000",
+        "dark": "#FFFFFF"
+      },
+      "variants": {
+        "emblem": {
+          "light": {
+            "src": "/brand/monochrome/emblem-on-light.webp",
+            "width": 244,
+            "height": 146
+          },
+          "dark": {
+            "src": "/brand/monochrome/emblem-on-dark.webp",
+            "width": 244,
+            "height": 146
+          }
+        },
+        "horizontal": {
+          "light": {
+            "src": "/brand/monochrome/horizontal-on-light.webp",
+            "width": 2015,
+            "height": 397
+          },
+          "dark": {
+            "src": "/brand/monochrome/horizontal-on-dark.webp",
+            "width": 2000,
+            "height": 368
+          }
+        },
+        "wordmark": {
+          "light": {
+            "src": "/brand/monochrome/wordmark-on-light.webp",
+            "width": 1487,
+            "height": 397
+          },
+          "dark": {
+            "src": "/brand/monochrome/wordmark-on-dark.webp",
+            "width": 1482,
+            "height": 363
+          }
+        },
+        "stacked": {
+          "light": {
+            "src": "/brand/monochrome/stacked-on-light.webp",
+            "width": 903,
+            "height": 550
+          },
+          "dark": {
+            "src": "/brand/monochrome/stacked-on-dark.webp",
+            "width": 897,
+            "height": 544
+          }
+        },
+        "tagline": {
+          "light": {
+            "src": "/brand/monochrome/tagline-on-light.webp",
+            "width": 929,
+            "height": 605
+          },
+          "dark": {
+            "src": "/brand/monochrome/tagline-on-dark.webp",
+            "width": 926,
+            "height": 605
+          }
+        }
+      }
+    }
+  },
+  "appIcons": {
+    "favicon.ico": {
+      "src": "/brand/app-icons/favicon.ico",
+      "width": 64,
+      "height": 64
+    },
+    "icon-192.png": {
+      "src": "/brand/app-icons/icon-192.png",
+      "width": 192,
+      "height": 192
+    },
+    "apple-touch-icon.png": {
+      "src": "/brand/app-icons/apple-touch-icon.png",
+      "width": 180,
+      "height": 180
+    }
+  }
+}
