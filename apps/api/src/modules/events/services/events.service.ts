@@ -651,9 +651,7 @@ export class EventsService {
 
     const where: Prisma.EventWhereInput = {
       ...baseWhere,
-      status: query.status
-        ? query.status
-        : { in: [EventStatus.active, EventStatus.archived] },
+      status: query.status ? query.status : { in: [EventStatus.active, EventStatus.archived] },
     };
 
     const skip = (query.page - 1) * query.limit;

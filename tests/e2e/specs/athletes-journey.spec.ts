@@ -1086,7 +1086,11 @@ test('Media compresses a large photo before sending the multipart upload', async
   const service = await installService(page, false, true, false, false, false, false, false, true);
   const file = page.getByLabel('เลือกไฟล์รูปภาพ (PNG / JPEG / WebP)');
   // Correct magic bytes alone do not make an image decodable.
-  await file.setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]) });
+  await file.setInputFiles({
+    name: 'broken.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]),
+  });
   await expect(page.getByText('เปิดภาพไม่ได้ กรุณาเลือกไฟล์ภาพที่สมบูรณ์')).toBeVisible();
   await expect(page.getByRole('button', { name: 'อัปโหลดภาพ', exact: true })).toBeDisabled();
   const photo = await photoFixture(page);
@@ -1098,7 +1102,12 @@ test('Media compresses a large photo before sending the multipart upload', async
   const optimized = await preview.evaluate(async (element: HTMLImageElement) => {
     await element.decode();
     const blob = await (await fetch(element.src)).blob();
-    return { bytes: blob.size, type: blob.type, width: element.naturalWidth, height: element.naturalHeight };
+    return {
+      bytes: blob.size,
+      type: blob.type,
+      width: element.naturalWidth,
+      height: element.naturalHeight,
+    };
   });
   expect(optimized.bytes).toBeLessThanOrEqual(300_000);
   expect(optimized.bytes).toBeLessThan(photo.buffer.length);

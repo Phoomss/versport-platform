@@ -10,7 +10,13 @@ const paginationMetaSchema = z.object({
   totalPages: z.number().int().nonnegative(),
 });
 
-const divisionFormatSchema = z.enum(['knockout', 'round_robin', 'group_knockout', 'ranking', 'esports']);
+const divisionFormatSchema = z.enum([
+  'knockout',
+  'round_robin',
+  'group_knockout',
+  'ranking',
+  'esports',
+]);
 const matchStatusSchema = z.enum(['scheduled', 'live', 'finished', 'postponed', 'cancelled']);
 const resultStatusSchema = z.enum([
   'pending',
@@ -871,7 +877,10 @@ export async function tenantDownloadCertificateApi(
 ) {
   return sendApiRequest(
     (init) =>
-      fetch(`${eventPrefix(slug)}/certificates/${encodeURIComponent(certificateId)}/download`, init),
+      fetch(
+        `${eventPrefix(slug)}/certificates/${encodeURIComponent(certificateId)}/download`,
+        init,
+      ),
     {
       method: 'GET',
       credentials: 'omit',

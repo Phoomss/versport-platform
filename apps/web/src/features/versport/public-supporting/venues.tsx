@@ -10,7 +10,13 @@ import { ShadcnInput } from '@/components/ui/input';
 import type { EventData } from '../contracts';
 import { Heading, PublicMatchCard, PublicShareButton } from '../public-competition/controls';
 import { eventPath } from '../routes';
-import { MissingDetail, PublicImage, publicHttpsUrl, publicImageSource, SupportingRecord } from './components';
+import {
+  MissingDetail,
+  PublicImage,
+  publicHttpsUrl,
+  publicImageSource,
+  SupportingRecord,
+} from './components';
 
 export function Venues({ data, resourceId }: { data: EventData; resourceId?: string }) {
   const { slug, institution } = data.event;
@@ -23,10 +29,7 @@ export function Venues({ data, resourceId }: { data: EventData; resourceId?: str
   if (!resourceId) {
     const query = search.trim().toLowerCase();
     const filtered = data.venues.filter((venue) =>
-      [venue.name, venue.notes, ...sportNames(venue.id)]
-        .join(' ')
-        .toLowerCase()
-        .includes(query),
+      [venue.name, venue.notes, ...sportNames(venue.id)].join(' ').toLowerCase().includes(query),
     );
 
     return (

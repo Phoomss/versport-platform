@@ -12,8 +12,7 @@ const buttonVariants = cva(
           'bg-primary text-primary-foreground border border-transparent shadow-sm hover:brightness-[0.96]',
         outline:
           'border border-border bg-card text-foreground shadow-xs hover:bg-accent/70 hover:border-foreground/20',
-        secondary:
-          'bg-muted text-foreground border border-transparent hover:bg-accent',
+        secondary: 'bg-muted text-foreground border border-transparent hover:bg-accent',
         ghost:
           'border border-transparent bg-transparent text-foreground hover:bg-accent hover:text-accent-foreground',
         destructive:
@@ -35,8 +34,7 @@ const buttonVariants = cva(
 );
 
 export interface ShadcnButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }
 
@@ -44,11 +42,7 @@ const ShadcnButton = forwardRef<HTMLButtonElement, ShadcnButtonProps>(
   ({ className, variant, size, asChild = false, ...props }, ref) => {
     const Comp = asChild ? Slot : 'button';
     return (
-      <Comp
-        className={cn(buttonVariants({ variant, size, className }))}
-        ref={ref}
-        {...props}
-      />
+      <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
     );
   },
 );

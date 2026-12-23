@@ -108,7 +108,6 @@ After changing Dockerfiles, run `docker compose build` followed by
 to measure CPU/RAM. Smaller image files do not guarantee lower RAM use;
 measure runtime resources with a representative workload.
 
-
 | บริการ                                   | ช่องทางเข้าถึง (ค่าเริ่มต้น)                             |
 | --------------------------------------- | ------------------------------------------------- |
 | Reverse Proxy (`caddy` → `web` + `api`) | `http://localhost` (พอร์ต `80`)                    |
@@ -122,12 +121,12 @@ measure runtime resources with a representative workload.
 
 สร้างอัตโนมัติผ่าน [`packages/database/prisma/seed.ts`](./packages/database/prisma/seed.ts) สำหรับงานตัวอย่าง `versport-demo` และเข้าสู่ระบบได้ที่ `http://localhost/login` หรือ `http://localhost:3000/login` (สามารถเปลี่ยนรหัสผ่านตั้งต้นผ่าน `SEED_ADMIN_PASSWORD` และ `SEED_STAFF_PASSWORD` ใน `.env`):
 
-| บทบาท        | Username      | Email                      | Password            | สิทธิ์ / ขอบเขต                                      |
-| ------------ | ------------- | -------------------------- | ------------------- | -------------------------------------------------- |
-| Super Admin  | `superadmin`  | `admin@versport.local`     | `Admin@Versport2026!` | Platform Super Admin + Event Admin (`versport-demo`) |
-| Event Admin  | `eventadmin`  | `eventadmin@versport.local` | `Staff@Versport2026!` | Event Admin (`versport-demo`)                      |
-| Scorekeeper  | `scorekeeper` | `scorekeeper@versport.local` | `Staff@Versport2026!` | Scorekeeper (`versport-demo`, กีฬา `football`)      |
-| Team Manager | `teammanager` | `teammanager@versport.local` | `Staff@Versport2026!` | Team Manager (`versport-demo`, `ทีมสีแดง`)           |
+| บทบาท        | Username      | Email                        | Password              | สิทธิ์ / ขอบเขต                                         |
+| ------------ | ------------- | ---------------------------- | --------------------- | ---------------------------------------------------- |
+| Super Admin  | `superadmin`  | `admin@versport.local`       | `Admin@Versport2026!` | Platform Super Admin + Event Admin (`versport-demo`) |
+| Event Admin  | `eventadmin`  | `eventadmin@versport.local`  | `Staff@Versport2026!` | Event Admin (`versport-demo`)                        |
+| Scorekeeper  | `scorekeeper` | `scorekeeper@versport.local` | `Staff@Versport2026!` | Scorekeeper (`versport-demo`, กีฬา `football`)        |
+| Team Manager | `teammanager` | `teammanager@versport.local` | `Staff@Versport2026!` | Team Manager (`versport-demo`, `ทีมสีแดง`)             |
 
 ## คำสั่งหลัก (Workspace Scripts)
 

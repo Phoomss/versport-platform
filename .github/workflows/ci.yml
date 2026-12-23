@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   quality-and-test:
-    name: Lint, Typecheck, Build & Test (NFR-13)
+    name: Lint, Typecheck, Build & Test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

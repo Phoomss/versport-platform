@@ -304,11 +304,15 @@ test('FE-05 renders six widths, keyboard drawer, accessible states and B6 screen
     await page.getByRole('dialog').evaluateAll(async (dialogs) => {
       await Promise.all(
         dialogs.flatMap((dialog) =>
-          dialog.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {})),
+          dialog
+            .getAnimations({ subtree: true })
+            .map((animation) => animation.finished.catch(() => {})),
         ),
       );
     });
-    return new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    return new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
   };
   await expect(page.getByLabel('ค้นหางานกีฬา')).toBeVisible();
   await verifyWidths('events');

@@ -185,9 +185,7 @@ export function Teams({ data, resourceId }: { data: EventData; resourceId?: stri
             <TeamLogo team={team} size="lg" />
           </div>
           <div className="min-w-0 space-y-1">
-            <h2 className="truncate text-lg font-extrabold text-foreground">
-              {team.name}
-            </h2>
+            <h2 className="truncate text-lg font-extrabold text-foreground">{team.name}</h2>
             <div className="flex flex-wrap items-center gap-2">
               {team.abbreviation && (
                 <Badge className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-accent-foreground">

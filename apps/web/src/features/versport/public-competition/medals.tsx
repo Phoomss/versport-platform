@@ -64,10 +64,7 @@ export function MedalTable({
               const total = row.gold + row.silver + row.bronze;
               const isTop3 = row.rank <= 3;
               return (
-                <tr
-                  key={row.teamId}
-                  className="transition-colors hover:bg-accent/40"
-                >
+                <tr key={row.teamId} className="transition-colors hover:bg-accent/40">
                   <td className="px-3 py-3 text-center">
                     <span
                       className={cn(
@@ -193,10 +190,7 @@ export function Medals({ route, data }: { route: ScreenRoute; data: EventData })
       {!hasFilters && rows.length >= 3 && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {rows.slice(0, 3).map((row) => (
-            <Card
-              key={row.teamId}
-              className="flex items-center gap-3.5 border-border bg-card p-4"
-            >
+            <Card key={row.teamId} className="flex items-center gap-3.5 border-border bg-card p-4">
               <div
                 className={cn(
                   'flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl font-extrabold',
@@ -238,9 +232,7 @@ export function Medals({ route, data }: { route: ScreenRoute; data: EventData })
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
             <Medal className="h-6 w-6" aria-hidden="true" />
           </div>
-          <p className="text-base font-bold text-foreground">
-            ยังไม่มีตารางเหรียญสำหรับรายการที่เลือก
-          </p>
+          <p className="text-base font-bold text-foreground">ยังไม่มีตารางเหรียญสำหรับรายการที่เลือก</p>
           {hasFilters && (
             <ShadcnButton
               type="button"

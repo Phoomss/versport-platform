@@ -306,10 +306,7 @@ export function createRealSuperAdminAdapter(request: AuthorizedRequestFn): Super
       const parsed = userInput.safeParse(input);
       if (!parsed.success) {
         const issue = parsed.error.issues[0];
-        throw new PlatformError(
-          issue?.message ?? 'ตรวจสอบข้อมูลบัญชี',
-          issue?.path[0]?.toString(),
-        );
+        throw new PlatformError(issue?.message ?? 'ตรวจสอบข้อมูลบัญชี', issue?.path[0]?.toString());
       }
       if (input.password !== undefined && input.password !== '') {
         if (input.password.trim().length < 10) {

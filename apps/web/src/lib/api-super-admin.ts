@@ -326,13 +326,16 @@ export async function adminGetEventApi(
   signal?: AbortSignal,
 ): Promise<AdminEventDetailDto> {
   const base = resolveApiBase();
-  return sendApiRequest((init) => fetch(`${base}/admin/events/${encodeURIComponent(eventId)}`, init), {
-    method: 'GET',
-    credentials: 'omit',
-    headers: bearerHeaders(accessToken),
-    signal,
-    decode: (payload) => platformEventDetailSchema.parse(payload),
-  });
+  return sendApiRequest(
+    (init) => fetch(`${base}/admin/events/${encodeURIComponent(eventId)}`, init),
+    {
+      method: 'GET',
+      credentials: 'omit',
+      headers: bearerHeaders(accessToken),
+      signal,
+      decode: (payload) => platformEventDetailSchema.parse(payload),
+    },
+  );
 }
 
 export async function adminCreateEventApi(
@@ -482,13 +485,16 @@ export async function adminGetUserApi(
   signal?: AbortSignal,
 ): Promise<AdminUserDetailDto> {
   const base = resolveApiBase();
-  return sendApiRequest((init) => fetch(`${base}/admin/users/${encodeURIComponent(userId)}`, init), {
-    method: 'GET',
-    credentials: 'omit',
-    headers: bearerHeaders(accessToken),
-    signal,
-    decode: (payload) => platformUserDetailSchema.parse(payload),
-  });
+  return sendApiRequest(
+    (init) => fetch(`${base}/admin/users/${encodeURIComponent(userId)}`, init),
+    {
+      method: 'GET',
+      credentials: 'omit',
+      headers: bearerHeaders(accessToken),
+      signal,
+      decode: (payload) => platformUserDetailSchema.parse(payload),
+    },
+  );
 }
 
 export async function adminCreateUserApi(
@@ -846,11 +852,10 @@ export async function adminExportPlatformReportApi(
           code: typeof errObj.code === 'string' ? errObj.code : 'HTTP_ERROR',
           message: errObj.message,
           details: Array.isArray(parsed?.error?.details)
-            ? parsed.error.details
-                .filter(
-                  (d): d is { field: string; message: string } =>
-                    typeof d?.field === 'string' && typeof d?.message === 'string',
-                )
+            ? parsed.error.details.filter(
+                (d): d is { field: string; message: string } =>
+                  typeof d?.field === 'string' && typeof d?.message === 'string',
+              )
             : [],
           request_id: typeof parsed?.error?.request_id === 'string' ? parsed.error.request_id : '',
           timestamp:

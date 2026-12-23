@@ -23,10 +23,7 @@ const anonymousHeaders = new Set(['accept', 'accept-language', 'x-request-id']);
 type PublicApiPath = `${typeof publicEventPrefix}${string}` | typeof publicEventsCatalogPath;
 
 /** Real transport for the public event contract. Mock adapters are selected by ScreenEntry. */
-export async function apiFetch<T>(
-  path: PublicApiPath,
-  options: ApiFetchOptions<T>,
-): Promise<T> {
+export async function apiFetch<T>(path: PublicApiPath, options: ApiFetchOptions<T>): Promise<T> {
   if (options.audience !== undefined && options.audience !== 'anonymous') {
     throw new ApiError('configuration', 'Protected API transport is disabled');
   }
@@ -79,8 +76,7 @@ export async function apiFetch<T>(
     query = qs ? `?${qs}` : '';
   } else {
     const [slug, section, article, extra, tail] = path.slice(publicEventPrefix.length).split('/');
-    const paginatedSection =
-      (section === 'news' || section === 'media') && article === undefined;
+    const paginatedSection = (section === 'news' || section === 'media') && article === undefined;
     const isDivisionSubresource =
       section === 'divisions' &&
       article !== undefined &&

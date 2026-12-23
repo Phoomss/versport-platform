@@ -379,9 +379,7 @@ function AutoScheduleWorkspace({
                     }
                   >
                     <FormField
-                      label={
-                        index === 0 ? 'สนามสำหรับจัดเวลา (ไม่บังคับ)' : `สนามช่วงที่ ${index + 1}`
-                      }
+                      label={index === 0 ? 'สนามสำหรับจัดเวลา (ไม่บังคับ)' : `สนามช่วงที่ ${index + 1}`}
                     >
                       <Select
                         value={win.venueId}
@@ -397,9 +395,7 @@ function AutoScheduleWorkspace({
                     </FormField>
                     <FormField
                       label={
-                        index === 0
-                          ? 'เริ่มช่วงเวลาสนาม (เวลาไทย)'
-                          : `เริ่มช่วงที่ ${index + 1} (เวลาไทย)`
+                        index === 0 ? 'เริ่มช่วงเวลาสนาม (เวลาไทย)' : `เริ่มช่วงที่ ${index + 1} (เวลาไทย)`
                       }
                     >
                       <Input

@@ -18,11 +18,7 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import type { EventData } from '../contracts';
 import { Heading, PublicShareButton } from '../public-competition/controls';
-import {
-  estimateReadingMinutes,
-  PublicEditorialSidebar,
-  stripHtmlText,
-} from '../public-newsroom';
+import { estimateReadingMinutes, PublicEditorialSidebar, stripHtmlText } from '../public-newsroom';
 import { eventPath } from '../routes';
 import { dateLabel } from '../ui';
 import { MissingDetail, PublicImage, publicImageSource } from './components';
@@ -476,7 +472,9 @@ export function News({
                                     {dateLabel(item.publishedAt, 'long')}
                                   </time>
                                 )}
-                                <span>· ~{estimateReadingMinutes(item.body || item.summary)} นาที</span>
+                                <span>
+                                  · ~{estimateReadingMinutes(item.body || item.summary)} นาที
+                                </span>
                               </div>
                             </div>
                             <ChevronRight

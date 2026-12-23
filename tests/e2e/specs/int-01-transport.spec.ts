@@ -1,6 +1,9 @@
 import { mock } from 'node:test';
 import { expect, test } from '@playwright/test';
-import { getPublicEventProfile, getPublicNews } from '../../../apps/web/src/features/versport/public-event-api';
+import {
+  getPublicEventProfile,
+  getPublicNews,
+} from '../../../apps/web/src/features/versport/public-event-api';
 import { apiFetch, type ApiFetchOptions } from '../../../apps/web/src/lib/api-client';
 import { sendApiRequest, type ApiRequestOptions } from '../../../apps/web/src/lib/api-http';
 import { apiTransportMode, internalApiOrigin } from '../../../apps/web/transport-config.mjs';
@@ -319,24 +322,43 @@ test.describe('INT-01 transport selection', () => {
 
   test('reads published news from the scoped anonymous list and detail endpoints', async () => {
     const item = {
-      id: '10000000-0000-4000-8000-000000000002', eventId: syntheticEvent.id,
-      authorId: '10000000-0000-4000-8000-000000000003', title: 'Public notice',
-      slug: 'public-notice', category: 'general', content: '<p>Public update</p>', coverImage: null,
-      status: 'published', isPinned: true, isTicker: false, tickerExpiresAt: null,
-      publishedAt: timestamp, createdAt: timestamp, updatedAt: timestamp,
+      id: '10000000-0000-4000-8000-000000000002',
+      eventId: syntheticEvent.id,
+      authorId: '10000000-0000-4000-8000-000000000003',
+      title: 'Public notice',
+      slug: 'public-notice',
+      category: 'general',
+      content: '<p>Public update</p>',
+      coverImage: null,
+      status: 'published',
+      isPinned: true,
+      isTicker: false,
+      tickerExpiresAt: null,
+      publishedAt: timestamp,
+      createdAt: timestamp,
+      updatedAt: timestamp,
     };
     const fetch = mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
       expect(init.credentials).toBe('omit');
       expect(init.method).toBe('GET');
       if (url.endsWith(`${path}/news?page=1&limit=100`)) {
-        return Response.json({ items: [item], pagination: { page: 1, limit: 100, total: 1, totalPages: 1 } });
+        return Response.json({
+          items: [item],
+          pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+        });
       }
       if (url.endsWith(`${path}/news/public-notice`)) return Response.json(item);
       return Response.json({ ...item, slug: 'draft-news', status: 'draft' });
     });
-    await expect(getPublicNews(syntheticEvent.slug, syntheticEvent.id)).resolves.toMatchObject([{ name: item.title }]);
-    await expect(getPublicNews(syntheticEvent.slug, syntheticEvent.id, item.slug)).resolves.toMatchObject([{ body: item.content }]);
-    await expect(getPublicNews(syntheticEvent.slug, syntheticEvent.id, 'draft-news')).rejects.toMatchObject({ kind: 'invalid-response' });
+    await expect(getPublicNews(syntheticEvent.slug, syntheticEvent.id)).resolves.toMatchObject([
+      { name: item.title },
+    ]);
+    await expect(
+      getPublicNews(syntheticEvent.slug, syntheticEvent.id, item.slug),
+    ).resolves.toMatchObject([{ body: item.content }]);
+    await expect(
+      getPublicNews(syntheticEvent.slug, syntheticEvent.id, 'draft-news'),
+    ).rejects.toMatchObject({ kind: 'invalid-response' });
     expect(fetch.mock.callCount()).toBe(3);
   });
 
