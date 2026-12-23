@@ -107,7 +107,7 @@ services:
       - minio_data:/data
 
   minio-init:
-    image: versport-api:local
+    image: versport-minio-init:local
     build:
       context: ..
       dockerfile: apps/api/Dockerfile
