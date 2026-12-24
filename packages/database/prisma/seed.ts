@@ -9,6 +9,7 @@ import {
   DivisionFormat,
   EventRole,
   EventStatus,
+  type Prisma,
   PrismaClient,
   ScoreType,
   SportCategory,
@@ -16,6 +17,7 @@ import {
 } from '@prisma/client';
 import argon2 from 'argon2';
 import { TenantPrismaClient } from '../src/tenant-prisma.service.js';
+import { demoTeams, seedDemoCompetition } from './demo-competition.js';
 
 const prisma = new PrismaClient();
 const tenantClient = new TenantPrismaClient(prisma);
@@ -100,6 +102,8 @@ async function main(): Promise<void> {
       status: EventStatus.active,
       isPublic: true,
       timezone: 'Asia/Bangkok',
+      startDate: new Date('2026-12-24T00:00:00.000Z'),
+      endDate: new Date('2026-12-26T00:00:00.000Z'),
       approvedBy: superAdmin.id,
       approvedAt: new Date(),
       themeConfig: {
@@ -115,7 +119,8 @@ async function main(): Promise<void> {
   });
 
   // 3. Tenant-Scoped Baseline Fixtures (executed inside RLS tenant transaction)
-  await tenantClient.withTenant(sampleEvent.id, async (tx) => {
+  const seedTenant = async (tx: Prisma.TransactionClient) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${sampleEvent.id}))`;
     const existingMembership = await tx.eventMembership.findFirst({
       where: {
         eventId: sampleEvent.id,
@@ -172,7 +177,7 @@ async function main(): Promise<void> {
       });
     }
 
-    await tx.division.upsert({
+    const footballDivision = await tx.division.upsert({
       where: {
         sportId_name: {
           sportId: football.id,
@@ -194,13 +199,8 @@ async function main(): Promise<void> {
       },
     });
 
-    const sampleTeams = [
-      { name: 'ทีมสีแดง', shortName: 'RED', colorHex: '#DC2626' },
-      { name: 'ทีมสีน้ำเงิน', shortName: 'BLU', colorHex: '#2563EB' },
-    ];
-
     const createdTeams = [];
-    for (const team of sampleTeams) {
+    for (const team of demoTeams) {
       const record = await tx.team.upsert({
         where: {
           eventId_name: {
@@ -219,7 +219,7 @@ async function main(): Promise<void> {
       createdTeams.push(record);
     }
 
-    const redTeam = createdTeams[0];
+    const redTeam = createdTeams[0]!;
 
     const existingEventAdminMembership = await tx.eventMembership.findFirst({
       where: {
@@ -294,7 +294,17 @@ async function main(): Promise<void> {
         },
       });
     }
-  });
+    await seedDemoCompetition(tx, {
+      eventId: sampleEvent.id,
+      authorId: eventAdmin.id,
+      scorekeeperId: scorekeeper.id,
+      scorekeeperMembershipId: scorekeeperMembership.id,
+      football: { id: football.id, venueId: mainVenue.id },
+      footballDivisionId: footballDivision.id,
+      teamIds: createdTeams.map(({ id }) => id),
+    });
+  };
+  await tenantClient.withTenant(sampleEvent.id, seedTenant, { timeout: 30_000 });
 
   console.log(
     `[seed] Completed successfully (event=${sampleEvent.slug}, users=${[
@@ -309,7 +319,7 @@ async function main(): Promise<void> {
 main()
   .catch((error) => {
     console.error('[seed] Failed:', error);
-    process.exit(1);
+    process.exitCode = 1;
   })
   .finally(async () => {
     await prisma.$disconnect();
