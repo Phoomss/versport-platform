@@ -95,6 +95,71 @@ export class StorageService implements OnModuleDestroy {
     return `${this.publicBaseUrl}/${cleanKey}`;
   }
 
+  extractPublicObjectKey(url: string | null | undefined): string | null {
+    const trimmed = url?.trim();
+    if (!trimmed) return null;
+
+    if (this.publicBaseUrl && trimmed.startsWith(`${this.publicBaseUrl}/`)) {
+      const raw = trimmed.slice(this.publicBaseUrl.length + 1).split(/[?#]/, 1)[0] ?? '';
+      try {
+        const decoded = decodeURIComponent(raw).replace(/^\/+/, '');
+        return decoded || null;
+      } catch {
+        return null;
+      }
+    }
+
+    try {
+      const parsed = new URL(trimmed);
+      const allowedHostnames = new Set(['localhost', '127.0.0.1', 'minio']);
+      if (this.publicBaseUrl) {
+        try {
+          allowedHostnames.add(new URL(this.publicBaseUrl).hostname);
+        } catch {
+          // ignore malformed publicBaseUrl
+        }
+      }
+      if (!allowedHostnames.has(parsed.hostname)) return null;
+
+      const bucketPrefix = `/${this.publicBucket}/`;
+      if (!parsed.pathname.startsWith(bucketPrefix)) return null;
+
+      const rawKey = parsed.pathname.slice(bucketPrefix.length);
+      const decoded = decodeURIComponent(rawKey).replace(/^\/+/, '');
+      return decoded || null;
+    } catch {
+      return null;
+    }
+  }
+
+  async getObjectBuffer(
+    key: string,
+    visibility: StorageVisibility = 'public',
+    maxBytes = 5 * 1024 * 1024,
+  ): Promise<Buffer | null> {
+    const bucket = this.getBucket(visibility);
+    try {
+      const res = await this.client.send(
+        new GetObjectCommand({
+          Bucket: bucket,
+          Key: key,
+        }),
+      );
+      if (!res.Body) return null;
+      if (typeof res.ContentLength === 'number' && res.ContentLength > maxBytes) {
+        return null;
+      }
+      const bytes = await res.Body.transformToByteArray();
+      if (bytes.byteLength > maxBytes) return null;
+      return Buffer.from(bytes);
+    } catch (error) {
+      this.logger.warn(
+        `Best-effort object read failed (${bucket}/${key}): ${(error as Error).message}`,
+      );
+      return null;
+    }
+  }
+
   async uploadValidatedBuffer(params: UploadValidatedParams): Promise<StoredObjectResult> {
     const meta = await this.fileValidation.validateBuffer(
       params.buffer,

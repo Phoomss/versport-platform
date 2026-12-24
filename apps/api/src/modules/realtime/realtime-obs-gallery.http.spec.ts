@@ -1148,7 +1148,7 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
   });
 
   describe('P2.4 Server-Side Match Result Social Card PNG (FR-09.2, Zero-Chromium)', () => {
-    it('renders a valid 1200x630 PNG social card for public matches and returns 404 for private/draft events', async () => {
+    it('renders a valid 1080x1080 PNG social card for public matches and returns 404 for private/draft events', async () => {
       const res = await request(app.getHttpServer())
         .get(`/api/v1/public/e/su-live/matches/${matchId}/social-card.png`)
         .buffer(true)
@@ -1169,9 +1169,9 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
           .subarray(0, 8)
           .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
       ).toBe(true);
-      // Verify PNG IHDR width = 1200 and height = 630 (bytes 16..23)
-      expect(pngBuffer.readUInt32BE(16)).toBe(1200);
-      expect(pngBuffer.readUInt32BE(20)).toBe(630);
+      // Verify PNG IHDR width = 1080 and height = 1080 (bytes 16..23)
+      expect(pngBuffer.readUInt32BE(16)).toBe(1080);
+      expect(pngBuffer.readUInt32BE(20)).toBe(1080);
 
       // Private / draft event returns 404
       await request(app.getHttpServer())

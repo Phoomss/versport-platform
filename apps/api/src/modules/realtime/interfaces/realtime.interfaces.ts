@@ -32,6 +32,8 @@ export interface LiveMatchStatePayload {
   matchId: string;
   eventId: string;
   eventSlug: string;
+  eventName?: string;
+  institutionName?: string;
   divisionId: string;
   divisionName: string;
   sportId: string;

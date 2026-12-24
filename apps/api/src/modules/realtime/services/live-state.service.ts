@@ -60,7 +60,7 @@ export class LiveStateService {
   async resolvePublicEvent(input: {
     slug?: string;
     eventId?: string;
-  }): Promise<{ id: string; slug: string; name: string }> {
+  }): Promise<{ id: string; slug: string; name: string; institutionName: string }> {
     const where = input.slug
       ? { slug: input.slug.trim().toLowerCase() }
       : input.eventId
@@ -76,7 +76,14 @@ export class LiveStateService {
 
     const event = await this.prisma.platform.event.findUnique({
       where,
-      select: { id: true, slug: true, name: true, isPublic: true, status: true },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        institutionName: true,
+        isPublic: true,
+        status: true,
+      },
     });
 
     if (
@@ -90,7 +97,12 @@ export class LiveStateService {
       });
     }
 
-    return { id: event.id, slug: event.slug, name: event.name };
+    return {
+      id: event.id,
+      slug: event.slug,
+      name: event.name,
+      institutionName: event.institutionName,
+    };
   }
 
   async getPublicLiveMatch(slug: string, matchId: string): Promise<LiveMatchStatePayload> {
@@ -144,6 +156,8 @@ export class LiveStateService {
       matchId: typed.id,
       eventId: event.id,
       eventSlug: event.slug,
+      eventName: event.name,
+      institutionName: event.institutionName,
       divisionId: typed.divisionId,
       divisionName: typed.division.name,
       sportId: typed.division.sportId,

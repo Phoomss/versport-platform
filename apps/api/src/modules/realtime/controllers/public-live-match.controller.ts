@@ -42,9 +42,9 @@ export class PublicLiveMatchController {
   @ApiProduces('image/png')
   @ApiOperation({
     summary:
-      'Render server-side 1200x630 match result Social Share Card PNG (FR-09.2, Zero-Chromium via sharp)',
+      'Render server-side 1080x1080 match result Social Share Card PNG (FR-09.2, Zero-Chromium via sharp)',
   })
-  @ApiResponse({ status: 200, description: 'PNG image stream (1200x630)' })
+  @ApiResponse({ status: 200, description: 'PNG image stream (1080x1080)' })
   @ApiResponse({ status: 404, description: 'Public event or match not found' })
   async getMatchSocialCardPng(
     @Param('slug') slug: string,
