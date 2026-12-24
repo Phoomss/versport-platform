@@ -19,7 +19,7 @@ import { ShadcnInput } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { EventData, Match } from '../contracts';
 import { eventPath, type ScreenRoute } from '../routes';
-import { dateLabel, matchStatusLabels, resultStatusLabels } from '../ui';
+import { dateLabel, resultStatusLabels } from '../ui';
 import {
   FilterSelect,
   Heading,
@@ -136,7 +136,6 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
 
   const path = (tail: string) => eventPath(data.event.slug, tail);
   const bracket = firstBracket(data, division);
-  const statuses = results ? resultStatusLabels : matchStatusLabels;
 
   const quickStatusOptions = results
     ? [
@@ -162,12 +161,12 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
   }
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
       <Heading
         title={route.title}
         badge={
           <Badge className="rounded-full bg-accent px-3 py-0.5 text-xs font-semibold text-accent-foreground">
-            {matched.length} คู่
+            <span role="status">{matched.length} รายการ</span>
           </Badge>
         }
       >
@@ -175,13 +174,187 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
           ? 'ติดตามผลคะแนนและสถานะการตรวจรับรองอย่างเป็นทางการ'
           : day
             ? `กำหนดการแข่งขันวันที่ ${localLabel(day)}`
-            : 'เลือกดูตามวัน กีฬา หรือสถานะการแข่งขันได้ทันที'}
+            : undefined}
       </Heading>
 
-      {/* Date Pills Strip */}
+      {/* Quick Filter Bar */}
+      <Card className="border-border bg-card p-3.5 sm:p-4">
+        <div className="grid min-w-0 gap-3">
+          <div
+            className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
+            role="group"
+            aria-label="กรองตามสถานะ"
+          >
+            {quickStatusOptions.map((option) => {
+              const active = status === option.value;
+              return (
+                <ShadcnButton
+                  key={option.value || 'all'}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-pressed={active}
+                  onClick={() => setFilters({ status: option.value })}
+                  className={cn(
+                    'min-w-0 whitespace-normal rounded-full px-2 text-sm font-semibold shadow-none sm:px-4',
+                    active
+                      ? 'border-primary bg-primary text-primary-foreground hover:brightness-95'
+                      : 'border-border bg-background/70 text-foreground hover:bg-accent',
+                  )}
+                >
+                  {option.label}
+                </ShadcnButton>
+              );
+            })}
+          </div>
+
+          <div className="grid min-w-0 items-start gap-2.5 min-[360px]:grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
+            <div className="relative min-w-0 min-[360px]:col-span-2 sm:col-span-1">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <ShadcnInput
+                type="search"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder={`ค้นหาชื่อ${data.event.teamLabel} กีฬา หรือสนาม`}
+                aria-label="ค้นหาการแข่งขัน"
+                className="min-h-[44px] rounded-xl border-border bg-popover pl-10 pr-12 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-accent-foreground focus-visible:ring-primary/40"
+              />
+              {keyword.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setKeyword('')}
+                  aria-label="ล้างคำค้นหา"
+                  className="absolute right-0.5 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <div className="min-w-0">
+              <FilterSelect
+                aria-label="กีฬา"
+                className="min-w-0 text-base sm:text-sm"
+                all="กีฬา: ทั้งหมด"
+                options={sports}
+                value={sport}
+                onChange={(e) => setFilters({ sport: e.target.value, division: '' })}
+              />
+            </div>
+
+            <div className="flex min-w-0 gap-2 sm:col-span-2 lg:col-span-1">
+              <ShadcnButton
+                type="button"
+                variant="outline"
+                aria-label="ตัวกรองเพิ่มเติม"
+                aria-expanded={moreOpen}
+                aria-controls={panelId}
+                onClick={() => setMoreOpen((prev) => !prev)}
+                className={cn(
+                  'min-w-0 flex-1 whitespace-normal rounded-xl border-border bg-popover px-3 text-sm font-semibold text-foreground shadow-none hover:bg-accent sm:flex-none',
+                  moreOpen && 'border-primary bg-accent text-accent-foreground',
+                )}
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  <span className="min-[360px]:max-sm:hidden">ตัวกรองเพิ่มเติม</span>
+                  <span className="hidden min-[360px]:max-sm:inline">ตัวกรอง</span>
+                </span>
+                {activeFilterCount > 0 && (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.7rem] font-bold text-primary-foreground">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </ShadcnButton>
+
+              {activeFilterCount > 0 && (
+                <ShadcnButton
+                  type="button"
+                  variant="ghost"
+                  aria-label="ล้างตัวกรอง"
+                  onClick={() => {
+                    setKeyword('');
+                    clear();
+                  }}
+                  className="min-w-11 rounded-xl px-3 text-xs font-semibold text-muted-foreground hover:bg-accent hover:text-foreground sm:text-sm"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="min-[360px]:max-sm:sr-only">ล้างตัวกรอง</span>
+                </ShadcnButton>
+              )}
+            </div>
+          </div>
+
+          {/* Collapsible Advanced Filters */}
+          {moreOpen && (
+            <div
+              id={panelId}
+              className="grid min-w-0 grid-cols-1 gap-3 border-t border-border pt-3.5 sm:grid-cols-2 lg:grid-cols-4"
+            >
+              <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-muted-foreground">
+                <span>รุ่นการแข่งขัน</span>
+                <FilterSelect
+                  aria-label="รุ่นการแข่งขัน"
+                  all="ทุกรุ่น"
+                  options={divisions}
+                  value={division}
+                  onChange={(e) => setFilters({ division: e.target.value })}
+                />
+              </label>
+
+              <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-muted-foreground">
+                <span>{data.event.teamLabel}</span>
+                <FilterSelect
+                  aria-label={data.event.teamLabel}
+                  all="ทั้งหมด"
+                  options={data.teams.map((item) => [item.id, item.name])}
+                  value={team}
+                  onChange={(e) => setFilters({ team: e.target.value })}
+                />
+              </label>
+
+              <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-muted-foreground">
+                <span>สนามแข่งขัน</span>
+                <FilterSelect
+                  aria-label="สนาม"
+                  all="ทุกสนาม"
+                  options={data.venues.map((item) => [item.id, item.name])}
+                  value={venue}
+                  onChange={(e) => setFilters({ venue: e.target.value })}
+                />
+              </label>
+
+              <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-muted-foreground">
+                <span>{results ? 'สถานะการรับรอง' : 'วันที่แข่งขัน'}</span>
+                {results ? (
+                  <FilterSelect
+                    aria-label="สถานะ"
+                    all="ทุกสถานะ"
+                    options={Object.entries(resultStatusLabels)}
+                    value={status}
+                    onChange={(e) => setFilters({ status: e.target.value })}
+                  />
+                ) : (
+                  <ShadcnInput
+                    type="date"
+                    aria-label="วันที่"
+                    value={day}
+                    onChange={(e) => setFilters({ date: e.target.value })}
+                    className="min-h-[44px] min-w-0 rounded-xl border-border bg-popover text-base text-foreground sm:text-sm"
+                  />
+                )}
+              </label>
+            </div>
+          )}
+        </div>
+      </Card>
+
       {dates.length > 0 && (
         <div
-          className="flex items-center gap-2 overflow-x-auto pb-1"
+          className="flex min-w-0 items-center gap-2 overflow-x-auto p-1 sm:flex-wrap sm:overflow-visible"
           role="group"
           aria-label="เลือกวันที่แข่งขัน"
         >
@@ -226,174 +399,9 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
         </div>
       )}
 
-      {/* Quick Filter Bar */}
-      <Card className="border-border bg-card p-3.5 sm:p-4">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative min-w-[200px] flex-[1.3]">
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <ShadcnInput
-                type="search"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                placeholder={`ค้นหาชื่อ${data.event.teamLabel} กีฬา หรือสนาม`}
-                aria-label="ค้นหาการแข่งขัน"
-                className="min-h-[44px] rounded-xl border-border bg-popover pl-10 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-accent-foreground focus-visible:ring-primary/40"
-              />
-              {keyword.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setKeyword('')}
-                  aria-label="ล้างคำค้นหา"
-                  className="absolute right-0.5 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-
-            <div className="min-w-[150px] flex-1">
-              <FilterSelect
-                aria-label="กีฬา"
-                all="กีฬา: ทั้งหมด"
-                options={sports}
-                value={sport}
-                onChange={(e) => setFilters({ sport: e.target.value, division: '' })}
-              />
-            </div>
-
-            <ShadcnButton
-              type="button"
-              variant="outline"
-              aria-expanded={moreOpen}
-              aria-controls={panelId}
-              onClick={() => setMoreOpen((prev) => !prev)}
-              className={cn(
-                'rounded-xl border-border bg-popover px-4 text-sm font-semibold text-foreground shadow-none hover:bg-accent',
-                moreOpen && 'border-primary bg-accent text-accent-foreground',
-              )}
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span>ตัวกรองเพิ่มเติม</span>
-              {activeFilterCount > 0 && (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.7rem] font-bold text-primary-foreground">
-                  {activeFilterCount}
-                </span>
-              )}
-            </ShadcnButton>
-
-            {activeFilterCount > 0 && (
-              <ShadcnButton
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setKeyword('');
-                  clear();
-                }}
-                className="rounded-xl px-3 text-xs font-semibold text-muted-foreground hover:bg-accent hover:text-foreground sm:text-sm"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>ล้างตัวกรอง</span>
-              </ShadcnButton>
-            )}
-          </div>
-
-          {/* Quick Status Pills */}
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="กรองตามสถานะ">
-            {quickStatusOptions.map((option) => {
-              const active = status === option.value;
-              return (
-                <ShadcnButton
-                  key={option.value || 'all'}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-pressed={active}
-                  onClick={() => setFilters({ status: option.value })}
-                  className={cn(
-                    'rounded-full px-4 text-xs font-semibold shadow-none',
-                    active
-                      ? 'border-primary bg-primary text-primary-foreground hover:brightness-95'
-                      : 'border-border bg-background/70 text-foreground hover:bg-accent',
-                  )}
-                >
-                  {option.label}
-                </ShadcnButton>
-              );
-            })}
-          </div>
-
-          {/* Collapsible Advanced Filters */}
-          {moreOpen && (
-            <div
-              id={panelId}
-              className="grid grid-cols-1 gap-3 border-t border-border pt-3.5 sm:grid-cols-2 lg:grid-cols-4"
-            >
-              <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
-                <span>รุ่นการแข่งขัน</span>
-                <FilterSelect
-                  aria-label="รุ่นการแข่งขัน"
-                  all="ทุกรุ่น"
-                  options={divisions}
-                  value={division}
-                  onChange={(e) => setFilters({ division: e.target.value })}
-                />
-              </label>
-
-              <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
-                <span>{data.event.teamLabel}</span>
-                <FilterSelect
-                  aria-label={data.event.teamLabel}
-                  all="ทั้งหมด"
-                  options={data.teams.map((item) => [item.id, item.name])}
-                  value={team}
-                  onChange={(e) => setFilters({ team: e.target.value })}
-                />
-              </label>
-
-              <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
-                <span>สนามแข่งขัน</span>
-                <FilterSelect
-                  aria-label="สนาม"
-                  all="ทุกสนาม"
-                  options={data.venues.map((item) => [item.id, item.name])}
-                  value={venue}
-                  onChange={(e) => setFilters({ venue: e.target.value })}
-                />
-              </label>
-
-              <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
-                <span>{results ? 'สถานะการรับรอง' : 'วันที่แข่งขัน'}</span>
-                {results ? (
-                  <FilterSelect
-                    aria-label="สถานะ"
-                    all="ทุกสถานะ"
-                    options={Object.entries(statuses)}
-                    value={status}
-                    onChange={(e) => setFilters({ status: e.target.value })}
-                  />
-                ) : (
-                  <ShadcnInput
-                    type="date"
-                    aria-label="วันที่"
-                    value={day}
-                    onChange={(e) => setFilters({ date: e.target.value })}
-                    className="min-h-[44px] rounded-xl border-border bg-popover text-sm text-foreground"
-                  />
-                )}
-              </label>
-            </div>
-          )}
-        </div>
-      </Card>
-
-      {/* Match Cards Grid */}
       {matched.length > 0 ? (
-        <div
-          className="grid grid-cols-1 gap-4 md:grid-cols-2"
+        <section
+          className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4 xl:grid-cols-3"
           aria-label={results ? 'รายการผลการแข่งขัน' : 'รายการแข่งขัน'}
         >
           {matched.map((match) => (
@@ -405,7 +413,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Eve
               showDate={!day}
             />
           ))}
-        </div>
+        </section>
       ) : (
         <Card className="flex flex-col items-center gap-3 border-dashed border-border bg-card/80 px-6 py-12 text-center shadow-none">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
