@@ -5,8 +5,11 @@ import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
 import { Card } from '@/components/ui/card';
 
 import { useMutation } from '@tanstack/react-query';
-import { ClipboardCheck } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import { ChevronLeft, ClipboardCheck, SlidersHorizontal, Trophy } from 'lucide-react';
+import { useId, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { create } from 'zustand';
+import { ShadcnButton } from '@/components/ui/button';
 import {
   AdapterError,
   type EventData,
@@ -23,8 +26,6 @@ import {
   StatusDotBadge,
   TableCard,
   TableFooter,
-  TableToolbar,
-  StatStrip,
 } from '../control-ui';
 import { Button, Select } from '../primitives';
 import { eventPath, type ScreenRoute } from '../routes';
@@ -34,7 +35,6 @@ import {
   dateLabel,
   ErrorNotice,
   Field,
-  MatchCard,
   matchStatusLabels,
   Modal,
   Notice,
@@ -51,6 +51,7 @@ import {
 } from './result-model';
 import { ScoreInputs } from './score-inputs';
 import { RankedResults } from '../ranked-results';
+import { ScoreReadout } from '../scorekeeper/score-readout';
 import { ScheduleConflict } from './schedule-model';
 import { isReadonly } from './shell';
 
@@ -119,203 +120,209 @@ export function ManageResults({ route, data, adapter, refresh }: Props) {
   );
 }
 
+const initialQueue = { search: '', sport: '', status: '', result: '', page: 1 };
+const useResultQueue = create<{
+  scopes: Record<string, typeof initialQueue>;
+  update: (scope: string, patch: Partial<typeof initialQueue>) => void;
+}>((set) => ({
+  scopes: {},
+  update: (scope, patch) =>
+    set(({ scopes }) => ({
+      scopes: Object.fromEntries(
+        [...Object.entries(scopes).filter(([key]) => key !== scope), [
+          scope, { ...(scopes[scope] ?? initialQueue), ...patch },
+        ]].slice(-20),
+      ),
+    })),
+}));
+
+const queueOptions = [
+  { value: '', label: 'ทุกผล' },
+  { value: 'submitted', label: 'รอตรวจรับรอง' },
+  { value: 'verified', label: 'รอประกาศผล' },
+  { value: 'official', label: 'ประกาศแล้ว' },
+] as const;
+
+const queuePriority: Record<Match['resultStatus'], number> = {
+  submitted: 0, verified: 1, live_provisional: 2, pending: 3, disputed: 4, official: 5,
+};
+
+const matchNumber = (match: Match) =>
+  match.matchNumber !== undefined ? `แมตช์ที่ ${match.matchNumber}` : match.round || 'แมตช์การแข่งขัน';
+
+export function resultPageHeading(route: ScreenRoute) {
+  if (route.section !== 'results') return undefined;
+  return route.resourceId ? 'รายละเอียดผลการแข่งขัน' : 'จัดการผลการแข่งขัน';
+}
+
 function ResultQueue({ data }: { data: EventData }) {
-  const [search, setSearch] = useState('');
-  const [sport, setSport] = useState('');
-  const [status, setStatus] = useState('');
-  const [result, setResult] = useState('');
-  const [page, setPage] = useState(1);
+  const { epoch } = useAuth();
+  const mode = useAuthMode();
+  const scope = `${mode}:${data.event.slug}:${epoch}`;
+  const { search, sport, status, result, page } = useResultQueue((store) => store.scopes[scope] ?? initialQueue);
+  const update = useResultQueue((store) => store.update);
+  const [advanced, setAdvanced] = useState(false);
+  const filterId = useId();
+  const readonly = isReadonly(data.event);
+  const divisions = new Map(data.divisions.map((division) => [division.id, division]));
+  const sports = new Map(data.sports.map(({ id, name }) => [id, name]));
+  const query = search.trim().toLocaleLowerCase('th');
   const filtered = data.matches
     .filter((match) => {
-      const division = data.divisions.find(({ id }) => id === match.divisionId);
+      const division = divisions.get(match.divisionId);
       return (
         (!sport || division?.sportId === sport) &&
         (!status || match.matchStatus === status) &&
         (!result || match.resultStatus === result) &&
-        `${match.id} ${matchName(data, match)} ${division?.name ?? ''}`
-          .toLocaleLowerCase('th')
-          .includes(search.trim().toLocaleLowerCase('th'))
+        (!query || [
+          match.id, match.matchNumber, match.round, matchName(data, match),
+          division?.name, sports.get(division?.sportId ?? ''),
+          ...((match.rankedEntries ?? []).map(({ teamName }) => teamName)),
+        ].join(' ').toLocaleLowerCase('th').includes(query))
       );
     })
-    .sort(
-      (a, b) => Number(b.resultStatus === 'submitted') - Number(a.resultStatus === 'submitted'),
+    .sort((a, b) =>
+      queuePriority[a.resultStatus] - queuePriority[b.resultStatus] ||
+      (a.startsAt ?? '\uffff').localeCompare(b.startsAt ?? '\uffff'),
     );
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const current = Math.min(page, pages);
+  const hasFilters = Boolean(search || sport || status || result);
+  const advancedActive = Boolean(status || (result && !queueOptions.some(({ value }) => value === result)));
+
   return (
-    <div className="vs-stack vs-results-admin">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          เลือกแมตช์เพื่อตรวจคะแนน → รับรองผล → ประกาศผลอย่างเป็นทางการ
-          สถานะแมตช์และสถานะผลแสดงแยกกันเพื่อช่วยตรวจงาน
-        </p>
-        <Action href={eventPath(data.event.slug, '/manage/placements')}>จัดอันดับและเหรียญ</Action>
-      </div>
-      <StatStrip
-        label="ภาพรวมผลการแข่งขัน"
-        items={[
-          {
-            key: 'submitted',
-            label: 'รอตรวจรับรอง',
-            value: data.matches.filter((m) => m.resultStatus === 'submitted').length,
-            icon: ClipboardCheck,
-            tone: 'warning',
-            caption: 'เรียงไว้ก่อนรายการอื่น',
-          },
-          {
-            key: 'verified',
-            label: 'รับรองแล้ว',
-            value: data.matches.filter((m) => m.resultStatus === 'verified').length,
-            icon: ClipboardCheck,
-            caption: 'รอประกาศอย่างเป็นทางการ',
-          },
-          {
-            key: 'official',
-            label: 'ผลอย่างเป็นทางการ',
-            value: data.matches.filter((m) => m.resultStatus === 'official').length,
-            icon: ClipboardCheck,
-            tone: 'live',
-            caption: 'ประกาศผลแล้ว',
-          },
-        ]}
-      />
-      <div role="group" aria-label="เลือกคิวตรวจผล" className="flex flex-wrap gap-2">
-        {[
-          ['', 'ทุกผล'],
-          ['submitted', 'รอตรวจรับรอง'],
-          ['verified', 'รอประกาศผล'],
-          ['official', 'ประกาศแล้ว'],
-        ].map(([value, label]) => (
-          <Button
-            key={value}
-            aria-pressed={result === value}
-            onClick={() => {
-              setResult(value!);
-              setPage(1);
-            }}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-      <TableCard>
-        <TableToolbar countText={`${filtered.length} แมตช์`}>
-          <SearchField
-            label="ค้นหาผลการแข่งขัน"
-            placeholder="ค้นหารหัสแมตช์, ชื่อทีม หรือรุ่นการแข่งขัน..."
-            value={search}
-            onChange={(value) => {
-              setSearch(value);
-              setPage(1);
-            }}
-          />
-          <Select
-            aria-label="ชนิดกีฬา"
-            value={sport}
-            onChange={(event) => {
-              setSport(event.target.value);
-              setPage(1);
-            }}
-            className="w-auto min-w-[140px]"
-          >
-            <option value="">ชนิดกีฬา: ทั้งหมด</option>
-            {data.sports.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="สถานะแมตช์"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setPage(1);
-            }}
-            className="w-auto min-w-[140px]"
-          >
-            <option value="">สถานะแมตช์: ทั้งหมด</option>
-            {Object.entries(matchStatusLabels).map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="สถานะผล"
-            value={result}
-            onChange={(event) => {
-              setResult(event.target.value);
-              setPage(1);
-            }}
-            className="w-auto min-w-[145px]"
-          >
-            <option value="">สถานะผล: ทั้งหมด</option>
-            {Object.entries(resultStatusLabels).map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </Select>
-          {(search || sport || status || result) && (
-            <Button
-              onClick={() => {
-                setSearch('');
-                setSport('');
-                setStatus('');
-                setResult('');
-                setPage(1);
-              }}
+    <div className="grid min-w-0 gap-4 sm:gap-5">
+      <div role="group" aria-label="เลือกคิวตรวจผล" className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        {queueOptions.map(({ value, label }) => {
+          const count = data.matches.filter((match) => !value || match.resultStatus === value).length;
+          return (
+            <ShadcnButton
+              key={value}
+              variant="outline"
+              aria-pressed={result === value}
+              aria-label={label}
+              aria-description={`${count} แมตช์`}
+              className="min-h-16 min-w-0 flex-col items-start gap-0.5 whitespace-normal px-3 text-start text-sm aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground sm:px-4"
+              onClick={() => update(scope, { result: value, page: 1 })}
             >
-              ล้างตัวกรอง
-            </Button>
-          )}
-        </TableToolbar>
+              <span>{label}</span>
+              <span className="text-xl font-bold tabular-nums" aria-hidden="true">{count}</span>
+            </ShadcnButton>
+          );
+        })}
+      </div>
+
+      <TableCard className="min-w-0">
+        <div className="grid min-w-0 gap-3 border-b border-border p-3 sm:p-4">
+          <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)_auto]">
+            <SearchField
+              label="ค้นหาผลการแข่งขัน"
+              placeholder="ค้นหาเลขแมตช์ ชื่อทีม กีฬา หรือรุ่น"
+              value={search}
+              onChange={(value) => update(scope, { search: value, page: 1 })}
+              className="min-w-0"
+            />
+            <Select
+              aria-label="ชนิดกีฬา"
+              value={sport}
+              onChange={(event) => update(scope, { sport: event.target.value, page: 1 })}
+              className="w-full min-w-0"
+            >
+              <option value="">ชนิดกีฬา: ทั้งหมด</option>
+              {data.sports.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </Select>
+            <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-1">
+              <Button
+                className="min-w-0 flex-1 whitespace-normal sm:flex-none"
+                aria-expanded={advanced}
+                aria-controls={filterId}
+                onClick={() => setAdvanced(!advanced)}
+              >
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                ตัวกรองเพิ่มเติม{advancedActive && ' · ใช้งานอยู่'}
+              </Button>
+              {hasFilters && <Button onClick={() => update(scope, initialQueue)}>ล้างตัวกรอง</Button>}
+            </div>
+          </div>
+          <div id={filterId} hidden={!advanced}>
+            <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+              <Select
+                aria-label="สถานะแมตช์"
+                value={status}
+                onChange={(event) => update(scope, { status: event.target.value, page: 1 })}
+                className="w-full min-w-0"
+              >
+                <option value="">สถานะแมตช์: ทั้งหมด</option>
+                {Object.entries(matchStatusLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </Select>
+              <Select
+                aria-label="สถานะผล"
+                value={result}
+                onChange={(event) => update(scope, { result: event.target.value, page: 1 })}
+                className="w-full min-w-0"
+              >
+                <option value="">สถานะผล: ทั้งหมด</option>
+                {Object.entries(resultStatusLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </Select>
+            </div>
+          </div>
+        </div>
 
         {filtered.length ? (
           <ul className="divide-y divide-border" aria-label="รายการผลการแข่งขัน">
-            {filtered.slice((current - 1) * pageSize, current * pageSize).map((match) => (
-              <li
-                key={match.id}
-                className="vs-management-record flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/25 sm:flex-row sm:items-center sm:justify-between sm:px-5"
-              >
-                <div className="min-w-0 flex-1">
-                  <strong className="block text-sm font-semibold text-foreground">
-                    {match.id} · {matchName(data, match)}
-                  </strong>
-                  <small className="mt-0.5 block text-xs text-muted-foreground">
-                    {match.round} · {match.scoreDisplay ?? 'ยังไม่มีคะแนน'}
-                  </small>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusDotBadge status={matchTone[match.matchStatus]}>
-                    {matchStatusLabels[match.matchStatus]}
-                  </StatusDotBadge>
-                  <StatusDotBadge status={resultTone[match.resultStatus]}>
-                    {resultStatusLabels[match.resultStatus]}
-                  </StatusDotBadge>
-                  <Action
-                    href={eventPath(
-                      data.event.slug,
-                      `/manage/results/${encodeURIComponent(match.id)}`,
-                    )}
-                  >
-                    เปิดรายละเอียด {match.id}
-                  </Action>
-                </div>
-              </li>
-            ))}
+            {filtered.slice((current - 1) * pageSize, current * pageSize).map((match) => {
+              const division = divisions.get(match.divisionId);
+              const title = match.rankedEntries
+                ? division?.name ?? 'รอบจัดอันดับ'
+                : matchName(data, match);
+              const action = !readonly && match.resultStatus === 'submitted' && !resultProtected(match)
+                ? 'ตรวจรับรองผล'
+                : !readonly && match.resultStatus === 'verified'
+                  ? 'รอประกาศผล'
+                  : 'เปิดรายละเอียด';
+              return (
+                <li
+                  key={match.id}
+                  className="grid min-w-0 gap-3 p-3 [overflow-wrap:anywhere] hover:bg-muted/25 sm:p-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.75fr)_auto] xl:items-center"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-xs text-muted-foreground">
+                      {[sports.get(division?.sportId ?? ''), !match.rankedEntries && division?.name, matchNumber(match)].filter(Boolean).join(' · ')}
+                    </p>
+                    <h2 className="text-sm font-semibold">{title}</h2>
+                    <p className="text-xs text-muted-foreground">
+                      {dateLabel(match.startsAt)} · {timeLabel(match.startsAt)}
+                    </p>
+                  </div>
+                  <div className="grid min-w-0 gap-1.5">
+                    <strong className="text-sm tabular-nums">{match.scoreDisplay ?? 'ยังไม่มีคะแนน'}</strong>
+                    <div className="flex flex-wrap gap-1.5">
+                      <StatusDotBadge status={matchTone[match.matchStatus]}>
+                        {matchStatusLabels[match.matchStatus]}
+                      </StatusDotBadge>
+                      <StatusDotBadge status={resultTone[match.resultStatus]}>
+                        {resultStatusLabels[match.resultStatus]}
+                      </StatusDotBadge>
+                    </div>
+                  </div>
+                  <ShadcnButton asChild variant={action === 'เปิดรายละเอียด' ? 'outline' : 'default'} className="w-full whitespace-normal sm:w-auto sm:justify-self-start xl:justify-self-end">
+                    <Link aria-label={`${action} · ${matchNumber(match)} · ${title}`} href={eventPath(data.event.slug, `/manage/results/${encodeURIComponent(match.id)}`)}>
+                      {action}
+                    </Link>
+                  </ShadcnButton>
+                </li>
+              );
+            })}
           </ul>
         ) : (
-          <div className="p-5">
+          <div className="p-4 sm:p-5">
             <EmptyPanel
               icon={ClipboardCheck}
               title={data.matches.length ? 'ไม่พบผลการแข่งขันตามตัวกรอง' : 'ยังไม่มีผลการแข่งขัน'}
-              description={
-                data.matches.length
-                  ? 'ลองปรับตัวกรองชนิดกีฬา สถานะแมตช์ หรือสถานะผล'
-                  : 'เมื่อมีการสร้างตารางและบันทึกผลคะแนน รายการจะปรากฏในคิวนี้'
-              }
+              description={data.matches.length
+                ? 'ลองเปลี่ยนคำค้น ชนิดกีฬา หรือคิวตรวจผล'
+                : 'รายการจะแสดงเมื่อเพิ่มแมตช์ในตารางการแข่งขัน'}
+              action={!data.matches.length ? <Action href={eventPath(data.event.slug, '/manage/schedule')}>เปิดตารางแข่งขัน</Action> : undefined}
             />
           </div>
         )}
@@ -325,10 +332,15 @@ function ResultQueue({ data }: { data: EventData }) {
           totalPages={pages}
           totalItems={filtered.length}
           unit="แมตช์"
-          onPrev={() => setPage(current - 1)}
-          onNext={() => setPage(current + 1)}
+          onPrev={() => update(scope, { page: current - 1 })}
+          onNext={() => update(scope, { page: current + 1 })}
         />
       </TableCard>
+      <div className="justify-self-start">
+        <Action href={eventPath(data.event.slug, '/manage/placements')}>
+          <Trophy size={16} aria-hidden="true" /> จัดอันดับและเหรียญ
+        </Action>
+      </div>
     </div>
   );
 }
