@@ -23,9 +23,27 @@ export async function setupScorekeeperService(
     | 'full-sets'
     | 'empty'
     | 'official' = 'normal',
-  options: { longLabels?: boolean; twoMatches?: boolean } = {},
+  options: { longLabels?: boolean; twoMatches?: boolean; ranking?: 'points' | 'time' } = {},
 ) {
-  let current = structuredClone(match);
+  let current: Omit<typeof match, 'entries'> & {
+    entries: (Omit<(typeof match.entries)[number], 'scoreNumeric'> & {
+      scoreNumeric: number | null;
+    })[];
+  } = structuredClone(match);
+  if (options.ranking) {
+    const third = {
+      ...match.entries[0]!,
+      id: id(12),
+      entryId: id(22),
+      slot: 3,
+      teamId: id(32),
+      teamName: 'ทีมเขียว',
+    };
+    current.entries = [...current.entries, third].map((entry) => ({
+      ...entry,
+      scoreNumeric: null,
+    }));
+  }
   if (mode === 'legacy-sets' || mode === 'full-sets' || mode === 'official')
     current = {
       ...current,
@@ -58,6 +76,7 @@ export async function setupScorekeeperService(
     divisions: sport.divisions.map((division) => ({
       ...division,
       name: options.longLabels ? `${division.name}${longText}` : division.name,
+      ...(options.ranking ? { format: 'ranking', scoreType: options.ranking } : {}),
     })),
   };
   const eventVenue = {
@@ -179,9 +198,15 @@ export async function setupScorekeeperService(
     if (path.endsWith('/score') || path.endsWith('/submit')) {
       const body = request.postDataJSON();
       writes.push({ method: request.method(), body, headers: request.headers() });
-      expect(body.entries.map((entry: { entryId: string }) => entry.entryId)).toEqual(
-        match.entries.map((entry) => entry.entryId),
-      );
+      const entryIds = body.entries.map((entry: { entryId: string }) => entry.entryId);
+      if (options.ranking && path.endsWith('/score')) {
+        expect(entryIds.length).toBeGreaterThanOrEqual(2);
+        expect(current.entries.map(({ entryId }) => entryId)).toEqual(
+          expect.arrayContaining(entryIds),
+        );
+      } else {
+        expect(entryIds).toEqual(current.entries.map(({ entryId }) => entryId));
+      }
       expect(request.headers()['idempotency-key']).toBe(body.client_request_id);
       expect(request.headers().authorization).toBe('Bearer scorekeeper-browser-token');
       if (mode === 'conflict' && writes.length === 1) {

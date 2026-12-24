@@ -215,6 +215,7 @@ function ScreenData({
       <ScoreEntry
         data={data}
         adapter={adapter}
+        scopeKey={`mock:${data.event.slug}:${epoch}`}
         publish={(latest) => {
           if (mockAuth.session.getSnapshot().epoch !== epoch) return;
           void client.invalidateQueries({ queryKey: ['versport'], refetchType: 'none' });

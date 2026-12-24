@@ -200,7 +200,8 @@ test('FE-08A filters Bangkok dates, sports and match status, then opens a locked
   test.setTimeout(75_000);
   await login(page);
   const list = page.getByRole('region', { name: 'รายการแมตช์ที่ได้รับมอบหมาย' });
-  const sport = page.getByLabel('ชนิดกีฬา', { exact: true });
+  const sports = page.getByRole('region', { name: 'กีฬาที่รับผิดชอบ' });
+  const football = sports.getByRole('button', { name: /^ฟุตบอล/ });
   const filters = page.getByRole('button', { name: 'กรองแมตช์', exact: true });
   const day = page.getByLabel('วันที่แข่งขัน (เวลาไทย)');
   const status = page.getByLabel('สถานะแมตช์');
@@ -224,12 +225,12 @@ test('FE-08A filters Bangkok dates, sports and match status, then opens a locked
   await filters.focus();
   await page.keyboard.press('Enter');
   await expect(filters).toHaveAttribute('aria-expanded', 'true');
-  expect((await sport.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  await expect(sport.locator('option[value=basketball]')).toHaveCount(0);
+  expect((await football.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect(sports.getByRole('button', { name: /^บาสเกตบอล/ })).toHaveCount(0);
   await expect(day.locator('option[value="2026-12-07"]')).toContainText('2569');
   await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
   await day.selectOption('2026-12-07');
-  await sport.selectOption('football');
+  await football.click();
   await status.selectOption('finished');
   await expect(list.getByRole('article')).toHaveCount(1);
   await expect(list).toContainText('14:00');

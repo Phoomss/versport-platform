@@ -6,6 +6,50 @@ import { setupScorekeeperService as service } from '../support/scorekeeper-brows
 test.use({ baseURL: process.env.SCOREKEEPER_REAL_BASE_URL ?? 'http://localhost:3101' });
 const workspace = '/e/versport-demo/scorekeeper';
 
+for (const ranking of ['points', 'time'] as const) {
+  test(`Scorekeeper saves partial ${ranking} and reviews all participants before submitting a ranked round`, async ({
+    page,
+  }) => {
+    const transport = await service(page, 'normal', { ranking });
+    const search = page.getByLabel('ค้นหาแมตช์ ทีม หรือสนาม');
+    await search.fill('ทีมเขียว');
+    const list = page.getByRole('region', { name: 'รายการแมตช์ที่ได้รับมอบหมาย' });
+    await expect(list).toContainText('รอบจัดอันดับ · 3 รายการ');
+    await list.getByRole('link').click();
+    const scores = page.getByRole('spinbutton');
+    await expect(scores).toHaveCount(3);
+    await scores.nth(0).fill('12.345');
+    await scores.nth(1).fill('12.4');
+    await page.getByRole('button', { name: 'บันทึกคะแนนชั่วคราว', exact: true }).click();
+    await expect(page.getByText('บันทึกคะแนนชั่วคราวแล้ว', { exact: true })).toBeVisible();
+    await expect(scores.nth(0)).toHaveValue('12.345');
+    await expect(scores.nth(2)).toHaveValue('');
+    const submit = page.getByRole('button', { name: 'ส่งผลจบแมตช์', exact: true });
+    await submit.click();
+    await expect(page.getByText('กรอกผลของผู้เข้าแข่งขันทุกคนก่อนส่งผล')).toBeVisible();
+    expect(transport.writes).toHaveLength(1);
+    await scores.nth(2).fill('11.001');
+    await submit.click();
+    const dialog = page.getByRole('dialog', { name: 'ตรวจทานก่อนส่งผล' });
+    await expect(dialog.getByRole('row', { name: /ทีมเขียว/ })).toContainText('11.001');
+    await dialog.getByRole('button', { name: 'ยืนยันส่งผล', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'ผลที่ส่งแล้ว' })).toContainText('ทีมเขียว');
+    expect(
+      transport.writes.map(({ body }) => body.entries.map(({ scoreNumeric }) => scoreNumeric)),
+    ).toEqual([
+      [12.345, 12.4],
+      [12.345, 12.4, 11.001],
+    ]);
+    expect(transport.unexpected).toEqual([]);
+    await page.getByRole('link', { name: 'เลือกแมตช์ถัดไป', exact: true }).click();
+    await expect(page.getByRole('button', { name: /^รอบันทึก/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(search).toHaveValue('');
+  });
+}
+
 test('real Scorekeeper route reads assigned matches, saves, reviews, submits and returns to the list', async ({
   page,
 }, testInfo) => {

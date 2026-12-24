@@ -273,10 +273,11 @@ export function MatchCard({
     | 'scoreDisplay'
     | 'matchNumber'
   > &
-    Partial<Pick<Match, 'locked'>>;
+    Partial<Pick<Match, 'locked' | 'rankedEntries'>>;
   data: {
     teams: Pick<EventData['teams'][number], 'id' | 'name'>[];
-    divisions: Pick<EventData['divisions'][number], 'id' | 'sportId'>[];
+    divisions: (Pick<EventData['divisions'][number], 'id' | 'sportId'> &
+      Partial<Pick<EventData['divisions'][number], 'name'>>)[];
     sports: Pick<EventData['sports'][number], 'id' | 'name'>[];
     venues: Pick<EventData['venues'][number], 'id' | 'name'>[];
     opponentNames?: EventData['opponentNames'];
@@ -307,12 +308,16 @@ export function MatchCard({
       <Card asChild>
         <article className="grid min-w-0 gap-3 p-4 [overflow-wrap:anywhere] sm:p-5">
           <h2 className="text-lg font-semibold">
-            {sport?.name} ·{' '}
-            {match.matchNumber !== undefined ? `แมตช์ที่ ${match.matchNumber}` : match.id}
+            {sport?.name} · {division?.name ?? match.round}
           </h2>
           <p>
-            {team(match.homeId)} — {team(match.awayId)}
+            {match.rankedEntries
+              ? `รอบจัดอันดับ · ${match.rankedEntries.length} รายการ`
+              : `${team(match.homeId)} — ${team(match.awayId)}`}
           </p>
+          {match.round && division?.name !== match.round && (
+            <p className="text-sm text-muted-foreground">{match.round}</p>
+          )}
           <p className="text-sm text-muted-foreground">
             {dateLabel(match.startsAt, 'long')} · {timeLabel(match.startsAt)} · {venue}
             {match.matchNumber !== undefined && ` · แมตช์ที่ ${match.matchNumber}`}
@@ -338,7 +343,9 @@ export function MatchCard({
           </div>
           <p className="flex flex-wrap items-center justify-between gap-2">
             <span>คะแนนล่าสุด</span>
-            <strong className="min-w-0 text-3xl font-bold tabular-nums [overflow-wrap:anywhere]">
+            <strong
+              className={`min-w-0 font-bold tabular-nums [overflow-wrap:anywhere] ${match.rankedEntries ? 'text-base' : 'text-2xl'}`}
+            >
               {match.scoreDisplay ?? '–'}
             </strong>
           </p>

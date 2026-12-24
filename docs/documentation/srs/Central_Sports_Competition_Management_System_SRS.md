@@ -809,6 +809,7 @@ flowchart TD
 | **Main Flow** | 1) ระบุชื่อรุ่น, รูปแบบแข่ง, `third_place_rule` (`single\|shared`), `score_type`, `tie_breaker_rules` 2) ระบบตรวจสอบพารามิเตอร์ตาม Format [PENDING `DEC-BIZ-001/002/003`] 3) บันทึก `divisions` |
 | **Alternative Flow** | ตั้งค่า `qualification_config` เพิ่มเติมสำหรับ `group_knockout` |
 | **Exception Flow** | ชื่อรุ่นซ้ำในกีฬาเดียวกัน → `409`; พารามิเตอร์ Format/JSONB ผิด Schema → `422` |
+| **การแข่งขันวิชาการ** | Event Admin เลือกหมวดการแข่งขัน `competitionTrack=academic` สำหรับรายการวิชาการ เช่น ตอบปัญหาหรือประกวดผลงาน รุ่นแบบจัดอันดับ (`ranking`) รองรับคะแนนทศนิยม (`points`) หรือเวลา (`time`) และบันทึกผลแยกตามรายการสมัครของผู้เข้าแข่งขัน |
 | **Postconditions** | รุ่นกีฬาพร้อมรับการส่งทีมเข้าแข่งขัน (`entries`) |
 | **Business Rules** | `BR-002`, `BR-003` |
 | **Related Roles** | `ROLE-04` (Event Admin) · Permissions: `PERM-CMS-01` |
@@ -1033,6 +1034,7 @@ flowchart TD
 | **Trigger** | Scorekeeper เปิดหน้าบันทึกคะแนนแมตช์ในกีฬาที่รับผิดชอบและกดปุ่ม +/- หรือกรอกสกอร์ |
 | **Main Flow** | 1) แสดงรายการแมตช์เฉพาะกีฬาที่ได้รับมอบหมาย 2) บันทึกคะแนนตาม `score_type` ด้วยปุ่มใหญ่ `>= 44px` ใน `<= 3 ขั้นตอน` (`NFR-01`) 3) ตรวจสอบคะแนนตามกติกาประเภทกีฬา (`DEC-BIZ-002`) 4) อัปเดต `matches`/`match_entries` พร้อม `version` |
 | **Alternative Flow** | อัปเดตสกอร์สดระหว่างแข่ง (`live_provisional`) ก่อนกดส่งผลจบแมตช์ (`submitted`) |
+| **รอบจัดอันดับ** | แสดงผู้เข้าแข่งขันตามช่องที่กำหนดในรอบ เจ้าหน้าที่บันทึกชั่วคราวได้เมื่อกรอกอย่างน้อย 2 รายการ และตรวจทานผลครบทุกคนก่อนส่ง ระบบจัดอันดับจากคะแนนสูงสุดหรือทิศทางเวลาของรุ่น ให้ลำดับเดียวกันเมื่อค่าเท่ากัน และส่งผลเข้าคิวตรวจสอบของผู้ดูแลงาน |
 | **Exception Flow** | แมตช์ถูกล็อกแล้ว → `403` (ต้องให้ Event Admin ปลดล็อก); คะแนนผิดกติกา → `422`; `version` ชนกัน → `409 Conflict` |
 | **Postconditions** | คะแนนถูกบันทึกและพร้อม Broadcast ไปยัง Live Scoreboard |
 | **Business Rules** | `BR-002`, `RULE-03` |
