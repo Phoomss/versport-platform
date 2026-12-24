@@ -42,7 +42,7 @@ export class PublicLiveMatchController {
   @ApiProduces('image/png')
   @ApiOperation({
     summary:
-      'Render server-side 1200x630 match result Social Share Card PNG (FR-09.2, Zero-Chromium SVG->PNG via sharp)',
+      'Render server-side 1200x630 match result Social Share Card PNG (FR-09.2, Zero-Chromium via sharp)',
   })
   @ApiResponse({ status: 200, description: 'PNG image stream (1200x630)' })
   @ApiResponse({ status: 404, description: 'Public event or match not found' })
