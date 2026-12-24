@@ -285,8 +285,38 @@ function shieldCrestSvg(cx: number, cy: number, fill: string): string {
 
 function logoBackdropSvg(cx: number, cy: number, color: string): string {
   return `
-    <circle cx="${cx}" cy="${cy}" r="110" fill="${color}" fill-opacity="0.24"/>
-    <circle cx="${cx}" cy="${cy}" r="95" fill="#F8FAFC" fill-opacity="0.95" stroke="${color}" stroke-width="6"/>
+    <circle cx="${cx}" cy="${cy}" r="94" fill="#F8FAFC" fill-opacity="0.96" stroke="${color}" stroke-width="5"/>
+  `;
+}
+
+function teamNeonDefs(colorA: string, colorB: string): string {
+  const neonCoreA = mixHex(colorA, '#FFFFFF', 0.28);
+  const neonCoreB = mixHex(colorB, '#FFFFFF', 0.28);
+  return `
+    <radialGradient id="neon-ambient-a" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="${colorA}" stop-opacity="0.48"/>
+      <stop offset="34%" stop-color="${colorA}" stop-opacity="0.24"/>
+      <stop offset="66%" stop-color="${colorA}" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="${colorA}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="neon-core-a" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="${neonCoreA}" stop-opacity="0.62"/>
+      <stop offset="46%" stop-color="${colorA}" stop-opacity="0.30"/>
+      <stop offset="78%" stop-color="${colorA}" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="${colorA}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="neon-ambient-b" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="${colorB}" stop-opacity="0.48"/>
+      <stop offset="34%" stop-color="${colorB}" stop-opacity="0.24"/>
+      <stop offset="66%" stop-color="${colorB}" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="${colorB}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="neon-core-b" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="${neonCoreB}" stop-opacity="0.62"/>
+      <stop offset="46%" stop-color="${colorB}" stop-opacity="0.30"/>
+      <stop offset="78%" stop-color="${colorB}" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="${colorB}" stop-opacity="0"/>
+    </radialGradient>
   `;
 }
 
@@ -333,6 +363,8 @@ function backgroundSvg(options: {
       ? '#4A6B22'
       : accentColor;
 
+  const neonDefs = teamNeonDefs(colorA, colorB);
+
   const baseLayer = hasCustomBackground
     ? `
       <defs>
@@ -348,6 +380,7 @@ function backgroundSvg(options: {
         <clipPath id="pitch-clip">
           <rect x="0" y="254" width="${CARD_WIDTH}" height="${CARD_HEIGHT - 254}"/>
         </clipPath>
+        ${neonDefs}
       </defs>
       <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#scrim)"/>
       <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#accent-glow)"/>
@@ -367,6 +400,7 @@ function backgroundSvg(options: {
         <clipPath id="pitch-clip">
           <rect x="0" y="254" width="${CARD_WIDTH}" height="${CARD_HEIGHT - 254}"/>
         </clipPath>
+        ${neonDefs}
       </defs>
       <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#bg-base)"/>
       <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#olive-glow)"/>
@@ -412,9 +446,11 @@ function backgroundSvg(options: {
         <line x1="940" y1="1080" x2="1330" y2="254"/>
       </g>
 
-      <!-- Angled translucent team spotlight panels -->
-      <polygon points="0,420 402,448 370,760 0,746" fill="${colorA}" fill-opacity="0.22"/>
-      <polygon points="1080,420 678,448 710,760 1080,746" fill="${colorB}" fill-opacity="0.22"/>
+      <!-- Soft neon team glows -->
+      <circle cx="${LEFT_TEAM_CX}" cy="${CREST_CY + 24}" r="275" fill="url(#neon-ambient-a)"/>
+      <circle cx="${LEFT_TEAM_CX}" cy="${CREST_CY}" r="158" fill="url(#neon-core-a)"/>
+      <circle cx="${RIGHT_TEAM_CX}" cy="${CREST_CY + 24}" r="275" fill="url(#neon-ambient-b)"/>
+      <circle cx="${RIGHT_TEAM_CX}" cy="${CREST_CY}" r="158" fill="url(#neon-core-b)"/>
 
       <!-- Banner oval ribbon -->
       <ellipse cx="540" cy="206" rx="506" ry="56" fill="#050805" fill-opacity="0.72" stroke="${accentColor}" stroke-opacity="0.24" stroke-width="1.5"/>

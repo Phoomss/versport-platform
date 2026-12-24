@@ -30,7 +30,13 @@ import {
 } from '../contracts';
 import { Button, FormField, Input, Select } from '../primitives';
 import { eventPath, type ScreenRoute } from '../routes';
-import { defaultSocialCardSettings, onBrandContrast, opaqueHex, presetColors } from '../theme';
+import {
+  contrastText,
+  defaultSocialCardSettings,
+  onBrandContrast,
+  opaqueHex,
+  presetColors,
+} from '../theme';
 import { ThemeScope } from '../theme-scope';
 import { Action, ErrorNotice, EventIdentity, Hero, Modal, Notice, PublicNav } from '../ui';
 import { ImageField } from './assets';
@@ -83,12 +89,22 @@ function withAsset(
   };
 }
 
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  const r = Number.parseInt(clean.slice(0, 2), 16);
+  const g = Number.parseInt(clean.slice(2, 4), 16);
+  const b = Number.parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(2)})`;
+}
+
 function SocialCardLivePreview({
   preview,
   effectiveColor,
+  statusMode = 'finished',
 }: {
   preview: ThemeDraft;
   effectiveColor: string;
+  statusMode?: 'finished' | 'live' | 'scheduled';
 }) {
   const sc = preview.theme.socialCard ?? defaultSocialCardSettings;
   const bgUrl =
@@ -113,7 +129,34 @@ function SocialCardLivePreview({
   const scrimAlpha = Math.min(0.9, Math.max(0, sc.overlayOpacity / 100));
   const title = sc.headerTitle?.trim() || preview.title || 'ชื่องานกีฬา';
   const subtitle = sc.headerSubtitle?.trim() || preview.institution || 'สถาบันเจ้าภาพ';
-  const bannerLabel = sc.bannerLabel?.trim() || 'MATCH RESULT';
+  const statusPreset =
+    statusMode === 'live'
+      ? {
+          headline: 'LIVE NOW',
+          bannerDefault: 'LIVE MATCH',
+          score: '2 : 1',
+          pill: 'LIVE',
+          pillBg: '#EF4444',
+          pillFg: '#FFFFFF',
+        }
+      : statusMode === 'scheduled'
+        ? {
+            headline: 'MATCH DAY',
+            bannerDefault: 'MATCH SCHEDULE',
+            score: 'VS',
+            pill: 'UPCOMING',
+            pillBg: '#334155',
+            pillFg: '#F8FAFC',
+          }
+        : {
+            headline: 'FULL TIME',
+            bannerDefault: 'MATCH RESULT',
+            score: '3 : 2',
+            pill: 'FINAL RESULT',
+            pillBg: accent,
+            pillFg: contrastText(accent),
+          };
+  const bannerLabel = sc.bannerLabel?.trim() || statusPreset.bannerDefault;
   const tagline = sc.footerTagline?.trim() || 'EVERY SPORT. EVERY SCALE.';
 
   return (
@@ -133,10 +176,28 @@ function SocialCardLivePreview({
         className="absolute inset-0"
         style={{
           background: bgUrl
-            ? `linear-gradient(180deg, rgba(6,10,20,${Math.min(0.95, scrimAlpha + 0.1).toFixed(2)}) 0%, rgba(6,10,20,${scrimAlpha.toFixed(2)}) 50%, rgba(6,10,20,${Math.min(0.95, scrimAlpha + 0.14).toFixed(2)}) 100%)`
+            ? `linear-gradient(180deg, ${hexToRgba(baseBg, Math.min(0.95, scrimAlpha + 0.1))} 0%, ${hexToRgba(baseBg, scrimAlpha)} 50%, ${hexToRgba(baseBg, Math.min(0.95, scrimAlpha + 0.14))} 100%)`
             : `radial-gradient(circle at 50% 45%, ${accent}33 0%, transparent 65%)`,
         }}
       />
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+      >
+        <g stroke={accent} strokeOpacity="0.16" strokeWidth="0.35" fill="none">
+          <path d="M 0 17 L 50 2 L 100 17" />
+          <path d="M 0 22 L 50 5 L 100 22" />
+          <path d="M 0 24 L 100 24" />
+        </g>
+        <g stroke={accent} strokeOpacity="0.09" strokeWidth="0.3">
+          <line x1="-10" y1="100" x2="25" y2="24" />
+          <line x1="15" y1="100" x2="50" y2="24" />
+          <line x1="40" y1="100" x2="75" y2="24" />
+          <line x1="65" y1="100" x2="100" y2="24" />
+        </g>
+      </svg>
       <div className="relative flex h-full flex-col justify-between p-3.5 text-[11px]">
         <div className="flex items-center gap-2.5">
           {sc.showEventLogo &&
@@ -147,7 +208,7 @@ function SocialCardLivePreview({
             ) : (
               <div
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-sm font-black"
-                style={{ backgroundColor: accent, color: '#0B0E0B' }}
+                style={{ backgroundColor: accent, color: contrastText(accent) }}
               >
                 V
               </div>
@@ -166,45 +227,55 @@ function SocialCardLivePreview({
         </div>
 
         <div className="text-center leading-tight">
-          <div className="text-2xl font-black tracking-tight">FULL TIME</div>
+          <div className="text-2xl font-black tracking-tight">{statusPreset.headline}</div>
           <div className="text-[11px] font-bold" style={{ color: accent }}>
             ฟุตบอล • ชาย
           </div>
         </div>
 
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
-          <div className="flex flex-col items-center gap-1">
+          <div className="relative flex flex-col items-center gap-1">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-3 h-20 w-20 rounded-full blur-xl"
+              style={{ background: 'radial-gradient(circle, rgba(219,39,119,0.58) 0%, transparent 72%)' }}
+            />
             {sc.showTeamLogos ? (
-              <div className="grid h-12 w-12 place-items-center rounded-full border-2 border-pink-500 bg-white/95 text-[10px] font-black text-slate-900">
+              <div className="relative grid h-12 w-12 place-items-center rounded-full border-2 border-pink-500 bg-white/95 text-[10px] font-black text-slate-900">
                 LOGO A
               </div>
             ) : (
-              <div className="grid h-12 w-10 place-items-center rounded-b-xl rounded-t-md border-2 border-white/85 bg-pink-600 text-[10px] font-extrabold text-white">
+              <div className="relative grid h-12 w-10 place-items-center rounded-b-xl rounded-t-md border-2 border-white/85 bg-pink-600 text-[10px] font-extrabold text-white">
                 ทีม A
               </div>
             )}
-            <span className="truncate text-[10px] font-bold">ทีมเหย้า</span>
+            <span className="relative truncate text-[10px] font-bold">ทีมเหย้า</span>
           </div>
           <div className="flex flex-col items-center gap-1.5">
-            <div className="text-2xl font-black tabular-nums">3 : 2</div>
+            <div className="text-2xl font-black tabular-nums">{statusPreset.score}</div>
             <span
               className="rounded-full px-2.5 py-0.5 text-[9px] font-extrabold"
-              style={{ backgroundColor: accent, color: '#0B0E0B' }}
+              style={{ backgroundColor: statusPreset.pillBg, color: statusPreset.pillFg }}
             >
-              FINAL RESULT
+              {statusPreset.pill}
             </span>
           </div>
-          <div className="flex flex-col items-center gap-1">
+          <div className="relative flex flex-col items-center gap-1">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-3 h-20 w-20 rounded-full blur-xl"
+              style={{ background: 'radial-gradient(circle, rgba(217,119,6,0.58) 0%, transparent 72%)' }}
+            />
             {sc.showTeamLogos ? (
-              <div className="grid h-12 w-12 place-items-center rounded-full border-2 border-amber-500 bg-white/95 text-[10px] font-black text-slate-900">
+              <div className="relative grid h-12 w-12 place-items-center rounded-full border-2 border-amber-500 bg-white/95 text-[10px] font-black text-slate-900">
                 LOGO B
               </div>
             ) : (
-              <div className="grid h-12 w-10 place-items-center rounded-b-xl rounded-t-md border-2 border-white/85 bg-amber-600 text-[10px] font-extrabold text-white">
+              <div className="relative grid h-12 w-10 place-items-center rounded-b-xl rounded-t-md border-2 border-white/85 bg-amber-600 text-[10px] font-extrabold text-white">
                 ทีม B
               </div>
             )}
-            <span className="truncate text-[10px] font-bold">ทีมเยือน</span>
+            <span className="relative truncate text-[10px] font-bold">ทีมเยือน</span>
           </div>
         </div>
 
@@ -264,6 +335,9 @@ export function ThemeStudio({
   const invalidSocialBg = Boolean(socialBg && !opaqueHex.test(socialBg));
   const [showSaved, setShowSaved] = useState(false);
   const [device, setDevice] = useState<'phone' | 'web' | 'social'>('phone');
+  const [socialPreviewStatus, setSocialPreviewStatus] = useState<'finished' | 'live' | 'scheduled'>(
+    'finished',
+  );
   const [partialSave, setPartialSave] = useState(false);
   const preview = showSaved ? saved : draft;
   const effectiveColor = brand && !invalidBrand ? brand : presetColors[draft.theme.preset];
@@ -717,27 +791,68 @@ export function ThemeStudio({
                   </Button>
                 </div>
 
-                <div className="grid grid-cols-1 gap-[0.8rem] min-[521px]:grid-cols-2">
-                  <ImageField
-                    key={`socialCardLogo-${fileReset}`}
-                    label="โลโก้การ์ดผลแข่ง"
-                    compactTitle="โลโก้การ์ด (ถ้าไม่ใส่จะใช้โลโก้งาน)"
-                    byteLimit={mode === 'real' ? 2 * 1024 * 1024 : undefined}
-                    asset={draft.theme.assets?.socialCardLogo}
-                    disabled={readOnly}
-                    onChange={(asset) => changeAsset('socialCardLogo', asset)}
-                    onReading={(change) => setFileReads((count) => count + change)}
-                  />
-                  <ImageField
-                    key={`socialCardBg-${fileReset}`}
-                    label="พื้นหลังการ์ดผลแข่ง"
-                    compactTitle="ภาพพื้นหลังการ์ด (ถ้าไม่ใส่จะใช้แบนเนอร์หลัก)"
-                    byteLimit={mode === 'real' ? 2 * 1024 * 1024 : undefined}
-                    asset={draft.theme.assets?.socialCardBg}
-                    disabled={readOnly}
-                    onChange={(asset) => changeAsset('socialCardBg', asset)}
-                    onReading={(change) => setFileReads((count) => count + change)}
-                  />
+                <div className="grid grid-cols-1 items-start gap-4 min-[760px]:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
+                  <div className="grid gap-2.5 rounded-xl border border-border/80 bg-muted/30 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[0.82rem] font-semibold text-foreground">
+                        พรีวิวการ์ดแชร์ผลแข่งขัน
+                      </span>
+                      <div
+                        className="inline-flex gap-1 rounded-lg bg-muted p-0.5"
+                        role="group"
+                        aria-label="สถานะตัวอย่างการ์ด"
+                      >
+                        {(
+                          [
+                            ['finished', 'จบแข่ง'],
+                            ['live', 'สด'],
+                            ['scheduled', 'รอแข่ง'],
+                          ] as const
+                        ).map(([key, label]) => (
+                          <button
+                            key={key}
+                            type="button"
+                            aria-pressed={socialPreviewStatus === key}
+                            onClick={() => setSocialPreviewStatus(key)}
+                            className="min-h-7 cursor-pointer rounded-md px-2 text-[0.72rem] font-semibold transition-colors aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs text-muted-foreground hover:text-foreground"
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <SocialCardLivePreview
+                      preview={draft}
+                      effectiveColor={effectiveColor}
+                      statusMode={socialPreviewStatus}
+                    />
+                    <p className="vs-muted text-center text-[0.75rem]">
+                      ขนาดจริง 1080×1080 px · อัปเดตอัตโนมัติตามค่าที่ตั้ง
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-[0.8rem]">
+                    <ImageField
+                      key={`socialCardLogo-${fileReset}`}
+                      label="โลโก้การ์ดผลแข่ง"
+                      compactTitle="โลโก้การ์ด (ถ้าไม่ใส่จะใช้โลโก้งาน)"
+                      byteLimit={mode === 'real' ? 2 * 1024 * 1024 : undefined}
+                      asset={draft.theme.assets?.socialCardLogo}
+                      disabled={readOnly}
+                      onChange={(asset) => changeAsset('socialCardLogo', asset)}
+                      onReading={(change) => setFileReads((count) => count + change)}
+                    />
+                    <ImageField
+                      key={`socialCardBg-${fileReset}`}
+                      label="พื้นหลังการ์ดผลแข่ง"
+                      compactTitle="ภาพพื้นหลังการ์ด (ถ้าไม่ใส่จะใช้แบนเนอร์หลัก)"
+                      byteLimit={mode === 'real' ? 2 * 1024 * 1024 : undefined}
+                      asset={draft.theme.assets?.socialCardBg}
+                      disabled={readOnly}
+                      onChange={(asset) => changeAsset('socialCardBg', asset)}
+                      onReading={(change) => setFileReads((count) => count + change)}
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-x-[1.15rem] gap-y-[0.8rem] min-[601px]:grid-cols-2">
@@ -967,7 +1082,7 @@ export function ThemeStudio({
         </Card>
         <Card asChild>
           <aside
-            className="vs-preview vs-theme-preview min-w-0 content-start gap-4 rounded-[0.9rem] bg-card p-[clamp(1rem,1.65vw,1.85rem)] vs-card vs-stack"
+            className="vs-preview vs-theme-preview min-w-0 content-start gap-4 rounded-[0.9rem] bg-card p-[clamp(1rem,1.65vw,1.85rem)] min-[1001px]:sticky min-[1001px]:top-20 min-[1001px]:self-start vs-card vs-stack"
             id="theme-preview"
             tabIndex={-1}
             aria-label="ตัวอย่างธีม"
@@ -996,7 +1111,11 @@ export function ThemeStudio({
               </Button>
             </div>
             {device === 'social' ? (
-              <SocialCardLivePreview preview={preview} effectiveColor={effectiveColor} />
+              <SocialCardLivePreview
+                preview={preview}
+                effectiveColor={effectiveColor}
+                statusMode={socialPreviewStatus}
+              />
             ) : (
               <div
                 className="group vs-theme-device min-w-0 w-full max-w-[310px] justify-self-center rounded-[2.55rem] border border-foreground/80 bg-foreground p-1.5 shadow-[0_0_0_2px_var(--border)] data-[device=web]:max-w-none data-[device=web]:rounded-xl data-[device=web]:border-border data-[device=web]:bg-muted data-[device=web]:p-0 data-[device=web]:shadow-none"
