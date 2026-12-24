@@ -616,12 +616,24 @@ test('Athlete review clears selection on filters, confirms writes, and protects 
   page,
 }, info) => {
   const service = await installService(page);
+  await page.setViewportSize({ width: 320, height: 780 });
+  const filters = page.getByRole('group', { name: 'สถานะการรับรอง' });
+  const roster = page.getByRole('list', { name: 'รายชื่อนักกีฬา' });
+  await filters.getByRole('button', { name: 'รับรองแล้ว', exact: true }).click();
+  await expect(roster.getByRole('listitem')).toHaveCount(1);
+  await expect(roster).toContainText('Athlete 203');
+  await filters.getByRole('button', { name: 'ยังไม่รับรอง', exact: true }).click();
+  await expect(roster.getByRole('listitem')).toHaveCount(2);
+  await expect(roster.getByText('Athlete 203', { exact: true })).toHaveCount(0);
+  await filters.getByRole('button', { name: 'ทั้งหมด', exact: true }).click();
   await page.getByLabel('เลือก Athlete 201', { exact: true }).check();
   await page.getByLabel('กรองทีม', { exact: true }).selectOption(id(61));
   await expect(page.getByText('Athlete 201', { exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: /ตรวจรับรองที่เลือก/ })).toBeHidden();
   await page.getByRole('button', { name: 'ล้างตัวกรอง', exact: true }).click();
   await page.getByLabel('เลือกผู้ที่ยังไม่รับรองในหน้านี้').check();
+  const bulkAction = page.getByRole('button', { name: 'ตรวจรับรองที่เลือก (2)' });
+  await expect(bulkAction).toBeInViewport();
   await page.getByRole('button', { name: 'ตรวจรับรองที่เลือก (2)' }).click();
   const review = page.getByRole('dialog', { name: 'ตรวจรับรองนักกีฬา', exact: true });
   await expect(review).toContainText('Athlete 201');
@@ -649,7 +661,7 @@ test('Athlete review clears selection on filters, confirms writes, and protects 
   expect(service.writes.filter((w) => w.path.endsWith('/reissue'))).toHaveLength(1);
   expect((await auditAccessiblePage(page)).violations).toEqual([]);
   await card.getByRole('button', { name: 'ปิดบัตร', exact: true }).click();
-  for (const width of [360, 390, 768, 901, 1280, 1440]) {
+  for (const width of [320, 360, 390, 768, 901, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
@@ -664,9 +676,14 @@ test('Athlete review clears selection on filters, confirms writes, and protects 
 test('Athlete registration requires consent, keeps failed forms, and warns before discarding', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
   const service = await installService(page);
   await page.getByRole('button', { name: 'เพิ่มนักกีฬา', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'เพิ่มนักกีฬาเข้าทีม' });
+  await expect(form).toBeVisible();
+  expect(await form.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(
+    (await form.boundingBox())!.width + 1,
+  );
   await form.getByLabel('ทีม', { exact: true }).selectOption(id(60));
   await form.getByLabel('ชื่อ-นามสกุล', { exact: true }).fill('  New Athlete  ');
   await form.getByLabel('รหัสประจำตัว', { exact: true }).fill('  ST204  ');

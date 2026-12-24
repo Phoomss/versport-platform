@@ -4,7 +4,6 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   CheckCheck,
   CheckCircle2,
-  ClipboardCheck,
   Copy,
   Download,
   FilterX,
@@ -13,7 +12,6 @@ import {
   QrCode,
   RefreshCw,
   UserPlus,
-  Users,
   XCircle,
 } from 'lucide-react';
 import QRCode from 'qrcode';
@@ -33,19 +31,22 @@ import {
 } from '../../../lib/api-event-admin-extended';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
-import {
-  EmptyPanel,
-  SearchField,
-  StatStrip,
-  StatusDotBadge,
-  TableCard,
-  TableFooter,
-  TableToolbar,
-} from '../control-ui';
+import { EmptyPanel, SearchField, StatusDotBadge, TableCard, TableFooter } from '../control-ui';
 import { Button, Dialog, FormField, Input, Select } from '../primitives';
 import { Action, dateLabel, ErrorNotice, Notice } from '../ui';
 import { eventPath } from '../routes';
 import { isReadonly } from './shell';
+
+const athleteDialogClass =
+  'max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-xl !animate-none p-4 [overflow-wrap:anywhere] sm:p-6 [&>*]:min-w-0 [&>div:first-child]:pr-12';
+const dialogActions = 'grid min-w-0 gap-2 sm:flex sm:flex-wrap';
+
+type VerificationFilter = '' | 'true' | 'false';
+const verificationViews: { value: VerificationFilter; label: string }[] = [
+  { value: '', label: 'ทั้งหมด' },
+  { value: 'false', label: 'ยังไม่รับรอง' },
+  { value: 'true', label: 'รับรองแล้ว' },
+];
 
 const identifierLabels: Record<string, string> = {
   student_code: 'รหัสนักศึกษา / นักเรียน',
@@ -57,7 +58,7 @@ function AthletePhoto({ src, large = false }: { src: string | null; large?: bool
   const [failed, setFailed] = useState(false);
   return (
     <span
-      className={`grid shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-muted text-muted-foreground ${large ? 'h-36 w-28' : 'size-12'}`}
+      className={`grid shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-muted text-muted-foreground ${large ? 'h-24 w-20 sm:h-36 sm:w-28' : 'size-12'}`}
     >
       {src && !failed ? (
         <img
@@ -75,7 +76,7 @@ function AthletePhoto({ src, large = false }: { src: string | null; large?: bool
 
 function AthleteSummary({ athlete, teamName }: { athlete: AthleteItemDto; teamName: string }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-[112px_minmax(0,1fr)]">
+    <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-3 [overflow-wrap:anywhere] sm:gap-4">
       <AthletePhoto key={athlete.photoSignedUrl} src={athlete.photoSignedUrl} large />
       <dl className="grid content-start gap-2 text-sm">
         <div>
@@ -128,7 +129,7 @@ function EidQrPreview({
     };
   }, [card.eIdQrToken]);
   return (
-    <Dialog title="บัตรนักกีฬาดิจิทัล (E-ID)" onClose={onClose}>
+    <Dialog title="บัตรนักกีฬาดิจิทัล (E-ID)" onClose={onClose} className={athleteDialogClass}>
       <div className="grid gap-4">
         <Card className="grid justify-items-center gap-2 p-4 text-center">
           <strong className="text-lg">{card.fullName}</strong>
@@ -149,7 +150,7 @@ function EidQrPreview({
         </Card>
         {error && <Notice kind="warning">{error}</Notice>}
         {copied && <Notice kind="success">คัดลอกรหัสแล้ว</Notice>}
-        <div className="flex flex-wrap gap-2">
+        <div className={dialogActions}>
           {qrUrl && (
             <ShadcnButton asChild variant="outline">
               <a href={qrUrl} download={`athlete-eid-${card.athleteId}.png`}>
@@ -185,7 +186,7 @@ function EidQrPreview({
         <p className="text-sm text-muted-foreground">
           ใช้ QR นี้แสดงต่อเจ้าหน้าที่ข้างสนาม และเก็บรหัสไว้กับผู้มีสิทธิ์ใช้งานบัตร
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className={dialogActions}>
           <Action href={`${manage}/checkin`}>ไปหน้าเช็กชื่อข้างสนาม</Action>
           <Button primary onClick={onClose}>
             ปิดบัตร
@@ -211,7 +212,7 @@ function AthleteWorkspace({
   const manage = eventPath(slug, '/manage');
   const readOnly = isReadonly(data.event);
   const [teamId, setTeamId] = useState('');
-  const [isVerified, setIsVerified] = useState<'' | 'true' | 'false'>('');
+  const [isVerified, setIsVerified] = useState<VerificationFilter>('');
   const [search, setSearch] = useState('');
   const [querySearch, setQuerySearch] = useState('');
   const [page, setPage] = useState(1);
@@ -227,6 +228,7 @@ function AthleteWorkspace({
   const [discardCreate, setDiscardCreate] = useState(false);
   const [feedback, setFeedback] = useState('');
   const operationLock = useRef(false);
+  const selectPage = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const timer = setTimeout(() => setQuerySearch(search.trim()), 300);
     return () => clearTimeout(timer);
@@ -243,15 +245,20 @@ function AthleteWorkspace({
       querySearch,
       page,
     ],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       request((token) =>
-        tenantListAthletesApi(token, slug, {
-          ...(teamId ? { teamId } : {}),
-          ...(isVerified ? { isVerified } : {}),
-          ...(querySearch ? { search: querySearch } : {}),
-          page,
-          limit: 20,
-        }),
+        tenantListAthletesApi(
+          token,
+          slug,
+          {
+            ...(teamId ? { teamId } : {}),
+            ...(isVerified ? { isVerified } : {}),
+            ...(querySearch ? { search: querySearch } : {}),
+            page,
+            limit: 20,
+          },
+          signal,
+        ),
       ),
   });
   async function refreshed(message: string) {
@@ -332,12 +339,19 @@ function AthleteWorkspace({
     rejectMutation.isPending ||
     reissueMutation.isPending ||
     createMutation.isPending;
-  const result = athletesQuery.data;
+  const searchPending = search.trim() !== querySearch;
+  const result = searchPending ? undefined : athletesQuery.data;
+  const loading = searchPending || athletesQuery.isPending;
   const eligible = (result?.items ?? []).filter(
     (athlete) => !athlete.isVerified && !athlete.anonymizedAt,
   );
   const selected = eligible.filter((athlete) => selectedIds.includes(athlete.id));
   const filtered = Boolean(teamId || isVerified || search);
+  useEffect(() => {
+    if (selectPage.current) {
+      selectPage.current.indeterminate = selected.length > 0 && selected.length < eligible.length;
+    }
+  }, [selected.length, eligible.length]);
   const teamName = (athlete: AthleteItemDto) =>
     athlete.teamName ?? data.teams.find((team) => team.id === athlete.teamId)?.name ?? 'ไม่พบชื่อทีม';
   function write(action: () => void) {
@@ -356,126 +370,121 @@ function AthleteWorkspace({
     else setCreateOpen(false);
   }
 
+  function openCreate() {
+    createMutation.reset();
+    setCreateError('');
+    setCreateDirty(false);
+    setCreateOpen(true);
+  }
+
+  function clearFilters() {
+    setTeamId('');
+    setIsVerified('');
+    setSearch('');
+    setQuerySearch('');
+    resetSelection();
+  }
+
   return (
-    <div className="grid min-w-0 gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          เพิ่มรายชื่อเข้าทีม ตรวจข้อมูลนักกีฬา แล้วรับรองเพื่อออก E-ID สำหรับเช็กชื่อข้างสนาม
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Action href={`${manage}/teams`}>จัดการทีม</Action>
-          {!readOnly && (
-            <Button
-              primary
-              disabled={!data.teams.length || busy}
-              onClick={() => {
-                createMutation.reset();
-                setCreateError('');
-                setCreateDirty(false);
-                setCreateOpen(true);
-              }}
-            >
-              <UserPlus size={16} aria-hidden="true" />
-              เพิ่มนักกีฬา
-            </Button>
-          )}
-        </div>
+    <div className="grid min-w-0 gap-4 sm:gap-5">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-2 sm:flex sm:flex-wrap sm:items-center">
+        {!readOnly && (
+          <Button
+            primary
+            className="w-full min-w-0 whitespace-normal px-2 sm:w-auto sm:px-4"
+            disabled={!data.teams.length || busy}
+            onClick={openCreate}
+          >
+            <UserPlus size={16} aria-hidden="true" />
+            เพิ่มนักกีฬา
+          </Button>
+        )}
+        <Action
+          href={`${manage}/teams`}
+          className="w-full min-w-0 whitespace-normal px-2 sm:w-auto sm:px-4"
+        >
+          จัดการทีม
+        </Action>
       </div>
       {feedback && <Notice kind="success">{feedback}</Notice>}
       {!data.teams.length && <Notice>ยังไม่มีทีมในงานนี้ กรุณาเพิ่มทีมก่อนลงทะเบียนนักกีฬา</Notice>}
-      {result && !athletesQuery.isError && (
-        <StatStrip
-          label="ภาพรวมรายชื่อนักกีฬา"
-          items={[
-            {
-              key: 'total',
-              label: 'พบตามตัวกรอง',
-              value: result.pagination.total,
-              icon: Users,
-              caption: 'รวมทุกหน้าตามตัวกรองปัจจุบัน',
-            },
-            {
-              key: 'pending',
-              label: 'ยังไม่รับรองในหน้านี้',
-              value: eligible.length,
-              icon: ClipboardCheck,
-              tone: 'warning',
-              caption: 'ตรวจข้อมูลก่อนออก E-ID',
-            },
-            {
-              key: 'eid',
-              label: 'E-ID พร้อมใช้ในหน้านี้',
-              value: result.items.filter((athlete) => athlete.hasActiveEid).length,
-              icon: IdCard,
-              tone: 'live',
-              caption: 'ใช้แสดงต่อเจ้าหน้าที่ข้างสนาม',
-            },
-          ]}
-        />
-      )}
-      <TableCard>
-        <TableToolbar countText={result ? `${result.pagination.total} คนตามตัวกรอง` : undefined}>
-          <SearchField
-            label="ค้นหานักกีฬา"
-            placeholder="ชื่อ-นามสกุล หรือรหัสประจำตัว"
-            value={search}
-            maxLength={100}
-            onChange={(value) => {
-              setSearch(value);
-              resetSelection();
-            }}
-          />
-          <Select
-            aria-label={`กรอง${data.event.teamLabel}`}
-            className="w-auto min-w-[155px]"
-            value={teamId}
-            disabled={busy}
-            onChange={(event) => {
-              setTeamId(event.target.value);
-              resetSelection();
-            }}
-          >
-            <option value="">{data.event.teamLabel}: ทั้งหมด</option>
-            {data.teams.map((team) => (
-              <option key={team.id} value={team.id}>
-                {team.name}
-              </option>
-            ))}
-          </Select>
-          <Select
+
+      <TableCard className="min-w-0">
+        <section
+          className="grid min-w-0 gap-3 border-b border-border p-3 sm:p-4"
+          aria-label="ตัวกรองรายชื่อนักกีฬา"
+        >
+          <div
+            role="group"
             aria-label="สถานะการรับรอง"
-            className="w-auto min-w-[160px]"
-            value={isVerified}
-            disabled={busy}
-            onChange={(event) => {
-              setIsVerified(event.target.value as typeof isVerified);
-              resetSelection();
-            }}
+            className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap"
           >
-            <option value="">ทุกสถานะการรับรอง</option>
-            <option value="false">ยังไม่รับรอง / ต้องแก้ไข</option>
-            <option value="true">รับรองแล้ว</option>
-          </Select>
-          {filtered && (
-            <Button
+            {verificationViews.map(({ value, label }) => (
+              <ShadcnButton
+                type="button"
+                key={value}
+                variant="outline"
+                aria-pressed={isVerified === value}
+                disabled={busy}
+                className="min-w-0 whitespace-normal px-1.5 text-xs aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground sm:px-4 sm:text-sm"
+                onClick={() => {
+                  if (isVerified !== value) {
+                    setIsVerified(value);
+                    resetSelection();
+                  }
+                }}
+              >
+                {label}
+              </ShadcnButton>
+            ))}
+          </div>
+          <div className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_auto]">
+            <SearchField
+              label="ค้นหานักกีฬา"
+              placeholder="ชื่อ-นามสกุล หรือรหัสประจำตัว"
+              value={search}
+              maxLength={100}
+              className="min-w-0 [&_input]:text-base sm:[&_input]:text-sm"
+              onChange={(value) => {
+                setSearch(value);
+                resetSelection();
+              }}
+            />
+            <Select
+              aria-label={`กรอง${data.event.teamLabel}`}
+              className="w-full min-w-0 text-base sm:text-sm"
+              value={teamId}
               disabled={busy}
-              onClick={() => {
-                setTeamId('');
-                setIsVerified('');
-                setSearch('');
-                setQuerySearch('');
+              onChange={(event) => {
+                setTeamId(event.target.value);
                 resetSelection();
               }}
             >
-              <FilterX size={15} aria-hidden="true" />
-              ล้างตัวกรอง
-            </Button>
+              <option value="">{data.event.teamLabel}: ทั้งหมด</option>
+              {data.teams.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {team.name}
+                </option>
+              ))}
+            </Select>
+            {filtered && (
+              <Button className="justify-self-start" disabled={busy} onClick={clearFilters}>
+                <FilterX size={15} aria-hidden="true" />
+                ล้างตัวกรอง
+              </Button>
+            )}
+          </div>
+          {result && !athletesQuery.isError && (
+            <p role="status" className="text-sm text-muted-foreground">
+              พบ {result.pagination.total} คน
+            </p>
           )}
-        </TableToolbar>
+        </section>
         {!readOnly && result && !athletesQuery.isError && eligible.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/30 px-4 py-2 sm:px-5">
-            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+          <div className="grid min-w-0 gap-2 border-b border-border bg-muted/30 px-3 py-1 sm:flex sm:items-center sm:px-4">
+            <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 text-sm">
               <Input
+                ref={selectPage}
                 type="checkbox"
                 disabled={busy}
                 checked={selected.length === eligible.length}
@@ -485,35 +494,20 @@ function AthleteWorkspace({
               />
               เลือกผู้ที่ยังไม่รับรองในหน้านี้
             </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <span role="status" className="text-sm text-muted-foreground">
-                เลือก {selected.length} คน
-              </span>
-              {selected.length > 0 && (
-                <Button
-                  disabled={busy}
-                  onClick={() => {
-                    bulkVerifyMutation.reset();
-                    verifyMutation.reset();
-                    setReview(selected);
-                  }}
-                >
-                  <CheckCheck size={16} aria-hidden="true" />
-                  ตรวจรับรองที่เลือก ({selected.length})
-                </Button>
-              )}
-            </div>
+            <span role="status" className="sr-only">
+              เลือก {selected.length} คน
+            </span>
           </div>
         )}
-        {athletesQuery.isPending && (
-          <div className="p-5">
+        {loading && (
+          <div className="p-4 sm:p-5">
             <Notice>กำลังโหลดรายชื่อนักกีฬา…</Notice>
           </div>
         )}
-        {athletesQuery.isError && (
-          <div className="grid gap-3 p-5">
+        {!loading && athletesQuery.isError && (
+          <div className="grid min-w-0 gap-3 p-4 sm:p-5">
             <ErrorNotice error={athletesQuery.error} />
-            <Button onClick={() => void athletesQuery.refetch()}>
+            <Button className="justify-self-start" onClick={() => void athletesQuery.refetch()}>
               <RefreshCw size={16} aria-hidden="true" />
               โหลดรายชื่ออีกครั้ง
             </Button>
@@ -522,21 +516,45 @@ function AthleteWorkspace({
         {result && !athletesQuery.isError && (
           <>
             {result.items.length ? (
-              <ul className="m-0 list-none divide-y divide-border p-0">
-                {result.items.map((athlete) => (
-                  <li key={athlete.id} className="grid gap-3 px-4 py-4 sm:px-5">
-                    <div className="flex items-start gap-3">
-                      <AthletePhoto key={athlete.photoSignedUrl} src={athlete.photoSignedUrl} />
-                      <div className="grid min-w-0 flex-1 gap-1">
-                        <strong className="text-sm font-semibold [overflow-wrap:anywhere]">
-                          {athlete.fullName}
-                        </strong>
-                        <span className="text-xs text-muted-foreground">{teamName(athlete)}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {identifierLabels[athlete.identifierType] ?? 'รหัสประจำตัว'}:{' '}
-                          {athlete.studentCode}
-                        </span>
-                        <div className="flex flex-wrap gap-2">
+              <ul aria-label="รายชื่อนักกีฬา" className="m-0 list-none divide-y divide-border p-0">
+                {result.items.map((athlete) => {
+                  const selectable = !readOnly && !athlete.anonymizedAt;
+                  const checked = selectedIds.includes(athlete.id);
+                  return (
+                    <li
+                      key={athlete.id}
+                      className={`grid min-w-0 gap-3 p-3 [overflow-wrap:anywhere] sm:p-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.8fr)_auto] xl:items-center ${checked ? 'bg-accent/40' : ''}`}
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        {selectable && !athlete.isVerified && (
+                          <label className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-accent">
+                            <span className="sr-only">เลือก {athlete.fullName}</span>
+                            <Input
+                              type="checkbox"
+                              disabled={busy}
+                              checked={checked}
+                              onChange={(event) =>
+                                setSelectedIds((ids) =>
+                                  event.target.checked
+                                    ? [...ids, athlete.id]
+                                    : ids.filter((id) => id !== athlete.id),
+                                )
+                              }
+                            />
+                          </label>
+                        )}
+                        <AthletePhoto key={athlete.photoSignedUrl} src={athlete.photoSignedUrl} />
+                        <div className="grid min-w-0 flex-1 gap-1">
+                          <h2 className="text-sm font-semibold sm:text-base">{athlete.fullName}</h2>
+                          <p className="text-sm text-muted-foreground">{teamName(athlete)}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {identifierLabels[athlete.identifierType] ?? 'รหัสประจำตัว'} ·{' '}
+                            {athlete.studentCode}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="grid min-w-0 gap-2">
+                        <div className="flex flex-wrap gap-1.5">
                           <StatusDotBadge
                             status={
                               athlete.isVerified
@@ -556,72 +574,58 @@ function AthleteWorkspace({
                             <StatusDotBadge status="verified">E-ID พร้อมใช้</StatusDotBadge>
                           )}
                         </div>
-                      </div>
-                      {!readOnly && !athlete.isVerified && !athlete.anonymizedAt && (
-                        <label className="grid size-11 shrink-0 cursor-pointer place-items-center">
-                          <span className="sr-only">เลือก {athlete.fullName}</span>
-                          <Input
-                            type="checkbox"
-                            disabled={busy}
-                            checked={selectedIds.includes(athlete.id)}
-                            onChange={(event) =>
-                              setSelectedIds((ids) =>
-                                event.target.checked
-                                  ? [...new Set([...ids, athlete.id])]
-                                  : ids.filter((id) => id !== athlete.id),
-                              )
-                            }
-                          />
-                        </label>
-                      )}
-                    </div>
-                    {athlete.rejectionReason && (
-                      <p className="rounded-lg bg-destructive p-3 text-sm text-destructive-foreground">
-                        เหตุผลที่ต้องแก้ไข: {athlete.rejectionReason}
-                      </p>
-                    )}
-                    {!readOnly && !athlete.anonymizedAt && (
-                      <div className="flex flex-wrap gap-2 sm:justify-end">
-                        {!athlete.isVerified ? (
-                          <Button
-                            primary
-                            disabled={busy}
-                            onClick={() => {
-                              verifyMutation.reset();
-                              bulkVerifyMutation.reset();
-                              setReview([athlete]);
-                            }}
-                          >
-                            <CheckCircle2 size={16} aria-hidden="true" />
-                            ตรวจและรับรอง
-                          </Button>
-                        ) : (
-                          <Button
-                            disabled={busy}
-                            onClick={() => {
-                              reissueMutation.reset();
-                              setReissueTarget(athlete);
-                            }}
-                          >
-                            <QrCode size={16} aria-hidden="true" />
-                            ออก E-ID ใหม่
-                          </Button>
+                        {athlete.rejectionReason && (
+                          <p className="text-sm text-[var(--color-status-danger-fg)]">
+                            เหตุผลที่ต้องแก้ไข: {athlete.rejectionReason}
+                          </p>
                         )}
-                        <Button
-                          disabled={busy}
-                          onClick={() => {
-                            rejectMutation.reset();
-                            setRejectTarget(athlete);
-                            setRejectReason('');
-                          }}
-                        >
-                          <XCircle size={16} aria-hidden="true" />
-                          {athlete.isVerified ? 'ถอนการรับรอง' : 'ส่งกลับแก้ไข'}
-                        </Button>
                       </div>
-                    )}
-                  </li>
-                ))}
+                      {selectable && (
+                        <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap xl:justify-end">
+                          {!athlete.isVerified ? (
+                            <Button
+                              primary
+                              className="min-w-0 whitespace-normal px-2"
+                              disabled={busy}
+                              onClick={() => {
+                                verifyMutation.reset();
+                                bulkVerifyMutation.reset();
+                                setReview([athlete]);
+                              }}
+                            >
+                              <CheckCircle2 size={16} aria-hidden="true" />
+                              ตรวจและรับรอง
+                            </Button>
+                          ) : (
+                            <Button
+                              className="min-w-0 whitespace-normal px-2"
+                              disabled={busy}
+                              onClick={() => {
+                                reissueMutation.reset();
+                                setReissueTarget(athlete);
+                              }}
+                            >
+                              <QrCode size={16} aria-hidden="true" />
+                              ออก E-ID ใหม่
+                            </Button>
+                          )}
+                          <Button
+                            className="min-w-0 whitespace-normal px-2"
+                            disabled={busy}
+                            onClick={() => {
+                              rejectMutation.reset();
+                              setRejectTarget(athlete);
+                              setRejectReason('');
+                            }}
+                          >
+                            <XCircle size={16} aria-hidden="true" />
+                            {athlete.isVerified ? 'ถอนการรับรอง' : 'ส่งกลับแก้ไข'}
+                          </Button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <div className="p-5">
@@ -630,10 +634,10 @@ function AthleteWorkspace({
                   title={filtered ? 'ไม่พบนักกีฬาตามตัวกรอง' : 'ยังไม่มีนักกีฬาในงานนี้'}
                   description={
                     filtered
-                      ? 'ลองเปลี่ยนคำค้นหา ทีม หรือสถานะ แล้วค้นหาอีกครั้ง'
+                      ? 'ลองเปลี่ยนคำค้นหา ทีม หรือสถานะการรับรอง'
                       : readOnly
                         ? 'งานนี้เปิดให้อ่านข้อมูลอย่างเดียว'
-                        : 'เพิ่มทีมและลงทะเบียนนักกีฬา จากนั้นตรวจข้อมูลก่อนออก E-ID'
+                        : 'เมื่อลงทะเบียนนักกีฬาเข้าทีม รายชื่อจะปรากฏที่นี่เพื่อรอตรวจรับรอง'
                   }
                 />
               </div>
@@ -660,8 +664,31 @@ function AthleteWorkspace({
         )}
       </TableCard>
 
+      {!readOnly && !athletesQuery.isError && selected.length > 0 && (
+        <Card className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 grid min-w-0 gap-2 border-primary p-3 shadow-md sm:flex sm:items-center sm:justify-between min-[901px]:bottom-4">
+          <p className="text-sm font-semibold">เลือก {selected.length} คนในหน้านี้</p>
+          <Button
+            primary
+            disabled={busy}
+            onClick={() => {
+              bulkVerifyMutation.reset();
+              verifyMutation.reset();
+              setReview(selected);
+            }}
+          >
+            <CheckCheck size={16} aria-hidden="true" />
+            ตรวจรับรองที่เลือก ({selected.length})
+          </Button>
+        </Card>
+      )}
+
       {review && !readOnly && (
-        <Dialog title="ตรวจรับรองนักกีฬา" closeDisabled={busy} onClose={() => setReview(null)}>
+        <Dialog
+          title="ตรวจรับรองนักกีฬา"
+          closeDisabled={busy}
+          onClose={() => setReview(null)}
+          className={athleteDialogClass}
+        >
           <div className="grid gap-4">
             {review.length === 1 ? (
               <AthleteSummary athlete={review[0]!} teamName={teamName(review[0]!)} />
@@ -682,7 +709,7 @@ function AthleteWorkspace({
             {(verifyMutation.error || bulkVerifyMutation.error) && (
               <ErrorNotice error={verifyMutation.error || bulkVerifyMutation.error} />
             )}
-            <div className="flex flex-wrap gap-2">
+            <div className={dialogActions}>
               <Button
                 primary
                 disabled={busy}
@@ -707,6 +734,7 @@ function AthleteWorkspace({
         <Dialog
           title={rejectTarget.isVerified ? 'ถอนการรับรองนักกีฬา' : 'ส่งข้อมูลกลับแก้ไข'}
           closeDisabled={busy}
+          className={athleteDialogClass}
           onClose={() => setRejectTarget(null)}
         >
           <form
@@ -732,7 +760,7 @@ function AthleteWorkspace({
                 disabled={busy}
               />
             </FormField>
-            <div className="flex flex-wrap gap-2">
+            <div className={dialogActions}>
               <Button primary type="submit" disabled={busy || rejectReason.trim().length < 3}>
                 {busy ? 'กำลังบันทึก…' : 'ยืนยันส่งกลับแก้ไข'}
               </Button>
@@ -747,6 +775,7 @@ function AthleteWorkspace({
         <Dialog
           title="ยืนยันออก E-ID ใหม่"
           closeDisabled={busy}
+          className={athleteDialogClass}
           onClose={() => setReissueTarget(null)}
         >
           <div className="grid gap-4">
@@ -755,7 +784,7 @@ function AthleteWorkspace({
               เมื่อออกบัตรใหม่ QR เดิมจะใช้เช็กชื่อไม่ได้ กรุณาส่งบัตรใหม่ให้นักกีฬาแทนใบเดิม
             </Notice>
             {reissueMutation.error && <ErrorNotice error={reissueMutation.error} />}
-            <div className="flex flex-wrap gap-2">
+            <div className={dialogActions}>
               <Button
                 primary
                 disabled={busy}
@@ -771,7 +800,12 @@ function AthleteWorkspace({
         </Dialog>
       )}
       {createOpen && !readOnly && (
-        <Dialog title="เพิ่มนักกีฬาเข้าทีม" closeDisabled={busy} onClose={closeCreate}>
+        <Dialog
+          title="เพิ่มนักกีฬาเข้าทีม"
+          closeDisabled={busy}
+          onClose={closeCreate}
+          className={athleteDialogClass}
+        >
           <form
             className="grid gap-4"
             onChange={() => setCreateDirty(true)}
@@ -802,9 +836,12 @@ function AthleteWorkspace({
             </p>
             {createError && <Notice kind="warning">{createError}</Notice>}
             {createMutation.error && <ErrorNotice error={createMutation.error} />}
-            <fieldset disabled={busy} className="grid min-w-0 gap-4 border-0 p-0">
+            <fieldset
+              disabled={busy}
+              className="m-0 grid min-w-0 gap-4 border-0 p-0 sm:grid-cols-2"
+            >
               <FormField label={data.event.teamLabel}>
-                <Select name="teamId" required defaultValue={teamId || ''}>
+                <Select name="teamId" required defaultValue={teamId} className="min-w-0">
                   <option value="">เลือก{data.event.teamLabel}</option>
                   {data.teams.map((team) => (
                     <option key={team.id} value={team.id}>
@@ -817,7 +854,7 @@ function AthleteWorkspace({
                 <Input name="fullName" required minLength={2} maxLength={255} autoComplete="off" />
               </FormField>
               <FormField label="ประเภทเลขประจำตัว">
-                <Select name="identifierType" defaultValue="student_code">
+                <Select name="identifierType" defaultValue="student_code" className="min-w-0">
                   {Object.entries(identifierLabels).map(([value, label]) => (
                     <option key={value} value={value}>
                       {label}
@@ -828,12 +865,12 @@ function AthleteWorkspace({
               <FormField label="รหัสประจำตัว">
                 <Input name="studentCode" required maxLength={64} autoComplete="off" />
               </FormField>
-              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border p-3 text-sm">
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border p-3 text-sm sm:col-span-2">
                 <Input type="checkbox" name="consentAccepted" required className="mt-0.5" />
                 <span>ยืนยันว่าได้รับความยินยอมจากนักกีฬาในการจัดเก็บข้อมูลตามนโยบายของงานกีฬาแล้ว</span>
               </label>
             </fieldset>
-            <div className="flex flex-wrap gap-2">
+            <div className={dialogActions}>
               <Button primary type="submit" disabled={busy}>
                 {busy ? 'กำลังบันทึก…' : 'บันทึกนักกีฬา'}
               </Button>
@@ -845,9 +882,13 @@ function AthleteWorkspace({
         </Dialog>
       )}
       {discardCreate && (
-        <Dialog title="ยังไม่ได้บันทึกนักกีฬา" onClose={() => setDiscardCreate(false)}>
+        <Dialog
+          title="ยังไม่ได้บันทึกนักกีฬา"
+          onClose={() => setDiscardCreate(false)}
+          className={athleteDialogClass}
+        >
           <p>ข้อมูลที่กรอกจะหายไปหากปิดฟอร์มนี้</p>
-          <div className="flex flex-wrap gap-2">
+          <div className={dialogActions}>
             <Button onClick={() => setDiscardCreate(false)}>กรอกข้อมูลต่อ</Button>
             <Button
               onClick={() => {
