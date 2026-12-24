@@ -546,7 +546,25 @@ async function installService(
           },
         ],
       });
-    if (endpoint.endsWith('/check-in/verify-qr'))
+    if (endpoint.endsWith('/check-in/verify-qr')) {
+      const token = req.postDataJSON()?.token;
+      if (token === 'fixture-invalid-card' || token === 'fixture-not-on-roster') {
+        const invalid = token === 'fixture-invalid-card';
+        return send(
+          {
+            error: {
+              code: invalid ? 'VALIDATION_FAILED' : 'ATHLETE_NOT_IN_MATCH_ROSTER',
+              message: invalid
+                ? 'Athlete E-ID QR token signature is invalid or expired'
+                : 'Athlete is not registered on the match roster',
+              details: [],
+              request_id: 'checkin-test',
+              timestamp: ts,
+            },
+          },
+          invalid ? 422 : 403,
+        );
+      }
       return send({
         eligible: true,
         alreadyCheckedIn: false,
@@ -564,6 +582,7 @@ async function installService(
           photoSignedUrl: null,
         },
       });
+    }
     if (endpoint === '/medals')
       return send({ eventId: id(20), cached: false, calculatedAt: ts, standings: [] });
     if (endpoint === '/memberships')
@@ -734,6 +753,22 @@ test('Check-in clears verified identity when token or match changes', async ({ p
   await page.getByLabel('เลือกแมตช์ที่ต้องการเช็กชื่อ').selectOption(id(101));
   await expect(token).toHaveValue('');
   await expect(confirm).toBeHidden();
+  expect(service.writes).toHaveLength(2);
+  expect(service.unexpected).toEqual([]);
+});
+
+test('Check-in explains invalid cards and missing roster entries separately', async ({ page }) => {
+  const service = await installService(page, false, true);
+  const token = page.getByLabel('วางโทเคนจาก QR Digital E-ID');
+  const verify = page.getByRole('button', { name: 'ตรวจสิทธิ์ E-ID' });
+  const error = page.getByRole('main').getByRole('alert');
+  await token.fill('fixture-invalid-card');
+  await verify.click();
+  await expect(error).toContainText('ใช้ QR จากบัตร E-ID ใบล่าสุด');
+  await token.fill('fixture-not-on-roster');
+  await verify.click();
+  await expect(error).toContainText('ไม่พบนักกีฬาในรายชื่อแมตช์นี้');
+  await expect(page.getByRole('button', { name: 'ยืนยันเช็กชื่อด้วย QR' })).toBeHidden();
   expect(service.writes).toHaveLength(2);
   expect(service.unexpected).toEqual([]);
 });

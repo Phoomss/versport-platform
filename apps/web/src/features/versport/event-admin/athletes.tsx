@@ -305,7 +305,11 @@ function AthleteWorkspace({
     onSuccess: async (card) => {
       setReissueTarget(null);
       setEidCard(card);
-      await refreshed(`ออก E-ID ใหม่ให้ ${card.fullName} แล้ว QR เดิมใช้ไม่ได้`);
+      await refreshed(
+        reissueTarget?.hasActiveEid
+          ? `ออก E-ID ใหม่ให้ ${card.fullName} แล้ว QR เดิมใช้ไม่ได้`
+          : `ออก E-ID ให้ ${card.fullName} แล้ว`,
+      );
     },
     onSettled: settled,
   });
@@ -606,7 +610,7 @@ function AthleteWorkspace({
                               }}
                             >
                               <QrCode size={16} aria-hidden="true" />
-                              ออก E-ID ใหม่
+                              {athlete.hasActiveEid ? 'ออก E-ID ใหม่' : 'ออก E-ID'}
                             </Button>
                           )}
                           <Button
@@ -773,16 +777,18 @@ function AthleteWorkspace({
       )}
       {reissueTarget && !readOnly && (
         <Dialog
-          title="ยืนยันออก E-ID ใหม่"
+          title={reissueTarget.hasActiveEid ? 'ยืนยันออก E-ID ใหม่' : 'ยืนยันออก E-ID'}
           closeDisabled={busy}
           className={athleteDialogClass}
           onClose={() => setReissueTarget(null)}
         >
           <div className="grid gap-4">
             <AthleteSummary athlete={reissueTarget} teamName={teamName(reissueTarget)} />
-            <Notice kind="warning">
-              เมื่อออกบัตรใหม่ QR เดิมจะใช้เช็กชื่อไม่ได้ กรุณาส่งบัตรใหม่ให้นักกีฬาแทนใบเดิม
-            </Notice>
+            {reissueTarget.hasActiveEid && (
+              <Notice kind="warning">
+                เมื่อออกบัตรใหม่ QR เดิมจะใช้เช็กชื่อไม่ได้ กรุณาส่งบัตรใหม่ให้นักกีฬาแทนใบเดิม
+              </Notice>
+            )}
             {reissueMutation.error && <ErrorNotice error={reissueMutation.error} />}
             <div className={dialogActions}>
               <Button
@@ -790,7 +796,7 @@ function AthleteWorkspace({
                 disabled={busy}
                 onClick={() => write(() => reissueMutation.mutate(reissueTarget.id))}
               >
-                {busy ? 'กำลังออกบัตร…' : 'ยืนยันออกบัตรใหม่'}
+                {busy ? 'กำลังออกบัตร…' : reissueTarget.hasActiveEid ? 'ยืนยันออกบัตรใหม่' : 'ยืนยันออกบัตร'}
               </Button>
               <Button disabled={busy} onClick={() => setReissueTarget(null)}>
                 ยกเลิก

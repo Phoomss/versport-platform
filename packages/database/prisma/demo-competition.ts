@@ -314,7 +314,7 @@ export async function seedDemoCompetition(
         teamId,
         studentCode: `DEMO-${team.shortName}-${number}`,
         fullName: `ผู้แข่งขันตัวอย่าง${team.name.replace('ทีม', '')} ${number}`,
-        eIdQrToken: randomUUID(),
+        eIdQrToken: `pending:${randomUUID()}`,
         isVerified: true,
         consentAt: fixtureDate('22T08:00'),
       };
@@ -323,9 +323,19 @@ export async function seedDemoCompetition(
   await tx.athlete.createMany({ data: athletes, skipDuplicates: true });
   const registered = await tx.athlete.findMany({
     where: { eventId, OR: athletes.map(({ teamId, studentCode }) => ({ teamId, studentCode })) },
-    select: { teamId: true, id: true, studentCode: true },
+    select: { teamId: true, id: true, studentCode: true, eIdQrToken: true },
     orderBy: { studentCode: 'asc' },
   });
+  // Older demo seeds used UUIDs as placeholders. Preserve any real cards and concurrent issuance.
+  const legacyPlaceholder =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  for (const { id, eIdQrToken } of registered) {
+    if (!legacyPlaceholder.test(eIdQrToken)) continue;
+    await tx.athlete.updateMany({
+      where: { id, eventId, eIdQrToken },
+      data: { eIdQrToken: `pending:${eIdQrToken}` },
+    });
+  }
   const entriesByDivision = new Map<DemoDivision, Entrant[]>();
 
   for (const [key, division] of setups) {
@@ -345,9 +355,15 @@ export async function seedDemoCompetition(
       const entry =
         existing ?? (await tx.entry.create({ data: { ...identity, seedNumber: index + 1 } }));
 
-      if (!existing && !division.ranking) {
+      if ((!existing || division.ranking) && entry.status === 'active') {
         await tx.entryAthlete.createMany({
-          data: athleteIds.map((athleteId) => ({ eventId, entryId: entry.id, athleteId })),
+          data: athleteIds.map((athleteId) => ({
+            eventId,
+            entryId: entry.id,
+            athleteId,
+            ...(division.ranking && { roleInEntry: 'individual' }),
+          })),
+          skipDuplicates: true,
         });
       }
       entries.push({ entryId: entry.id, athleteIds });
