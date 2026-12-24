@@ -1347,7 +1347,7 @@ test('FE-07C result queue and Admin score review are keyboard accessible and lab
       scale: 'css',
     });
   }
-  const open = page.getByRole('link', { name: 'เปิดรายละเอียด M02' });
+  const open = rows.getByRole('link', { name: /^เปิดรายละเอียด/ });
   expect((await open.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await open.focus();
   await page.keyboard.press('Enter');
@@ -1392,7 +1392,10 @@ test('FE-07C result queue and Admin score review are keyboard accessible and lab
   await form.getByRole('button', { name: saveName }).click();
   await expect(page.getByText('บันทึกตารางการแข่งขันแล้ว (จำลอง)')).toBeVisible();
   await openAdminLink(page, resultsPath);
-  await page.getByRole('link', { name: 'เปิดรายละเอียด M02' }).click();
+  await page
+    .getByRole('list', { name: 'รายการผลการแข่งขัน' })
+    .getByRole('link', { name: /^ตรวจรับรองผล/ })
+    .click();
   await page.getByRole('button', { name: 'ตรวจรับรองผล', exact: true }).click();
   await review.getByRole('button', { name: 'ยืนยัน (จำลอง)' }).click();
   await expect(page.getByText('ตรวจรับรองผลแล้ว (จำลอง)')).toBeVisible();
@@ -1421,11 +1424,19 @@ test('FE-07C result queue and Admin score review are keyboard accessible and lab
 
 test('FE-07C result queue shows workload and clears the review filters', async ({ page }) => {
   await login(page, resultsPath);
-  await expect(page.getByRole('group', { name: 'ภาพรวมผลการแข่งขัน' })).toBeVisible();
-  await page
-    .getByRole('group', { name: 'เลือกคิวตรวจผล' })
-    .getByRole('button', { name: 'รอตรวจรับรอง', exact: true })
+  const queue = page.getByRole('group', { name: 'เลือกคิวตรวจผล' });
+  const review = queue.getByRole('button', { name: /^รอตรวจรับรอง/ });
+  await review.click();
+  await expect(review).toHaveAttribute('aria-pressed', 'true');
+  const matches = page.getByRole('list', { name: 'รายการผลการแข่งขัน' });
+  await matches
+    .getByRole('link', { name: /^ตรวจรับรองผล/ })
+    .first()
     .click();
+  await expect(page.getByRole('heading', { name: 'รายละเอียดผลการแข่งขัน' })).toBeVisible();
+  await page.getByRole('link', { name: 'กลับรายการผลการแข่งขัน' }).click();
+  await expect(review).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /ตัวกรองเพิ่มเติม/ }).click();
   await expect(page.getByLabel('สถานะผล', { exact: true })).toHaveValue('submitted');
   await page.getByLabel('ค้นหาผลการแข่งขัน').fill('missing-match');
   await expect(page.getByText('ไม่พบผลการแข่งขันตามตัวกรอง')).toBeVisible();
@@ -1656,7 +1667,10 @@ test('FE-07D opens, validates, confirms and replaces a division with keyboard an
   await openAdminLink(page, resultsPath);
   const search = page.getByLabel('ค้นหาผลการแข่งขัน');
   await search.fill('M05');
-  await page.getByRole('link', { name: 'เปิดรายละเอียด M05' }).click();
+  await page
+    .getByRole('list', { name: 'รายการผลการแข่งขัน' })
+    .getByRole('link', { name: /^ตรวจรับรองผล/ })
+    .click();
   await page.getByRole('button', { name: 'ตรวจรับรองผล', exact: true }).click();
   await page
     .getByRole('dialog', { name: 'ยืนยันการตรวจรับรองผล' })

@@ -20,13 +20,7 @@ import {
   type VersportAdapter,
 } from '../contracts';
 import { useAuth, useAuthMode } from '../auth/provider';
-import {
-  EmptyPanel,
-  SearchField,
-  StatusDotBadge,
-  TableCard,
-  TableFooter,
-} from '../control-ui';
+import { EmptyPanel, SearchField, StatusDotBadge, TableCard, TableFooter } from '../control-ui';
 import { Button, Select } from '../primitives';
 import { eventPath, type ScreenRoute } from '../routes';
 import { bangkokInput } from '../setup-screens';
@@ -129,9 +123,10 @@ const useResultQueue = create<{
   update: (scope, patch) =>
     set(({ scopes }) => ({
       scopes: Object.fromEntries(
-        [...Object.entries(scopes).filter(([key]) => key !== scope), [
-          scope, { ...(scopes[scope] ?? initialQueue), ...patch },
-        ]].slice(-20),
+        [
+          ...Object.entries(scopes).filter(([key]) => key !== scope),
+          [scope, { ...(scopes[scope] ?? initialQueue), ...patch }],
+        ].slice(-20),
       ),
     })),
 }));
@@ -144,7 +139,12 @@ const queueOptions = [
 ] as const;
 
 const queuePriority: Record<Match['resultStatus'], number> = {
-  submitted: 0, verified: 1, live_provisional: 2, pending: 3, disputed: 4, official: 5,
+  submitted: 0,
+  verified: 1,
+  live_provisional: 2,
+  pending: 3,
+  disputed: 4,
+  official: 5,
 };
 
 const matchNumber = (match: Match) =>
@@ -156,10 +156,14 @@ export function resultPageHeading(route: ScreenRoute) {
 }
 
 function ResultQueue({ data }: { data: EventData }) {
-  const { epoch } = useAuth();
+  const {
+    state: { epoch },
+  } = useAuth();
   const mode = useAuthMode();
   const scope = `${mode}:${data.event.slug}:${epoch}`;
-  const { search, sport, status, result, page } = useResultQueue((store) => store.scopes[scope] ?? initialQueue);
+  const { search, sport, status, result, page } = useResultQueue(
+    (store) => store.scopes[scope] ?? initialQueue,
+  );
   const update = useResultQueue((store) => store.update);
   const [advanced, setAdvanced] = useState(false);
   const filterId = useId();
@@ -174,39 +178,57 @@ function ResultQueue({ data }: { data: EventData }) {
         (!sport || division?.sportId === sport) &&
         (!status || match.matchStatus === status) &&
         (!result || match.resultStatus === result) &&
-        (!query || [
-          match.id, match.matchNumber, match.round, matchName(data, match),
-          division?.name, sports.get(division?.sportId ?? ''),
-          ...((match.rankedEntries ?? []).map(({ teamName }) => teamName)),
-        ].join(' ').toLocaleLowerCase('th').includes(query))
+        (!query ||
+          [
+            match.id,
+            match.matchNumber,
+            match.round,
+            matchName(data, match),
+            division?.name,
+            sports.get(division?.sportId ?? ''),
+            ...(match.rankedEntries ?? []).map(({ teamName }) => teamName),
+          ]
+            .join(' ')
+            .toLocaleLowerCase('th')
+            .includes(query))
       );
     })
-    .sort((a, b) =>
-      queuePriority[a.resultStatus] - queuePriority[b.resultStatus] ||
-      (a.startsAt ?? '\uffff').localeCompare(b.startsAt ?? '\uffff'),
+    .sort(
+      (a, b) =>
+        queuePriority[a.resultStatus] - queuePriority[b.resultStatus] ||
+        (a.startsAt ?? '\uffff').localeCompare(b.startsAt ?? '\uffff'),
     );
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const current = Math.min(page, pages);
   const hasFilters = Boolean(search || sport || status || result);
-  const advancedActive = Boolean(status || (result && !queueOptions.some(({ value }) => value === result)));
+  const advancedActive = Boolean(
+    status || (result && !queueOptions.some(({ value }) => value === result)),
+  );
 
   return (
     <div className="grid min-w-0 gap-4 sm:gap-5">
-      <div role="group" aria-label="เลือกคิวตรวจผล" className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+      <div
+        role="group"
+        aria-label="เลือกคิวตรวจผล"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3"
+      >
         {queueOptions.map(({ value, label }) => {
-          const count = data.matches.filter((match) => !value || match.resultStatus === value).length;
+          const count = data.matches.filter(
+            (match) => !value || match.resultStatus === value,
+          ).length;
           return (
             <ShadcnButton
               key={value}
               variant="outline"
               aria-pressed={result === value}
-              aria-label={label}
-              aria-description={`${count} แมตช์`}
               className="min-h-16 min-w-0 flex-col items-start gap-0.5 whitespace-normal px-3 text-start text-sm aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground sm:px-4"
               onClick={() => update(scope, { result: value, page: 1 })}
             >
               <span>{label}</span>
-              <span className="text-xl font-bold tabular-nums" aria-hidden="true">{count}</span>
+              <span className="text-xl font-bold tabular-nums">
+                {count}
+                <span className="sr-only"> แมตช์</span>
+              </span>
             </ShadcnButton>
           );
         })}
@@ -229,7 +251,11 @@ function ResultQueue({ data }: { data: EventData }) {
               className="w-full min-w-0"
             >
               <option value="">ชนิดกีฬา: ทั้งหมด</option>
-              {data.sports.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              {data.sports.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
             </Select>
             <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-1">
               <Button
@@ -253,7 +279,11 @@ function ResultQueue({ data }: { data: EventData }) {
                 className="w-full min-w-0"
               >
                 <option value="">สถานะแมตช์: ทั้งหมด</option>
-                {Object.entries(matchStatusLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                {Object.entries(matchStatusLabels).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
               </Select>
               <Select
                 aria-label="สถานะผล"
@@ -262,7 +292,11 @@ function ResultQueue({ data }: { data: EventData }) {
                 className="w-full min-w-0"
               >
                 <option value="">สถานะผล: ทั้งหมด</option>
-                {Object.entries(resultStatusLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                {Object.entries(resultStatusLabels).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
               </Select>
             </div>
           </div>
@@ -273,13 +307,15 @@ function ResultQueue({ data }: { data: EventData }) {
             {filtered.slice((current - 1) * pageSize, current * pageSize).map((match) => {
               const division = divisions.get(match.divisionId);
               const title = match.rankedEntries
-                ? division?.name ?? 'รอบจัดอันดับ'
+                ? (division?.name ?? 'รอบจัดอันดับ')
                 : matchName(data, match);
-              const action = !readonly && match.resultStatus === 'submitted' && !resultProtected(match)
-                ? 'ตรวจรับรองผล'
-                : !readonly && match.resultStatus === 'verified'
-                  ? 'รอประกาศผล'
-                  : 'เปิดรายละเอียด';
+              const nextAction = nextResultAction(match, readonly);
+              const action =
+                nextAction === 'verify'
+                  ? 'ตรวจรับรองผล'
+                  : nextAction === 'officialize'
+                    ? 'รอประกาศผล'
+                    : 'เปิดรายละเอียด';
               return (
                 <li
                   key={match.id}
@@ -287,7 +323,13 @@ function ResultQueue({ data }: { data: EventData }) {
                 >
                   <div className="min-w-0 space-y-1">
                     <p className="text-xs text-muted-foreground">
-                      {[sports.get(division?.sportId ?? ''), !match.rankedEntries && division?.name, matchNumber(match)].filter(Boolean).join(' · ')}
+                      {[
+                        sports.get(division?.sportId ?? ''),
+                        !match.rankedEntries && division?.name,
+                        matchNumber(match),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                     <h2 className="text-sm font-semibold">{title}</h2>
                     <p className="text-xs text-muted-foreground">
@@ -295,7 +337,9 @@ function ResultQueue({ data }: { data: EventData }) {
                     </p>
                   </div>
                   <div className="grid min-w-0 gap-1.5">
-                    <strong className="text-sm tabular-nums">{match.scoreDisplay ?? 'ยังไม่มีคะแนน'}</strong>
+                    <strong className="text-sm tabular-nums">
+                      {match.scoreDisplay ?? 'ยังไม่มีคะแนน'}
+                    </strong>
                     <div className="flex flex-wrap gap-1.5">
                       <StatusDotBadge status={matchTone[match.matchStatus]}>
                         {matchStatusLabels[match.matchStatus]}
@@ -305,8 +349,18 @@ function ResultQueue({ data }: { data: EventData }) {
                       </StatusDotBadge>
                     </div>
                   </div>
-                  <ShadcnButton asChild variant={action === 'เปิดรายละเอียด' ? 'outline' : 'default'} className="w-full whitespace-normal sm:w-auto sm:justify-self-start xl:justify-self-end">
-                    <Link aria-label={`${action} · ${matchNumber(match)} · ${title}`} href={eventPath(data.event.slug, `/manage/results/${encodeURIComponent(match.id)}`)}>
+                  <ShadcnButton
+                    asChild
+                    variant={action === 'เปิดรายละเอียด' ? 'outline' : 'default'}
+                    className="w-full whitespace-normal sm:w-auto sm:justify-self-start xl:justify-self-end"
+                  >
+                    <Link
+                      aria-label={`${action} · ${matchNumber(match)} · ${title}`}
+                      href={eventPath(
+                        data.event.slug,
+                        `/manage/results/${encodeURIComponent(match.id)}`,
+                      )}
+                    >
                       {action}
                     </Link>
                   </ShadcnButton>
@@ -319,10 +373,18 @@ function ResultQueue({ data }: { data: EventData }) {
             <EmptyPanel
               icon={ClipboardCheck}
               title={data.matches.length ? 'ไม่พบผลการแข่งขันตามตัวกรอง' : 'ยังไม่มีผลการแข่งขัน'}
-              description={data.matches.length
-                ? 'ลองเปลี่ยนคำค้น ชนิดกีฬา หรือคิวตรวจผล'
-                : 'รายการจะแสดงเมื่อเพิ่มแมตช์ในตารางการแข่งขัน'}
-              action={!data.matches.length ? <Action href={eventPath(data.event.slug, '/manage/schedule')}>เปิดตารางแข่งขัน</Action> : undefined}
+              description={
+                data.matches.length
+                  ? 'ลองเปลี่ยนคำค้น ชนิดกีฬา หรือคิวตรวจผล'
+                  : 'รายการจะแสดงเมื่อเพิ่มแมตช์ในตารางการแข่งขัน'
+              }
+              action={
+                !data.matches.length ? (
+                  <Action href={eventPath(data.event.slug, '/manage/schedule')}>
+                    เปิดตารางแข่งขัน
+                  </Action>
+                ) : undefined
+              }
             />
           </div>
         )}
@@ -343,6 +405,13 @@ function ResultQueue({ data }: { data: EventData }) {
       </div>
     </div>
   );
+}
+
+function nextResultAction(match: Match, readonly: boolean) {
+  if (readonly) return undefined;
+  if (match.resultStatus === 'submitted' && !resultProtected(match)) return 'verify';
+  if (match.resultStatus === 'verified') return 'officialize';
+  return undefined;
 }
 
 type Submission =
@@ -441,100 +510,147 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
     </div>
   );
 
+  const nextAction = nextResultAction(match, readonly);
+  const sport = data.sports.find(({ id }) => id === division?.sportId);
+  const venue = data.venues.find(({ id }) => id === match.venueId);
+  const summary = rankedEntries ? (
+    rankedEntries.length ? (
+      <RankedResults
+        entries={rankedEntries}
+        participantNames={participantNames}
+        time={rankedScoreType === 'time'}
+        showRank={rankedEntries.some(({ rankPosition }) => rankPosition !== null)}
+      />
+    ) : (
+      <p className="text-sm text-muted-foreground">ยังไม่มีผู้เข้าแข่งขัน</p>
+    )
+  ) : (
+    <ScoreReadout
+      score={match.score}
+      display={match.scoreDisplay}
+      summary={match.scoreSummary}
+      type={division?.scoreType}
+      names={[teamName(data, match.homeId), teamName(data, match.awayId)]}
+    />
+  );
+
   return (
-    <div className="vs-stack vs-results-admin">
+    <div className="grid min-w-0 gap-4 sm:gap-5">
+      <div className="justify-self-start">
+        <Action href={eventPath(slug, '/manage/results')}>
+          <ChevronLeft size={16} aria-hidden="true" /> กลับรายการผลการแข่งขัน
+        </Action>
+      </div>
       {success && <Notice kind="success">{success}</Notice>}
       {save.isPending && <Notice>กำลังบันทึกผลการแข่งขัน</Notice>}
-      {rankedEntries ? (
-        <Card className="grid gap-3 p-4 sm:p-6">
-          <h2 className="text-base font-semibold">คะแนนและอันดับการแข่งขัน</h2>
-          <RankedResults
-            entries={rankedEntries}
-            participantNames={participantNames}
-            time={rankedScoreType === 'time'}
-          />
-        </Card>
-      ) : (
-        <MatchCard match={match} data={data} scoreOnly />
-      )}
-      <Card asChild className="p-4 sm:p-6">
-        <section className="vs-card vs-stack">
-          <h2>สถานะผลการแข่งขัน</h2>
-          <p>{matchName(data, match)}</p>
-          <p>
-            แมตช์: {matchStatusLabels[match.matchStatus]} · ผล:{' '}
-            {resultStatusLabels[match.resultStatus]}
-          </p>
-          {match.reportedBy && <p>ผู้ส่งผล: {match.reportedBy}</p>}
-          {match.verifiedBy && <p>ผู้ตรวจรับรอง: {match.verifiedBy}</p>}
-          {match.selfVerified && (
-            <Notice>
-              {mode === 'real'
-                ? 'ผู้ดูแลงานส่งผลและตรวจรับรองด้วยบัญชีเดียวกัน'
-                : 'ผู้ดูแลงานส่งผลและตรวจรับรองด้วยบัญชีเดียวกัน (จำลอง)'}
-            </Notice>
-          )}
-          {match.resultStatus === 'official' && <Notice kind="success">ผลอย่างเป็นทางการ</Notice>}
-          {resultProtected(match) && (
-            <Notice kind="warning">ผลนี้เปิดให้อ่านอย่างเดียวสำหรับการแก้ไขปกติ</Notice>
-          )}
-          {division &&
-            !rankedEntries &&
-            resultParticipants(match).length !== 2 &&
-            !resultProtected(match) && <Notice>บันทึกคะแนนได้เมื่อมีคู่แข่งขันที่รองรับครบสองช่อง</Notice>}
-          {!confirmation && !exception && error}
-          <div className="vs-actions vs-result-actions [&>a]:flex-[1_1_100%] [&>button]:flex-[1_1_100%] min-[761px]:[&>a]:flex-[0_1_15rem] min-[761px]:[&>button]:flex-[0_1_15rem]">
-            {!readonly && match.resultStatus === 'submitted' && !resultProtected(match) && (
-              <Button
-                primary
-                disabled={save.isPending || needsReload}
-                onClick={() => {
-                  save.reset();
-                  setNote('');
-                  setConfirmation({ operation: 'verify', version: match.version });
-                }}
-              >
-                ตรวจรับรองผล
-              </Button>
-            )}
-            {!readonly && match.resultStatus === 'verified' && (
-              <Button
-                primary
-                disabled={save.isPending || needsReload}
-                onClick={() => {
-                  save.reset();
-                  setNote('');
-                  setConfirmation({ operation: 'officialize', version: match.version });
-                }}
-              >
-                ประกาศผลอย่างเป็นทางการ
-              </Button>
-            )}
-            {!readonly && !resultProtected(match) && match.matchStatus !== 'cancelled' && (
-              <Button
-                disabled={save.isPending || needsReload}
-                onClick={() => {
-                  save.reset();
-                  setException(true);
-                }}
-              >
-                บันทึกข้อยกเว้น
-              </Button>
-            )}
-            <Action href={eventPath(slug, `/matches/${encodeURIComponent(match.id)}`)}>
-              ดูผลสาธารณะ
-            </Action>
-            {match.bracketConfigured && ['verified', 'official'].includes(match.resultStatus) && (
-              <Action
-                href={eventPath(slug, `/manage/bracket/${encodeURIComponent(match.divisionId)}`)}
-              >
-                ดูสายการแข่งขัน
-              </Action>
-            )}
-            <Action href={eventPath(slug, '/manage/results')}>กลับรายการผลการแข่งขัน</Action>
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <Card className="grid min-w-0 gap-4 p-4 [overflow-wrap:anywhere] sm:p-6">
+          <div className="grid gap-1">
+            <h2 className="text-lg font-semibold">
+              {[sport?.name, division?.name].filter(Boolean).join(' · ') || matchNumber(match)}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {[matchNumber(match), match.round, rankedEntries && matchName(data, match)]
+                .filter(Boolean)
+                .filter((value, index, values) => values.indexOf(value) === index)
+                .join(' · ')}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {dateLabel(match.startsAt)} · {timeLabel(match.startsAt)} ·{' '}
+              {venue?.name ?? 'รอยืนยันสนาม'}
+            </p>
           </div>
-        </section>
-      </Card>
+          {summary}
+        </Card>
+        <Card asChild className="p-4 sm:p-6">
+          <section className="grid min-w-0 gap-3 [overflow-wrap:anywhere]">
+            <h2 className="text-base font-semibold">สถานะผลการแข่งขัน</h2>
+            <dl className="grid min-w-0 grid-cols-2 gap-2 text-sm">
+              <div className="grid content-start gap-1">
+                <dt className="text-muted-foreground">สถานะแมตช์</dt>
+                <dd className="m-0">
+                  <StatusDotBadge status={matchTone[match.matchStatus]}>
+                    {matchStatusLabels[match.matchStatus]}
+                  </StatusDotBadge>
+                </dd>
+              </div>
+              <div className="grid content-start gap-1">
+                <dt className="text-muted-foreground">สถานะผล</dt>
+                <dd className="m-0">
+                  <StatusDotBadge status={resultTone[match.resultStatus]}>
+                    {resultStatusLabels[match.resultStatus]}
+                  </StatusDotBadge>
+                </dd>
+              </div>
+            </dl>
+            {(match.reportedBy || match.verifiedBy) && (
+              <div className="grid gap-1 text-sm text-muted-foreground">
+                {match.reportedBy && <p>ผู้ส่งผล: {match.reportedBy}</p>}
+                {match.verifiedBy && <p>ผู้ตรวจรับรอง: {match.verifiedBy}</p>}
+              </div>
+            )}
+            {nextAction && (
+              <div className="grid gap-2 border-t pt-3">
+                <p className="text-sm text-muted-foreground">
+                  {nextAction === 'verify'
+                    ? 'ตรวจคะแนนและผู้เข้าแข่งขันก่อนรับรองผล'
+                    : 'ผลผ่านการรับรองแล้ว พร้อมประกาศให้ผู้ชมเห็น'}
+                </p>
+                <Button
+                  primary
+                  disabled={save.isPending || needsReload}
+                  onClick={() => {
+                    save.reset();
+                    setNote('');
+                    setConfirmation({ operation: nextAction, version: match.version });
+                  }}
+                >
+                  {nextAction === 'verify' ? 'ตรวจรับรองผล' : 'ประกาศผลอย่างเป็นทางการ'}
+                </Button>
+              </div>
+            )}
+            {match.selfVerified && (
+              <Notice>
+                {mode === 'real'
+                  ? 'ผู้ดูแลงานส่งผลและตรวจรับรองด้วยบัญชีเดียวกัน'
+                  : 'ผู้ดูแลงานส่งผลและตรวจรับรองด้วยบัญชีเดียวกัน (จำลอง)'}
+              </Notice>
+            )}
+            {match.resultStatus === 'official' && <Notice kind="success">ผลอย่างเป็นทางการ</Notice>}
+            {resultProtected(match) && !nextAction && (
+              <Notice kind="warning">ผลนี้เปิดให้อ่านอย่างเดียวสำหรับการแก้ไขปกติ</Notice>
+            )}
+            {division &&
+              !rankedEntries &&
+              resultParticipants(match).length !== 2 &&
+              !resultProtected(match) && <Notice>บันทึกคะแนนได้เมื่อมีคู่แข่งขันที่รองรับครบสองช่อง</Notice>}
+            {!confirmation && !exception && error}
+            <div className="flex min-w-0 flex-wrap gap-2">
+              <Action href={eventPath(slug, `/matches/${encodeURIComponent(match.id)}`)}>
+                ดูผลสาธารณะ
+              </Action>
+              {match.bracketConfigured && ['verified', 'official'].includes(match.resultStatus) && (
+                <Action
+                  href={eventPath(slug, `/manage/bracket/${encodeURIComponent(match.divisionId)}`)}
+                >
+                  ดูสายการแข่งขัน
+                </Action>
+              )}
+              {!readonly && !resultProtected(match) && match.matchStatus !== 'cancelled' && (
+                <Button
+                  disabled={save.isPending || needsReload}
+                  onClick={() => {
+                    save.reset();
+                    setException(true);
+                  }}
+                >
+                  บันทึกข้อยกเว้น
+                </Button>
+              )}
+            </div>
+          </section>
+        </Card>
+      </div>
       {!readonly &&
         rankedEntries &&
         rankedScoreType &&
@@ -598,11 +714,12 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
           }
           closeDisabled={save.isPending}
           onClose={() => setConfirmation(undefined)}
+          className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] !animate-none [overflow-wrap:anywhere] [&>*]:min-w-0"
         >
-          <p>
-            {match.id} · {match.scoreDisplay ?? '–'}
+          <p className="font-semibold">
+            {[sport?.name, division?.name, matchNumber(match)].filter(Boolean).join(' · ')}
           </p>
-          <p className="font-semibold">{matchName(data, match)}</p>
+          {summary}
           <Notice>
             {confirmation.operation === 'verify'
               ? 'ตรวจคะแนนและคู่แข่งขันให้ครบก่อนรับรอง ขั้นตอนนี้ยังไม่ใช่การประกาศผลอย่างเป็นทางการ'
@@ -789,7 +906,7 @@ function RankedScoreForm({
         }}
       >
         <h2>บันทึกคะแนนรอบจัดอันดับ</h2>
-        <fieldset className="m-0 grid gap-3 border-0 p-0" disabled={disabled}>
+        <fieldset className="m-0 grid min-w-0 gap-3 border-0 p-0" disabled={disabled}>
           <div className="grid gap-3 sm:grid-cols-2">
             {entries.map(({ entryId, slot, teamName, scoreNumeric }) => (
               <Field
@@ -799,6 +916,8 @@ function RankedScoreForm({
                 <Input
                   name={entryId}
                   type="number"
+                  inputMode="decimal"
+                  className="min-h-16 text-base"
                   min={type === 'time' ? 0.001 : 0}
                   max={999999999.999}
                   step={0.001}
@@ -808,7 +927,7 @@ function RankedScoreForm({
               </Field>
             ))}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid gap-2 sm:flex sm:flex-wrap">
             <Button type="submit" value="score">
               บันทึกคะแนนชั่วคราว
             </Button>
@@ -861,8 +980,9 @@ function ResultScoreForm({
             setDraft={setDraft}
             names={[teamName(data, match.homeId), teamName(data, match.awayId)]}
             maxSets={maxSets}
+            fieldControls
           />
-          <div className="vs-actions vs-result-actions [&>a]:flex-[1_1_100%] [&>button]:flex-[1_1_100%] min-[761px]:[&>a]:flex-[0_1_15rem] min-[761px]:[&>button]:flex-[0_1_15rem]">
+          <div className="grid gap-2 sm:flex sm:flex-wrap">
             <Button type="submit" value="score">
               บันทึกคะแนนชั่วคราว
             </Button>
