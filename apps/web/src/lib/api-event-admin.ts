@@ -81,7 +81,7 @@ const eventSettingsSchema = z.object({
 });
 
 const uploadAssetResultSchema = z.object({
-  assetType: z.enum(['logo', 'hero_banner', 'favicon']),
+  assetType: z.enum(['logo', 'hero_banner', 'favicon', 'social_card_logo', 'social_card_bg']),
   url: z.string(),
   key: z.string(),
   mimeType: z.string(),
@@ -685,7 +685,7 @@ export async function tenantUpdateSettingsApi(
 export async function tenantUploadAssetApi(
   accessToken: string,
   slug: string,
-  assetType: 'logo' | 'hero_banner' | 'favicon',
+  assetType: 'logo' | 'hero_banner' | 'favicon' | 'social_card_logo' | 'social_card_bg',
   file: Blob,
   filename: string,
   signal?: AbortSignal,

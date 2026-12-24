@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { EventStatus, ResultStatus, type MatchOutcome, type MatchStatus } from '@versport/database';
+import { socialCardConfigV1Schema, type SocialCardConfigV1 } from '@versport/shared';
 import { TenantPrismaService } from '../../../infrastructure/database/tenant-prisma.service';
 import type {
   LiveMatchEntrySlot,
@@ -60,7 +61,17 @@ export class LiveStateService {
   async resolvePublicEvent(input: {
     slug?: string;
     eventId?: string;
-  }): Promise<{ id: string; slug: string; name: string; institutionName: string }> {
+  }): Promise<{
+    id: string;
+    slug: string;
+    name: string;
+    institutionName: string;
+    logoUrl: string | null;
+    heroBannerUrl: string | null;
+    themePrimaryColor: string | null;
+    themeAccentColor: string | null;
+    socialCard: SocialCardConfigV1 | null;
+  }> {
     const where = input.slug
       ? { slug: input.slug.trim().toLowerCase() }
       : input.eventId
@@ -81,6 +92,9 @@ export class LiveStateService {
         slug: true,
         name: true,
         institutionName: true,
+        logoUrl: true,
+        heroBannerUrl: true,
+        themeConfig: true,
         isPublic: true,
         status: true,
       },
@@ -97,11 +111,22 @@ export class LiveStateService {
       });
     }
 
+    const theme =
+      event.themeConfig && typeof event.themeConfig === 'object'
+        ? (event.themeConfig as Record<string, unknown>)
+        : null;
+    const parsedSocialCard = socialCardConfigV1Schema.safeParse(theme?.social_card);
+
     return {
       id: event.id,
       slug: event.slug,
       name: event.name,
       institutionName: event.institutionName,
+      logoUrl: event.logoUrl ?? null,
+      heroBannerUrl: event.heroBannerUrl ?? null,
+      themePrimaryColor: typeof theme?.primary_color === 'string' ? theme.primary_color : null,
+      themeAccentColor: typeof theme?.accent_color === 'string' ? theme.accent_color : null,
+      socialCard: parsedSocialCard.success ? parsedSocialCard.data : null,
     };
   }
 
@@ -158,6 +183,11 @@ export class LiveStateService {
       eventSlug: event.slug,
       eventName: event.name,
       institutionName: event.institutionName,
+      eventLogoUrl: event.logoUrl,
+      eventHeroBannerUrl: event.heroBannerUrl,
+      eventThemePrimaryColor: event.themePrimaryColor,
+      eventThemeAccentColor: event.themeAccentColor,
+      eventSocialCard: event.socialCard,
       divisionId: typed.divisionId,
       divisionName: typed.division.name,
       sportId: typed.division.sportId,

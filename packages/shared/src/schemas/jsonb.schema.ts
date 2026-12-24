@@ -5,6 +5,37 @@ import { colorHexSchema } from './common.schema.js';
  * JSONB Schemas with mandatory `schema_version` per DEC-TECH-005 & SRS-DATA-04.
  */
 
+const socialCardAssetUrlSchema = z
+  .string()
+  .trim()
+  .max(512)
+  .refine(
+    (value) =>
+      value.startsWith('http://') || value.startsWith('https://') || value.startsWith('/'),
+    'Asset URL must be a valid HTTP(S) URL or root-relative path',
+  )
+  .nullable();
+
+export const socialCardConfigV1Schema = z.object({
+  logo_url: socialCardAssetUrlSchema.optional(),
+  background_url: socialCardAssetUrlSchema.optional(),
+  background_mode: z.enum(['auto', 'custom', 'hero_banner', 'solid']).default('auto'),
+  background_color: colorHexSchema.optional(),
+  accent_color: colorHexSchema.optional(),
+  background_blur: z.number().int().min(0).max(24).default(8),
+  overlay_opacity: z.number().int().min(0).max(90).default(62),
+  header_title: z.string().trim().max(120).optional(),
+  header_subtitle: z.string().trim().max(120).optional(),
+  banner_label: z.string().trim().max(80).optional(),
+  footer_tagline: z.string().trim().max(120).optional(),
+  show_event_logo: z.boolean().default(true),
+  show_team_logos: z.boolean().default(true),
+  show_venue: z.boolean().default(true),
+  show_versport_badge: z.boolean().default(true),
+});
+
+export type SocialCardConfigV1 = z.infer<typeof socialCardConfigV1Schema>;
+
 export const themeConfigV1Schema = z.object({
   schema_version: z.literal(1),
   primary_color: colorHexSchema.default('#1D4ED8'),
@@ -13,6 +44,7 @@ export const themeConfigV1Schema = z.object({
   background_color: colorHexSchema.default('#FFFFFF'),
   surface_color: colorHexSchema.default('#F8FAFC'),
   font_family: z.enum(['Sarabun', 'Prompt', 'Noto Sans Thai']).default('Prompt'),
+  social_card: socialCardConfigV1Schema.optional(),
 });
 
 export type ThemeConfigV1 = z.infer<typeof themeConfigV1Schema>;

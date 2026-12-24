@@ -17,12 +17,31 @@ export const eventFonts = [
 ] as const;
 export type EventFont = (typeof eventFonts)[number];
 
+export interface EventSocialCardSettings {
+  backgroundMode: 'auto' | 'custom' | 'hero_banner' | 'solid';
+  backgroundColor?: string;
+  accentColor?: string;
+  backgroundBlur: number;
+  overlayOpacity: number;
+  headerTitle?: string;
+  headerSubtitle?: string;
+  bannerLabel?: string;
+  footerTagline?: string;
+  showEventLogo: boolean;
+  showTeamLogos: boolean;
+  showVenue: boolean;
+  showVersportBadge: boolean;
+}
+
 export interface EventTheme {
   preset: Preset;
   mode: ThemeMode;
   brand?: string;
   font?: EventFont;
-  assets?: Partial<Record<'logo' | 'banner' | 'favicon', { name: string; src: string }>>;
+  assets?: Partial<
+    Record<'logo' | 'banner' | 'favicon' | 'socialCardLogo' | 'socialCardBg', { name: string; src: string }>
+  >;
+  socialCard?: EventSocialCardSettings;
 }
 
 export interface SportEvent {

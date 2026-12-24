@@ -5,20 +5,32 @@ import { Card } from '@/components/ui/card';
 import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Check, Laptop, Moon, Pipette, Smartphone, Sun } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Laptop,
+  Moon,
+  Pipette,
+  RotateCcw,
+  Share2,
+  Smartphone,
+  Sun,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useAuthMode } from '../auth/provider';
 import {
   AdapterError,
   eventFonts,
   presets,
+  type EventSocialCardSettings,
   type EventTheme,
   type SportEvent,
   type VersportAdapter,
 } from '../contracts';
 import { Button, FormField, Input, Select } from '../primitives';
 import { eventPath, type ScreenRoute } from '../routes';
-import { onBrandContrast, opaqueHex, presetColors } from '../theme';
+import { defaultSocialCardSettings, onBrandContrast, opaqueHex, presetColors } from '../theme';
 import { ThemeScope } from '../theme-scope';
 import { Action, ErrorNotice, EventIdentity, Hero, Modal, Notice, PublicNav } from '../ui';
 import { ImageField } from './assets';
@@ -55,18 +67,168 @@ const fromEvent = ({
   registrationCloseAt,
 });
 
+type AssetKey = keyof NonNullable<EventTheme['assets']>;
+
 function withAsset(
   draft: ThemeDraft,
-  key: (typeof assets)[number][0],
+  key: AssetKey,
   asset?: { name: string; src: string },
 ): ThemeDraft {
-  const assets = { ...draft.theme.assets };
-  if (asset) assets[key] = asset;
-  else delete assets[key];
+  const nextAssets = { ...draft.theme.assets };
+  if (asset) nextAssets[key] = asset;
+  else delete nextAssets[key];
   return {
     ...draft,
-    theme: { ...draft.theme, assets: Object.keys(assets).length ? assets : undefined },
+    theme: { ...draft.theme, assets: Object.keys(nextAssets).length ? nextAssets : undefined },
   };
+}
+
+function SocialCardLivePreview({
+  preview,
+  effectiveColor,
+}: {
+  preview: ThemeDraft;
+  effectiveColor: string;
+}) {
+  const sc = preview.theme.socialCard ?? defaultSocialCardSettings;
+  const bgUrl =
+    sc.backgroundMode === 'solid'
+      ? undefined
+      : sc.backgroundMode === 'hero_banner'
+        ? preview.theme.assets?.banner?.src
+        : sc.backgroundMode === 'custom'
+          ? preview.theme.assets?.socialCardBg?.src
+          : (preview.theme.assets?.socialCardBg?.src ?? preview.theme.assets?.banner?.src);
+  const logoUrl = sc.showEventLogo
+    ? (preview.theme.assets?.socialCardLogo?.src ?? preview.theme.assets?.logo?.src)
+    : undefined;
+  const accent =
+    sc.accentColor && opaqueHex.test(sc.accentColor.trim())
+      ? sc.accentColor.trim().toUpperCase()
+      : effectiveColor;
+  const baseBg =
+    sc.backgroundColor && opaqueHex.test(sc.backgroundColor.trim())
+      ? sc.backgroundColor.trim().toUpperCase()
+      : '#0B0E0B';
+  const scrimAlpha = Math.min(0.9, Math.max(0, sc.overlayOpacity / 100));
+  const title = sc.headerTitle?.trim() || preview.title || 'ชื่องานกีฬา';
+  const subtitle = sc.headerSubtitle?.trim() || preview.institution || 'สถาบันเจ้าภาพ';
+  const bannerLabel = sc.bannerLabel?.trim() || 'MATCH RESULT';
+  const tagline = sc.footerTagline?.trim() || 'EVERY SPORT. EVERY SCALE.';
+
+  return (
+    <div
+      className="relative aspect-square w-full overflow-hidden rounded-xl border border-border text-white select-none"
+      style={{ backgroundColor: baseBg }}
+    >
+      {bgUrl && (
+        <img
+          src={bgUrl}
+          alt=""
+          className="absolute inset-0 h-full w-full scale-105 object-cover"
+          style={{ filter: `blur(${Math.max(0, Math.round(sc.backgroundBlur / 2))}px)` }}
+        />
+      )}
+      <div
+        className="absolute inset-0"
+        style={{
+          background: bgUrl
+            ? `linear-gradient(180deg, rgba(6,10,20,${Math.min(0.95, scrimAlpha + 0.1).toFixed(2)}) 0%, rgba(6,10,20,${scrimAlpha.toFixed(2)}) 50%, rgba(6,10,20,${Math.min(0.95, scrimAlpha + 0.14).toFixed(2)}) 100%)`
+            : `radial-gradient(circle at 50% 45%, ${accent}33 0%, transparent 65%)`,
+        }}
+      />
+      <div className="relative flex h-full flex-col justify-between p-3.5 text-[11px]">
+        <div className="flex items-center gap-2.5">
+          {sc.showEventLogo &&
+            (logoUrl ? (
+              <div className="flex h-10 max-w-[92px] shrink-0 items-center rounded-lg border border-white/25 bg-white/15 px-2 py-1">
+                <img src={logoUrl} alt="" className="max-h-full max-w-full object-contain" />
+              </div>
+            ) : (
+              <div
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-sm font-black"
+                style={{ backgroundColor: accent, color: '#0B0E0B' }}
+              >
+                V
+              </div>
+            ))}
+          <div className="min-w-0 leading-tight">
+            <div className="truncate text-[10px] text-white/80">{title}</div>
+            <div className="truncate text-[11px] font-bold text-white">{subtitle}</div>
+          </div>
+        </div>
+
+        <div
+          className="mx-auto w-full rounded-full border bg-black/70 px-3 py-1 text-center text-[10px] font-medium tracking-wider"
+          style={{ borderColor: `${accent}55` }}
+        >
+          {bannerLabel} • 2026
+        </div>
+
+        <div className="text-center leading-tight">
+          <div className="text-2xl font-black tracking-tight">FULL TIME</div>
+          <div className="text-[11px] font-bold" style={{ color: accent }}>
+            ฟุตบอล • ชาย
+          </div>
+        </div>
+
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
+          <div className="flex flex-col items-center gap-1">
+            {sc.showTeamLogos ? (
+              <div className="grid h-12 w-12 place-items-center rounded-full border-2 border-pink-500 bg-white/95 text-[10px] font-black text-slate-900">
+                LOGO A
+              </div>
+            ) : (
+              <div className="grid h-12 w-10 place-items-center rounded-b-xl rounded-t-md border-2 border-white/85 bg-pink-600 text-[10px] font-extrabold text-white">
+                ทีม A
+              </div>
+            )}
+            <span className="truncate text-[10px] font-bold">ทีมเหย้า</span>
+          </div>
+          <div className="flex flex-col items-center gap-1.5">
+            <div className="text-2xl font-black tabular-nums">3 : 2</div>
+            <span
+              className="rounded-full px-2.5 py-0.5 text-[9px] font-extrabold"
+              style={{ backgroundColor: accent, color: '#0B0E0B' }}
+            >
+              FINAL RESULT
+            </span>
+          </div>
+          <div className="flex flex-col items-center gap-1">
+            {sc.showTeamLogos ? (
+              <div className="grid h-12 w-12 place-items-center rounded-full border-2 border-amber-500 bg-white/95 text-[10px] font-black text-slate-900">
+                LOGO B
+              </div>
+            ) : (
+              <div className="grid h-12 w-10 place-items-center rounded-b-xl rounded-t-md border-2 border-white/85 bg-amber-600 text-[10px] font-extrabold text-white">
+                ทีม B
+              </div>
+            )}
+            <span className="truncate text-[10px] font-bold">ทีมเยือน</span>
+          </div>
+        </div>
+
+        {sc.showVenue && (
+          <div className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-center leading-snug">
+            <div className="truncate text-[10px] font-bold">ฟุตบอล ชาย • รอบ 2 • แมตช์ 2</div>
+            <div className="truncate text-[9px] text-white/80">24 ธันวาคม 2569 • สนามกีฬาหลัก</div>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between border-t border-white/15 pt-1.5 text-[9px] text-white/70">
+          <span className="truncate">{tagline}</span>
+          {sc.showVersportBadge && (
+            <span className="flex items-center gap-1 font-bold text-white">
+              <span className="font-black" style={{ color: accent }}>
+                V
+              </span>
+              versport
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function ThemeStudio({
@@ -95,8 +257,13 @@ export function ThemeStudio({
   const dirtyOrReading = dirty || fileReads > 0;
   const brand = draft.theme.brand?.trim();
   const invalidBrand = Boolean(brand && !opaqueHex.test(brand));
+  const socialCard = draft.theme.socialCard ?? defaultSocialCardSettings;
+  const socialAccent = socialCard.accentColor?.trim();
+  const socialBg = socialCard.backgroundColor?.trim();
+  const invalidSocialAccent = Boolean(socialAccent && !opaqueHex.test(socialAccent));
+  const invalidSocialBg = Boolean(socialBg && !opaqueHex.test(socialBg));
   const [showSaved, setShowSaved] = useState(false);
-  const [device, setDevice] = useState<'phone' | 'web'>('phone');
+  const [device, setDevice] = useState<'phone' | 'web' | 'social'>('phone');
   const [partialSave, setPartialSave] = useState(false);
   const preview = showSaved ? saved : draft;
   const effectiveColor = brand && !invalidBrand ? brand : presetColors[draft.theme.preset];
@@ -156,6 +323,37 @@ export function ThemeStudio({
     setSuccess(false);
     setShowSaved(false);
   }
+  function updateSocialCard(patch: Partial<EventSocialCardSettings>) {
+    setDraft((current) => ({
+      ...current,
+      theme: {
+        ...current.theme,
+        socialCard: {
+          ...(current.theme.socialCard ?? defaultSocialCardSettings),
+          ...patch,
+        },
+      },
+    }));
+    setSuccess(false);
+    setShowSaved(false);
+  }
+  function resetSocialCard() {
+    setDraft((current) => {
+      const nextAssets = { ...current.theme.assets };
+      delete nextAssets.socialCardLogo;
+      delete nextAssets.socialCardBg;
+      return {
+        ...current,
+        theme: {
+          ...current.theme,
+          assets: Object.keys(nextAssets).length ? nextAssets : undefined,
+          socialCard: { ...defaultSocialCardSettings },
+        },
+      };
+    });
+    setSuccess(false);
+    setShowSaved(false);
+  }
   function submit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     if (busy.current || readOnly || fileReads || (!dirty && !partialSave)) return;
@@ -165,11 +363,33 @@ export function ThemeStudio({
       institution: draft.institution.trim(),
       teamLabel: draft.teamLabel.trim(),
       description: draft.description?.trim() || undefined,
-      theme: { ...draft.theme, brand: brand?.toUpperCase() || undefined },
+      theme: {
+        ...draft.theme,
+        brand: brand?.toUpperCase() || undefined,
+        ...(draft.theme.socialCard
+          ? {
+              socialCard: {
+                ...draft.theme.socialCard,
+                accentColor: socialAccent?.toUpperCase() || undefined,
+                backgroundColor: socialBg?.toUpperCase() || undefined,
+              },
+            }
+          : {}),
+      },
     };
     if (invalidBrand) {
       document.getElementById('theme-brand')?.focus();
       setError(new AdapterError('VALIDATION', 'สีต้องอยู่ในรูปแบบ #RRGGBB', ['brand']));
+      return;
+    }
+    if (invalidSocialAccent) {
+      document.getElementById('social-card-accent')?.focus();
+      setError(new AdapterError('VALIDATION', 'สีเน้นบนการ์ดต้องอยู่ในรูปแบบ #RRGGBB'));
+      return;
+    }
+    if (invalidSocialBg) {
+      document.getElementById('social-card-bg')?.focus();
+      setError(new AdapterError('VALIDATION', 'สีพื้นหลังบนการ์ดต้องอยู่ในรูปแบบ #RRGGBB'));
       return;
     }
     if (next.title.length < 2 || next.institution.length < 2 || !next.teamLabel) {
@@ -196,7 +416,7 @@ export function ThemeStudio({
     if (confirmation?.href) router.push(confirmation.href);
   }
 
-  function changeAsset(key: (typeof assets)[number][0], asset?: { name: string; src: string }) {
+  function changeAsset(key: AssetKey, asset?: { name: string; src: string }) {
     setDraft((current) => withAsset(current, key, asset));
     setSuccess(false);
     setShowSaved(false);
@@ -479,6 +699,233 @@ export function ThemeStudio({
                     : 'PNG, JPEG หรือ WebP สูงสุด 2 MB · ดูภาพตัวอย่างในเครื่อง'}
                 </p>
               </section>
+              <section
+                className="vs-stack vs-theme-section min-w-0 gap-[0.85rem] [&+section]:border-t [&+section]:border-border [&+section]:pt-[1.15rem]"
+                id="theme-social-card"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-[clamp(1.125rem,1.35vw,1.45rem)] font-[750] leading-[1.35]">
+                      การ์ดแชร์ผลแข่งขัน (Social Card)
+                    </h2>
+                    <p className="vs-muted text-[0.82rem]">
+                      กำหนดโลโก้ พื้นหลัง โทนสี และข้อความเฉพาะของการ์ดแชร์ผลแข่งขัน 1080×1080
+                    </p>
+                  </div>
+                  <Button type="button" onClick={resetSocialCard}>
+                    <RotateCcw size={15} aria-hidden="true" /> รีเซ็ตค่าการ์ดเริ่มต้น
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-[0.8rem] min-[521px]:grid-cols-2">
+                  <ImageField
+                    key={`socialCardLogo-${fileReset}`}
+                    label="โลโก้การ์ดผลแข่ง"
+                    compactTitle="โลโก้การ์ด (ถ้าไม่ใส่จะใช้โลโก้งาน)"
+                    byteLimit={mode === 'real' ? 2 * 1024 * 1024 : undefined}
+                    asset={draft.theme.assets?.socialCardLogo}
+                    disabled={readOnly}
+                    onChange={(asset) => changeAsset('socialCardLogo', asset)}
+                    onReading={(change) => setFileReads((count) => count + change)}
+                  />
+                  <ImageField
+                    key={`socialCardBg-${fileReset}`}
+                    label="พื้นหลังการ์ดผลแข่ง"
+                    compactTitle="ภาพพื้นหลังการ์ด (ถ้าไม่ใส่จะใช้แบนเนอร์หลัก)"
+                    byteLimit={mode === 'real' ? 2 * 1024 * 1024 : undefined}
+                    asset={draft.theme.assets?.socialCardBg}
+                    disabled={readOnly}
+                    onChange={(asset) => changeAsset('socialCardBg', asset)}
+                    onReading={(change) => setFileReads((count) => count + change)}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-x-[1.15rem] gap-y-[0.8rem] min-[601px]:grid-cols-2">
+                  <FormField label="รูปแบบพื้นหลังการ์ด">
+                    <Select
+                      value={socialCard.backgroundMode}
+                      onChange={(ev) =>
+                        updateSocialCard({
+                          backgroundMode: ev.target
+                            .value as EventSocialCardSettings['backgroundMode'],
+                        })
+                      }
+                    >
+                      <option value="auto">อัตโนมัติ (ภาพการ์ด → แบนเนอร์งาน → สีพื้น)</option>
+                      <option value="custom">ใช้ภาพพื้นหลังการ์ดที่อัปโหลดเท่านั้น</option>
+                      <option value="hero_banner">ใช้แบนเนอร์หลักของงาน</option>
+                      <option value="solid">พื้นหลังสีทึบ (ไม่ใช้ภาพ)</option>
+                    </Select>
+                  </FormField>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField label={`ความเบลอพื้นหลัง (${socialCard.backgroundBlur} px)`}>
+                      <Input
+                        type="range"
+                        min={0}
+                        max={24}
+                        value={socialCard.backgroundBlur}
+                        onChange={(ev) =>
+                          updateSocialCard({ backgroundBlur: Number(ev.target.value) })
+                        }
+                      />
+                    </FormField>
+                    <FormField label={`ความเข้มพื้นหลัง (${socialCard.overlayOpacity}%)`}>
+                      <Input
+                        type="range"
+                        min={0}
+                        max={90}
+                        value={socialCard.overlayOpacity}
+                        onChange={(ev) =>
+                          updateSocialCard({ overlayOpacity: Number(ev.target.value) })
+                        }
+                      />
+                    </FormField>
+                  </div>
+
+                  <div className="vs-theme-color relative min-w-0 [&_input[type=text]]:pe-20">
+                    <FormField
+                      label="สีเน้นบนการ์ด (เว้นว่างใช้สีหลักงาน)"
+                      error={invalidSocialAccent ? 'สีต้องอยู่ในรูปแบบ #RRGGBB' : undefined}
+                    >
+                      <Input
+                        id="social-card-accent"
+                        className="pe-20 placeholder:text-muted-foreground placeholder:opacity-100"
+                        placeholder={effectiveColor}
+                        maxLength={7}
+                        spellCheck={false}
+                        value={socialCard.accentColor ?? ''}
+                        onChange={(ev) =>
+                          updateSocialCard({ accentColor: ev.target.value || undefined })
+                        }
+                      />
+                    </FormField>
+                    <div className="vs-theme-picker absolute end-[0.45rem] top-[1.62rem] flex h-11 items-center gap-[0.3rem] [&>input]:min-h-11 [&>input]:w-11 [&>input]:cursor-pointer [&>input]:border-0 [&>input]:bg-transparent [&>input]:p-[0.45rem] [&>input]:shadow-none [&>label]:grid [&>label]:min-h-11 [&>label]:min-w-6 [&>label]:cursor-pointer [&>label]:place-items-center">
+                      <Input
+                        type="color"
+                        aria-label="จานสีเน้นบนการ์ด"
+                        id="social-card-accent-picker"
+                        value={
+                          socialAccent && opaqueHex.test(socialAccent)
+                            ? socialAccent
+                            : effectiveColor
+                        }
+                        onChange={(ev) => updateSocialCard({ accentColor: ev.target.value })}
+                      />
+                      <label htmlFor="social-card-accent-picker">
+                        <Pipette size={16} aria-hidden="true" />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="vs-theme-color relative min-w-0 [&_input[type=text]]:pe-20">
+                    <FormField
+                      label="สีพื้นหลังหลัก (เว้นว่างใช้สีเข้มมาตรฐาน)"
+                      error={invalidSocialBg ? 'สีต้องอยู่ในรูปแบบ #RRGGBB' : undefined}
+                    >
+                      <Input
+                        id="social-card-bg"
+                        className="pe-20 placeholder:text-muted-foreground placeholder:opacity-100"
+                        placeholder="#0B0E0B"
+                        maxLength={7}
+                        spellCheck={false}
+                        value={socialCard.backgroundColor ?? ''}
+                        onChange={(ev) =>
+                          updateSocialCard({ backgroundColor: ev.target.value || undefined })
+                        }
+                      />
+                    </FormField>
+                    <div className="vs-theme-picker absolute end-[0.45rem] top-[1.62rem] flex h-11 items-center gap-[0.3rem] [&>input]:min-h-11 [&>input]:w-11 [&>input]:cursor-pointer [&>input]:border-0 [&>input]:bg-transparent [&>input]:p-[0.45rem] [&>input]:shadow-none [&>label]:grid [&>label]:min-h-11 [&>label]:min-w-6 [&>label]:cursor-pointer [&>label]:place-items-center">
+                      <Input
+                        type="color"
+                        aria-label="จานสีพื้นหลังการ์ด"
+                        id="social-card-bg-picker"
+                        value={socialBg && opaqueHex.test(socialBg) ? socialBg : '#0B0E0B'}
+                        onChange={(ev) => updateSocialCard({ backgroundColor: ev.target.value })}
+                      />
+                      <label htmlFor="social-card-bg-picker">
+                        <Pipette size={16} aria-hidden="true" />
+                      </label>
+                    </div>
+                  </div>
+
+                  <FormField label="หัวเรื่องบนการ์ด (เว้นว่างใช้ชื่องาน)">
+                    <Input
+                      maxLength={120}
+                      placeholder={draft.title}
+                      value={socialCard.headerTitle ?? ''}
+                      onChange={(ev) =>
+                        updateSocialCard({ headerTitle: ev.target.value || undefined })
+                      }
+                    />
+                  </FormField>
+                  <FormField label="ข้อความรองบนการ์ด (เว้นว่างใช้ชื่อสถาบัน)">
+                    <Input
+                      maxLength={120}
+                      placeholder={draft.institution}
+                      value={socialCard.headerSubtitle ?? ''}
+                      onChange={(ev) =>
+                        updateSocialCard({ headerSubtitle: ev.target.value || undefined })
+                      }
+                    />
+                  </FormField>
+                  <FormField label="ข้อความแถบด้านบน (เว้นว่างใช้อัตโนมัติ)">
+                    <Input
+                      maxLength={80}
+                      placeholder="MATCH RESULT"
+                      value={socialCard.bannerLabel ?? ''}
+                      onChange={(ev) =>
+                        updateSocialCard({ bannerLabel: ev.target.value || undefined })
+                      }
+                    />
+                  </FormField>
+                  <FormField label="ข้อความท้ายการ์ด (เว้นว่างใช้ค่าเริ่มต้น)">
+                    <Input
+                      maxLength={120}
+                      placeholder="EVERY SPORT. EVERY SCALE."
+                      value={socialCard.footerTagline ?? ''}
+                      onChange={(ev) =>
+                        updateSocialCard({ footerTagline: ev.target.value || undefined })
+                      }
+                    />
+                  </FormField>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 min-[521px]:grid-cols-2">
+                  <label className="vs-member-option flex min-h-[44px] cursor-pointer items-center gap-2 text-[0.9rem]">
+                    <Input
+                      type="checkbox"
+                      checked={socialCard.showEventLogo}
+                      onChange={(ev) => updateSocialCard({ showEventLogo: ev.target.checked })}
+                    />
+                    แสดงโลโก้งานบนการ์ด
+                  </label>
+                  <label className="vs-member-option flex min-h-[44px] cursor-pointer items-center gap-2 text-[0.9rem]">
+                    <Input
+                      type="checkbox"
+                      checked={socialCard.showTeamLogos}
+                      onChange={(ev) => updateSocialCard({ showTeamLogos: ev.target.checked })}
+                    />
+                    แสดงโลโก้ทีม
+                  </label>
+                  <label className="vs-member-option flex min-h-[44px] cursor-pointer items-center gap-2 text-[0.9rem]">
+                    <Input
+                      type="checkbox"
+                      checked={socialCard.showVenue}
+                      onChange={(ev) => updateSocialCard({ showVenue: ev.target.checked })}
+                    />
+                    แสดงแถบข้อมูลรอบและสนาม
+                  </label>
+                  <label className="vs-member-option flex min-h-[44px] cursor-pointer items-center gap-2 text-[0.9rem]">
+                    <Input
+                      type="checkbox"
+                      checked={socialCard.showVersportBadge}
+                      onChange={(ev) => updateSocialCard({ showVersportBadge: ev.target.checked })}
+                    />
+                    แสดงโลโก้ Versport ท้ายการ์ด
+                  </label>
+                </div>
+              </section>
             </fieldset>
             <div className="vs-theme-save flex flex-wrap items-center justify-between gap-[0.6rem] border-t border-border pt-[1.15rem] [&_.vs-primary]:border-foreground [&_.vs-primary]:bg-foreground [&_.vs-primary]:text-background">
               <div className="vs-actions">
@@ -526,10 +973,15 @@ export function ThemeStudio({
             aria-label="ตัวอย่างธีม"
           >
             <h2 className="text-[clamp(1.125rem,1.35vw,1.45rem)] font-[750] leading-[1.35]">
-              {device === 'phone' ? 'ตัวอย่างบนมือถือ' : 'ตัวอย่างบนเว็บไซต์'} (Live Preview)
+              {device === 'phone'
+                ? 'ตัวอย่างบนมือถือ'
+                : device === 'web'
+                  ? 'ตัวอย่างบนเว็บไซต์'
+                  : 'ตัวอย่างการ์ดแชร์ผลแข่งขัน'}{' '}
+              (Live Preview)
             </h2>
             <div
-              className="vs-theme-segment flex gap-[3px] rounded-[0.65rem] bg-muted p-[3px] [&>button]:flex-1 [&>button]:whitespace-nowrap [&>button]:break-normal [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-[0.65rem] [&>button]:text-[0.85rem] [&>button]:shadow-none [&>button[aria-pressed=true]]:bg-card [&>button[aria-pressed=true]]:shadow-sm vs-theme-devices justify-self-center"
+              className="vs-theme-segment flex flex-wrap gap-[3px] rounded-[0.65rem] bg-muted p-[3px] [&>button]:flex-1 [&>button]:whitespace-nowrap [&>button]:break-normal [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-[0.65rem] [&>button]:text-[0.85rem] [&>button]:shadow-none [&>button[aria-pressed=true]]:bg-card [&>button[aria-pressed=true]]:shadow-sm vs-theme-devices justify-self-center"
               role="group"
               aria-label="ขนาดหน้าตัวอย่าง"
             >
@@ -539,11 +991,17 @@ export function ThemeStudio({
               <Button aria-pressed={device === 'web'} onClick={() => setDevice('web')}>
                 <Laptop size={16} aria-hidden="true" /> เว็บไซต์
               </Button>
+              <Button aria-pressed={device === 'social'} onClick={() => setDevice('social')}>
+                <Share2 size={16} aria-hidden="true" /> การ์ดแชร์ผล
+              </Button>
             </div>
-            <div
-              className="group vs-theme-device min-w-0 w-full max-w-[310px] justify-self-center rounded-[2.55rem] border border-foreground/80 bg-foreground p-1.5 shadow-[0_0_0_2px_var(--border)] data-[device=web]:max-w-none data-[device=web]:rounded-xl data-[device=web]:border-border data-[device=web]:bg-muted data-[device=web]:p-0 data-[device=web]:shadow-none"
-              data-device={device}
-            >
+            {device === 'social' ? (
+              <SocialCardLivePreview preview={preview} effectiveColor={effectiveColor} />
+            ) : (
+              <div
+                className="group vs-theme-device min-w-0 w-full max-w-[310px] justify-self-center rounded-[2.55rem] border border-foreground/80 bg-foreground p-1.5 shadow-[0_0_0_2px_var(--border)] data-[device=web]:max-w-none data-[device=web]:rounded-xl data-[device=web]:border-border data-[device=web]:bg-muted data-[device=web]:p-0 data-[device=web]:shadow-none"
+                data-device={device}
+              >
               <ThemeScope
                 className={
                   device === 'phone'
@@ -617,6 +1075,7 @@ export function ThemeStudio({
                 )}
               </ThemeScope>
             </div>
+            )}
             <div className="vs-theme-preview-footer flex flex-wrap justify-center gap-2">
               <label>
                 <span className="sr-only">เวอร์ชันตัวอย่าง</span>

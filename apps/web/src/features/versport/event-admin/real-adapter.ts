@@ -77,6 +77,7 @@ import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import {
   AdapterError,
   type BracketSlot,
+  type EventTheme,
   type ImpactPreview,
   type ManagementData,
   type Match,
@@ -723,12 +724,6 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
 
     async saveTheme(slug, draft, baseline, onAssetSaved) {
       try {
-        const previous = themeAppearanceChanged(draft.theme, baseline.theme)
-          ? await request((token) => tenantGetSettingsApi(token, slug))
-          : undefined;
-        const config = previous
-          ? themeConfigPatch(draft.theme, baseline.theme, previous.themeConfig)
-          : undefined;
         const patch: Parameters<typeof tenantUpdateSettingsApi>[2] = {
           name: draft.title !== baseline.title ? draft.title : undefined,
           institutionName:
@@ -752,12 +747,17 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
             draft.registrationCloseAt !== baseline.registrationCloseAt
               ? (draft.registrationCloseAt ?? null)
               : undefined,
-          themeConfig: config,
+        };
+        let resolvedTheme: EventTheme = {
+          ...draft.theme,
+          assets: draft.theme.assets ? { ...draft.theme.assets } : undefined,
         };
         const assetFields = [
           ['logo', 'logo', 'logoUrl'],
           ['banner', 'hero_banner', 'heroBannerUrl'],
           ['favicon', 'favicon', 'faviconUrl'],
+          ['socialCardLogo', 'social_card_logo', null],
+          ['socialCardBg', 'social_card_bg', null],
         ] as const;
         for (const [field, assetType, urlField] of assetFields) {
           const asset = draft.theme.assets?.[field];
@@ -767,11 +767,21 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
             const uploaded = await request((token) =>
               tenantUploadAssetApi(token, slug, assetType, blob, filename),
             );
+            const nextAsset = { name: asset.name, src: uploaded.url };
+            resolvedTheme = {
+              ...resolvedTheme,
+              assets: { ...(resolvedTheme.assets ?? {}), [field]: nextAsset },
+            };
             // The upload endpoint already persists the URL and may enqueue a replacement WebP.
-            onAssetSaved?.(field, { name: asset.name, src: uploaded.url });
-          } else if (!asset && saved) {
+            onAssetSaved?.(field, nextAsset);
+          } else if (!asset && saved && urlField) {
             patch[urlField] = null;
           }
+        }
+
+        if (themeAppearanceChanged(resolvedTheme, baseline.theme)) {
+          const previous = await request((token) => tenantGetSettingsApi(token, slug));
+          patch.themeConfig = themeConfigPatch(resolvedTheme, baseline.theme, previous.themeConfig);
         }
 
         const dto = Object.values(patch).some((value) => value !== undefined)

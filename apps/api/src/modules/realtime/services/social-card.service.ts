@@ -12,8 +12,27 @@ const RIGHT_TEAM_CX = 856;
 const CREST_CY = 536;
 const LOGO_SIZE = 150;
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+const MAX_ASSET_BYTES = 5 * 1024 * 1024;
+const DEFAULT_ACCENT = '#B4F02B';
+const DEFAULT_WIRE_COLOR = '#A3E635';
+const DEFAULT_BG_COLOR = '#0B0E0B';
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const fontDirectory = resolve(__dirname, '../../../../../worker/assets/fonts');
+
+const THAI_MONTHS = [
+  'มกราคม',
+  'กุมภาพันธ์',
+  'มีนาคม',
+  'เมษายน',
+  'พฤษภาคม',
+  'มิถุนายน',
+  'กรกฎาคม',
+  'สิงหาคม',
+  'กันยายน',
+  'ตุลาคม',
+  'พฤศจิกายน',
+  'ธันวาคม',
+] as const;
 
 type TextBox = {
   text: string;
@@ -35,6 +54,12 @@ type StatusPresentation = {
   pillFg: string;
 };
 
+type LoadedEventLogo = {
+  data: Buffer;
+  width: number;
+  height: number;
+};
+
 function escapeMarkup(value: string): string {
   return value
     .replace(/\s+/g, ' ')
@@ -46,6 +71,42 @@ function escapeMarkup(value: string): string {
 
 function sanitizeColor(hex: string | null | undefined, fallback: string): string {
   return hex && HEX_COLOR_RE.test(hex.trim()) ? hex.trim() : fallback;
+}
+
+function parseRgb(hex: string): [number, number, number] {
+  return [
+    Number.parseInt(hex.slice(1, 3), 16),
+    Number.parseInt(hex.slice(3, 5), 16),
+    Number.parseInt(hex.slice(5, 7), 16),
+  ];
+}
+
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = parseRgb(hex).map((channel) => {
+    const srgb = channel / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : Math.pow((srgb + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+function pickContrastTextColor(bgHex: string): string {
+  return relativeLuminance(bgHex) > 0.42 ? '#0B0E0B' : '#FFFFFF';
+}
+
+function ensureReadableOnDark(hex: string | null | undefined, fallback: string): string {
+  const safe = sanitizeColor(hex, fallback);
+  if (relativeLuminance(safe) >= 0.22) return safe;
+  const [r, g, b] = parseRgb(safe).map((c) => Math.round(c + (255 - c) * 0.45));
+  return `#${[r, g, b].map((c) => c!.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function mixHex(hexA: string, hexB: string, weightB: number): string {
+  const [r1, g1, b1] = parseRgb(hexA);
+  const [r2, g2, b2] = parseRgb(hexB);
+  const r = Math.round(r1 + (r2 - r1) * weightB);
+  const g = Math.round(g1 + (g2 - g1) * weightB);
+  const b = Math.round(b1 + (b2 - b1) * weightB);
+  return `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
 }
 
 function formatScoreValue(team: LiveMatchEntrySlot | undefined): string {
@@ -64,21 +125,6 @@ function formatMatchYear(startAt: string | null): string {
     year: 'numeric',
   }).format(safeDate);
 }
-
-const THAI_MONTHS = [
-  'มกราคม',
-  'กุมภาพันธ์',
-  'มีนาคม',
-  'เมษายน',
-  'พฤษภาคม',
-  'มิถุนายน',
-  'กรกฎาคม',
-  'สิงหาคม',
-  'กันยายน',
-  'ตุลาคม',
-  'พฤศจิกายน',
-  'ธันวาคม',
-] as const;
 
 function formatThaiDate(startAt: string | null): string | null {
   if (!startAt) return null;
@@ -113,7 +159,10 @@ function extractBadgeCode(team: LiveMatchEntrySlot | undefined): string {
   return 'TBD';
 }
 
-function resolveStatusPresentation(match: LiveMatchStatePayload): StatusPresentation {
+function resolveStatusPresentation(
+  match: LiveMatchStatePayload,
+  officialPillBg: string,
+): StatusPresentation {
   switch (match.status) {
     case 'live':
       return {
@@ -161,8 +210,8 @@ function resolveStatusPresentation(match: LiveMatchStatePayload): StatusPresenta
             headline: 'FULL TIME',
             bannerPrefix: 'MATCH RESULT',
             pillText: 'FINAL RESULT',
-            pillBg: '#B4F02B',
-            pillFg: '#0B0E0B',
+            pillBg: officialPillBg,
+            pillFg: pickContrastTextColor(officialPillBg),
           };
   }
 }
@@ -223,7 +272,6 @@ function teamLabels(team: LiveMatchEntrySlot | undefined, cx: number): TextBox[]
 }
 
 function shieldCrestSvg(cx: number, cy: number, fill: string): string {
-  // 154x184 classic shield centered around (cx, cy)
   const top = cy - 92;
   const midY = cy + 6;
   const bottom = cy + 92;
@@ -248,38 +296,112 @@ function backgroundSvg(options: {
   hasLogoA: boolean;
   hasLogoB: boolean;
   pillBg: string;
+  hasCustomBackground: boolean;
+  baseBgColor: string;
+  overlayPct: number;
+  accentColor: string;
+  brandBadgeColor: string;
+  showEventLogo: boolean;
+  eventLogoPill: { width: number; height: number } | null;
+  showVenue: boolean;
+  showVersportBadge: boolean;
 }): Buffer {
-  const { colorA, colorB, hasLogoA, hasLogoB, pillBg } = options;
-  return Buffer.from(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}">
+  const {
+    colorA,
+    colorB,
+    hasLogoA,
+    hasLogoB,
+    pillBg,
+    hasCustomBackground,
+    baseBgColor,
+    overlayPct,
+    accentColor,
+    brandBadgeColor,
+    showEventLogo,
+    eventLogoPill,
+    showVenue,
+    showVersportBadge,
+  } = options;
+
+  const midOpacity = overlayPct / 100;
+  const topOpacity = Math.min(0.95, midOpacity + 0.1);
+  const bottomOpacity = Math.min(0.95, midOpacity + 0.14);
+  const solidMid =
+    baseBgColor.toUpperCase() === DEFAULT_BG_COLOR ? '#131B11' : mixHex(baseBgColor, '#FFFFFF', 0.08);
+  const solidGlow =
+    baseBgColor.toUpperCase() === DEFAULT_BG_COLOR && accentColor.toUpperCase() === DEFAULT_WIRE_COLOR
+      ? '#4A6B22'
+      : accentColor;
+
+  const baseLayer = hasCustomBackground
+    ? `
       <defs>
-        <linearGradient id="bg-base" x1="0" y1="0" x2="0.8" y2="1">
-          <stop offset="0%" stop-color="#0B0E0B"/>
-          <stop offset="52%" stop-color="#131B11"/>
-          <stop offset="100%" stop-color="#090C09"/>
+        <linearGradient id="scrim" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${baseBgColor}" stop-opacity="${topOpacity.toFixed(2)}"/>
+          <stop offset="48%" stop-color="${baseBgColor}" stop-opacity="${midOpacity.toFixed(2)}"/>
+          <stop offset="100%" stop-color="${baseBgColor}" stop-opacity="${bottomOpacity.toFixed(2)}"/>
         </linearGradient>
-        <radialGradient id="olive-glow" cx="50%" cy="46%" r="58%">
-          <stop offset="0%" stop-color="#4A6B22" stop-opacity="0.52"/>
-          <stop offset="65%" stop-color="#223212" stop-opacity="0.24"/>
-          <stop offset="100%" stop-color="#090C09" stop-opacity="0"/>
+        <radialGradient id="accent-glow" cx="50%" cy="46%" r="58%">
+          <stop offset="0%" stop-color="${accentColor}" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="${baseBgColor}" stop-opacity="0"/>
         </radialGradient>
         <clipPath id="pitch-clip">
           <rect x="0" y="254" width="${CARD_WIDTH}" height="${CARD_HEIGHT - 254}"/>
         </clipPath>
       </defs>
-
+      <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#scrim)"/>
+      <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#accent-glow)"/>
+    `
+    : `
+      <defs>
+        <linearGradient id="bg-base" x1="0" y1="0" x2="0.8" y2="1">
+          <stop offset="0%" stop-color="${baseBgColor}"/>
+          <stop offset="52%" stop-color="${solidMid}"/>
+          <stop offset="100%" stop-color="${baseBgColor}"/>
+        </linearGradient>
+        <radialGradient id="olive-glow" cx="50%" cy="46%" r="58%">
+          <stop offset="0%" stop-color="${solidGlow}" stop-opacity="0.38"/>
+          <stop offset="65%" stop-color="${solidMid}" stop-opacity="0.20"/>
+          <stop offset="100%" stop-color="${baseBgColor}" stop-opacity="0"/>
+        </radialGradient>
+        <clipPath id="pitch-clip">
+          <rect x="0" y="254" width="${CARD_WIDTH}" height="${CARD_HEIGHT - 254}"/>
+        </clipPath>
+      </defs>
       <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#bg-base)"/>
       <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#olive-glow)"/>
+    `;
+
+  const headerLogoSection = !showEventLogo
+    ? ''
+    : eventLogoPill
+      ? `<rect x="48" y="36" width="${eventLogoPill.width}" height="${eventLogoPill.height}" rx="18" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="1.5"/>`
+      : `
+        <rect x="52" y="44" width="72" height="72" rx="16" fill="${brandBadgeColor}"/>
+        <path d="M 70 61 L 82 61 L 88 84 L 94 61 L 106 61 L 93 100 L 83 100 Z" fill="${pickContrastTextColor(brandBadgeColor)}"/>
+      `;
+
+  const venuePanel = showVenue
+    ? `<rect x="66" y="804" width="948" height="116" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5"/>`
+    : '';
+
+  const versportMark = showVersportBadge
+    ? `<path d="M 812 990 L 824 990 L 833 1012 L 842 990 L 854 990 L 838 1024 L 828 1024 Z" fill="${brandBadgeColor}"/>`
+    : '';
+
+  return Buffer.from(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}">
+      ${baseLayer}
 
       <!-- Stadium roof wireframe -->
-      <g stroke="#A3E635" stroke-opacity="0.16" stroke-width="1.5" fill="none">
+      <g stroke="${accentColor}" stroke-opacity="0.16" stroke-width="1.5" fill="none">
         <path d="M 0 180 L 540 16 L 1080 180"/>
         <path d="M 0 232 L 540 52 L 1080 232"/>
         <path d="M 0 250 L 1080 250"/>
       </g>
 
       <!-- Subtle diagonal pitch grid lines -->
-      <g clip-path="url(#pitch-clip)" stroke="#A3E635" stroke-opacity="0.09" stroke-width="1.5">
+      <g clip-path="url(#pitch-clip)" stroke="${accentColor}" stroke-opacity="0.09" stroke-width="1.5">
         <line x1="-180" y1="1080" x2="210" y2="254"/>
         <line x1="-20" y1="1080" x2="370" y2="254"/>
         <line x1="140" y1="1080" x2="530" y2="254"/>
@@ -291,15 +413,14 @@ function backgroundSvg(options: {
       </g>
 
       <!-- Angled translucent team spotlight panels -->
-      <polygon points="0,420 402,448 370,760 0,746" fill="${colorA}" fill-opacity="0.18"/>
-      <polygon points="1080,420 678,448 710,760 1080,746" fill="${colorB}" fill-opacity="0.18"/>
+      <polygon points="0,420 402,448 370,760 0,746" fill="${colorA}" fill-opacity="0.22"/>
+      <polygon points="1080,420 678,448 710,760 1080,746" fill="${colorB}" fill-opacity="0.22"/>
 
       <!-- Banner oval ribbon -->
-      <ellipse cx="540" cy="206" rx="506" ry="56" fill="#050805" fill-opacity="0.72" stroke="#A3E635" stroke-opacity="0.22" stroke-width="1.5"/>
+      <ellipse cx="540" cy="206" rx="506" ry="56" fill="#050805" fill-opacity="0.72" stroke="${accentColor}" stroke-opacity="0.24" stroke-width="1.5"/>
 
-      <!-- Top-left Versport badge -->
-      <rect x="52" y="44" width="72" height="72" rx="16" fill="#B4F02B"/>
-      <path d="M 70 61 L 82 61 L 88 84 L 94 61 L 106 61 L 93 100 L 83 100 Z" fill="#0B0E0B"/>
+      <!-- Top-left event logo or fallback badge -->
+      ${headerLogoSection}
 
       <!-- Team crests / logo halos -->
       ${hasLogoA ? logoBackdropSvg(LEFT_TEAM_CX, CREST_CY, colorA) : shieldCrestSvg(LEFT_TEAM_CX, CREST_CY, colorA)}
@@ -309,18 +430,18 @@ function backgroundSvg(options: {
       <rect x="418" y="640" width="244" height="48" rx="24" fill="${pillBg}"/>
 
       <!-- Bottom frosted metadata panel -->
-      <rect x="66" y="804" width="948" height="116" rx="24" fill="#FFFFFF" fill-opacity="0.06" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.5"/>
+      ${venuePanel}
 
       <!-- Footer divider & Versport V mark -->
-      <line x1="66" y1="966" x2="1014" y2="966" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5"/>
-      <path d="M 812 990 L 824 990 L 833 1012 L 842 990 L 854 990 L 838 1024 L 828 1024 Z" fill="#B4F02B"/>
+      <line x1="66" y1="966" x2="1014" y2="966" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.5"/>
+      ${versportMark}
     </svg>
   `);
 }
 
 /**
- * 1080x1080 stadium-style social card. Uses bundled Sarabun through libvips/Pango
- * so Thai glyphs render cleanly even when the API container has no system fonts.
+ * 1080x1080 customizable event-branded stadium social card. Uses each event's
+ * social_card overrides (or falls back to event logo, hero banner, and theme colors).
  */
 @Injectable()
 export class SocialCardService {
@@ -329,31 +450,40 @@ export class SocialCardService {
     @Optional() private readonly storageService?: StorageService,
   ) {}
 
-  private async loadTeamLogo(logoUrl: string | null | undefined): Promise<Buffer | null> {
-    const trimmed = logoUrl?.trim();
+  private async loadRawImage(
+    url: string | null | undefined,
+    maxBytes = MAX_ASSET_BYTES,
+  ): Promise<Buffer | null> {
+    const trimmed = url?.trim();
     if (!trimmed) return null;
 
     try {
-      let rawBuffer: Buffer | null = null;
       const objectKey = this.storageService?.extractPublicObjectKey(trimmed);
-
       if (objectKey && this.storageService) {
-        rawBuffer = await this.storageService.getObjectBuffer(objectKey, 'public', MAX_LOGO_BYTES);
-      } else if (trimmed.startsWith('https://')) {
-        const res = await fetch(trimmed, { signal: AbortSignal.timeout(2500) });
-        if (res.ok) {
-          const contentLength = Number(res.headers.get('content-length') ?? '0');
-          if (!contentLength || contentLength <= MAX_LOGO_BYTES) {
-            const arrayBuf = await res.arrayBuffer();
-            if (arrayBuf.byteLength <= MAX_LOGO_BYTES) {
-              rawBuffer = Buffer.from(arrayBuf);
-            }
-          }
-        }
+        return await this.storageService.getObjectBuffer(objectKey, 'public', maxBytes);
       }
 
-      if (!rawBuffer) return null;
+      if (trimmed.startsWith('https://')) {
+        const res = await fetch(trimmed, { signal: AbortSignal.timeout(2500) });
+        if (!res.ok) return null;
+        const contentLength = Number(res.headers.get('content-length') ?? '0');
+        if (contentLength && contentLength > maxBytes) return null;
+        const arrayBuf = await res.arrayBuffer();
+        if (arrayBuf.byteLength > maxBytes) return null;
+        return Buffer.from(arrayBuf);
+      }
 
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async loadTeamLogo(logoUrl: string | null | undefined): Promise<Buffer | null> {
+    const rawBuffer = await this.loadRawImage(logoUrl, MAX_LOGO_BYTES);
+    if (!rawBuffer) return null;
+
+    try {
       return await sharp(rawBuffer)
         .resize(LOGO_SIZE, LOGO_SIZE, {
           fit: 'contain',
@@ -366,15 +496,92 @@ export class SocialCardService {
     }
   }
 
+  private async loadEventLogo(
+    logoUrl: string | null | undefined,
+  ): Promise<LoadedEventLogo | null> {
+    const rawBuffer = await this.loadRawImage(logoUrl, MAX_LOGO_BYTES);
+    if (!rawBuffer) return null;
+
+    try {
+      const { data, info } = await sharp(rawBuffer)
+        .resize({ width: 220, height: 80, fit: 'inside', withoutEnlargement: true })
+        .png()
+        .toBuffer({ resolveWithObject: true });
+      return { data, width: info.width, height: info.height };
+    } catch {
+      return null;
+    }
+  }
+
+  private async loadEventBackground(
+    heroBannerUrl: string | null | undefined,
+    blur: number,
+    overlayPct: number,
+  ): Promise<Buffer | null> {
+    const rawBuffer = await this.loadRawImage(heroBannerUrl, MAX_ASSET_BYTES);
+    if (!rawBuffer) return null;
+
+    try {
+      let pipeline = sharp(rawBuffer).resize(CARD_WIDTH, CARD_HEIGHT, {
+        fit: 'cover',
+        position: 'centre',
+      });
+      if (blur > 0) {
+        pipeline = pipeline.blur(blur);
+      }
+      const brightness = Math.max(0.32, 1 - (overlayPct / 100) * 0.55);
+      return await pipeline.modulate({ brightness, saturation: 1.08 }).png().toBuffer();
+    } catch {
+      return null;
+    }
+  }
+
   async generateMatchSocialCardPng(slug: string, matchId: string): Promise<Buffer> {
     const match = await this.liveStateService.getPublicLiveMatch(slug, matchId);
     const [teamA, teamB] = match.entries;
-    const [logoA, logoB] = await Promise.all([
-      this.loadTeamLogo(teamA?.logoUrl),
-      this.loadTeamLogo(teamB?.logoUrl),
+    const sc = match.eventSocialCard ?? null;
+
+    const showEventLogo = sc?.show_event_logo !== false;
+    const showTeamLogos = sc?.show_team_logos !== false;
+    const showVenue = sc?.show_venue !== false;
+    const showVersportBadge = sc?.show_versport_badge !== false;
+
+    const bgMode = sc?.background_mode ?? 'auto';
+    const bgSourceUrl =
+      bgMode === 'solid'
+        ? null
+        : bgMode === 'hero_banner'
+          ? match.eventHeroBannerUrl
+          : bgMode === 'custom'
+            ? (sc?.background_url ?? null)
+            : (sc?.background_url ?? match.eventHeroBannerUrl);
+    const eventLogoSourceUrl = showEventLogo ? (sc?.logo_url ?? match.eventLogoUrl) : null;
+
+    const bgBlur = Math.min(24, Math.max(0, sc?.background_blur ?? 8));
+    const overlayPct = Math.min(90, Math.max(0, sc?.overlay_opacity ?? 62));
+
+    const [logoA, logoB, eventLogo, eventBackground] = await Promise.all([
+      showTeamLogos ? this.loadTeamLogo(teamA?.logoUrl) : Promise.resolve(null),
+      showTeamLogos ? this.loadTeamLogo(teamB?.logoUrl) : Promise.resolve(null),
+      this.loadEventLogo(eventLogoSourceUrl),
+      this.loadEventBackground(bgSourceUrl, bgBlur, overlayPct),
     ]);
 
-    const status = resolveStatusPresentation(match);
+    const baseBgColor = sanitizeColor(sc?.background_color, DEFAULT_BG_COLOR);
+    const officialPillBg = sanitizeColor(
+      sc?.accent_color || match.eventThemePrimaryColor,
+      DEFAULT_ACCENT,
+    );
+    const wireAccent = sanitizeColor(
+      sc?.accent_color || match.eventThemePrimaryColor,
+      DEFAULT_WIRE_COLOR,
+    );
+    const subtitleColor = ensureReadableOnDark(
+      sc?.accent_color || match.eventThemeAccentColor || match.eventThemePrimaryColor,
+      DEFAULT_ACCENT,
+    );
+
+    const status = resolveStatusPresentation(match, officialPillBg);
     const matchYear = formatMatchYear(match.startAt);
     const formattedDate = formatThaiDate(match.startAt);
     const hasScores =
@@ -393,22 +600,38 @@ export class SocialCardService {
       .filter(Boolean)
       .join('  •  ');
 
+    const eventLogoPill =
+      showEventLogo && eventLogo
+        ? { width: eventLogo.width + 24, height: Math.max(76, eventLogo.height + 16) }
+        : null;
+    const headerTextX = !showEventLogo ? 52 : eventLogoPill ? 48 + eventLogoPill.width + 20 : 144;
+    const headerTextWidth = 1032 - headerTextX;
+
+    const headerTitle =
+      sc?.header_title?.trim() || match.eventName?.trim() || match.eventSlug.toUpperCase();
+    const headerSubtitle =
+      sc?.header_subtitle?.trim() ||
+      match.institutionName?.trim() ||
+      'UNIVERSITY SPORTS COMPETITION';
+    const bannerPrefix = sc?.banner_label?.trim() || status.bannerPrefix;
+    const footerTagline = sc?.footer_tagline?.trim() || 'EVERY SPORT. EVERY SCALE.';
+
     const boxes: TextBox[] = [
       {
-        text: match.eventName?.trim() || match.eventSlug.toUpperCase(),
-        x: 144,
+        text: headerTitle,
+        x: headerTextX,
         y: 44,
-        width: 880,
+        width: headerTextWidth,
         height: 36,
         size: 22,
         color: '#E2E8F0',
         align: 'left',
       },
       {
-        text: match.institutionName?.trim() || 'UNIVERSITY SPORTS COMPETITION',
-        x: 144,
+        text: headerSubtitle,
+        x: headerTextX,
         y: 80,
-        width: 880,
+        width: headerTextWidth,
         height: 38,
         size: 24,
         color: '#FFFFFF',
@@ -416,7 +639,7 @@ export class SocialCardService {
         align: 'left',
       },
       {
-        text: `${status.bannerPrefix}  •  ${matchYear}`,
+        text: `${bannerPrefix}  •  ${matchYear}`,
         x: 140,
         y: 185,
         width: 800,
@@ -441,7 +664,7 @@ export class SocialCardService {
         width: 840,
         height: 42,
         size: 26,
-        color: '#B4F02B',
+        color: subtitleColor,
         bold: true,
       },
       {
@@ -494,27 +717,31 @@ export class SocialCardService {
         : []),
       ...teamLabels(teamA, LEFT_TEAM_CX),
       ...teamLabels(teamB, RIGHT_TEAM_CX),
+      ...(showVenue
+        ? [
+            {
+              text: infoLine1,
+              x: 96,
+              y: 818,
+              width: 888,
+              height: 42,
+              size: 24,
+              color: '#F8FAFC',
+              bold: true,
+            },
+            {
+              text: infoLine2,
+              x: 96,
+              y: 864,
+              width: 888,
+              height: 42,
+              size: 22,
+              color: '#CBD5E1',
+            },
+          ]
+        : []),
       {
-        text: infoLine1,
-        x: 96,
-        y: 818,
-        width: 888,
-        height: 42,
-        size: 24,
-        color: '#F8FAFC',
-        bold: true,
-      },
-      {
-        text: infoLine2,
-        x: 96,
-        y: 864,
-        width: 888,
-        height: 42,
-        size: 22,
-        color: '#CBD5E1',
-      },
-      {
-        text: 'EVERY SPORT. EVERY SCALE.',
+        text: footerTagline,
         x: 66,
         y: 990,
         width: 480,
@@ -523,20 +750,34 @@ export class SocialCardService {
         color: '#94A3B8',
         align: 'left',
       },
-      {
-        text: 'versport',
-        x: 864,
-        y: 984,
-        width: 150,
-        height: 42,
-        size: 30,
-        color: '#FFFFFF',
-        bold: true,
-        align: 'right',
-      },
+      ...(showVersportBadge
+        ? [
+            {
+              text: 'versport',
+              x: 864,
+              y: 984,
+              width: 150,
+              height: 42,
+              size: 30,
+              color: '#FFFFFF',
+              bold: true,
+              align: 'right' as const,
+            },
+          ]
+        : []),
     ];
 
     const textLayers = await Promise.all(boxes.map(renderText));
+    const eventLogoLayer: sharp.OverlayOptions[] =
+      showEventLogo && eventLogo && eventLogoPill
+        ? [
+            {
+              input: eventLogo.data,
+              left: 48 + 12,
+              top: 36 + Math.floor((eventLogoPill.height - eventLogo.height) / 2),
+            },
+          ]
+        : [];
     const logoLayers: sharp.OverlayOptions[] = [
       ...(logoA
         ? [{ input: logoA, left: LEFT_TEAM_CX - LOGO_SIZE / 2, top: CREST_CY - LOGO_SIZE / 2 }]
@@ -546,16 +787,32 @@ export class SocialCardService {
         : []),
     ];
 
-    return sharp(
-      backgroundSvg({
-        colorA: sanitizeColor(teamA?.colorHex, '#DB2777'),
-        colorB: sanitizeColor(teamB?.colorHex, '#D97706'),
-        hasLogoA: Boolean(logoA),
-        hasLogoB: Boolean(logoB),
-        pillBg: status.pillBg,
-      }),
-    )
-      .composite([...logoLayers, ...textLayers])
+    const svgBuffer = backgroundSvg({
+      colorA: sanitizeColor(teamA?.colorHex, '#DB2777'),
+      colorB: sanitizeColor(teamB?.colorHex, '#D97706'),
+      hasLogoA: Boolean(logoA),
+      hasLogoB: Boolean(logoB),
+      pillBg: status.pillBg,
+      hasCustomBackground: Boolean(eventBackground),
+      baseBgColor,
+      overlayPct,
+      accentColor: wireAccent,
+      brandBadgeColor: officialPillBg,
+      showEventLogo,
+      eventLogoPill,
+      showVenue,
+      showVersportBadge,
+    });
+
+    if (eventBackground) {
+      return sharp(eventBackground)
+        .composite([{ input: svgBuffer }, ...eventLogoLayer, ...logoLayers, ...textLayers])
+        .png({ compressionLevel: 6 })
+        .toBuffer();
+    }
+
+    return sharp(svgBuffer)
+      .composite([...eventLogoLayer, ...logoLayers, ...textLayers])
       .png({ compressionLevel: 6 })
       .toBuffer();
   }
