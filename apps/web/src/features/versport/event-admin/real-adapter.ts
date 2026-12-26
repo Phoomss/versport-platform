@@ -67,6 +67,7 @@ import {
   type TenantVenueItemDto,
 } from '../../../lib/api-event-admin';
 import {
+  tenantListAthletesApi,
   tenantRotateMatchObsTokenApi,
   tenantRotateVenueQrApi,
 } from '../../../lib/api-event-admin-extended';
@@ -76,6 +77,7 @@ import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import {
   AdapterError,
   type BracketSlot,
+  type EventTheme,
   type ImpactPreview,
   type ManagementData,
   type Match,
@@ -131,6 +133,7 @@ export function toSportRecord(dto: TenantSportItemDto): SetupRecords['sports'] {
     name: dto.name,
     slug: dto.slug,
     sportCategory: dto.sportCategory,
+    competitionTrack: dto.competitionTrack,
     description: dto.description ?? '',
     venueId: dto.defaultVenueId ?? '',
     active: dto.isActive,
@@ -198,7 +201,8 @@ function toEntryRecord(
 ): SetupRecords['entries'] {
   return {
     id: dto.id,
-    name: dto.team?.name ?? teamsById.get(dto.teamId)?.name ?? dto.teamId,
+    name: dto.athleteName ?? dto.team?.name ?? teamsById.get(dto.teamId)?.name ?? dto.teamId,
+    athleteId: dto.athleteId,
     teamId: dto.teamId,
     divisionId: dto.divisionId,
     seedNumber: dto.seedNumber,
@@ -299,7 +303,25 @@ export function toMatchRecord(
   const home = sortedEntries.find((e) => e.slot === 1);
   const away = sortedEntries.find((e) => e.slot === 2);
   const division = divisionsById.get(dto.divisionId);
-  const { score, scoreDisplay } = reconstructScore(sortedEntries, division?.scoreType ?? 'points');
+  const rankedEntries =
+    division?.format === 'ranking'
+      ? sortedEntries.map(({ entryId, slot, teamId, teamName, scoreNumeric, rankPosition }) => ({
+          entryId,
+          slot,
+          teamId,
+          teamName,
+          scoreNumeric,
+          rankPosition,
+        }))
+      : undefined;
+  const rankedScoreCount =
+    rankedEntries?.filter(({ scoreNumeric }) => scoreNumeric !== null).length ?? 0;
+  const { score, scoreDisplay } = rankedEntries
+    ? {
+        score: null,
+        scoreDisplay: rankedScoreCount ? `บันทึกคะแนนแล้ว ${rankedScoreCount} รายการ` : null,
+      }
+    : reconstructScore(sortedEntries, division?.scoreType ?? 'points');
 
   const winner = sortedEntries.find(
     (e) => e.outcome === 'win' || e.outcome === 'walkover' || e.outcome === 'bye',
@@ -328,6 +350,7 @@ export function toMatchRecord(
     roundNumber: dto.roundNumber,
     matchNumber: dto.matchNumber,
     entries: sortedEntries.map((entry) => ({ entryId: entry.entryId, slot: entry.slot })),
+    rankedEntries,
     bracketConfigured: Boolean(
       dto.nextMatchId || dto.loserNextMatchId || dto.isBye || division?.format === 'knockout',
     ),
@@ -346,7 +369,7 @@ export function toMatchRecord(
     score,
     scoreDisplay,
     scoreSummary:
-      home && away && home.scoreNumeric !== null && away.scoreNumeric !== null
+      !rankedEntries && home && away && home.scoreNumeric !== null && away.scoreNumeric !== null
         ? [home.scoreNumeric, away.scoreNumeric]
         : undefined,
     locked: ['verified', 'official'].includes(dto.resultStatus) && !dto.isUnlocked,
@@ -570,6 +593,21 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
       throw new AdapterError('UNAVAILABLE', 'พื้นที่ผู้จัดการทีมยังไม่เปิดใช้งานในโหมดนี้');
     },
 
+    async listEntryParticipants(slug, teamId) {
+      try {
+        const participants = await fetchAllPages(async (page) => {
+          const result = await request((token) =>
+            tenantListAthletesApi(token, slug, { teamId, page, limit: 100 }),
+          );
+          return { items: result.items, totalPages: result.pagination.totalPages };
+        });
+        return participants
+          .filter((participant) => !participant.anonymizedAt)
+          .map(({ id, fullName }) => ({ id, name: fullName }));
+      } catch (error) {
+        throw mapAdapterError(error, 'โหลดรายชื่อผู้เข้าแข่งขันไม่สำเร็จ');
+      }
+    },
     async management(slug: string): Promise<ManagementData> {
       try {
         const [
@@ -691,12 +729,6 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
 
     async saveTheme(slug, draft, baseline, onAssetSaved) {
       try {
-        const previous = themeAppearanceChanged(draft.theme, baseline.theme)
-          ? await request((token) => tenantGetSettingsApi(token, slug))
-          : undefined;
-        const config = previous
-          ? themeConfigPatch(draft.theme, baseline.theme, previous.themeConfig)
-          : undefined;
         const patch: Parameters<typeof tenantUpdateSettingsApi>[2] = {
           name: draft.title !== baseline.title ? draft.title : undefined,
           institutionName:
@@ -720,12 +752,17 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
             draft.registrationCloseAt !== baseline.registrationCloseAt
               ? (draft.registrationCloseAt ?? null)
               : undefined,
-          themeConfig: config,
+        };
+        let resolvedTheme: EventTheme = {
+          ...draft.theme,
+          assets: draft.theme.assets ? { ...draft.theme.assets } : undefined,
         };
         const assetFields = [
           ['logo', 'logo', 'logoUrl'],
           ['banner', 'hero_banner', 'heroBannerUrl'],
           ['favicon', 'favicon', 'faviconUrl'],
+          ['socialCardLogo', 'social_card_logo', null],
+          ['socialCardBg', 'social_card_bg', null],
         ] as const;
         for (const [field, assetType, urlField] of assetFields) {
           const asset = draft.theme.assets?.[field];
@@ -735,11 +772,21 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
             const uploaded = await request((token) =>
               tenantUploadAssetApi(token, slug, assetType, blob, filename),
             );
+            const nextAsset = { name: asset.name, src: uploaded.url };
+            resolvedTheme = {
+              ...resolvedTheme,
+              assets: { ...(resolvedTheme.assets ?? {}), [field]: nextAsset },
+            };
             // The upload endpoint already persists the URL and may enqueue a replacement WebP.
-            onAssetSaved?.(field, { name: asset.name, src: uploaded.url });
-          } else if (!asset && saved) {
+            onAssetSaved?.(field, nextAsset);
+          } else if (!asset && saved && urlField) {
             patch[urlField] = null;
           }
+        }
+
+        if (themeAppearanceChanged(resolvedTheme, baseline.theme)) {
+          const previous = await request((token) => tenantGetSettingsApi(token, slug));
+          patch.themeConfig = themeConfigPatch(resolvedTheme, baseline.theme, previous.themeConfig);
         }
 
         const dto = Object.values(patch).some((value) => value !== undefined)
@@ -861,6 +908,7 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
             name: sport.name,
             slug: sport.slug,
             sportCategory: sport.sportCategory ?? 'team',
+            competitionTrack: sport.competitionTrack,
             description: sport.description || null,
             defaultVenueId: sport.venueId || null,
             contactInfo: sport.contactInfo || null,
@@ -967,6 +1015,7 @@ export function createRealEventAdminAdapter(request: AuthorizedRequestFn): RealE
             await request((token) =>
               tenantCreateEntryApi(token, slug, entry.divisionId, {
                 teamId: entry.teamId,
+                athleteId: entry.athleteId,
                 groupName: entry.groupName ?? null,
                 seedNumber: entry.seedNumber ?? null,
                 status: entry.status ?? 'active',

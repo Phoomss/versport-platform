@@ -1,4 +1,5 @@
 import type { MatchOutcome, MatchStatus, ResultStatus } from '@versport/database';
+import type { SocialCardConfigV1 } from '@versport/shared';
 
 export const REALTIME_EVENTS = {
   MATCH_SCORE_UPDATED: 'match:score_updated',
@@ -32,6 +33,13 @@ export interface LiveMatchStatePayload {
   matchId: string;
   eventId: string;
   eventSlug: string;
+  eventName?: string;
+  institutionName?: string;
+  eventLogoUrl?: string | null;
+  eventHeroBannerUrl?: string | null;
+  eventThemePrimaryColor?: string | null;
+  eventThemeAccentColor?: string | null;
+  eventSocialCard?: SocialCardConfigV1 | null;
   divisionId: string;
   divisionName: string;
   sportId: string;

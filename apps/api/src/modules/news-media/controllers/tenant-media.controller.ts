@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -41,9 +42,12 @@ import { EventRoleGuard } from '../../tenant-context/guards/event-role.guard';
 import { EventSlugGuard } from '../../tenant-context/guards/event-slug.guard';
 import type { ResolvedEventContext } from '../../tenant-context/interfaces/tenant-context.interfaces';
 import {
-  type ListMediaQuery,
-  listMediaQuerySchema,
+  type ListTenantMediaQuery,
+  listTenantMediaQuerySchema,
   mediaUuidParamSchema,
+  type UpdateMediaCategoryInput,
+  UpdateMediaCategorySwaggerDto,
+  updateMediaCategorySchema,
   type UploadMediaInput,
   UploadMediaSwaggerDto,
   uploadMediaBodySchema,
@@ -64,7 +68,7 @@ export class TenantMediaController {
   @ApiOperation({ summary: 'List gallery media assets for this event (PERM-CMS-01)' })
   async listMedia(
     @CurrentEvent() event: ResolvedEventContext,
-    @Query(new ZodValidationPipe(listMediaQuerySchema)) query: ListMediaQuery,
+    @Query(new ZodValidationPipe(listTenantMediaQuerySchema)) query: ListTenantMediaQuery,
     @Res({ passthrough: true }) response: Response,
   ): Promise<PaginatedMediaAssets> {
     applyNoStoreHeaders(response);
@@ -95,6 +99,37 @@ export class TenantMediaController {
       actor,
       file,
       body,
+      extractRequestMetadata(request),
+    );
+  }
+
+  @Get('categories')
+  @ApiOperation({ summary: 'List categories assigned to images in this event' })
+  async listCategories(
+    @CurrentEvent() event: ResolvedEventContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<string[]> {
+    applyNoStoreHeaders(response);
+    return this.mediaService.listCategories(event.id);
+  }
+
+  @Patch(':mediaId/category')
+  @ApiOperation({ summary: 'Change or clear the category of a gallery image' })
+  @ApiBody({ type: UpdateMediaCategorySwaggerDto })
+  async updateCategory(
+    @CurrentEvent() event: ResolvedEventContext,
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('mediaId', new ZodValidationPipe(mediaUuidParamSchema)) mediaId: string,
+    @Body(new ZodValidationPipe(updateMediaCategorySchema)) body: UpdateMediaCategoryInput,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<MediaAssetItem> {
+    applyNoStoreHeaders(response);
+    return this.mediaService.updateCategory(
+      event.id,
+      mediaId,
+      body.category,
+      actor,
       extractRequestMetadata(request),
     );
   }

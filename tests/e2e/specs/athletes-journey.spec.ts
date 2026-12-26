@@ -29,6 +29,7 @@ async function installService(
       newsId: null as string | null,
       fileUrl: 'https://files.example.test/gallery.png',
       caption: 'Opening ceremony',
+      category: null as string | null,
       mimeType: 'image/png',
       fileSizeBytes: 100,
       uploadedBy: id(10),
@@ -211,11 +212,21 @@ async function installService(
           ...mediaItems[0],
           id: id(801),
           caption: field('caption') ?? '',
+          category: field('category'),
           matchId: field('matchId'),
           newsId: field('newsId'),
         };
         mediaItems.push(item);
         return send(item, 201);
+      }
+      if (
+        endpoint.startsWith('/media/') &&
+        endpoint.endsWith('/category') &&
+        req.method() === 'PATCH'
+      ) {
+        const item = mediaItems.find((media) => media.id === endpoint.split('/')[2])!;
+        item.category = body.category;
+        return send(item);
       }
       if (endpoint.startsWith('/media/') && req.method() === 'DELETE') {
         const itemId = endpoint.split('/')[2];
@@ -373,12 +384,18 @@ async function installService(
         ),
       );
     }
+    if (endpoint === '/media/categories')
+      return send([...new Set(mediaItems.flatMap(({ category }) => (category ? [category] : [])))]);
     if (endpoint === '/media')
       return send(
         paginate(
           mediaItems.filter(
             (item) =>
-              !url.searchParams.get('matchId') || item.matchId === url.searchParams.get('matchId'),
+              (!url.searchParams.get('matchId') ||
+                item.matchId === url.searchParams.get('matchId')) &&
+              (!url.searchParams.get('category') ||
+                item.category === url.searchParams.get('category')) &&
+              (!url.searchParams.get('uncategorized') || item.category === null),
           ),
           24,
         ),
@@ -529,7 +546,25 @@ async function installService(
           },
         ],
       });
-    if (endpoint.endsWith('/check-in/verify-qr'))
+    if (endpoint.endsWith('/check-in/verify-qr')) {
+      const token = req.postDataJSON()?.token;
+      if (token === 'fixture-invalid-card' || token === 'fixture-not-on-roster') {
+        const invalid = token === 'fixture-invalid-card';
+        return send(
+          {
+            error: {
+              code: invalid ? 'VALIDATION_FAILED' : 'ATHLETE_NOT_IN_MATCH_ROSTER',
+              message: invalid
+                ? 'Athlete E-ID QR token signature is invalid or expired'
+                : 'Athlete is not registered on the match roster',
+              details: [],
+              request_id: 'checkin-test',
+              timestamp: ts,
+            },
+          },
+          invalid ? 422 : 403,
+        );
+      }
       return send({
         eligible: true,
         alreadyCheckedIn: false,
@@ -547,6 +582,7 @@ async function installService(
           photoSignedUrl: null,
         },
       });
+    }
     if (endpoint === '/medals')
       return send({ eventId: id(20), cached: false, calculatedAt: ts, standings: [] });
     if (endpoint === '/memberships')
@@ -599,12 +635,24 @@ test('Athlete review clears selection on filters, confirms writes, and protects 
   page,
 }, info) => {
   const service = await installService(page);
+  await page.setViewportSize({ width: 320, height: 780 });
+  const filters = page.getByRole('group', { name: 'สถานะการรับรอง' });
+  const roster = page.getByRole('list', { name: 'รายชื่อนักกีฬา' });
+  await filters.getByRole('button', { name: 'รับรองแล้ว', exact: true }).click();
+  await expect(roster.getByRole('listitem')).toHaveCount(1);
+  await expect(roster).toContainText('Athlete 203');
+  await filters.getByRole('button', { name: 'ยังไม่รับรอง', exact: true }).click();
+  await expect(roster.getByRole('listitem')).toHaveCount(2);
+  await expect(roster.getByText('Athlete 203', { exact: true })).toHaveCount(0);
+  await filters.getByRole('button', { name: 'ทั้งหมด', exact: true }).click();
   await page.getByLabel('เลือก Athlete 201', { exact: true }).check();
   await page.getByLabel('กรองทีม', { exact: true }).selectOption(id(61));
   await expect(page.getByText('Athlete 201', { exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: /ตรวจรับรองที่เลือก/ })).toBeHidden();
   await page.getByRole('button', { name: 'ล้างตัวกรอง', exact: true }).click();
   await page.getByLabel('เลือกผู้ที่ยังไม่รับรองในหน้านี้').check();
+  const bulkAction = page.getByRole('button', { name: 'ตรวจรับรองที่เลือก (2)' });
+  await expect(bulkAction).toBeInViewport();
   await page.getByRole('button', { name: 'ตรวจรับรองที่เลือก (2)' }).click();
   const review = page.getByRole('dialog', { name: 'ตรวจรับรองนักกีฬา', exact: true });
   await expect(review).toContainText('Athlete 201');
@@ -632,7 +680,7 @@ test('Athlete review clears selection on filters, confirms writes, and protects 
   expect(service.writes.filter((w) => w.path.endsWith('/reissue'))).toHaveLength(1);
   expect((await auditAccessiblePage(page)).violations).toEqual([]);
   await card.getByRole('button', { name: 'ปิดบัตร', exact: true }).click();
-  for (const width of [360, 390, 768, 901, 1280, 1440]) {
+  for (const width of [320, 360, 390, 768, 901, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
@@ -647,9 +695,14 @@ test('Athlete review clears selection on filters, confirms writes, and protects 
 test('Athlete registration requires consent, keeps failed forms, and warns before discarding', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
   const service = await installService(page);
   await page.getByRole('button', { name: 'เพิ่มนักกีฬา', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'เพิ่มนักกีฬาเข้าทีม' });
+  await expect(form).toBeVisible();
+  expect(await form.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(
+    (await form.boundingBox())!.width + 1,
+  );
   await form.getByLabel('ทีม', { exact: true }).selectOption(id(60));
   await form.getByLabel('ชื่อ-นามสกุล', { exact: true }).fill('  New Athlete  ');
   await form.getByLabel('รหัสประจำตัว', { exact: true }).fill('  ST204  ');
@@ -700,6 +753,22 @@ test('Check-in clears verified identity when token or match changes', async ({ p
   await page.getByLabel('เลือกแมตช์ที่ต้องการเช็กชื่อ').selectOption(id(101));
   await expect(token).toHaveValue('');
   await expect(confirm).toBeHidden();
+  expect(service.writes).toHaveLength(2);
+  expect(service.unexpected).toEqual([]);
+});
+
+test('Check-in explains invalid cards and missing roster entries separately', async ({ page }) => {
+  const service = await installService(page, false, true);
+  const token = page.getByLabel('วางโทเคนจาก QR Digital E-ID');
+  const verify = page.getByRole('button', { name: 'ตรวจสิทธิ์ E-ID' });
+  const error = page.getByRole('main').getByRole('alert');
+  await token.fill('fixture-invalid-card');
+  await verify.click();
+  await expect(error).toContainText('ใช้ QR จากบัตร E-ID ใบล่าสุด');
+  await token.fill('fixture-not-on-roster');
+  await verify.click();
+  await expect(error).toContainText('ไม่พบนักกีฬาในรายชื่อแมตช์นี้');
+  await expect(page.getByRole('button', { name: 'ยืนยันเช็กชื่อด้วย QR' })).toBeHidden();
   expect(service.writes).toHaveLength(2);
   expect(service.unexpected).toEqual([]);
 });
@@ -1015,6 +1084,8 @@ test('Media validates files, previews an upload, filters server data and confirm
   await file.setInputFiles({ name: 'activity.png', mimeType: 'image/png', buffer: png });
   await expect(page.getByRole('img', { name: 'ภาพตัวอย่างก่อนอัปโหลด' })).toBeVisible();
   await page.getByLabel('คำบรรยายภาพ (ไม่บังคับ)').fill('  Final match photo  ');
+  await page.getByLabel('หมวดภาพ', { exact: true }).selectOption('new');
+  await page.getByLabel('ชื่อหมวดใหม่').fill('ฟุตบอล');
   await page.getByLabel('ผูกกับแมตช์ (ไม่บังคับ)').selectOption(id(100));
   await page.getByRole('button', { name: 'อัปโหลดภาพ', exact: true }).click();
   await expect(page.getByText('Final match photo', { exact: true })).toBeVisible();
@@ -1022,13 +1093,29 @@ test('Media validates files, previews an upload, filters server data and confirm
   expect(service.uploadBodies[0]).toContain('filename="activity.png"');
   expect(service.uploadBodies[0]).toContain('name="caption"\r\n\r\nFinal match photo');
   expect(service.uploadBodies[0]).toContain(`name="matchId"\r\n\r\n${id(100)}`);
+  expect(service.uploadBodies[0]).toContain('name="category"\r\n\r\nฟุตบอล');
+  await page.getByLabel('กรองภาพตามหมวด').selectOption('category:ฟุตบอล');
+  await expect(page.getByText('Opening ceremony', { exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'เปลี่ยนหมวด', exact: true }).click();
+  const categoryDialog = page.getByRole('dialog', { name: 'เปลี่ยนหมวดภาพ' });
+  await categoryDialog.getByLabel('หมวดภาพ', { exact: true }).selectOption('new');
+  await categoryDialog.getByLabel('ชื่อหมวดใหม่').fill('รอบชิงชนะเลิศ');
+  await categoryDialog.getByRole('button', { name: 'บันทึกหมวดภาพ' }).click();
+  await expect(page.getByText('บันทึกหมวดภาพแล้ว')).toBeVisible();
+  await expect(page.getByText('ไม่พบภาพตามตัวกรอง')).toBeVisible();
+  expect(service.writes.at(-1)).toEqual({
+    path: `/media/${id(801)}/category`,
+    body: { category: 'รอบชิงชนะเลิศ' },
+  });
+  await page.getByLabel('กรองภาพตามหมวด').selectOption('category:รอบชิงชนะเลิศ');
+  await expect(page.getByText('Final match photo', { exact: true })).toBeVisible();
   await expect(file).toHaveValue('');
   await page.getByLabel('กรองภาพตามแมตช์').selectOption(id(100));
   await expect(page.getByText('Opening ceremony', { exact: true })).toBeHidden();
   await page.getByRole('button', { name: 'ลบภาพ', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'ยืนยันลบภาพจากคลังสื่อ' });
   await expect(dialog).toContainText('Final match photo');
-  expect(service.writes).toHaveLength(1);
+  expect(service.writes).toHaveLength(2);
   await dialog.getByRole('button', { name: 'เก็บภาพไว้' }).click();
   await page.getByRole('button', { name: 'ลบภาพ', exact: true }).click();
   await dialog.getByRole('button', { name: 'ยืนยันลบภาพ', exact: true }).click();
@@ -1051,7 +1138,11 @@ test('Media compresses a large photo before sending the multipart upload', async
   const service = await installService(page, false, true, false, false, false, false, false, true);
   const file = page.getByLabel('เลือกไฟล์รูปภาพ (PNG / JPEG / WebP)');
   // Correct magic bytes alone do not make an image decodable.
-  await file.setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]) });
+  await file.setInputFiles({
+    name: 'broken.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]),
+  });
   await expect(page.getByText('เปิดภาพไม่ได้ กรุณาเลือกไฟล์ภาพที่สมบูรณ์')).toBeVisible();
   await expect(page.getByRole('button', { name: 'อัปโหลดภาพ', exact: true })).toBeDisabled();
   const photo = await photoFixture(page);
@@ -1063,7 +1154,12 @@ test('Media compresses a large photo before sending the multipart upload', async
   const optimized = await preview.evaluate(async (element: HTMLImageElement) => {
     await element.decode();
     const blob = await (await fetch(element.src)).blob();
-    return { bytes: blob.size, type: blob.type, width: element.naturalWidth, height: element.naturalHeight };
+    return {
+      bytes: blob.size,
+      type: blob.type,
+      width: element.naturalWidth,
+      height: element.naturalHeight,
+    };
   });
   expect(optimized.bytes).toBeLessThanOrEqual(300_000);
   expect(optimized.bytes).toBeLessThan(photo.buffer.length);
@@ -1083,6 +1179,7 @@ test('Media in archived events exposes images without upload or delete', async (
   const service = await installService(page, true, false, false, false, false, false, false, true);
   await expect(page.getByRole('button', { name: 'อัปโหลดภาพ', exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'ลบภาพ', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'เปลี่ยนหมวด', exact: true })).toBeHidden();
   expect(service.writes).toEqual([]);
 });
 

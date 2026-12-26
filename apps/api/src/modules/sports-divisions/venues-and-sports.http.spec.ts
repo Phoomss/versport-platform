@@ -267,6 +267,9 @@ describe('VenuesModule & SportsDivisionsModule HTTP Integration (FR-03.1, FR-03.
                 .filter((s) => {
                   if (s.eventId !== eventId) return false;
                   if (where.deletedAt === null && s.deletedAt !== null) return false;
+                  if (where.competitionTrack && s.competitionTrack !== where.competitionTrack)
+                    return false;
+                  if (where.sportCategory && s.sportCategory !== where.sportCategory) return false;
                   if (where.isActive !== undefined && s.isActive !== where.isActive) return false;
                   return true;
                 })
@@ -280,6 +283,9 @@ describe('VenuesModule & SportsDivisionsModule HTTP Integration (FR-03.1, FR-03.
                 sports.filter((s) => {
                   if (s.eventId !== eventId) return false;
                   if (where.deletedAt === null && s.deletedAt !== null) return false;
+                  if (where.competitionTrack && s.competitionTrack !== where.competitionTrack)
+                    return false;
+                  if (where.sportCategory && s.sportCategory !== where.sportCategory) return false;
                   if (where.defaultVenueId && s.defaultVenueId !== where.defaultVenueId)
                     return false;
                   return true;
@@ -312,6 +318,7 @@ describe('VenuesModule & SportsDivisionsModule HTTP Integration (FR-03.1, FR-03.
                 name: data.name as string,
                 slug: data.slug as string,
                 sportCategory: (data.sportCategory as SportCategory) ?? SportCategory.team,
+                competitionTrack: (data.competitionTrack as Sport['competitionTrack']) ?? 'sport',
                 iconUrl: (data.iconUrl as string | null) ?? null,
                 coverImage: (data.coverImage as string | null) ?? null,
                 description: (data.description as string | null) ?? null,
@@ -826,6 +833,50 @@ describe('VenuesModule & SportsDivisionsModule HTTP Integration (FR-03.1, FR-03.
       })
       .expect(201);
     const s1Id = s1.body.id as string;
+    expect(s1.body.competitionTrack).toBe('sport');
+
+    const academic = await request(app.getHttpServer())
+      .post('/api/v1/e/event-a/sports')
+      .set('Authorization', `Bearer ${eaToken}`)
+      .send({
+        name: 'Academic speech',
+        slug: 'academic-speech',
+        competitionTrack: 'academic',
+        sportCategory: 'individual',
+      })
+      .expect(201);
+    expect(academic.body).toMatchObject({
+      competitionTrack: 'academic',
+      sportCategory: 'individual',
+    });
+    await request(app.getHttpServer())
+      .get('/api/v1/e/event-a/sports?competitionTrack=academic&category=individual')
+      .set('Authorization', `Bearer ${eaToken}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(1);
+        expect(body.items[0].id).toBe(academic.body.id);
+        expect(body.pagination.total).toBe(1);
+      });
+    await request(app.getHttpServer())
+      .get('/api/v1/public/e/event-a/sports/academic-speech')
+      .expect(200)
+      .expect(({ body }) => expect(body.competitionTrack).toBe('academic'));
+    await request(app.getHttpServer())
+      .patch(`/api/v1/e/event-a/sports/${academic.body.id}`)
+      .set('Authorization', `Bearer ${eaToken}`)
+      .send({ competitionTrack: 'other' })
+      .expect(422);
+    await request(app.getHttpServer())
+      .patch(`/api/v1/e/event-a/sports/${academic.body.id}`)
+      .set('Authorization', `Bearer ${eaToken}`)
+      .send({ competitionTrack: 'sport' })
+      .expect(200)
+      .expect(({ body }) => expect(body.competitionTrack).toBe('sport'));
+    await request(app.getHttpServer())
+      .delete(`/api/v1/e/event-a/sports/${academic.body.id}`)
+      .set('Authorization', `Bearer ${eaToken}`)
+      .expect(200);
 
     // Duplicate sport slug -> 409
     await request(app.getHttpServer())

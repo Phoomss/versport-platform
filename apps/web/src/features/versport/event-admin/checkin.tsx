@@ -9,6 +9,7 @@ import {
   tenantVerifyCheckinQrApi,
   type VerifiedQrResultDto,
 } from '../../../lib/api-event-admin-extended';
+import { ApiError } from '../../../lib/api-http';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import type { ManagementData } from '../contracts';
 import { EmptyPanel, SearchField, StatStrip, StatusDotBadge, TableCard } from '../control-ui';
@@ -16,6 +17,29 @@ import { Button, Dialog, FormField, Input, Select } from '../primitives';
 import { Action, dateLabel, ErrorNotice, matchStatusLabels, Notice, timeLabel } from '../ui';
 import { eventPath } from '../routes';
 import { isReadonly } from './shell';
+
+function QrError({ error }: { error: Error }) {
+  const code = error instanceof ApiError ? error.failure.backend?.code : undefined;
+  switch (code) {
+    case 'ATHLETE_NOT_IN_MATCH_ROSTER':
+      return (
+        <Notice kind="error">
+          ไม่พบนักกีฬาในรายชื่อแมตช์นี้ ตรวจว่าเลือกแมตช์ถูกต้องและนักกีฬาอยู่ในรายการสมัครของแมตช์
+        </Notice>
+      );
+    case 'TENANT_ACCESS_DENIED':
+      return <Notice kind="error">บัญชีนี้ไม่มีสิทธิ์ในงานที่เลือก หรือบัตร E-ID เป็นของงานอื่น</Notice>;
+    case 'EID_NOT_VERIFIED':
+      return <Notice kind="error">นักกีฬายังไม่ได้รับรอง กรุณาตรวจสถานะที่หน้า นักกีฬาและ E-ID</Notice>;
+    case 'EID_REVOKED':
+    case 'VALIDATION_FAILED':
+      return (
+        <Notice kind="error">ใช้ QR จากบัตร E-ID ใบล่าสุดของนักกีฬา หากยังตรวจไม่ได้ ให้ผู้ดูแลออกบัตรใหม่</Notice>
+      );
+    default:
+      return <ErrorNotice error={error} />;
+  }
+}
 
 export function MatchCheckinManagement(props: {
   data: ManagementData;
@@ -164,7 +188,11 @@ function CheckinWorkspace({
             >
               {data.matches.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.round} · #{m.matchNumber ?? m.id} · {teamName(m.homeId)} — {teamName(m.awayId)}{' '}
+                  {data.divisions.find((division) => division.id === m.divisionId)?.name} ·{' '}
+                  {m.round} · #{m.matchNumber ?? m.id} ·{' '}
+                  {m.rankedEntries
+                    ? `รอบจัดอันดับ ${m.rankedEntries.length} รายการ`
+                    : `${teamName(m.homeId)} — ${teamName(m.awayId)}`}{' '}
                   ·{' '}
                   {m.startsAt
                     ? `${dateLabel(m.startsAt)} ${timeLabel(m.startsAt)}`
@@ -186,7 +214,7 @@ function CheckinWorkspace({
               <h2 className="text-base font-bold text-foreground">
                 ตรวจสอบและเช็กชื่อด้วย Digital E-ID QR
               </h2>
-              {verifyQrMutation.isError && <ErrorNotice error={verifyQrMutation.error} />}
+              {verifyQrMutation.isError && <QrError error={verifyQrMutation.error} />}
               {confirmMutation.isError && <ErrorNotice error={confirmMutation.error} />}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div className="min-w-0 flex-1">

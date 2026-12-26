@@ -24,6 +24,7 @@ export function RealScorekeeperWorkspace({
   const client = useQueryClient();
   const { session } = useAuth();
   const slug = route.slug!;
+  const scopeKey = `real:${slug}:${epoch}`;
   const detail = route.section === 'score';
   const key = ['versport', 'private', 'scorekeeper', slug, epoch, route.resourceId ?? null];
   const result = useQuery({
@@ -49,6 +50,7 @@ export function RealScorekeeperWorkspace({
       <ScoreEntry
         data={data}
         adapter={adapter}
+        scopeKey={scopeKey}
         publish={(latest) => {
           if (session.getSnapshot().epoch !== epoch) return;
           void client.invalidateQueries({
@@ -73,7 +75,7 @@ export function RealScorekeeperWorkspace({
     >
       <Scorekeeper
         data={data}
-        scopeKey={`real:${slug}:${epoch}`}
+        scopeKey={scopeKey}
         refreshing={result.isFetching}
         refresh={() => void result.refetch()}
         refreshedAt={result.dataUpdatedAt}

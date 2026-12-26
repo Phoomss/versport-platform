@@ -2,6 +2,7 @@
 
 import { ShadcnButton } from '@/components/ui/button';
 
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -32,7 +33,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { useAuthMode } from '../auth/provider';
+import { useAuth, useAuthMode } from '../auth/provider';
 import {
   EmptyPanel,
   SearchField,
@@ -66,6 +67,99 @@ const roles: Record<Membership['role'], string> = {
   scorekeeper: 'Scorekeeper',
   team_manager: 'Team Manager',
 };
+const roleDescriptions: Record<Membership['role'], string> = {
+  event_admin: 'จัดการข้อมูล ตาราง ผลการแข่งขัน และทีมงานในงานนี้',
+  scorekeeper: 'บันทึกคะแนนในชนิดกีฬาที่ได้รับมอบหมาย',
+  team_manager: 'จัดการข้อมูลผู้เข้าแข่งขันและรายการสมัครของทีมที่เลือก',
+};
+const assignRoleLabel = 'กำหนดบทบาทในงาน';
+
+function selectedRole(value: string): Membership['role'] {
+  if (value === 'event_admin' || value === 'scorekeeper' || value === 'team_manager') return value;
+  throw new PlatformError('กรุณาเลือกบทบาทในงาน', 'role');
+}
+
+function membershipTeam(form: FormData, role: Membership['role']) {
+  if (role !== 'team_manager') return undefined;
+  const teamId = formText(form, 'teamId');
+  if (!teamId) throw new PlatformError('กรุณาเลือกทีมที่รับผิดชอบ', 'teamId');
+  return teamId;
+}
+
+function MembershipScopeFields({
+  adapter,
+  slug,
+  role,
+  teamId = '',
+  allowSportAssignment = false,
+}: {
+  adapter: SuperAdminAdapter;
+  slug?: string;
+  role: Membership['role'];
+  teamId?: string;
+  allowSportAssignment?: boolean;
+}) {
+  const { state } = useAuth();
+  const kind =
+    role === 'team_manager'
+      ? 'teams'
+      : role === 'scorekeeper' && allowSportAssignment
+        ? 'sports'
+        : undefined;
+  const query = useQuery({
+    queryKey: ['versport', 'private', 'super-admin', 'membership-scope', state.epoch, slug, kind],
+    queryFn: () => adapter.listMembershipScope!(slug!, kind!),
+    enabled: Boolean(slug && kind && adapter.listMembershipScope),
+  });
+
+  if (!slug || !kind || !adapter.listMembershipScope) return null;
+  if (query.isPending) return <Notice>กำลังโหลดข้อมูลของงานที่เลือก…</Notice>;
+  if (query.isError) {
+    return (
+      <div className="grid justify-items-start gap-2">
+        <ErrorNotice error={query.error} />
+        <Button type="button" onClick={() => void query.refetch()}>
+          ลองโหลดอีกครั้ง
+        </Button>
+      </div>
+    );
+  }
+  if (kind === 'teams') {
+    return (
+      <FormField label="ทีมที่รับผิดชอบ">
+        <Select name="teamId" required defaultValue={teamId}>
+          <option value="">{query.data.length ? 'เลือกทีม' : 'ยังไม่มีทีมในงานนี้'}</option>
+          {query.data.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+    );
+  }
+  return (
+    <fieldset className="m-0 grid max-h-48 gap-1 overflow-y-auto rounded-xl border border-border px-3 py-2">
+      <legend className="px-1 text-sm font-semibold">กีฬาที่รับผิดชอบ (เลือกภายหลังได้)</legend>
+      {query.data.length ? (
+        query.data.map(({ id, name }) => (
+          <label key={id} className="flex min-h-11 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              name="sportIds"
+              value={id}
+              className="size-4 shrink-0 accent-primary"
+            />
+            {name}
+          </label>
+        ))
+      ) : (
+        <p className="text-sm text-muted-foreground">ยังไม่มีชนิดกีฬาในงานนี้</p>
+      )}
+    </fieldset>
+  );
+}
+
 const statuses = ['Active', 'Pending', 'Suspended'] as const;
 const statusTones = {
   Active: 'live',
@@ -181,8 +275,8 @@ export function AccountWorkspace({
     return (
       <PlatformLayout
         route={route}
-        heading="แต่งตั้ง Event Admin"
-        subtitle="มอบสิทธิ์ผู้ดูแลงานกีฬาให้กับบัญชีผู้ใช้ในงานที่เลือก"
+        heading={assignRoleLabel}
+        subtitle="เลือกบัญชี งานกีฬา และบทบาทที่จะมอบให้"
         headerActions={
           <Button onClick={() => navigate(user ? 'detail' : 'list', user?.id)}>
             <ArrowLeft size={15} aria-hidden="true" />
@@ -190,14 +284,14 @@ export function AccountWorkspace({
           </Button>
         }
       >
-        <AssignAdmin
+        <AssignEventRole
           data={data}
           adapter={adapter}
           refresh={refresh}
           selected={selected}
           initialEventId={preselectedEventId}
           onCancel={() => navigate(user ? 'detail' : 'list', user?.id)}
-          onAssigned={(id) => navigate('detail', id, 'แต่งตั้ง Event Admin แล้ว')}
+          onAssigned={(id, role) => navigate('detail', id, `แต่งตั้ง ${roles[role]} แล้ว`)}
         />
       </PlatformLayout>
     );
@@ -251,7 +345,7 @@ export function AccountWorkspace({
             disabled={!data.users.length || !hasAssignableEvents}
           >
             <ShieldPlus size={16} aria-hidden="true" />
-            แต่งตั้ง Event Admin
+            {assignRoleLabel}
           </Button>
           <Button primary className="vs-btn-dark" onClick={() => navigate('create')}>
             <UserPlus size={16} aria-hidden="true" />
@@ -545,11 +639,11 @@ export function AccountWorkspace({
                           variant="ghost"
                           type="button"
                           onClick={() => navigate('assign', item.id)}
-                          aria-label={`แต่งตั้งงาน ${item.email}`}
+                          aria-label={`${assignRoleLabel}ให้ ${item.email}`}
                           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground/85 transition-colors hover:bg-muted/50 hover:text-foreground"
                         >
                           <ShieldPlus size={14} aria-hidden="true" />
-                          <span>แต่งตั้งงาน</span>
+                          <span>{assignRoleLabel}</span>
                         </ShadcnButton>
                       )}
                       <ShadcnButton
@@ -1014,7 +1108,7 @@ function CreateAccount({
   );
 }
 
-function AssignAdmin({
+function AssignEventRole({
   data,
   adapter,
   refresh,
@@ -1026,7 +1120,7 @@ function AssignAdmin({
   selected?: string;
   initialEventId?: string;
   onCancel: () => void;
-  onAssigned: (id: string) => void;
+  onAssigned: (id: string, role: Membership['role']) => void;
 }) {
   const submission = usePlatformSubmission();
   const events = data.events.filter(({ status }) => status !== 'archived');
@@ -1034,6 +1128,9 @@ function AssignAdmin({
     initialEventId && events.some((e) => e.id === initialEventId) ? initialEventId : '';
   const [userId, setUserId] = useState(selected ?? '');
   const [eventId, setEventId] = useState(defaultEventId);
+  const [role, setRole] = useState<Membership['role'] | ''>(
+    adapter.listMembershipScope && !defaultEventId ? '' : 'event_admin',
+  );
 
   const pickedUser = data.users.find((u) => u.id === userId);
   const pickedEvent = events.find((e) => e.id === eventId);
@@ -1048,12 +1145,22 @@ function AssignAdmin({
     const values = new FormData(event.currentTarget);
     const chosenUser = formText(values, 'userId');
     const chosenEvent = formText(values, 'eventId');
+    if (!role) return;
     void submission.run(
       async () => {
-        await adapter.appointMember(chosenEvent, { userId: chosenUser, role: 'event_admin' });
+        const targetRole = selectedRole(formText(values, 'role'));
+        const teamId = membershipTeam(values, targetRole);
+        const sportIds = targetRole === 'scorekeeper' ? values.getAll('sportIds').map(String) : [];
+        if (sportIds.length > 50) throw new PlatformError('เลือกกีฬาได้สูงสุด 50 รายการ', 'sportIds');
+        await adapter.appointMember(chosenEvent, {
+          userId: chosenUser,
+          role: targetRole,
+          ...(teamId ? { teamId } : {}),
+          ...(sportIds.length ? { sportIds } : {}),
+        });
         await refresh();
       },
-      () => onAssigned(chosenUser),
+      () => onAssigned(chosenUser, role),
     );
   }
 
@@ -1071,10 +1178,8 @@ function AssignAdmin({
                 <ShieldPlus size={16} aria-hidden="true" />
               </span>
               <div>
-                <h2 className="text-base font-bold text-foreground">เลือกบัญชีผู้ใช้และงานกีฬา</h2>
-                <p className="text-xs text-muted-foreground">
-                  แต่งตั้งบทบาท Event Admin เพื่อดูแลการแข่งขัน ข้อมูล และทีมงานภายในงานที่เลือก
-                </p>
+                <h2 className="text-base font-bold text-foreground">เลือกบัญชี งานกีฬา และบทบาท</h2>
+                <p className="text-xs text-muted-foreground">การแต่งตั้งมีผลเฉพาะงานกีฬาที่เลือก</p>
               </div>
             </div>
 
@@ -1118,28 +1223,66 @@ function AssignAdmin({
               </FormField>
             </div>
 
-            <div className="rounded-xl border border-border bg-muted/25 px-3.5 py-2.5 text-xs text-foreground">
-              บทบาทที่จะแต่งตั้ง: <strong>Event Admin</strong> (จัดการธีม กีฬา ตาราง ตรวจผล
-              และทีมงานในงานที่เลือก)
+            <div className="grid max-w-[690px] gap-3">
+              <FormField label="บทบาทในงาน">
+                <Select
+                  name="role"
+                  required
+                  value={role}
+                  onChange={(event) =>
+                    setRole(event.target.value ? selectedRole(event.target.value) : '')
+                  }
+                >
+                  <option value="" disabled>
+                    เลือกบทบาท
+                  </option>
+                  <option value="event_admin">Event Admin — ผู้ดูแลงาน</option>
+                  {adapter.listMembershipScope && (
+                    <>
+                      <option value="scorekeeper">Scorekeeper — ผู้บันทึกคะแนน</option>
+                      <option value="team_manager">Team Manager — ผู้จัดการทีม</option>
+                    </>
+                  )}
+                </Select>
+              </FormField>
+              {role && <p className="text-xs text-muted-foreground">{roleDescriptions[role]}</p>}
+              {role && role !== 'event_admin' && !pickedEvent && (
+                <p className="text-sm text-muted-foreground">เลือกงานกีฬาก่อนกำหนดขอบเขตของบทบาท</p>
+              )}
+              {role && (
+                <MembershipScopeFields
+                  key={eventId}
+                  adapter={adapter}
+                  slug={pickedEvent?.slug}
+                  role={role}
+                  allowSportAssignment
+                />
+              )}
             </div>
 
             {alreadyMember && (
               <Notice kind="warning">
-                บัญชี {pickedUser?.email} มีสิทธิ์ที่เปิดใช้งานอยู่ในงาน {pickedEvent?.name} อยู่แล้ว
+                บัญชี {pickedUser?.email} มีสิทธิ์ในงาน {pickedEvent?.name} อยู่แล้ว สามารถเพิ่มบทบาทอื่น
+                หรือแก้ไขสิทธิ์เดิมจากหน้าจัดการบัญชี
               </Notice>
             )}
 
             {!events.length && (
               <EmptyPanel
                 icon={Trophy}
-                title="ยังไม่มีงานที่เปิดให้แต่งตั้งผู้ดูแล"
-                description="สร้างงานกีฬาใหม่ก่อนเพื่อแต่งตั้ง Event Admin"
+                title="ยังไม่มีงานที่เปิดให้กำหนดบทบาท"
+                description="สร้างงานกีฬาใหม่ก่อนเพื่อกำหนดบทบาทในงาน"
               />
             )}
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
               <Button onClick={onCancel}>ยกเลิก</Button>
-              <Button primary type="submit" disabled={!events.length} className="vs-btn-dark">
+              <Button
+                primary
+                type="submit"
+                disabled={!pickedEvent || !pickedUser || !role}
+                className="vs-btn-dark"
+              >
                 {submission.pending ? 'กำลังบันทึก…' : 'ยืนยันการแต่งตั้ง'}
               </Button>
             </div>
@@ -1167,7 +1310,7 @@ function AssignAdmin({
             <div className="flex items-center gap-2 text-accent-foreground">
               <ArrowRight size={14} aria-hidden="true" />
               <span className="rounded-full bg-accent px-2.5 py-0.5 font-bold text-accent-foreground">
-                Event Admin
+                {role ? roles[role] : 'ยังไม่ได้เลือกบทบาท'}
               </span>
             </div>
             <div>
@@ -1215,6 +1358,7 @@ function AccountDetail({
   const [removeMember, setRemoveMember] = useState<Membership>();
   const [editingUser, setEditingUser] = useState(false);
   const [editingMember, setEditingMember] = useState<Membership>();
+  const [editingRole, setEditingRole] = useState<Membership['role']>('event_admin');
   const [copiedUser, setCopiedUser] = useState(false);
   const editSubmission = usePlatformSubmission();
   const memberSubmission = usePlatformSubmission();
@@ -1360,7 +1504,7 @@ function AccountDetail({
               </div>
               <Button onClick={onAssign} disabled={!canAssign}>
                 <ShieldPlus size={15} aria-hidden="true" />
-                แต่งตั้ง Event Admin
+                {assignRoleLabel}
               </Button>
             </div>
             {user.memberships.length ? (
@@ -1412,7 +1556,14 @@ function AccountDetail({
                           </Link>
                         )}
                         {mode === 'real' && adapter.updateMembership && (
-                          <Button onClick={() => setEditingMember(member)}>แก้ไขสิทธิ์</Button>
+                          <Button
+                            onClick={() => {
+                              setEditingMember(member);
+                              setEditingRole(member.role);
+                            }}
+                          >
+                            แก้ไขสิทธิ์
+                          </Button>
                         )}
                         {mode === 'real' && member.isActive && adapter.deactivateMembership && (
                           <Button onClick={() => setRemoveMember(member)}>ปิดสิทธิ์</Button>
@@ -1426,7 +1577,7 @@ function AccountDetail({
               <EmptyPanel
                 icon={Trophy}
                 title="ยังไม่มีสิทธิ์สมาชิกในงานกีฬา"
-                description="สามารถแต่งตั้งบัญชีนี้เป็น Event Admin ให้กับงานกีฬาได้จากปุ่มด้านบน"
+                description="กำหนดบทบาทให้บัญชีนี้ในงานกีฬาจากปุ่มด้านบน"
               />
             )}
           </TableCard>
@@ -1741,7 +1892,6 @@ function AccountDetail({
             onSubmit={(ev) => {
               ev.preventDefault();
               const form = new FormData(ev.currentTarget);
-              const nextRole = formText(form, 'role') as Membership['role'];
               const nextActive = form.get('isActive') === 'true';
               const reason = formText(form, 'reason');
               void memberSubmission.run(
@@ -1749,11 +1899,14 @@ function AccountDetail({
                   if (reason && reason.length < 3) {
                     throw new PlatformError('กรอกเหตุผลอย่างน้อย 3 ตัวอักษร', 'reason');
                   }
+                  const nextRole = selectedRole(formText(form, 'role'));
+                  const teamId = membershipTeam(form, nextRole);
                   await adapter.updateMembership!(
                     editingMember.eventId,
                     editingMember.membershipId,
                     {
                       role: nextRole,
+                      ...(teamId ? { teamId } : {}),
                       isActive: nextActive,
                       ...(reason ? { reason } : {}),
                     },
@@ -1776,12 +1929,27 @@ function AccountDetail({
               disabled={memberSubmission.pending}
             >
               <FormField label="บทบาทในงาน">
-                <Select name="role" defaultValue={editingMember.role}>
+                <Select
+                  name="role"
+                  value={editingRole}
+                  onChange={(event) => setEditingRole(selectedRole(event.target.value))}
+                >
                   <option value="event_admin">Event Admin</option>
                   <option value="scorekeeper">Scorekeeper</option>
                   <option value="team_manager">Team Manager</option>
                 </Select>
               </FormField>
+              <MembershipScopeFields
+                adapter={adapter}
+                slug={data.events.find(({ id }) => id === editingMember.eventId)?.slug}
+                role={editingRole}
+                teamId={editingMember.teamId ?? ''}
+              />
+              {editingRole === 'scorekeeper' && (
+                <p className="text-xs text-muted-foreground">
+                  กำหนดกีฬาที่รับผิดชอบได้ในหน้าสมาชิกและสิทธิ์ของงาน
+                </p>
+              )}
               <FormField label="สถานะสมาชิก">
                 <Select name="isActive" defaultValue={String(editingMember.isActive)}>
                   <option value="true">เปิดใช้งาน</option>

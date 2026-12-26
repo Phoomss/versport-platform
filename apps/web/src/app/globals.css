@@ -1324,4 +1324,60 @@ html:has(.vs-published-event) {
 .vs-management .vs-management-record:hover {
   background: color-mix(in srgb, var(--muted) 32%, var(--card));
 }
+
+@keyframes vs-score-marquee-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.vs-score-marquee {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 18px,
+    #000 calc(100% - 18px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 18px,
+    #000 calc(100% - 18px),
+    transparent 100%
+  );
+}
+
+.vs-score-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: vs-score-marquee-scroll var(--vs-marquee-duration, 30s) linear infinite;
+}
+
+.vs-score-marquee:hover .vs-score-marquee-track,
+.vs-score-marquee:focus-within .vs-score-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vs-score-marquee {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .vs-score-marquee-track {
+    animation: none;
+    will-change: auto;
+  }
+
+  .vs-score-marquee-duplicate {
+    display: none;
+  }
+}
 }

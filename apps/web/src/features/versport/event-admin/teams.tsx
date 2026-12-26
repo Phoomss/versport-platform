@@ -48,12 +48,14 @@ export function TeamsWorkspace({
   data,
   readOnly,
   manage,
+  eligibleDivisionIds,
   renderTeams,
   renderEntries,
 }: {
   data: ManagementData;
   readOnly: boolean;
   manage: string;
+  eligibleDivisionIds: ReadonlySet<string>;
   renderTeams: (options: {
     onEditingChange: (editing: boolean) => void;
     extra: (team: Team) => ReactNode;
@@ -73,13 +75,9 @@ export function TeamsWorkspace({
   const [editingTeam, setEditingTeam] = useState(false);
   const [editingEntry, setEditingEntry] = useState(false);
   const eligibleDivisions = data.divisions.filter((division) =>
-    data.sports.some(
-      (sport) => sport.id === division.sportId && sport.sportCategory !== 'individual',
-    ),
+    eligibleDivisionIds.has(division.id),
   );
-  const entries = data.entries.filter((entry) =>
-    eligibleDivisions.some((division) => division.id === entry.divisionId),
-  );
+  const entries = data.entries.filter((entry) => eligibleDivisionIds.has(entry.divisionId));
   const visibleEntries = entries.filter(
     (entry) =>
       (!teamId || entry.teamId === teamId) &&
@@ -202,16 +200,18 @@ export function TeamsWorkspace({
             <h2 id="entries-heading" className="text-lg font-semibold">
               รายการสมัคร
             </h2>
-            <p className="text-sm text-muted-foreground">หนึ่งรายการคือทีมที่สมัครในหนึ่งรุ่นการแข่งขัน</p>
+            <p className="text-sm text-muted-foreground">
+              รายการสมัครระบุทีม หรือผู้เข้าแข่งขันรายบุคคลตามรูปแบบของรุ่น
+            </p>
           </div>
           <Action href={`${manage}/divisions`}>ดูรุ่นการแข่งขัน</Action>
         </div>
         {eligibleDivisions.length < data.divisions.length && (
-          <Notice>กีฬาประเภทบุคคลต้องลงสมัครพร้อมนักกีฬา ฟังก์ชันนี้ยังไม่พร้อม</Notice>
+          <Notice>รายการบุคคลลงสมัครได้ในรุ่นทักษะวิชาการที่เปิดรับผู้เข้าแข่งขัน</Notice>
         )}
         {!readOnly && (!data.teams.length || !eligibleDivisions.length) && (
           <Card className="grid gap-3 p-4">
-            <p className="text-sm">ต้องมีทีมและรุ่นการแข่งขันประเภททีมก่อนเพิ่มรายการสมัคร</p>
+            <p className="text-sm">เพิ่มทีมและรุ่นการแข่งขันที่รองรับก่อนลงสมัคร</p>
             <div className="flex flex-wrap gap-2">
               {!data.teams.length && <Action href="#teams">เพิ่มข้อมูลทีม</Action>}
               {!eligibleDivisions.length && (
@@ -243,7 +243,9 @@ export function TeamsWorkspace({
                 >
                   <option value="">ทุกชนิดกีฬา</option>
                   {data.sports
-                    .filter((sport) => sport.sportCategory !== 'individual')
+                    .filter((sport) =>
+                      eligibleDivisions.some((division) => division.sportId === sport.id),
+                    )
                     .map((sport) => (
                       <option key={sport.id} value={sport.id}>
                         {sport.name}

@@ -1,6 +1,6 @@
 import { DivisionFormat, MatchStatus, ResultStatus, ThirdPlaceRule } from '@versport/database';
 import type { QualificationConfigV1 } from '@versport/shared';
-import { computeScheduledEndAt, intervalsOverlap } from './schedule-conflict.domain';
+import { computeScheduledEndAt } from './schedule-conflict.domain';
 
 export interface AutoScheduleEntryInput {
   entryId: string;
@@ -631,32 +631,34 @@ function assignVenueTimeSlots(
 
     const teamIds = match.slots.map((s) => s.teamId);
 
-    // Generate candidate start times across all venue windows and pick the earliest valid one
+    // Check each venue window and jump directly to the end of any conflict.
+    const teamIdsInMatch = new Set(teamIds);
     let bestCandidate: { venueId: string; startAt: Date; endAt: Date } | null = null;
 
     for (const win of sortedWindows) {
-      const stepStartMs = Math.max(win.startAt.getTime(), earliestAllowedMs);
-      // Align step to duration increments starting from window start
-      const offsetSteps = Math.max(
-        0,
-        Math.ceil((stepStartMs - win.startAt.getTime()) / durationMs),
-      );
-      let cursorMs = win.startAt.getTime() + offsetSteps * durationMs;
-
-      while (cursorMs + durationMs <= win.endAt.getTime()) {
-        if (bestCandidate && cursorMs >= bestCandidate.startAt.getTime()) {
+      let cursorMs = Math.max(win.startAt.getTime(), earliestAllowedMs);
+      const endMs = win.endAt.getTime();
+      while (
+        cursorMs + durationMs <= endMs &&
+        (!bestCandidate || cursorMs < bestCandidate.startAt.getTime())
+      ) {
+        const nextStartMs = startAfterConflicts(
+          win.venueId,
+          cursorMs,
+          cursorMs + durationMs,
+          teamIdsInMatch,
+          busy,
+          restMs,
+        );
+        if (nextStartMs === cursorMs) {
+          bestCandidate = {
+            venueId: win.venueId,
+            startAt: new Date(cursorMs),
+            endAt: new Date(cursorMs + durationMs),
+          };
           break;
         }
-
-        const candStart = new Date(cursorMs);
-        const candEnd = new Date(cursorMs + durationMs);
-
-        if (isSlotConflictFree(win.venueId, candStart, candEnd, teamIds, busy, restMs)) {
-          bestCandidate = { venueId: win.venueId, startAt: candStart, endAt: candEnd };
-          break;
-        }
-
-        cursorMs += durationMs;
+        cursorMs = nextStartMs;
       }
     }
 
@@ -694,33 +696,25 @@ function assignVenueTimeSlots(
   return unscheduled;
 }
 
-function isSlotConflictFree(
+function startAfterConflicts(
   venueId: string,
-  startAt: Date,
-  endAt: Date,
-  teamIds: string[],
+  startMs: number,
+  endMs: number,
+  teamIds: ReadonlySet<string>,
   busy: BusyInterval[],
   restMs: number,
-): boolean {
-  const teamStartWithRest = new Date(startAt.getTime() - restMs);
-  const teamEndWithRest = new Date(endAt.getTime() + restMs);
-  const teamSet = new Set(teamIds);
-
+): number {
+  let nextStartMs = startMs;
   for (const item of busy) {
-    if (item.venueId === venueId && intervalsOverlap(startAt, endAt, item.startAt, item.endAt)) {
-      return false;
-    }
+    const sharesTeam = item.teamIds.some((id) => teamIds.has(id));
+    if (!sharesTeam && item.venueId !== venueId) continue;
 
-    if (teamSet.size > 0 && item.teamIds.length > 0) {
-      const sharesTeam = item.teamIds.some((id) => teamSet.has(id));
-      if (
-        sharesTeam &&
-        intervalsOverlap(teamStartWithRest, teamEndWithRest, item.startAt, item.endAt)
-      ) {
-        return false;
-      }
+    const buffer = sharesTeam ? restMs : 0;
+    const blockedFrom = item.startAt.getTime() - buffer;
+    const blockedUntil = item.endAt.getTime() + buffer;
+    if (startMs < blockedUntil && endMs > blockedFrom) {
+      nextStartMs = Math.max(nextStartMs, blockedUntil);
     }
   }
-
-  return true;
+  return nextStartMs;
 }

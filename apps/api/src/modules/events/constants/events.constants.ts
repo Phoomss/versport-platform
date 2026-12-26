@@ -45,5 +45,11 @@ export const EVENT_AUDIT_ACTIONS = {
   EVENT_ASSET_UPLOADED: 'EVENT_ASSET_UPLOADED',
 } as const;
 
-export const EVENT_ASSET_TYPES = ['logo', 'hero_banner', 'favicon'] as const;
+export const EVENT_ASSET_TYPES = [
+  'logo',
+  'hero_banner',
+  'favicon',
+  'social_card_logo',
+  'social_card_bg',
+] as const;
 export type EventAssetType = (typeof EVENT_ASSET_TYPES)[number];

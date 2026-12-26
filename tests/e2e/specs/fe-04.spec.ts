@@ -23,16 +23,25 @@ function monitorLoginUrls(page: Page, ...canaries: string[]) {
   function inspect(value: string) {
     const url = new URL(value);
     const decoded = decodeURIComponent(url.href);
-    exposed ||= ['identifier', 'username', 'password', 'code'].some((key) => url.searchParams.has(key))
-      || canaries.some((canary) => decoded.includes(canary));
+    exposed ||=
+      ['identifier', 'username', 'password', 'code'].some((key) => url.searchParams.has(key)) ||
+      canaries.some((canary) => decoded.includes(canary));
   }
   page.on('request', (request) => inspect(request.url()));
   page.on('framenavigated', (frame) => inspect(frame.url()));
-  return () => expect(exposed, 'Credential data appeared in a request or navigation URL').toBe(false);
+  return () =>
+    expect(exposed, 'Credential data appeared in a request or navigation URL').toBe(false);
 }
 
-test('FE-07E login rejects and accepts Enter submissions without credentials in URLs', async ({ page }) => {
-  const checkUrls = monitorLoginUrls(page, 'native-check@example.test', 'native-check-secret', 'versport-demo');
+test('FE-07E login rejects and accepts Enter submissions without credentials in URLs', async ({
+  page,
+}) => {
+  const checkUrls = monitorLoginUrls(
+    page,
+    'native-check@example.test',
+    'native-check-secret',
+    'versport-demo',
+  );
   const destination = '/e/npru-games/manage/placements';
   await page.goto(`/login?returnTo=${encodeURIComponent(destination)}`);
   const identifier = page.getByLabel('บัญชีผู้ใช้');
@@ -54,11 +63,14 @@ test('FE-07E login rejects and accepts Enter submissions without credentials in 
 
 for (const mode of ['delayed hydration', 'failed initialization', 'JavaScript disabled'] as const) {
   test(`FE-07E login fails closed with ${mode}`, async ({ browser, page, baseURL }) => {
-    const fallback = mode === 'JavaScript disabled'
-      ? await browser.newPage({ baseURL, javaScriptEnabled: false })
-      : page;
+    const fallback =
+      mode === 'JavaScript disabled'
+        ? await browser.newPage({ baseURL, javaScriptEnabled: false })
+        : page;
     let releaseScripts!: () => void;
-    const gate = new Promise<void>((resolve) => { releaseScripts = resolve; });
+    const gate = new Promise<void>((resolve) => {
+      releaseScripts = resolve;
+    });
     if (mode !== 'JavaScript disabled') {
       await fallback.route('**/_next/**/*.js*', async (route) => {
         if (mode === 'failed initialization') return route.abort();
@@ -66,7 +78,11 @@ for (const mode of ['delayed hydration', 'failed initialization', 'JavaScript di
         await route.continue();
       });
     }
-    const checkUrls = monitorLoginUrls(fallback, 'native-check@example.test', 'native-check-secret');
+    const checkUrls = monitorLoginUrls(
+      fallback,
+      'native-check@example.test',
+      'native-check-secret',
+    );
     let nativeRequests = 0;
     let nativeData = false;
     await fallback.route('**/login**', async (route) => {
@@ -87,10 +103,12 @@ for (const mode of ['delayed hydration', 'failed initialization', 'JavaScript di
       await password.fill('native-check-secret');
       await password.press('Enter');
       expect(nativeRequests).toBe(0);
-      expect(await form.evaluate((element: HTMLFormElement) => [...new FormData(element)].length))
-        .toBe(0);
-      const attempted = fallback.waitForResponse((response) =>
-        response.request().isNavigationRequest() && response.request().method() === 'POST',
+      expect(
+        await form.evaluate((element: HTMLFormElement) => [...new FormData(element)].length),
+      ).toBe(0);
+      const attempted = fallback.waitForResponse(
+        (response) =>
+          response.request().isNavigationRequest() && response.request().method() === 'POST',
       );
       await form.evaluate((element: HTMLFormElement) => element.submit());
       await attempted;

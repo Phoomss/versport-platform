@@ -109,7 +109,7 @@ export class TenantEventsController {
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary:
-      'Upload event branding image (logo | hero_banner | favicon) with Magic Bytes check & async WebP compression',
+      'Upload event branding image (logo | hero_banner | favicon | social_card_logo | social_card_bg) with Magic Bytes check & async WebP compression',
   })
   @ApiResponse({ status: 200, description: 'Asset uploaded and event updated' })
   @ApiResponse({ status: 422, description: 'Invalid file type or size (> 2MB)' })

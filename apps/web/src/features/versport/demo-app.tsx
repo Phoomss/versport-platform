@@ -8,7 +8,7 @@ import { AuthLoading, AuthScreen } from './auth';
 import { Account, LogoutActions, SessionGate } from './auth/account';
 import { AuthProvider, useAuth } from './auth/provider';
 import { Scorekeeper } from './competition-screens';
-import { ManageResults } from './event-admin/results';
+import { ManageResults, resultPageHeading } from './event-admin/results';
 import { ManageBracket } from './event-admin/bracket';
 import { ScheduleManagement } from './event-admin/schedule';
 import mockAdapter, { mockAuth } from './mock-adapter';
@@ -215,6 +215,7 @@ function ScreenData({
       <ScoreEntry
         data={data}
         adapter={adapter}
+        scopeKey={`mock:${data.event.slug}:${epoch}`}
         publish={(latest) => {
           if (mockAuth.session.getSnapshot().epoch !== epoch) return;
           void client.invalidateQueries({ queryKey: ['versport'], refetchType: 'none' });
@@ -257,9 +258,7 @@ function ScreenData({
           ? 'ภาพรวมงานกีฬา'
           : route.section === 'placements'
             ? 'จัดการอันดับและรางวัล'
-            : route.section === 'results' && route.resourceId
-              ? `ตรวจผลการแข่งขัน ${route.resourceId}`
-              : undefined
+            : resultPageHeading(route)
       }
     >
       {route.section === 'overview' ? (

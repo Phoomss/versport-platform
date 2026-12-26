@@ -18,7 +18,12 @@ import {
 import { ShadcnInput } from '@/components/ui/input';
 import { ShadcnSelect } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+<<<<<<< HEAD
 import type { CompetitionData, CompetitionMatch } from './view-data';
+=======
+import { RankedResults } from '../ranked-results';
+import type { EventData, Match } from '../contracts';
+>>>>>>> origin/develop
 import { dateLabel, matchStatusLabels, timeLabel } from '../ui';
 
 export const filterKeys = ['date', 'sport', 'team', 'venue', 'status', 'division'] as const;
@@ -109,7 +114,7 @@ export function FilterSelect({
   return (
     <ShadcnSelect
       className={cn(
-        'min-h-[44px] rounded-xl border-border bg-popover text-sm font-medium text-foreground hover:border-foreground/30 focus-visible:border-accent-foreground focus-visible:ring-primary/40',
+        'min-h-[44px] min-w-0 rounded-xl border-border bg-popover text-base font-medium text-foreground hover:border-foreground/30 focus-visible:border-accent-foreground focus-visible:ring-primary/40 sm:text-sm',
         className,
       )}
       {...props}
@@ -158,7 +163,7 @@ export function PublicTeamCrest({
       )}
       <span
         className={cn(
-          'line-clamp-2 font-bold leading-snug text-foreground',
+          'max-w-full font-bold leading-snug text-foreground [overflow-wrap:anywhere]',
           size === 'lg' ? 'text-sm sm:text-base' : 'text-xs sm:text-sm',
         )}
       >
@@ -171,14 +176,14 @@ export function PublicTeamCrest({
     return (
       <Link
         href={href}
-        className="flex flex-col items-center gap-2 rounded-2xl p-2 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 flex-col items-center gap-2 rounded-2xl p-2 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {inner}
       </Link>
     );
   }
 
-  return <div className="flex flex-col items-center gap-2">{inner}</div>;
+  return <div className="flex min-w-0 flex-col items-center gap-2">{inner}</div>;
 }
 
 export function PublicMatchCard({
@@ -222,13 +227,13 @@ export function PublicMatchCard({
 
   const inner = (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 [overflow-wrap:anywhere]">
         <div className="min-w-0">
           <span className="text-xs font-medium text-muted-foreground sm:text-sm">
             {[sport?.name, match.round].filter(Boolean).join(' · ') || 'การแข่งขัน'}
           </span>
           {showDate && match.startsAt && (
-            <span className="ml-2 text-xs text-muted-foreground/80">
+            <span className="block text-xs text-muted-foreground">
               {dateLabel(match.startsAt, 'medium')}
             </span>
           )}
@@ -251,13 +256,14 @@ export function PublicMatchCard({
           {isLive && (
             <span
               aria-hidden="true"
-              className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-current"
+              className="mr-1 inline-block h-2 w-2 rounded-full bg-current motion-safe:animate-pulse"
             />
           )}
           {matchStatusLabels[match.matchStatus]}
         </Badge>
       </div>
 
+<<<<<<< HEAD
       <div
         className={cn(
           'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-center sm:gap-5',
@@ -289,9 +295,39 @@ export function PublicMatchCard({
             <span className="text-[0.7rem] text-muted-foreground/80">
               {timeLabel(match.startsAt)} น.
             </span>
+=======
+      {match.rankedEntries ? (
+        <div className="grid min-w-0 gap-2 py-2 [overflow-wrap:anywhere]">
+          {large ? (
+            <RankedResults entries={match.rankedEntries} time={division?.scoreType === 'time'} />
+          ) : (
+            <strong>รอบจัดอันดับ · {match.rankedEntries.length} รายการสมัคร</strong>
+>>>>>>> origin/develop
           )}
+          <p className="text-xs text-muted-foreground">
+            {venueName}
+            {match.startsAt ? ` · ${timeLabel(match.startsAt)} น.` : ''}
+          </p>
         </div>
+      ) : (
+        <div
+          className={cn(
+            'grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-2 gap-y-2 text-center sm:gap-x-4',
+            large ? 'py-4 sm:py-6' : 'py-2 sm:py-3',
+          )}
+        >
+          <PublicTeamCrest
+            name={homeName}
+            logoUrl={homeTeam?.logoUrl}
+            href={
+              linkTeams && !href && homeTeam
+                ? `/e/${encodeURIComponent(data.event.slug)}/teams/${encodeURIComponent(homeTeam.id)}`
+                : undefined
+            }
+            size={large ? 'lg' : 'md'}
+          />
 
+<<<<<<< HEAD
         <PublicTeamCrest
           name={awayName}
           logoUrl={awayTeam?.logoUrl ?? undefined}
@@ -303,6 +339,38 @@ export function PublicMatchCard({
           size={large ? 'lg' : 'md'}
         />
       </div>
+=======
+          <div className="min-w-0">
+            <strong
+              className={cn(
+                'block font-sans font-extrabold leading-tight tracking-tight tabular-nums text-foreground [overflow-wrap:anywhere]',
+                large ? 'text-3xl sm:text-[2.75rem]' : 'text-2xl sm:text-[1.85rem]',
+              )}
+            >
+              {scoreValue}
+            </strong>
+          </div>
+
+          <PublicTeamCrest
+            name={awayName}
+            logoUrl={awayTeam?.logoUrl}
+            href={
+              linkTeams && !href && awayTeam
+                ? `/e/${encodeURIComponent(data.event.slug)}/teams/${encodeURIComponent(awayTeam.id)}`
+                : undefined
+            }
+            size={large ? 'lg' : 'md'}
+          />
+          <p className="col-span-full min-w-0 text-xs font-medium text-muted-foreground [overflow-wrap:anywhere] sm:text-sm">
+            {venueName}
+            {match.startsAt &&
+              match.scoreDisplay !== null &&
+              !large &&
+              ` · ${timeLabel(match.startsAt)} น.`}
+          </p>
+        </div>
+      )}
+>>>>>>> origin/develop
 
       {showResultBadge && (
         <div className="flex justify-center">
@@ -325,7 +393,7 @@ export function PublicMatchCard({
       >
         <Link
           href={href}
-          className="flex flex-col gap-3 rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:p-5"
+          className="flex min-w-0 flex-col gap-3 rounded-2xl p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:p-5"
         >
           <span className="sr-only">เปิดแมตช์ {match.id}</span>
           {inner}

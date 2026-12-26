@@ -1,4 +1,4 @@
-import { uuidSchema } from '@versport/shared';
+import { mediaCategorySchema, uuidSchema } from '@versport/shared';
 import { z } from 'zod';
 import { apiTransportMode, internalApiOrigin } from '../../transport-config.mjs';
 import { ApiError, sendApiRequest } from './api-http';
@@ -10,7 +10,13 @@ const paginationMetaSchema = z.object({
   totalPages: z.number().int().nonnegative(),
 });
 
-const divisionFormatSchema = z.enum(['knockout', 'round_robin', 'group_knockout', 'ranking', 'esports']);
+const divisionFormatSchema = z.enum([
+  'knockout',
+  'round_robin',
+  'group_knockout',
+  'ranking',
+  'esports',
+]);
 const matchStatusSchema = z.enum(['scheduled', 'live', 'finished', 'postponed', 'cancelled']);
 const resultStatusSchema = z.enum([
   'pending',
@@ -871,7 +877,10 @@ export async function tenantDownloadCertificateApi(
 ) {
   return sendApiRequest(
     (init) =>
-      fetch(`${eventPrefix(slug)}/certificates/${encodeURIComponent(certificateId)}/download`, init),
+      fetch(
+        `${eventPrefix(slug)}/certificates/${encodeURIComponent(certificateId)}/download`,
+        init,
+      ),
     {
       method: 'GET',
       credentials: 'omit',
@@ -914,6 +923,7 @@ const mediaAssetItemSchema = z.object({
   newsId: uuidSchema.nullable(),
   fileUrl: z.string(),
   caption: z.string().nullable(),
+  category: mediaCategorySchema.nullable().default(null),
   mimeType: z.string().nullable(),
   fileSizeBytes: z.number().int().nullable(),
   uploadedBy: uuidSchema,
@@ -936,7 +946,14 @@ export type PaginatedMediaDto = z.infer<typeof paginatedMediaSchema>;
 export async function tenantListMediaApi(
   accessToken: string,
   slug: string,
-  query: { matchId?: string; newsId?: string; page?: number; limit?: number } = {},
+  query: {
+    matchId?: string;
+    newsId?: string;
+    category?: string;
+    uncategorized?: true;
+    page?: number;
+    limit?: number;
+  } = {},
   signal?: AbortSignal,
 ): Promise<PaginatedMediaDto> {
   return sendApiRequest((init) => fetch(`${eventPrefix(slug)}/media${buildQuery(query)}`, init), {
@@ -951,11 +968,12 @@ export async function tenantListMediaApi(
 export async function tenantUploadMediaApi(
   accessToken: string,
   slug: string,
-  input: { file: File; caption?: string; matchId?: string; newsId?: string },
+  input: { file: File; caption?: string; matchId?: string; newsId?: string; category?: string },
   signal?: AbortSignal,
 ): Promise<MediaAssetItemDto> {
   const form = new FormData();
   form.append('file', input.file, input.file.name);
+  if (input.category) form.append('category', mediaCategorySchema.parse(input.category));
   if (input.caption?.trim()) form.append('caption', input.caption.trim());
   if (input.matchId) form.append('matchId', input.matchId);
   if (input.newsId) form.append('newsId', input.newsId);
@@ -965,6 +983,33 @@ export async function tenantUploadMediaApi(
     form,
     (payload) => mediaAssetItemSchema.parse(payload),
     signal,
+  );
+}
+
+export async function tenantListMediaCategoriesApi(accessToken: string, slug: string) {
+  return sendApiRequest((init) => fetch(`${eventPrefix(slug)}/media/categories`, init), {
+    method: 'GET',
+    credentials: 'omit',
+    headers: bearerHeaders(accessToken),
+    decode: (payload) => z.array(mediaCategorySchema).parse(payload),
+  });
+}
+
+export async function tenantUpdateMediaCategoryApi(
+  accessToken: string,
+  slug: string,
+  mediaId: string,
+  category: string | null,
+): Promise<MediaAssetItemDto> {
+  return sendApiRequest(
+    (init) => fetch(`${eventPrefix(slug)}/media/${encodeURIComponent(mediaId)}/category`, init),
+    {
+      method: 'PATCH',
+      credentials: 'omit',
+      headers: bearerHeaders(accessToken),
+      json: { value: { category }, encode: (body) => body },
+      decode: (payload) => mediaAssetItemSchema.parse(payload),
+    },
   );
 }
 

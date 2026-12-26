@@ -295,6 +295,7 @@ export class EventsService {
             name: sport.name,
             slug: sport.slug,
             sportCategory: sport.sportCategory,
+            competitionTrack: sport.competitionTrack,
             iconUrl: sport.iconUrl,
             coverImage: sport.coverImage,
             description: sport.description,
@@ -555,19 +556,6 @@ export class EventsService {
       });
     }
 
-    const columnMap: Record<EventAssetType, 'logoUrl' | 'heroBannerUrl' | 'faviconUrl'> = {
-      logo: 'logoUrl',
-      hero_banner: 'heroBannerUrl',
-      favicon: 'faviconUrl',
-    };
-    const dbColumnMap: Record<EventAssetType, string> = {
-      logo: 'logo_url',
-      hero_banner: 'hero_banner_url',
-      favicon: 'favicon_url',
-    };
-
-    const column = columnMap[assetType];
-
     const result = await this.storageService.uploadWithRollback(
       {
         buffer: file.buffer,
@@ -579,41 +567,92 @@ export class EventsService {
       async (uploaded) => {
         const assetUrl = uploaded.publicUrl ?? uploaded.key;
 
-        await this.prisma.withTenant(eventId, async (tx) => {
-          await tx.event.update({
-            where: { id: eventId },
-            data: { [column]: assetUrl },
+        if (assetType === 'social_card_logo' || assetType === 'social_card_bg') {
+          const socialCardKey = assetType === 'social_card_logo' ? 'logo_url' : 'background_url';
+
+          await this.prisma.withTenant(eventId, async (tx) => {
+            const current = await tx.event.findUnique({
+              where: { id: eventId },
+              select: { themeConfig: true },
+            });
+            const parsedTheme = themeConfigV1Schema.safeParse(current?.themeConfig);
+            const baseTheme = parsedTheme.success ? parsedTheme.data : DEFAULT_THEME_CONFIG;
+            const nextTheme = {
+              ...baseTheme,
+              social_card: {
+                ...(baseTheme.social_card ?? {}),
+                [socialCardKey]: assetUrl,
+              },
+            };
+
+            await tx.event.update({
+              where: { id: eventId },
+              data: { themeConfig: nextTheme as Prisma.InputJsonValue },
+            });
+
+            await this.auditService.recordTenantTx(tx, eventId, {
+              action: EVENT_AUDIT_ACTIONS.EVENT_ASSET_UPLOADED,
+              actorUserId: actor.id,
+              targetTable: 'events',
+              targetId: eventId,
+              newValue: {
+                assetType,
+                key: uploaded.key,
+                mimeType: uploaded.mimeType,
+                sizeBytes: uploaded.sizeBytes,
+              },
+              metadata,
+            });
+          });
+        } else {
+          const columnMap: Record<'logo' | 'hero_banner' | 'favicon', 'logoUrl' | 'heroBannerUrl' | 'faviconUrl'> = {
+            logo: 'logoUrl',
+            hero_banner: 'heroBannerUrl',
+            favicon: 'faviconUrl',
+          };
+          const dbColumnMap: Record<'logo' | 'hero_banner' | 'favicon', string> = {
+            logo: 'logo_url',
+            hero_banner: 'hero_banner_url',
+            favicon: 'favicon_url',
+          };
+          const column = columnMap[assetType];
+
+          await this.prisma.withTenant(eventId, async (tx) => {
+            await tx.event.update({
+              where: { id: eventId },
+              data: { [column]: assetUrl },
+            });
+
+            await this.auditService.recordTenantTx(tx, eventId, {
+              action: EVENT_AUDIT_ACTIONS.EVENT_ASSET_UPLOADED,
+              actorUserId: actor.id,
+              targetTable: 'events',
+              targetId: eventId,
+              newValue: {
+                assetType,
+                key: uploaded.key,
+                mimeType: uploaded.mimeType,
+                sizeBytes: uploaded.sizeBytes,
+              },
+              metadata,
+            });
           });
 
-          await this.auditService.recordTenantTx(tx, eventId, {
-            action: EVENT_AUDIT_ACTIONS.EVENT_ASSET_UPLOADED,
-            actorUserId: actor.id,
-            targetTable: 'events',
-            targetId: eventId,
-            newValue: {
-              assetType,
-              key: uploaded.key,
-              mimeType: uploaded.mimeType,
-              sizeBytes: uploaded.sizeBytes,
-            },
-            metadata,
-          });
-        });
-
-        // Enqueue async WebP <= 300KB compression via apps/worker (NFR-02)
-        if (uploaded.mimeType !== 'image/webp' || uploaded.sizeBytes > 300 * 1024) {
-          const targetKey = uploaded.key.replace(/\.[^.]+$/, '.webp');
-          await this.queueProducer.enqueueMediaCompression({
-            eventId,
-            sourceBucket: uploaded.bucket,
-            sourceKey: uploaded.key,
-            targetBucket: uploaded.bucket,
-            targetKey,
-            targetTable: 'events',
-            targetId: eventId,
-            targetColumn: dbColumnMap[assetType],
-            maxSizeKb: 300,
-          });
+          // Enqueue async WebP <= 300KB compression via apps/worker (NFR-02)
+          if (uploaded.mimeType !== 'image/webp' || uploaded.sizeBytes > 300 * 1024) {
+            const targetKey = uploaded.key.replace(/\.[^.]+$/, '.webp');
+            await this.queueProducer.enqueueMediaCompression({
+              eventId,
+              sourceBucket: uploaded.bucket,
+              sourceKey: uploaded.key,
+              targetBucket: uploaded.bucket,
+              targetKey,
+              targetTable: 'events',
+              targetId: eventId,
+              targetColumn: dbColumnMap[assetType],
+              maxSizeKb: 300,
+            });
+          }
         }
 
         return {
@@ -650,9 +689,7 @@ export class EventsService {
 
     const where: Prisma.EventWhereInput = {
       ...baseWhere,
-      status: query.status
-        ? query.status
-        : { in: [EventStatus.active, EventStatus.archived] },
+      status: query.status ? query.status : { in: [EventStatus.active, EventStatus.archived] },
     };
 
     const skip = (query.page - 1) * query.limit;

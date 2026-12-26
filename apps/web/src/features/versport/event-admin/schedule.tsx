@@ -53,7 +53,9 @@ const statusOptions = Object.entries(matchStatusLabels) as [MatchStatus, string]
 const nameOf = (items: { id: string; name: string }[], id: string) =>
   items.find((item) => item.id === id)?.name;
 const participants = (data: EventData, match: Match) =>
-  [match.homeId, match.awayId].map((id) => nameOf(data.teams, id) ?? 'รอคู่แข่งขัน').join(' — ');
+  match.rankedEntries
+    ? `รอบจัดอันดับ · ${match.rankedEntries.length} รายการสมัคร`
+    : [match.homeId, match.awayId].map((id) => nameOf(data.teams, id) ?? 'รอคู่แข่งขัน').join(' — ');
 
 const initialFilters = { search: '', sport: '', division: '', venue: '', status: '', date: '' };
 const matchTone: Record<MatchStatus, 'neutral' | 'live' | 'finished' | 'warning' | 'danger'> = {
@@ -397,8 +399,15 @@ function ScheduleWorkspace({
       initial,
       override,
     }: NonNullable<typeof editor> & { override?: { reason: string } }) {
-      const entriesChanged = !match || draft.home !== initial.home || draft.away !== initial.away;
-      if (draft.home && draft.home === draft.away)
+      const ranking = data.divisions.some(
+        ({ id, format }) => id === draft.divisionId && format === 'ranking',
+      );
+      if (ranking && !match) {
+        throw new AdapterError('VALIDATION', 'ใช้จัดตารางอัตโนมัติเพื่อสร้างรอบจัดอันดับ');
+      }
+      const entriesChanged =
+        !ranking && (!match || draft.home !== initial.home || draft.away !== initial.away);
+      if (!ranking && draft.home && draft.home === draft.away)
         throw new AdapterError('VALIDATION', 'ทีมเหย้าและทีมเยือนต้องเป็นคนละรายการสมัคร');
       const entries: MatchSlot[] = [];
       if (entriesChanged) {
@@ -597,35 +606,56 @@ function ScheduleWorkspace({
                   />
                 </>
               )}
-              {(['home', 'away'] as const).map((side) => (
-                <Field key={side} label={side === 'home' ? 'ทีมเหย้า' : 'ทีมเยือน'}>
-                  <select
-                    value={draft[side]}
-                    onChange={(event) => change({ [side]: event.target.value })}
-                    disabled={!division}
-                  >
-                    <option value="">รอคู่แข่งขัน</option>
-                    {editor?.initial[side] === legacyEntry && (
-                      <option value={legacyEntry}>
-                        {nameOf(
-                          data.teams,
-                          side === 'home' ? (match?.homeId ?? '') : (match?.awayId ?? ''),
-                        )}{' '}
-                        (คู่แข่งขันเดิม)
-                      </option>
-                    )}
-                    {entries.map((entry) => (
-                      <option
-                        key={entry.id}
-                        value={entry.id}
-                        disabled={entry.id === draft[side === 'home' ? 'away' : 'home']}
-                      >
-                        {entry.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              ))}
+              {division?.format === 'ranking' ? (
+                <div className="grid gap-2">
+                  {match ? (
+                    <ul
+                      className="list-decimal space-y-1 pl-6 text-sm"
+                      aria-label="ผู้เข้าแข่งขันรอบจัดอันดับ"
+                    >
+                      {match.rankedEntries?.map(({ entryId, teamName }) => (
+                        <li key={entryId}>
+                          {nameOf(data.entries, entryId) ?? teamName ?? 'ผู้เข้าแข่งขัน'}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <Action href={eventPath(data.event.slug, '/manage/auto-schedule')}>
+                      สร้างรอบจัดอันดับด้วยการจัดตารางอัตโนมัติ
+                    </Action>
+                  )}
+                </div>
+              ) : (
+                (['home', 'away'] as const).map((side) => (
+                  <Field key={side} label={side === 'home' ? 'ทีมเหย้า' : 'ทีมเยือน'}>
+                    <select
+                      value={draft[side]}
+                      onChange={(event) => change({ [side]: event.target.value })}
+                      disabled={!division}
+                    >
+                      <option value="">รอคู่แข่งขัน</option>
+                      {editor?.initial[side] === legacyEntry && (
+                        <option value={legacyEntry}>
+                          {nameOf(
+                            data.teams,
+                            side === 'home' ? (match?.homeId ?? '') : (match?.awayId ?? ''),
+                          )}{' '}
+                          (คู่แข่งขันเดิม)
+                        </option>
+                      )}
+                      {entries.map((entry) => (
+                        <option
+                          key={entry.id}
+                          value={entry.id}
+                          disabled={entry.id === draft[side === 'home' ? 'away' : 'home']}
+                        >
+                          {entry.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                ))
+              )}
               <SelectField
                 label="สนามแข่งขัน"
                 optional
@@ -701,7 +731,7 @@ function ScheduleWorkspace({
               </p>
             )}
             <div className="vs-actions vs-schedule-actions [&>a]:w-full [&>a]:flex-[1_1_100%] [&>button]:w-full [&>button]:flex-[1_1_100%] min-[761px]:[&>a]:w-auto min-[761px]:[&>a]:flex-[0_1_15rem] min-[761px]:[&>button]:w-auto min-[761px]:[&>button]:flex-[0_1_15rem]">
-              {!readOnly && (
+              {!readOnly && (match || division?.format !== 'ranking') && (
                 <Button type="submit" primary disabled={save.isPending || !dirty}>
                   {save.isPending
                     ? 'กำลังบันทึก'

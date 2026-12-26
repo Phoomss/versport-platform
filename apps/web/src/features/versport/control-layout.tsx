@@ -1,11 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronRight, Menu, type LucideIcon } from 'lucide-react';
+import { ChevronDown, ChevronRight, Menu, type LucideIcon } from 'lucide-react';
 import { useRef, type MouseEventHandler, type ReactNode, type Ref } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ShadcnButton } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { Brand } from './ui';
 
@@ -16,10 +22,9 @@ export interface NavItem {
   icon: LucideIcon;
 }
 
-export interface NavGroup {
-  title: string;
-  items: NavItem[];
-}
+export type NavGroup = { items: NavItem[] } & (
+  { title: string; collapsible?: boolean } | { title?: undefined; collapsible?: never }
+);
 
 export interface QuickNavItem extends NavItem {
   ariaLabel: string;
@@ -39,32 +44,62 @@ export function ControlPanelNavigation({
   onSelect?: () => void;
 }) {
   return (
-    <nav className="vs-management-nav flex flex-1 flex-col gap-4" aria-label="เมนูจัดการงาน">
+    <nav className="vs-management-nav flex flex-1 flex-col gap-3" aria-label="เมนูจัดการงาน">
       {switcher}
-      {groups.map((group) => (
-        <div className="vs-nav-group grid gap-1" key={group.title}>
-          <span className="vs-nav-group-label px-3 pb-1 pt-1 text-[0.7rem] font-bold tracking-wide text-muted-foreground">
-            {group.title}
-          </span>
-          {group.items.map(({ key, href, label, icon: Icon }) => (
-            <ShadcnButton
+      {groups.map((group) => {
+        const items = (
+          <ul className="m-0 grid list-none gap-0.5 p-0">
+            {group.items.map(({ key, href, label, icon: Icon }) => (
+              <li key={key}>
+                <ShadcnButton
+                  asChild
+                  variant="ghost"
+                  className="min-h-11 w-full justify-start gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold aria-[current=page]:bg-accent aria-[current=page]:font-bold aria-[current=page]:text-accent-foreground aria-[current=page]:shadow-[inset_3px_0_0_var(--accent-foreground)]"
+                >
+                  <Link
+                    href={href}
+                    onClick={onSelect}
+                    aria-current={key === selected ? 'page' : undefined}
+                  >
+                    <Icon size={18} aria-hidden="true" className="vs-nav-icon shrink-0" />
+                    <span className="whitespace-normal">{label}</span>
+                  </Link>
+                </ShadcnButton>
+              </li>
+            ))}
+          </ul>
+        );
+        const key = group.title ?? group.items[0]?.key;
+        if (group.collapsible) {
+          return (
+            <details
               key={key}
-              asChild
-              variant="ghost"
-              className="min-h-11 w-full justify-start gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold aria-[current=page]:bg-accent aria-[current=page]:font-bold aria-[current=page]:text-accent-foreground aria-[current=page]:shadow-[inset_3px_0_0_var(--accent-foreground)]"
+              open={group.items.some((item) => item.key === selected)}
+              className="group"
             >
-              <Link
-                href={href}
-                onClick={onSelect}
-                aria-current={key === selected ? 'page' : undefined}
-              >
-                <Icon size={18} aria-hidden="true" className="vs-nav-icon shrink-0" />
-                <span>{label}</span>
-              </Link>
-            </ShadcnButton>
-          ))}
-        </div>
-      ))}
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3 text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                {group.title}
+                <ChevronDown
+                  size={16}
+                  aria-hidden="true"
+                  className="shrink-0 group-open:rotate-180"
+                />
+              </summary>
+              {items}
+            </details>
+          );
+        }
+        return (
+          <div className="vs-nav-group grid gap-0.5" key={key}>
+            {group.title && (
+              <span className="vs-nav-group-label px-3 py-1 text-xs font-bold text-muted-foreground">
+                {group.title}
+              </span>
+            )}
+            {items}
+          </div>
+        );
+      })}
       <div className="vs-nav-footer mt-auto border-t border-border pt-3">{footer}</div>
     </nav>
   );
@@ -121,6 +156,7 @@ export function ControlPanelFrame({
 }) {
   const returnFocus = useRef<HTMLElement | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const sectionInDrawer = !quickNavItems.some((item) => item.key === selected);
   return (
     <div
       className={cn(
@@ -169,7 +205,6 @@ export function ControlPanelFrame({
         <SheetContent
           side="left"
           closeLabel="ปิด"
-          aria-describedby={undefined}
           className="p-0"
           onOpenAutoFocus={() => {
             returnFocus.current =
@@ -186,7 +221,7 @@ export function ControlPanelFrame({
           <SheetHeader>
             <Brand />
             <SheetTitle>เมนูจัดการงาน</SheetTitle>
-            <p className="text-xs text-muted-foreground">{drawerDescription}</p>
+            <SheetDescription>{drawerDescription}</SheetDescription>
           </SheetHeader>
           <div className="vs-management-drawer flex flex-1 flex-col overflow-y-auto px-4 pb-6">
             {navigation(() => onDrawerChange(false))}
@@ -297,7 +332,10 @@ export function ControlPanelFrame({
           aria-haspopup="dialog"
           aria-expanded={drawer}
           onClick={() => onDrawerChange(true)}
-          className="grid min-h-[50px] min-w-0 content-center justify-items-center gap-0.5 rounded-xl px-1 py-1 text-[0.72rem] font-semibold text-muted-foreground"
+          className={cn(
+            'grid min-h-[50px] min-w-0 content-center justify-items-center gap-0.5 rounded-xl px-1 py-1 text-[0.72rem] font-semibold text-muted-foreground',
+            sectionInDrawer && 'bg-accent text-accent-foreground',
+          )}
         >
           <Menu size={19} aria-hidden="true" />
           <span>เมนู</span>

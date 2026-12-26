@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { EventStatus, type MediaAsset, type Prisma } from '@versport/database';
 import { buildPaginationMeta, ERROR_CODES } from '@versport/shared';
 import type { RequestMetadata } from '../../../common/utils/request-metadata.util';
@@ -8,11 +13,12 @@ import { StorageService } from '../../../infrastructure/storage/storage.service'
 import { AuditService } from '../../audit/services/audit.service';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import type { UploadedFilePayload } from '../../events/interfaces/events.interfaces';
-import type { ListMediaQuery, UploadMediaInput } from '../dto/media.schemas';
+import type { ListMediaQuery, ListTenantMediaQuery, UploadMediaInput } from '../dto/media.schemas';
 import type { MediaAssetItem, PaginatedMediaAssets } from '../interfaces/media.interfaces';
 
 export const MEDIA_AUDIT_ACTIONS = {
   MEDIA_ASSET_UPLOADED: 'MEDIA_ASSET_UPLOADED',
+  MEDIA_ASSET_CATEGORY_UPDATED: 'MEDIA_ASSET_CATEGORY_UPDATED',
   MEDIA_ASSET_SOFT_DELETED: 'MEDIA_ASSET_SOFT_DELETED',
 } as const;
 
@@ -34,12 +40,36 @@ export class MediaService {
     private readonly queueProducer: QueueProducerService,
   ) {}
 
-  async listTenantMedia(eventId: string, query: ListMediaQuery): Promise<PaginatedMediaAssets> {
+  listTenantMedia(eventId: string, query: ListTenantMediaQuery): Promise<PaginatedMediaAssets> {
+    return this.listMedia(eventId, query, true);
+  }
+
+  async listCategories(eventId: string): Promise<string[]> {
+    const rows = await this.prisma.withTenant(eventId, (tx) =>
+      tx.mediaAsset.groupBy({
+        by: ['category'],
+        where: { eventId, deletedAt: null, category: { not: null } },
+        orderBy: { category: 'asc' },
+      }),
+    );
+    return rows.flatMap(({ category }) => (category === null ? [] : [category]));
+  }
+
+  private async listMedia(
+    eventId: string,
+    query: ListTenantMediaQuery,
+    includeCategory: boolean,
+  ): Promise<PaginatedMediaAssets> {
     const where: Prisma.MediaAssetWhereInput = {
       eventId,
       deletedAt: null,
       ...(query.matchId ? { matchId: query.matchId } : {}),
       ...(query.newsId ? { newsId: query.newsId } : {}),
+      ...(query.uncategorized
+        ? { category: null }
+        : query.category
+          ? { category: query.category }
+          : {}),
     };
 
     const skip = (query.page - 1) * query.limit;
@@ -47,7 +77,7 @@ export class MediaService {
       const [rows, total] = await Promise.all([
         tx.mediaAsset.findMany({
           where,
-          orderBy: { createdAt: 'desc' },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip,
           take: query.limit,
         }),
@@ -55,7 +85,7 @@ export class MediaService {
       ]);
 
       return {
-        items: rows.map((row) => this.mapMedia(row)),
+        items: rows.map((row) => this.mapMedia(row, includeCategory)),
         pagination: buildPaginationMeta(query.page, query.limit, total),
       };
     });
@@ -78,7 +108,7 @@ export class MediaService {
       });
     }
 
-    return this.listTenantMedia(event.id, query);
+    return this.listMedia(event.id, query, false);
   }
 
   async uploadMediaAsset(
@@ -145,6 +175,7 @@ export class MediaService {
               newsId: input.newsId ?? null,
               fileUrl,
               caption: input.caption ?? null,
+              category: input.category ?? null,
               mimeType: uploaded.mimeType,
               fileSizeBytes: uploaded.sizeBytes,
               uploadedBy: actor.id,
@@ -160,6 +191,7 @@ export class MediaService {
               key: uploaded.key,
               matchId: row.matchId,
               newsId: row.newsId,
+              category: row.category,
               mimeType: uploaded.mimeType,
             },
             metadata,
@@ -185,6 +217,50 @@ export class MediaService {
         return this.mapMedia(created);
       },
     );
+  }
+
+  async updateCategory(
+    eventId: string,
+    mediaId: string,
+    category: string | null,
+    actor: AuthenticatedUser,
+    metadata?: RequestMetadata,
+  ): Promise<MediaAssetItem> {
+    return this.prisma.withTenant(eventId, async (tx) => {
+      const where = { id: mediaId, eventId, deletedAt: null };
+      const existing = await tx.mediaAsset.findFirst({ where });
+      if (!existing) {
+        throw new NotFoundException({
+          code: 'MEDIA_NOT_FOUND',
+          message: 'Media asset not found in this event',
+        });
+      }
+
+      if (existing.category === category) return this.mapMedia(existing);
+
+      const result = await tx.mediaAsset.updateMany({
+        where: { ...where, category: existing.category },
+        data: { category },
+      });
+      if (result.count === 0) {
+        throw new ConflictException({
+          code: 'MEDIA_CHANGED',
+          message: 'ภาพถูกแก้ไขหรือลบแล้ว กรุณาอัปเดตคลังสื่อก่อนลองอีกครั้ง',
+        });
+      }
+
+      await this.auditService.recordTenantTx(tx, eventId, {
+        action: MEDIA_AUDIT_ACTIONS.MEDIA_ASSET_CATEGORY_UPDATED,
+        actorUserId: actor.id,
+        targetTable: 'media_assets',
+        targetId: mediaId,
+        oldValue: { category: existing.category },
+        newValue: { category },
+        metadata,
+      });
+
+      return this.mapMedia(await tx.mediaAsset.findFirstOrThrow({ where }));
+    });
   }
 
   async softDeleteMedia(
@@ -223,7 +299,7 @@ export class MediaService {
     return { softDeleted: true, mediaId };
   }
 
-  private mapMedia(row: MediaAsset): MediaAssetItem {
+  private mapMedia(row: MediaAsset, includeCategory = true): MediaAssetItem {
     return {
       id: row.id,
       eventId: row.eventId,
@@ -231,6 +307,7 @@ export class MediaService {
       newsId: row.newsId,
       fileUrl: row.fileUrl,
       caption: row.caption,
+      ...(includeCategory ? { category: row.category } : {}),
       mimeType: row.mimeType,
       fileSizeBytes: row.fileSizeBytes,
       uploadedBy: row.uploadedBy,

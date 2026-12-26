@@ -1,6 +1,27 @@
 import type { CSSProperties } from 'react';
-import { themeConfigV1Schema, type ThemeConfigV1 } from '@versport/shared';
-import { eventFonts, presets, type EventTheme, type Preset, type SportEvent } from './contracts';
+import {
+  socialCardConfigV1Schema,
+  themeConfigV1Schema,
+  type ThemeConfigV1,
+} from '@versport/shared';
+import {
+  eventFonts,
+  presets,
+  type EventSocialCardSettings,
+  type EventTheme,
+  type Preset,
+  type SportEvent,
+} from './contracts';
+
+export const defaultSocialCardSettings: EventSocialCardSettings = {
+  backgroundMode: 'auto',
+  backgroundBlur: 8,
+  overlayOpacity: 62,
+  showEventLogo: true,
+  showTeamLogos: true,
+  showVenue: true,
+  showVersportBadge: true,
+};
 
 export const presetColors: Record<Preset, string> = {
   Athletic: '#C6F432',
@@ -27,12 +48,36 @@ export function eventThemeFromDto(dto: EventThemeDto): EventTheme {
   if (dto.heroBannerUrl) assets.banner = { name: 'แบนเนอร์ปัจจุบัน', src: dto.heroBannerUrl };
   if (dto.faviconUrl) assets.favicon = { name: 'ไอคอนแท็บปัจจุบัน', src: dto.faviconUrl };
 
+  const sc = config?.social_card;
+  if (sc?.logo_url) assets.socialCardLogo = { name: 'โลโก้การ์ดปัจจุบัน', src: sc.logo_url };
+  if (sc?.background_url)
+    assets.socialCardBg = { name: 'พื้นหลังการ์ดปัจจุบัน', src: sc.background_url };
+
+  const socialCard: EventSocialCardSettings | undefined = sc
+    ? {
+        backgroundMode: sc.background_mode,
+        backgroundColor: sc.background_color,
+        accentColor: sc.accent_color,
+        backgroundBlur: sc.background_blur,
+        overlayOpacity: sc.overlay_opacity,
+        headerTitle: sc.header_title,
+        headerSubtitle: sc.header_subtitle,
+        bannerLabel: sc.banner_label,
+        footerTagline: sc.footer_tagline,
+        showEventLogo: sc.show_event_logo,
+        showTeamLogos: sc.show_team_logos,
+        showVenue: sc.show_venue,
+        showVersportBadge: sc.show_versport_badge,
+      }
+    : undefined;
+
   return {
     preset: preset ?? 'Athletic',
     mode: config && contrastText(config.background_color) === '#FFFFFF' ? 'dark' : 'light',
     brand: preset ? undefined : color,
     font: config?.font_family ?? 'Noto Sans Thai',
     assets: Object.keys(assets).length ? assets : undefined,
+    ...(socialCard ? { socialCard } : {}),
   };
 }
 
@@ -72,8 +117,21 @@ export function themeAppearanceChanged(theme: EventTheme, previous: EventTheme) 
     theme.preset !== previous.preset ||
     theme.brand !== previous.brand ||
     theme.mode !== previous.mode ||
-    theme.font !== previous.font
+    theme.font !== previous.font ||
+    JSON.stringify(theme.socialCard ?? null) !== JSON.stringify(previous.socialCard ?? null) ||
+    theme.assets?.socialCardLogo?.src !== previous.assets?.socialCardLogo?.src ||
+    theme.assets?.socialCardBg?.src !== previous.assets?.socialCardBg?.src
   );
+}
+
+function optionalHex(value: string | undefined): string | undefined {
+  const trimmed = value?.trim().toUpperCase();
+  return trimmed && opaqueHex.test(trimmed) ? trimmed : undefined;
+}
+
+function optionalText(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed || undefined;
 }
 
 export function themeConfigPatch(
@@ -84,6 +142,59 @@ export function themeConfigPatch(
   const parsed = themeConfigV1Schema.safeParse(stored);
   const dark = theme.mode === 'dark';
   const config: ThemeConfigV1 = themeConfigV1Schema.parse({ schema_version: 1 });
+  const existingSocial = parsed.success ? parsed.data.social_card : undefined;
+  const sc = theme.socialCard ?? defaultSocialCardSettings;
+
+  const logoSrc = theme.assets?.socialCardLogo?.src;
+  const nextLogoUrl = logoSrc
+    ? logoSrc.startsWith('data:')
+      ? existingSocial?.logo_url
+      : logoSrc
+    : theme.assets?.socialCardLogo === undefined && previous.assets?.socialCardLogo
+      ? null
+      : existingSocial?.logo_url;
+
+  const bgSrc = theme.assets?.socialCardBg?.src;
+  const nextBgUrl = bgSrc
+    ? bgSrc.startsWith('data:')
+      ? existingSocial?.background_url
+      : bgSrc
+    : theme.assets?.socialCardBg === undefined && previous.assets?.socialCardBg
+      ? null
+      : existingSocial?.background_url;
+
+  const hasSocialChanges =
+    Boolean(theme.socialCard) ||
+    nextLogoUrl !== undefined ||
+    nextBgUrl !== undefined ||
+    Boolean(existingSocial);
+
+  const nextSocialCard = hasSocialChanges
+    ? socialCardConfigV1Schema.parse({
+        ...(nextLogoUrl !== undefined ? { logo_url: nextLogoUrl } : {}),
+        ...(nextBgUrl !== undefined ? { background_url: nextBgUrl } : {}),
+        background_mode: sc.backgroundMode,
+        ...(optionalHex(sc.backgroundColor)
+          ? { background_color: optionalHex(sc.backgroundColor) }
+          : {}),
+        ...(optionalHex(sc.accentColor) ? { accent_color: optionalHex(sc.accentColor) } : {}),
+        background_blur: sc.backgroundBlur,
+        overlay_opacity: sc.overlayOpacity,
+        ...(optionalText(sc.headerTitle) ? { header_title: optionalText(sc.headerTitle) } : {}),
+        ...(optionalText(sc.headerSubtitle)
+          ? { header_subtitle: optionalText(sc.headerSubtitle) }
+          : {}),
+        ...(optionalText(sc.bannerLabel) ? { banner_label: optionalText(sc.bannerLabel) } : {}),
+        ...(optionalText(sc.footerTagline)
+          ? { footer_tagline: optionalText(sc.footerTagline) }
+          : {}),
+        show_event_logo: sc.showEventLogo,
+        show_team_logos: sc.showTeamLogos,
+        show_venue: sc.showVenue,
+        show_versport_badge: sc.showVersportBadge,
+      })
+    : undefined;
+
   return {
     ...config,
     ...(parsed.success ? parsed.data : {}),
@@ -100,6 +211,7 @@ export function themeConfigPatch(
     ...(theme.font !== previous.font || !parsed.success
       ? { font_family: themeConfigV1Schema.shape.font_family.parse(theme.font) }
       : {}),
+    ...(nextSocialCard ? { social_card: nextSocialCard } : {}),
   };
 }
 

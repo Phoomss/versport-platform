@@ -2,12 +2,14 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 import {
   AlertCircle,
   CalendarDays,
   CheckCircle2,
   ChevronRight,
   Clock,
+  ExternalLink,
   ImageDown,
   MapPin,
   Network,
@@ -31,6 +33,7 @@ export function MatchDetail({
   real?: boolean;
 }) {
   const params = useSearchParams();
+  const [cardPreviewFailed, setCardPreviewFailed] = useState(false);
   const match = data.matches.find((item) => item.id === route.resourceId);
   const path = (tail: string) => eventPath(data.event.slug, tail);
   const backToResults = params.get('from') === 'results';
@@ -237,23 +240,77 @@ export function MatchDetail({
             </Link>
           </ShadcnButton>
         )}
-        {real && (match.scoreDisplay !== null || match.matchStatus === 'finished') && (
-          <ShadcnButton
-            asChild
-            variant="outline"
-            className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
-          >
-            <a
-              href={`/api/v1/public/e/${encodeURIComponent(data.event.slug)}/matches/${encodeURIComponent(match.id)}/social-card.png`}
-              target="_blank"
-              rel="noopener noreferrer"
+        {real &&
+          !match.rankedEntries &&
+          (match.scoreDisplay !== null ||
+            match.matchStatus === 'finished' ||
+            match.matchStatus === 'live') && (
+            <ShadcnButton
+              asChild
+              variant="outline"
+              className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
             >
-              <ImageDown className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
-              <span>การ์ดผลแข่ง PNG</span>
-            </a>
-          </ShadcnButton>
-        )}
+              <a
+                href={`/api/v1/public/e/${encodeURIComponent(data.event.slug)}/matches/${encodeURIComponent(match.id)}/social-card.png`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ImageDown className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
+                <span>การ์ดผลแข่ง PNG</span>
+              </a>
+            </ShadcnButton>
+          )}
       </div>
+
+      {real &&
+        !match.rankedEntries &&
+        (match.scoreDisplay !== null ||
+          match.matchStatus === 'finished' ||
+          match.matchStatus === 'live') &&
+        !cardPreviewFailed && (() => {
+          const socialCardUrl = `/api/v1/public/e/${encodeURIComponent(data.event.slug)}/matches/${encodeURIComponent(match.id)}/social-card.png`;
+          return (
+            <Card className="border-border bg-card p-5 sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                <img
+                  src={socialCardUrl}
+                  alt="ตัวอย่างการ์ดแชร์ผลแข่งขัน"
+                  loading="lazy"
+                  onError={() => setCardPreviewFailed(true)}
+                  className="aspect-square w-full max-w-[320px] shrink-0 rounded-xl border border-border object-cover shadow-sm"
+                />
+                <div className="space-y-3">
+                  <div>
+                    <h2 className="text-base font-extrabold text-foreground">
+                      การ์ดแชร์ผลแข่งขัน (Social Card)
+                    </h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      ภาพผลแข่งขันขนาด 1080×1080 พร้อมโลโก้งานและโลโก้ทีม สำหรับแชร์ลงโซเชียลมีเดีย
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2.5">
+                    <ShadcnButton asChild className="rounded-xl text-sm font-semibold">
+                      <a href={socialCardUrl} download={`match-${match.id}-card.png`}>
+                        <ImageDown className="h-4 w-4" aria-hidden="true" />
+                        <span>ดาวน์โหลดการ์ด PNG</span>
+                      </a>
+                    </ShadcnButton>
+                    <ShadcnButton
+                      asChild
+                      variant="outline"
+                      className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
+                    >
+                      <a href={socialCardUrl} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
+                        <span>เปิดภาพขนาดเต็ม</span>
+                      </a>
+                    </ShadcnButton>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          );
+        })()}
     </div>
   );
 }

@@ -203,6 +203,7 @@ COPY --from=prod-deps --chown=node:node /app ./
 COPY --from=builder --chown=node:node /app/packages/shared/dist ./packages/shared/dist
 COPY --from=builder --chown=node:node /app/packages/database/dist ./packages/database/dist
 COPY --from=builder --chown=node:node /app/apps/api/dist ./apps/api/dist
+COPY --chown=node:node apps/worker/assets/fonts/Sarabun-*.ttf apps/worker/assets/fonts/Sarabun-OFL.txt ./apps/worker/assets/fonts/
 
 USER node
 EXPOSE 4000

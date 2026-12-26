@@ -7,6 +7,7 @@ export interface MediaAssetItem {
   newsId: string | null;
   fileUrl: string;
   caption: string | null;
+  category?: string | null;
   mimeType: string | null;
   fileSizeBytes: number | null;
   uploadedBy: string;

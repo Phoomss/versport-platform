@@ -38,10 +38,8 @@ function BracketCard({
 
   const homeScore = match.score?.type === 'points' ? match.score.home : match.scoreSummary?.[0];
   const awayScore = match.score?.type === 'points' ? match.score.away : match.scoreSummary?.[1];
-  const homeWon =
-    homeScore !== undefined && awayScore !== undefined && homeScore > awayScore;
-  const awayWon =
-    homeScore !== undefined && awayScore !== undefined && awayScore > homeScore;
+  const homeWon = homeScore !== undefined && awayScore !== undefined && homeScore > awayScore;
+  const awayWon = homeScore !== undefined && awayScore !== undefined && awayScore > homeScore;
 
   const content = (
     <div className="flex w-full flex-col gap-2 text-left">
@@ -50,9 +48,7 @@ function BracketCard({
           {match.matchNumber ? `คู่ที่ ${match.matchNumber}` : slot.matchId} · {slot.label}
         </span>
         <Badge
-          variant={
-            isLive || official ? 'live' : slot.bye || awaiting ? 'neutral' : 'provisional'
-          }
+          variant={isLive || official ? 'live' : slot.bye || awaiting ? 'neutral' : 'provisional'}
           className="rounded-full px-2 py-0.5 text-[0.68rem] font-semibold leading-none"
         >
           {status}
@@ -164,6 +160,7 @@ export function BracketBoard({
   onSelect?: (id: string, button: HTMLButtonElement) => void;
   published?: boolean;
 }) {
+<<<<<<< HEAD
   const matchNumbers = new Map(
     [...rounds.values()].flatMap((records) =>
       records.map(({ match }) => [match.id, match.matchNumber] as const),
@@ -173,17 +170,15 @@ export function BracketBoard({
   const visibleRounds = [...rounds].filter(
     ([round]) => !selectedRound || selectedRound === round,
   );
+=======
+  const visibleRounds = [...rounds].filter(([round]) => !selectedRound || selectedRound === round);
+>>>>>>> origin/develop
 
   return (
-    <div
-      className="space-y-4"
-      aria-label={list ? 'รายการตามรอบ' : 'สายการแข่งขันตามรอบ'}
-    >
+    <div className="space-y-4" aria-label={list ? 'รายการตามรอบ' : 'สายการแข่งขันตามรอบ'}>
       <div
         className={cn(
-          list
-            ? 'grid grid-cols-1 gap-5'
-            : 'flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory',
+          list ? 'grid grid-cols-1 gap-5' : 'flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory',
         )}
       >
         {visibleRounds.map(([round, records]) => (
@@ -246,11 +241,7 @@ export function Bracket({ route, data }: { route: ScreenRoute; data: Competition
 
   return (
     <div className="space-y-5">
-      <Heading
-        title={route.title}
-        backHref={eventPath(slug, '/results')}
-        backLabel="กลับผลการแข่งขัน"
-      >
+      <Heading title={route.title} backHref={eventPath(slug, '/results')} backLabel="กลับผลการแข่งขัน">
         {division && `${sport?.name ?? division.name} · ${format}`}
       </Heading>
 

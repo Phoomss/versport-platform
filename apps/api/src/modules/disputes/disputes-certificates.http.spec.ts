@@ -195,6 +195,7 @@ describe('Sprint 3.2 HTTP Integration — Disputes Workflow & E-Certificates Pip
       name: 'Volleyball',
       slug: 'volleyball',
       sportCategory: SportCategory.team,
+      competitionTrack: 'sport',
       iconUrl: null,
       coverImage: null,
       description: null,

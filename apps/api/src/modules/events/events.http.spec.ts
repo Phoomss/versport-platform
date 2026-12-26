@@ -148,35 +148,36 @@ describe('EventsModule HTTP Integration (FR-01.1, FR-01.2, FR-13.4, BR-001)', ()
           return take !== undefined ? filtered.slice(skip, skip + take) : filtered.slice(skip);
         },
       ),
-      count: jest.fn(async ({ where = {} }: { where?: Record<string, unknown> }) =>
-        Array.from(events.values()).filter((e) => {
-          if (where.status) {
-            if (typeof where.status === 'string' && e.status !== where.status) return false;
-            if (
-              typeof where.status === 'object' &&
-              where.status !== null &&
-              'in' in where.status &&
-              Array.isArray((where.status as { in: unknown[] }).in) &&
-              !(where.status as { in: EventStatus[] }).in.includes(e.status)
-            ) {
-              return false;
+      count: jest.fn(
+        async ({ where = {} }: { where?: Record<string, unknown> }) =>
+          Array.from(events.values()).filter((e) => {
+            if (where.status) {
+              if (typeof where.status === 'string' && e.status !== where.status) return false;
+              if (
+                typeof where.status === 'object' &&
+                where.status !== null &&
+                'in' in where.status &&
+                Array.isArray((where.status as { in: unknown[] }).in) &&
+                !(where.status as { in: EventStatus[] }).in.includes(e.status)
+              ) {
+                return false;
+              }
             }
-          }
-          if (where.isPublic !== undefined && e.isPublic !== where.isPublic) return false;
-          if (Array.isArray(where.OR)) {
-            const orMatched = (where.OR as Array<Record<string, { contains?: string }>>).some(
-              (cond) =>
-                Object.entries(cond).some(([field, expr]) => {
-                  const needle = expr?.contains?.toLowerCase();
-                  if (!needle) return false;
-                  const value = e[field as keyof Event];
-                  return typeof value === 'string' && value.toLowerCase().includes(needle);
-                }),
-            );
-            if (!orMatched) return false;
-          }
-          return true;
-        }).length,
+            if (where.isPublic !== undefined && e.isPublic !== where.isPublic) return false;
+            if (Array.isArray(where.OR)) {
+              const orMatched = (where.OR as Array<Record<string, { contains?: string }>>).some(
+                (cond) =>
+                  Object.entries(cond).some(([field, expr]) => {
+                    const needle = expr?.contains?.toLowerCase();
+                    if (!needle) return false;
+                    const value = e[field as keyof Event];
+                    return typeof value === 'string' && value.toLowerCase().includes(needle);
+                  }),
+              );
+              if (!orMatched) return false;
+            }
+            return true;
+          }).length,
       ),
       create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
         const created: Event = {
@@ -301,6 +302,7 @@ describe('EventsModule HTTP Integration (FR-01.1, FR-01.2, FR-13.4, BR-001)', ()
                 name: data.name as string,
                 slug: data.slug as string,
                 sportCategory: (data.sportCategory as SportCategory) ?? SportCategory.team,
+                competitionTrack: (data.competitionTrack as Sport['competitionTrack']) ?? 'sport',
                 iconUrl: (data.iconUrl as string | null) ?? null,
                 coverImage: (data.coverImage as string | null) ?? null,
                 description: (data.description as string | null) ?? null,
@@ -610,6 +612,7 @@ describe('EventsModule HTTP Integration (FR-01.1, FR-01.2, FR-13.4, BR-001)', ()
       name: 'Football',
       slug: 'football',
       sportCategory: SportCategory.team,
+      competitionTrack: 'academic',
       iconUrl: null,
       coverImage: null,
       description: null,
@@ -664,6 +667,7 @@ describe('EventsModule HTTP Integration (FR-01.1, FR-01.2, FR-13.4, BR-001)', ()
     expect(clonedVenue.qrCodeToken).not.toBe('original-qr-token');
     const clonedSport = sports.find((s) => s.eventId === cloneRes.body.event.id)!;
     expect(clonedSport.defaultVenueId).toBe(clonedVenue.id);
+    expect(clonedSport.competitionTrack).toBe('academic');
 
     // Platform list & detail endpoints
     const detailRes = await request(app.getHttpServer())

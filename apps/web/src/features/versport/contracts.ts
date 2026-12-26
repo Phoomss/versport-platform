@@ -1,3 +1,4 @@
+import type { CompetitionTrack } from '@versport/shared';
 import type { QualificationConfigV1, ScoringConfigV1, TieBreakerRulesV1 } from '@versport/shared';
 import type { Audience } from './routes';
 import type { MembersAdapter } from './event-admin/member-contracts';
@@ -16,16 +17,39 @@ export const eventFonts = [
 ] as const;
 export type EventFont = (typeof eventFonts)[number];
 
+export interface EventSocialCardSettings {
+  backgroundMode: 'auto' | 'custom' | 'hero_banner' | 'solid';
+  backgroundColor?: string;
+  accentColor?: string;
+  backgroundBlur: number;
+  overlayOpacity: number;
+  headerTitle?: string;
+  headerSubtitle?: string;
+  bannerLabel?: string;
+  footerTagline?: string;
+  showEventLogo: boolean;
+  showTeamLogos: boolean;
+  showVenue: boolean;
+  showVersportBadge: boolean;
+}
+
 export interface EventTheme {
   preset: Preset;
   mode: ThemeMode;
   brand?: string;
   font?: EventFont;
+<<<<<<< HEAD
   assets?: Partial<Record<'logo' | 'banner' | 'favicon', { name: string; src: string }>>;
   publishedColors?: Pick<
     ThemeConfigV1,
     'secondary_color' | 'accent_color' | 'background_color' | 'surface_color'
   >;
+=======
+  assets?: Partial<
+    Record<'logo' | 'banner' | 'favicon' | 'socialCardLogo' | 'socialCardBg', { name: string; src: string }>
+  >;
+  socialCard?: EventSocialCardSettings;
+>>>>>>> origin/develop
 }
 
 export interface SportEvent {
@@ -65,6 +89,7 @@ export interface SetupRecords {
   sports: Entity & {
     slug: string;
     sportCategory?: 'team' | 'individual';
+    competitionTrack?: CompetitionTrack;
     description: string;
     venueId: string;
     active: boolean;
@@ -90,6 +115,7 @@ export interface SetupRecords {
   entries: Entity & {
     teamId: string;
     divisionId: string;
+    athleteId?: string | null;
     seedNumber?: number | null;
     groupName?: string | null;
     status?: EntryStatus;
@@ -152,6 +178,15 @@ export type ScoreValue =
   | { type: 'time'; homeSeconds: number; awaySeconds: number }
   | { type: 'esports'; home: number; away: number; map: string };
 
+export interface RankedEntry {
+  entryId: string;
+  slot: number;
+  teamId?: string;
+  teamName?: string;
+  scoreNumeric: number | null;
+  rankPosition: number | null;
+}
+
 export interface Match {
   id: string;
   divisionId: string;
@@ -178,6 +213,7 @@ export interface Match {
   score: ScoreValue | null;
   scoreDisplay: string | null;
   scoreSummary?: [number, number];
+  rankedEntries?: RankedEntry[];
   locked: boolean;
   version: number;
   exception?: 'walkover' | 'forfeit' | 'disqualified' | 'cancelled' | 'postponed';
@@ -417,6 +453,7 @@ export interface VersportAdapter extends MembersAdapter {
   directory(): Promise<SportEvent[]>;
   publicEvent(slug: string): Promise<EventData>;
   management(slug: string): Promise<ManagementData>;
+  listEntryParticipants?(slug: string, teamId: string): Promise<Entity[]>;
   assigned(slug: string, matchId?: string): Promise<EventData>;
   saveAssignedScore(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;
   submitAssignedResult(slug: string, matchId: string, command: ResultScoreCommand): Promise<void>;

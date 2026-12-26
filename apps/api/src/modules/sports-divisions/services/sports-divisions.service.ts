@@ -71,6 +71,7 @@ export class SportsDivisionsService {
       deletedAt: null,
       ...(query.includeInactive ? {} : { isActive: true }),
       ...(query.category ? { sportCategory: query.category } : {}),
+      ...(query.competitionTrack ? { competitionTrack: query.competitionTrack } : {}),
     };
     if (query.search) {
       where.OR = [
@@ -150,6 +151,7 @@ export class SportsDivisionsService {
           name: input.name,
           slug: input.slug,
           sportCategory: input.sportCategory,
+          competitionTrack: input.competitionTrack,
           iconUrl: input.iconUrl ?? null,
           coverImage: input.coverImage ?? null,
           description: input.description ?? null,
@@ -173,6 +175,7 @@ export class SportsDivisionsService {
           name: sport.name,
           slug: sport.slug,
           sportCategory: sport.sportCategory,
+          competitionTrack: sport.competitionTrack,
           defaultVenueId: sport.defaultVenueId,
           maxAthletesPerTeam: sport.maxAthletesPerTeam,
         },
@@ -249,6 +252,9 @@ export class SportsDivisionsService {
           ...(input.name !== undefined ? { name: input.name } : {}),
           ...(input.slug !== undefined ? { slug: input.slug } : {}),
           ...(input.sportCategory !== undefined ? { sportCategory: input.sportCategory } : {}),
+          ...(input.competitionTrack !== undefined
+            ? { competitionTrack: input.competitionTrack }
+            : {}),
           ...(input.iconUrl !== undefined ? { iconUrl: input.iconUrl } : {}),
           ...(input.coverImage !== undefined ? { coverImage: input.coverImage } : {}),
           ...(input.description !== undefined ? { description: input.description } : {}),
@@ -277,12 +283,14 @@ export class SportsDivisionsService {
         targetId: sportId,
         oldValue: {
           name: existing.name,
+          competitionTrack: existing.competitionTrack,
           slug: existing.slug,
           isActive: existing.isActive,
           maxAthletesPerTeam: existing.maxAthletesPerTeam,
         },
         newValue: {
           name: sport.name,
+          competitionTrack: sport.competitionTrack,
           slug: sport.slug,
           isActive: sport.isActive,
           maxAthletesPerTeam: sport.maxAthletesPerTeam,
@@ -767,6 +775,7 @@ export class SportsDivisionsService {
       name: sport.name,
       slug: sport.slug,
       sportCategory: sport.sportCategory,
+      competitionTrack: sport.competitionTrack,
       iconUrl: sport.iconUrl,
       coverImage: sport.coverImage,
       description: sport.description,

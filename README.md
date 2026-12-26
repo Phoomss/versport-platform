@@ -108,7 +108,6 @@ After changing Dockerfiles, run `docker compose build` followed by
 to measure CPU/RAM. Smaller image files do not guarantee lower RAM use;
 measure runtime resources with a representative workload.
 
-
 | บริการ                                   | ช่องทางเข้าถึง (ค่าเริ่มต้น)                             |
 | --------------------------------------- | ------------------------------------------------- |
 | Reverse Proxy (`caddy` → `web` + `api`) | `http://localhost` (พอร์ต `80`)                    |
@@ -122,12 +121,27 @@ measure runtime resources with a representative workload.
 
 สร้างอัตโนมัติผ่าน [`packages/database/prisma/seed.ts`](./packages/database/prisma/seed.ts) สำหรับงานตัวอย่าง `versport-demo` และเข้าสู่ระบบได้ที่ `http://localhost/login` หรือ `http://localhost:3000/login` (สามารถเปลี่ยนรหัสผ่านตั้งต้นผ่าน `SEED_ADMIN_PASSWORD` และ `SEED_STAFF_PASSWORD` ใน `.env`):
 
-| บทบาท        | Username      | Email                      | Password            | สิทธิ์ / ขอบเขต                                      |
-| ------------ | ------------- | -------------------------- | ------------------- | -------------------------------------------------- |
-| Super Admin  | `superadmin`  | `admin@versport.local`     | `Admin@Versport2026!` | Platform Super Admin + Event Admin (`versport-demo`) |
-| Event Admin  | `eventadmin`  | `eventadmin@versport.local` | `Staff@Versport2026!` | Event Admin (`versport-demo`)                      |
-| Scorekeeper  | `scorekeeper` | `scorekeeper@versport.local` | `Staff@Versport2026!` | Scorekeeper (`versport-demo`, กีฬา `football`)      |
-| Team Manager | `teammanager` | `teammanager@versport.local` | `Staff@Versport2026!` | Team Manager (`versport-demo`, `ทีมสีแดง`)           |
+| บทบาท        | Username      | Email                        | Password              | สิทธิ์ / ขอบเขต                                         |
+| ------------ | ------------- | ---------------------------- | --------------------- | ---------------------------------------------------- |
+| Super Admin  | `superadmin`  | `admin@versport.local`       | `Admin@Versport2026!` | Platform Super Admin + Event Admin (`versport-demo`) |
+| Event Admin  | `eventadmin`  | `eventadmin@versport.local`  | `Staff@Versport2026!` | Event Admin (`versport-demo`)                        |
+| Scorekeeper  | `scorekeeper` | `scorekeeper@versport.local` | `Staff@Versport2026!` | Scorekeeper (`versport-demo`, ทุกรายการแข่งขันตัวอย่าง)   |
+| Team Manager | `teammanager` | `teammanager@versport.local` | `Staff@Versport2026!` | Team Manager (`versport-demo`, `ทีมสีแดง`)             |
+
+### นำเข้าข้อมูลตัวอย่าง `/e/versport-demo`
+
+ชุดข้อมูลใน [Prisma seed](./packages/database/prisma/demo-competition.ts) ใช้กับฐาน PostgreSQL ของโปรเจกต์ได้โดยตรงหลังลง schema migration แล้ว
+
+```bash
+pnpm db:migrate:deploy
+pnpm db:seed
+```
+
+ข้อมูลจำลองประกอบด้วย 4 ทีม 3 สนาม ข่าวประชาสัมพันธ์ รายชื่อผู้เข้าแข่งขันสมมติ และ 13 แมตช์ของฟุตบอล วอลเลย์บอล กรีฑา อีสปอร์ต และตอบปัญหาวิชาการ มีตัวอย่างแมตช์รอแข่งขัน คะแนนระหว่างแข่ง ผลรอรับรอง ผลทางการ และอันดับร่วมในตารางเหรียญ
+
+เข้า `/e/versport-demo` ผ่านเว็บโหมด Real API หลัง seed เสร็จ รันซ้ำได้เพื่อเติมรายการที่ยังไม่มี ข้อมูลที่มีอยู่และผลที่เจ้าหน้าที่แก้ไว้จะไม่ถูกเขียนทับ ชุดข้อมูลนี้กำหนดวันแข่งขันไว้ที่ 24–26 ธันวาคม 2569 และสถานะแมตช์เป็นส่วนหนึ่งของตัวอย่าง
+
+ก่อนทดสอบ QR ให้เปิด **นักกีฬาและ E-ID** แล้วกด **ออก E-ID** สำหรับผู้เข้าแข่งขันในแมตช์ที่ต้องการ บัตรออกจาก API ของฐานข้อมูลที่ใช้งานอยู่ ส่วนรายชื่อสำหรับเช็กชื่อด้วยมือมีพร้อมหลัง seed แล้ว
 
 ## คำสั่งหลัก (Workspace Scripts)
 

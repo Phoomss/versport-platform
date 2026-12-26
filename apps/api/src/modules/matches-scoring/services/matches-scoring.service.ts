@@ -10,6 +10,7 @@ import {
 import {
   CertificateStatus,
   EventStatus,
+  DivisionFormat,
   MatchOutcome,
   MatchStatus,
   ResultStatus,
@@ -1324,6 +1325,32 @@ export class MatchesScoringService {
             code: ERROR_CODES.VALIDATION_FAILED,
             message: `Entry '${scoreInput.entryId}' is not assigned to this match`,
             details: [{ field: 'entries', message: 'Unknown match entry' }],
+          });
+        }
+      }
+
+      if (existing.division.format === DivisionFormat.ranking) {
+        const scoreIds = new Set(input.entries.map(({ entryId }) => entryId));
+        if (
+          scoreIds.size !== input.entries.length ||
+          (isFinalSubmission && scoreIds.size !== entryMap.size)
+        ) {
+          throw new UnprocessableEntityException({
+            code: ERROR_CODES.VALIDATION_FAILED,
+            message: 'Ranked scores must be unique and final results must cover every match entry',
+            details: [{ field: 'entries', message: 'Duplicate or missing ranked entry scores' }],
+          });
+        }
+        if (
+          input.entries.some(
+            ({ scoreNumeric }) =>
+              scoreNumeric > 999999999.999 || Number(scoreNumeric.toFixed(3)) !== scoreNumeric,
+          )
+        ) {
+          throw new UnprocessableEntityException({
+            code: ERROR_CODES.VALIDATION_FAILED,
+            message: 'Ranked scores support up to nine integer and three decimal digits',
+            details: [{ field: 'scoreNumeric', message: 'Score exceeds supported precision' }],
           });
         }
       }

@@ -14,6 +14,7 @@ export interface EntryItem {
   divisionId: string;
   teamId: string;
   athleteId: string | null;
+  athleteName?: string;
   groupName: string | null;
   seedNumber: number | null;
   status: EntryStatus;

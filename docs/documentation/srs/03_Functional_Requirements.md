@@ -233,6 +233,7 @@
 | **Main Flow** | 1) ระบุชื่อรุ่น, รูปแบบแข่ง, `third_place_rule` (`single\|shared`), `score_type`, `tie_breaker_rules` 2) ระบบตรวจสอบพารามิเตอร์ตาม Format [PENDING `DEC-BIZ-001/002/003`] 3) บันทึก `divisions` |
 | **Alternative Flow** | ตั้งค่า `qualification_config` เพิ่มเติมสำหรับ `group_knockout` |
 | **Exception Flow** | ชื่อรุ่นซ้ำในกีฬาเดียวกัน → `409`; พารามิเตอร์ Format/JSONB ผิด Schema → `422` |
+| **การแข่งขันวิชาการ** | Event Admin เลือกหมวดการแข่งขัน `competitionTrack=academic` สำหรับรายการวิชาการ เช่น ตอบปัญหาหรือประกวดผลงาน รุ่นแบบจัดอันดับ (`ranking`) รองรับคะแนนทศนิยม (`points`) หรือเวลา (`time`) และบันทึกผลแยกตามรายการสมัครของผู้เข้าแข่งขัน |
 | **Postconditions** | รุ่นกีฬาพร้อมรับการส่งทีมเข้าแข่งขัน (`entries`) |
 | **Acceptance Criteria** | Given Event Admin สร้างรุ่นกีฬา (`divisions`) When เลือกรูปแบบแข่ง กติกาอันดับ 3 (`single`/`shared`), `score_type` และ `tie_breaker_rules` Then ระบบบันทึกพร้อม Validate ค่าพารามิเตอร์ [PENDING DEC-BIZ-001, DEC-BIZ-002, DEC-BIZ-003: แยก `esports` ออกจาก `format`, ขอบเขต `ranking` และค่า enum `score_type`] |
 | **Verification Method** | Division Validation & Format Config Test (T16) |
@@ -430,6 +431,7 @@
 | **Trigger** | Scorekeeper เปิดหน้าบันทึกคะแนนแมตช์ในกีฬาที่รับผิดชอบและกดปุ่ม +/- หรือกรอกสกอร์ |
 | **Main Flow** | 1) แสดงรายการแมตช์เฉพาะกีฬาที่ได้รับมอบหมาย 2) บันทึกคะแนนตาม `score_type` ด้วยปุ่มใหญ่ `>= 44px` ใน `<= 3 ขั้นตอน` (`NFR-01`) 3) ตรวจสอบคะแนนตามกติกาประเภทกีฬา (`DEC-BIZ-002`) 4) อัปเดต `matches`/`match_entries` พร้อม `version` |
 | **Alternative Flow** | อัปเดตสกอร์สดระหว่างแข่ง (`live_provisional`) ก่อนกดส่งผลจบแมตช์ (`submitted`) |
+| **รอบจัดอันดับ** | แสดงผู้เข้าแข่งขันตามช่องที่กำหนดในรอบ เจ้าหน้าที่บันทึกชั่วคราวได้เมื่อกรอกอย่างน้อย 2 รายการ และตรวจทานผลครบทุกคนก่อนส่ง ระบบจัดอันดับจากคะแนนสูงสุดหรือทิศทางเวลาของรุ่น ให้ลำดับเดียวกันเมื่อค่าเท่ากัน และส่งผลเข้าคิวตรวจสอบของผู้ดูแลงาน |
 | **Exception Flow** | แมตช์ถูกล็อกแล้ว → `403` (ต้องให้ Event Admin ปลดล็อก); คะแนนผิดกติกา → `422`; `version` ชนกัน → `409 Conflict` |
 | **Postconditions** | คะแนนถูกบันทึกและพร้อม Broadcast ไปยัง Live Scoreboard |
 | **Acceptance Criteria** | Given Scorekeeper เข้าหน้าบันทึกผลของกีฬาที่ได้รับมอบหมาย (ไม่ตัดสิทธิ์ดูหน้าสาธารณะตาม `RBAC!C3`) When กดปุ่มใหญ่ +/- (`>= 44px`, `<= 3 ขั้นตอน`) กรอกคะแนนตาม `score_type` แล้วส่งผล Then ระบบตรวจสอบความถูกต้องตามกติกาประเภทคะแนนและบันทึกสถานะผล [PENDING DEC-BIZ-002, DEC-BIZ-007, DEC-BIZ-018] |

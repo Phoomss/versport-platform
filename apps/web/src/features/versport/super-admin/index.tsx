@@ -1,18 +1,17 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { ArrowLeft, Copy, ExternalLink, Plus, Settings } from 'lucide-react';
+import { ArrowLeft, Copy, Plus, Settings } from 'lucide-react';
 import { useAuthMode } from '../auth/provider';
-import { StatusDotBadge } from '../control-ui';
 import { Button, Skeleton } from '../primitives';
 import { eventPath as tenantEventPath, type ScreenRoute } from '../routes';
 import { Action, ErrorNotice } from '../ui';
 import { AccountWorkspace } from './accounts';
 import { PlatformAuditLogsWorkspace } from './audit-logs';
 import type { SuperAdminAdapter } from './contracts';
-import { EventDetail, EventForm, EventList, eventStatusTones, eventSubtitle } from './events';
+import { EventDetail, EventForm, EventList } from './events';
 import { PlatformReportsWorkspace } from './reports';
 import { PlatformLayout } from './shell';
 
@@ -30,8 +29,10 @@ export function SuperAdminWorkspace({
   const [cloneState, setCloneState] = useState<{ active: boolean; sourceId?: string }>({
     active: false,
   });
+  const client = useQueryClient();
+  const queryKey = ['versport', 'private', 'super-admin', epoch] as const;
   const result = useQuery({
-    queryKey: ['versport', 'private', 'super-admin', epoch],
+    queryKey,
     queryFn: () => adapter.read(),
   });
   if (route.section === 'reports') {
@@ -102,20 +103,11 @@ export function SuperAdminWorkspace({
     const event = data.events.find(
       ({ id, slug }) => route.resourceId === id || route.resourceId === slug,
     );
-    const canPreviewPublic =
-      Boolean(event) && event!.isPublic && ['active', 'archived'].includes(event!.status);
     return (
       <PlatformLayout
         route={route}
         heading={event?.name ?? 'ไม่พบงานกีฬา'}
-        subtitle={event && eventSubtitle(event)}
-        headingMeta={
-          event ? (
-            <StatusDotBadge status={eventStatusTones[event.status]}>
-              {event.status.charAt(0).toUpperCase() + event.status.slice(1)}
-            </StatusDotBadge>
-          ) : undefined
-        }
+        subtitle={event?.slug}
         headerActions={
           event ? (
             <>
@@ -123,12 +115,6 @@ export function SuperAdminWorkspace({
                 <Copy size={15} aria-hidden="true" />
                 โคลนจากงานนี้
               </Button>
-              {canPreviewPublic && mode === 'real' && (
-                <Action href={tenantEventPath(event.slug)}>
-                  <ExternalLink size={15} aria-hidden="true" />
-                  หน้าสาธารณะ
-                </Action>
-              )}
               {mode === 'real' && (
                 <Action primary href={tenantEventPath(event.slug, '/manage')}>
                   <Settings size={15} aria-hidden="true" />
@@ -140,7 +126,36 @@ export function SuperAdminWorkspace({
         }
       >
         {event ? (
-          <EventDetail {...props} event={event} created={search.get('created') === '1'} />
+          <EventDetail
+            data={data}
+            adapter={adapter}
+            event={event}
+            created={search.get('created') === '1'}
+            onPublicationChange={async (updated) => {
+              await client.cancelQueries({ queryKey, exact: true });
+              client.setQueryData<typeof data>(
+                queryKey,
+                (snapshot) =>
+                  snapshot && {
+                    ...snapshot,
+                    events: snapshot.events.map((item) =>
+                      item.id === updated.id
+                        ? { ...item, status: updated.status, isPublic: updated.isPublic }
+                        : item,
+                    ),
+                  },
+              );
+              void client.invalidateQueries({
+                queryKey: ['versport', 'private', 'super-admin', 'switcher-events'],
+              });
+              void client.invalidateQueries({
+                queryKey: ['versport', 'private', 'manage', event.slug],
+              });
+              void client.invalidateQueries({
+                queryKey: ['versport', 'public', 'event-data', event.slug],
+              });
+            }}
+          />
         ) : (
           <div className="vs-card vs-stack">
             <ErrorNotice error={new Error('งานกีฬานี้ไม่อยู่ในรายการ')} />

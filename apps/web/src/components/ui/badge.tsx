@@ -17,8 +17,7 @@ const badgeVariants = cva(
         danger: 'bg-[var(--color-status-danger-bg)] text-[var(--color-status-danger-fg)]',
         provisional:
           'bg-[var(--color-status-provisional-bg)] text-[var(--color-status-provisional-fg)]',
-        submitted:
-          'bg-[var(--color-status-submitted-bg)] text-[var(--color-status-submitted-fg)]',
+        submitted: 'bg-[var(--color-status-submitted-bg)] text-[var(--color-status-submitted-fg)]',
         verified: 'bg-[var(--color-status-verified-bg)] text-[var(--color-status-verified-fg)]',
       },
     },
@@ -29,8 +28,7 @@ const badgeVariants = cva(
 );
 
 export interface BadgeProps
-  extends HTMLAttributes<HTMLSpanElement>,
-    VariantProps<typeof badgeVariants> {}
+  extends HTMLAttributes<HTMLSpanElement>, VariantProps<typeof badgeVariants> {}
 
 function Badge({ className, variant, ...props }: BadgeProps) {
   return <span className={cn(badgeVariants({ variant }), className)} {...props} />;

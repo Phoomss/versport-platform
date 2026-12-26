@@ -21,9 +21,14 @@ import {
   toSportRecord,
   toVenueRecord,
 } from '../event-admin/real-adapter';
+<<<<<<< HEAD
 import { scoreCommandSchema, validated } from '../event-admin/result-model';
 import { getPublicEventProfile, getPublicSports } from '../public-event-api';
 import { readVenues } from '../public-supporting/content-api';
+=======
+import { multiEntryScoreCommandSchema, validated } from '../event-admin/result-model';
+import { getPublicEventProfile, getPublicSports, getPublicVenues } from '../public-event-api';
+>>>>>>> origin/develop
 import { eventFromThemeDto } from '../theme';
 
 export type ScorekeeperAdapter = Pick<
@@ -185,13 +190,15 @@ export function createRealScorekeeperAdapter(request: AuthorizedRequestFn): Scor
           return {
             ...match,
             locked: match.locked || downstreamLocked,
-            scoreEntryBlockedReason: partialScore
-              ? 'คะแนนเดิมยังไม่ครบทั้งสองฝั่ง กรุณาให้ผู้ดูแลงานตรวจสอบก่อนแก้ไข'
-              : incompleteSets
-                ? 'ผลเดิมมีเพียงจำนวนเซตที่ชนะ ยังไม่มีคะแนนรายเซต กรุณาให้ผู้ดูแลงานตรวจสอบก่อนแก้ไข'
-                : dto.entries.length > 2
-                  ? 'แมตช์นี้มีผู้เข้าแข่งขันมากกว่า 2 ราย กรุณาให้ผู้ดูแลงานบันทึกผล'
-                  : undefined,
+            scoreEntryBlockedReason: match.rankedEntries
+              ? undefined
+              : partialScore
+                ? 'คะแนนเดิมยังไม่ครบทั้งสองฝั่ง กรุณาให้ผู้ดูแลงานตรวจสอบก่อนแก้ไข'
+                : incompleteSets
+                  ? 'ผลเดิมมีเพียงจำนวนเซตที่ชนะ ยังไม่มีคะแนนรายเซต กรุณาให้ผู้ดูแลงานตรวจสอบก่อนแก้ไข'
+                  : dto.entries.length > 2
+                    ? 'แมตช์นี้มีผู้เข้าแข่งขันมากกว่า 2 ราย กรุณาให้ผู้ดูแลงานบันทึกผล'
+                    : undefined,
           };
         }),
         entries: [],
@@ -208,7 +215,7 @@ export function createRealScorekeeperAdapter(request: AuthorizedRequestFn): Scor
     assigned,
     async saveAssignedScore(slug, matchId, command) {
       try {
-        const input = validated(scoreCommandSchema, command);
+        const input = validated(multiEntryScoreCommandSchema, command);
         await request((token) => tenantSaveScoreApi(token, slug, matchId, input));
       } catch (cause) {
         throw writeError(cause);
@@ -216,7 +223,7 @@ export function createRealScorekeeperAdapter(request: AuthorizedRequestFn): Scor
     },
     async submitAssignedResult(slug, matchId, command) {
       try {
-        const input = validated(scoreCommandSchema, command);
+        const input = validated(multiEntryScoreCommandSchema, command);
         await request((token) => tenantSubmitResultApi(token, slug, matchId, input));
       } catch (cause) {
         throw writeError(cause);

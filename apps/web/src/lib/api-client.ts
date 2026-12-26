@@ -88,10 +88,7 @@ function allowedPublicPath(path: string) {
 type PublicApiPath = `${typeof publicEventPrefix}${string}` | typeof publicEventsCatalogPath;
 
 /** Real transport for the public event contract. Mock adapters are selected by ScreenEntry. */
-export async function apiFetch<T>(
-  path: PublicApiPath,
-  options: ApiFetchOptions<T>,
-): Promise<T> {
+export async function apiFetch<T>(path: PublicApiPath, options: ApiFetchOptions<T>): Promise<T> {
   if (options.audience !== undefined && options.audience !== 'anonymous') {
     throw new ApiError('configuration', 'Protected API transport is disabled');
   }
@@ -143,7 +140,32 @@ export async function apiFetch<T>(
     const qs = params.toString();
     query = qs ? `?${qs}` : '';
   } else {
+<<<<<<< HEAD
     const paginatedCollection = /^\/public\/e\/[^/]+\/(news|media)$/.test(path);
+=======
+    const [slug, section, article, extra, tail] = path.slice(publicEventPrefix.length).split('/');
+    const paginatedSection = (section === 'news' || section === 'media') && article === undefined;
+    const isDivisionSubresource =
+      section === 'divisions' &&
+      article !== undefined &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(article) &&
+      (extra === 'entries' || extra === 'placements' || extra === 'bracket') &&
+      tail === undefined;
+    const isStandardSection =
+      (section === undefined ||
+        section === 'news' ||
+        section === 'tickers' ||
+        section === 'media' ||
+        section === 'sports' ||
+        section === 'venues' ||
+        section === 'teams' ||
+        section === 'matches' ||
+        section === 'medals') &&
+      (article === undefined ||
+        (['news', 'sports'].includes(section ?? '') && slugSchema.safeParse(article).success)) &&
+      extra === undefined &&
+      tail === undefined;
+>>>>>>> origin/develop
     if (
       !allowedPublicPath(path) ||
       options.limit !== undefined ||

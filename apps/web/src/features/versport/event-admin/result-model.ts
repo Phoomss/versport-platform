@@ -15,7 +15,7 @@ const base = { version, client_request_id: requestId };
 export const resultCommandSchema = z
   .object({ ...base, note: z.string().trim().max(1000).optional() })
   .strict();
-export const scoreCommandSchema = z
+export const multiEntryScoreCommandSchema = z
   .object({
     ...base,
     entries: z
@@ -29,9 +29,13 @@ export const scoreCommandSchema = z
           })
           .strict(),
       )
-      .length(2),
+      .min(2)
+      .max(32),
   })
   .strict();
+export const scoreCommandSchema = multiEntryScoreCommandSchema.extend({
+  entries: multiEntryScoreCommandSchema.shape.entries.length(2),
+});
 export const exceptionSchema = z
   .object({
     version,
@@ -86,12 +90,13 @@ export function resultParticipants(match: Match) {
 
 export const resultProtected = (match: Match) =>
   match.locked || match.isBye || ['verified', 'official', 'disputed'].includes(match.resultStatus);
-export const canEnterScore = (match: Match) =>
+export const isScoreEditable = (match: Match) =>
   !match.scoreEntryBlockedReason &&
   !resultProtected(match) &&
-  resultParticipants(match).length === 2 &&
   ['scheduled', 'live', 'finished'].includes(match.matchStatus) &&
   match.resultStatus !== 'submitted';
+export const canEnterScore = (match: Match) =>
+  !match.rankedEntries && isScoreEditable(match) && resultParticipants(match).length === 2;
 
 export function initialScore(type: ScoreType, score: Match['score'], value = NaN): ScoreValue {
   if (score?.type === type) return score;

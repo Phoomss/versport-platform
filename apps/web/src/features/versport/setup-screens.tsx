@@ -8,9 +8,9 @@ import { Button, Input, Select } from './primitives';
 import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
 import { FolderOpen, Plus, Trophy } from 'lucide-react';
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useAuthMode } from './auth/provider';
+import { useAuth, useAuthMode } from './auth/provider';
 import { EmptyPanel, SearchField, TableCard, TableToolbar } from './control-ui';
 import {
   AdapterError,
@@ -348,7 +348,9 @@ function RecordEditor<K extends SetupKind>({
       ? sport.active
       : sportFilter === 'hidden'
         ? !sport.active
-        : sport.sportCategory === sportFilter;
+        : sportFilter === 'sport' || sportFilter === 'academic'
+          ? (sport.competitionTrack ?? 'sport') === sportFilter
+          : sport.sportCategory === sportFilter;
   });
   const readingAsset = assetReads > 0;
   const previous: FormRecord =
@@ -372,6 +374,9 @@ function RecordEditor<K extends SetupKind>({
       const values: FormRecord = {
         ...spec.defaults,
         ...(spec.kind === 'sports' ? { quota: previous.quota } : {}),
+        ...(spec.kind === 'entries'
+          ? { athleteId: previous.athleteId ?? form.get('athleteId') }
+          : {}),
         id: editing && editing !== 'new' ? editing.id : newRecordId.current,
       };
       for (const field of fields) {
@@ -666,6 +671,8 @@ function RecordEditor<K extends SetupKind>({
               >
                 {[
                   ['', 'ทั้งหมด'],
+                  ['sport', 'กีฬา'],
+                  ['academic', 'ทักษะวิชาการ'],
                   ['active', 'แสดงบนเว็บ'],
                   ['hidden', 'ซ่อน'],
                   ['team', 'ทีม'],
@@ -884,8 +891,10 @@ function DivisionDirectory({ data, manage }: { data: ManagementData; manage: str
     <section className="vs-stack vs-division-directory">
       <div className="vs-division-intro flex flex-wrap items-center justify-between gap-4 [&_h2]:text-[1.1rem] [&_h2]:font-bold">
         <div>
-          <h2>รุ่นการแข่งขันแยกตามกีฬา</h2>
-          <p className="vs-muted">เลือกกีฬาเพื่อเพิ่มรุ่น กำหนดรูปแบบการแข่งขัน และตั้งกติกาคะแนน</p>
+          <h2>รุ่นการแข่งขันแยกตามรายการ</h2>
+          <p className="vs-muted">
+            เลือกรายการกีฬาและทักษะวิชาการเพื่อเพิ่มรุ่น กำหนดรูปแบบการแข่งขัน และตั้งกติกาคะแนน
+          </p>
         </div>
         <Action href={`${manage}/sports`}>จัดการชนิดกีฬา</Action>
       </div>
@@ -905,6 +914,7 @@ function DivisionDirectory({ data, manage }: { data: ManagementData; manage: str
                   <div>
                     <h3>{sport.name}</h3>
                     <small className="vs-muted">
+                      {sport.competitionTrack === 'academic' ? 'ทักษะวิชาการ' : 'กีฬา'} ·{' '}
                       {sport.sportCategory === 'individual' ? 'ประเภทบุคคล' : 'ประเภททีม'} ·{' '}
                       {sport.active ? 'เปิดแสดงผล' : 'ซ่อนจากเว็บ'}
                     </small>
@@ -935,6 +945,50 @@ function DivisionDirectory({ data, manage }: { data: ManagementData; manage: str
         )}
       </TableCard>
     </section>
+  );
+}
+
+function EntryParticipantField({
+  slug,
+  teamId,
+  listParticipants,
+}: {
+  slug: string;
+  teamId: string;
+  listParticipants: NonNullable<VersportAdapter['listEntryParticipants']>;
+}) {
+  const { state } = useAuth();
+  const participants = useQuery({
+    queryKey: ['versport', 'private', 'entry-participants', slug, teamId, state.epoch],
+    queryFn: () => listParticipants(slug, teamId),
+    enabled: Boolean(teamId),
+  });
+  return (
+    <div className="grid gap-2">
+      <Field label="ผู้เข้าแข่งขัน">
+        <Select key={teamId} name="athleteId" required defaultValue="">
+          <option value="">เลือกผู้เข้าแข่งขัน</option>
+          {participants.data?.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {!teamId && <p className="vs-muted">เลือกทีมก่อนเพื่อดูรายชื่อผู้เข้าแข่งขัน</p>}
+      {teamId && participants.isPending && <p role="status">กำลังโหลดรายชื่อผู้เข้าแข่งขัน</p>}
+      {participants.isError && (
+        <>
+          <ErrorNotice error={participants.error} />
+          <Button type="button" onClick={() => void participants.refetch()}>
+            โหลดรายชื่ออีกครั้ง
+          </Button>
+        </>
+      )}
+      {participants.data?.length === 0 && (
+        <Action href={eventPath(slug, '/manage/athletes')}>เพิ่มผู้เข้าแข่งขันให้ทีมนี้</Action>
+      )}
+    </div>
   );
 }
 
@@ -976,14 +1030,24 @@ export function SetupScreen({
           )}
           spec={{
             kind: 'sports',
-            caption: 'ชนิดกีฬา',
-            defaults: { active: true, sportCategory: 'team', defaultMatchDurationMin: 60 },
+            caption: mode === 'real' ? 'รายการแข่งขัน' : 'ชนิดกีฬา',
+            defaults: {
+              active: true,
+              sportCategory: 'team',
+              competitionTrack: 'sport',
+              defaultMatchDurationMin: 60,
+            },
+            editValues: (sport) => ({ competitionTrack: sport.competitionTrack ?? 'sport' }),
             fields: [
-              label('name', 'ชื่อกีฬา', { maxLength: 255 }),
+              label('name', 'ชื่อกีฬา / ทักษะวิชาการ', { maxLength: 255 }),
               { ...slug, maxLength: 64 },
+              select('competitionTrack', 'หมวดการแข่งขัน', [
+                ['sport', 'กีฬา'],
+                ['academic', 'ทักษะวิชาการ'],
+              ]),
               ...(mode === 'real'
                 ? [
-                    select('sportCategory', 'ประเภทกีฬา', [
+                    select('sportCategory', 'รูปแบบการสมัคร', [
                       ['team', 'ประเภททีม'],
                       ['individual', 'ประเภทบุคคล'],
                     ]),
@@ -1019,7 +1083,7 @@ export function SetupScreen({
               boolean('active', 'แสดงชนิดกีฬา'),
             ],
             summarize: (v) =>
-              `${v.active ? 'เปิดใช้งาน' : 'ซ่อน'} · ${v.sportCategory === 'individual' ? 'บุคคล' : 'ทีม'} · ${lookup(data.venues, v.venueId)}`,
+              `${v.active ? 'เปิดใช้งาน' : 'ซ่อน'} · ${v.competitionTrack === 'academic' ? 'ทักษะวิชาการ' : 'กีฬา'} · ${v.sportCategory === 'individual' ? 'บุคคล' : 'ทีม'} · ${lookup(data.venues, v.venueId)}`,
             parse: (v, previous) => {
               const minimum = v.minAthletesPerTeam as number | undefined;
               const maximum = v.maxAthletesPerTeam as number | undefined;
@@ -1038,6 +1102,7 @@ export function SetupScreen({
               return {
                 ...named(v),
                 slug: textValue(v, 'slug'),
+                competitionTrack: v.competitionTrack === 'academic' ? 'academic' : 'sport',
                 sportCategory:
                   (textValue(v, 'sportCategory') as SetupRecords['sports']['sportCategory']) ||
                   (previous.sportCategory as SetupRecords['sports']['sportCategory']) ||
@@ -1095,7 +1160,12 @@ export function SetupScreen({
             spec={{
               kind: 'divisions',
               caption: 'รุ่นการแข่งขัน',
-              defaults: { format: 'knockout', scoreType: 'points', thirdPlace: 'single' },
+              defaults: {
+                format:
+                  sport.competitionTrack === 'academic' && mode === 'real' ? 'ranking' : 'knockout',
+                scoreType: 'points',
+                thirdPlace: 'single',
+              },
               editValues: (row) => ({
                 ...row.scoringConfig,
                 ...row.qualificationConfig,
@@ -1257,10 +1327,26 @@ export function SetupScreen({
       );
     }
     case 'teams': {
+      const academicIndividualIds = new Set(
+        data.divisions
+          .filter((division) =>
+            data.sports.some(
+              (sport) =>
+                sport.id === division.sportId &&
+                sport.competitionTrack === 'academic' &&
+                sport.sportCategory === 'individual',
+            ),
+          )
+          .map(({ id }) => id),
+      );
+      const listParticipants = adapter.listEntryParticipants;
       const eligibleDivisions = divisionOptions.filter(([id]) => {
         const division = data.divisions.find((row) => row.id === id);
         return data.sports.some(
-          (sport) => sport.id === division?.sportId && sport.sportCategory !== 'individual',
+          (sport) =>
+            sport.id === division?.sportId &&
+            (sport.sportCategory !== 'individual' ||
+              (listParticipants && academicIndividualIds.has(id))),
         );
       });
       return (
@@ -1268,6 +1354,7 @@ export function SetupScreen({
           data={data}
           readOnly={common.readOnly}
           manage={manage}
+          eligibleDivisionIds={new Set(eligibleDivisions.map(([id]) => id))}
           renderTeams={({ onEditingChange, extra }) => (
             <RecordEditor
               {...common}
@@ -1348,23 +1435,37 @@ export function SetupScreen({
                 ],
                 formContent: (v) =>
                   v.divisionId ? (
-                    <p className="vs-muted" role="status">
-                      รายการสมัครที่ใช้งาน{' '}
-                      {
-                        data.entries.filter(
-                          (entry) =>
-                            entry.divisionId === v.divisionId &&
-                            (entry.status ?? 'active') === 'active',
-                        ).length
-                      }{' '}
-                      / {activeEntryLimit}
-                    </p>
+                    <>
+                      {listParticipants &&
+                        academicIndividualIds.has(String(v.divisionId)) &&
+                        (v.id ? (
+                          <p>ผู้เข้าแข่งขัน · {String(v.name ?? '')}</p>
+                        ) : (
+                          <EntryParticipantField
+                            slug={data.event.slug}
+                            teamId={textValue(v, 'teamId')}
+                            listParticipants={listParticipants}
+                          />
+                        ))}
+                      <p className="vs-muted" role="status">
+                        รายการสมัครที่ใช้งาน{' '}
+                        {
+                          data.entries.filter(
+                            (entry) =>
+                              entry.divisionId === v.divisionId &&
+                              (entry.status ?? 'active') === 'active',
+                          ).length
+                        }{' '}
+                        / {activeEntryLimit}
+                      </p>
+                    </>
                   ) : null,
                 summarize: (v) =>
                   `${lookup(data.sports, data.divisions.find((division) => division.id === v.divisionId)?.sportId ?? '')} · ${lookup(data.divisions, v.divisionId)}`,
                 parse: (v) => ({
                   ...validateEntry({
                     ...v,
+                    athleteId: textValue(v, 'athleteId') || undefined,
                     groupName: textValue(v, 'groupName') || null,
                     seedNumber: v.seedNumber ?? null,
                   }),

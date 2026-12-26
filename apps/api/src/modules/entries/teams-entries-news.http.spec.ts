@@ -160,6 +160,7 @@ describe('Sprint 1.2 HTTP Integration — Teams, Entries & News CMS (FR-02.1, FR
         name: 'Football',
         slug: 'football',
         sportCategory: SportCategory.team,
+        competitionTrack: 'sport',
         iconUrl: null,
         coverImage: null,
         description: null,

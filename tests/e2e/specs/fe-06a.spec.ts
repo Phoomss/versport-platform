@@ -157,7 +157,11 @@ test('UX-EA-02 compresses theme assets and preserves transparent logos', async (
     return canvas.toDataURL('image/png').split(',')[1]!;
   });
   const logo = page.getByLabel('โลโก้', { exact: true });
-  await logo.setInputFiles({ name: 'transparent-logo.png', mimeType: 'image/png', buffer: Buffer.from(transparent, 'base64') });
+  await logo.setInputFiles({
+    name: 'transparent-logo.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(transparent, 'base64'),
+  });
   const thumbnail = page.locator('.vs-theme-asset').filter({ has: logo }).locator('img');
   await expect(thumbnail).toHaveAttribute('src', /^data:image\//);
   const alpha = await thumbnail.evaluate(async (element: HTMLImageElement) => {

@@ -26,7 +26,7 @@ import {
   createRealEventAdminAdapter,
   type RealEventAdminAdapter,
 } from './event-admin/real-adapter';
-import { ManageResults } from './event-admin/results';
+import { ManageResults, resultPageHeading } from './event-admin/results';
 import { ScheduleManagement } from './event-admin/schedule';
 import { EventAdminShell } from './event-admin/shell';
 import { ThemeStudio } from './event-admin/theme-studio';
@@ -448,11 +448,11 @@ function RealManagementScreen({
       heading={
         route.section === 'overview'
           ? 'ภาพรวมงานกีฬา'
-          : route.section === 'placements'
-            ? 'จัดการอันดับและรางวัล'
-            : route.section === 'results' && route.resourceId
-              ? `ตรวจผลการแข่งขัน ${route.resourceId}`
-              : undefined
+          : route.section === 'sports'
+            ? 'กีฬาและทักษะวิชาการ'
+            : route.section === 'placements'
+              ? 'จัดการอันดับและรางวัล'
+              : resultPageHeading(route)
       }
       headingMeta={
         route.section === 'overview' ? <DashboardHeaderMeta event={data.event} /> : undefined

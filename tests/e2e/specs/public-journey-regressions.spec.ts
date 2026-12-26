@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { match as matchFixture } from '../support/scorekeeper-fixtures';
+import { match as matchFixture, venue as venueFixture } from '../support/scorekeeper-fixtures';
 
 test.use({ baseURL: process.env.PUBLIC_JOURNEY_BASE_URL ?? 'http://localhost:3102' });
 
@@ -86,6 +86,7 @@ async function service(page: Page) {
     directoryFailure: false,
     profileFailure: 0,
     matches: [] as (typeof matchFixture)[],
+    venues: [] as (typeof venueFixture)[],
     richNews: false,
     multipleEvents: false,
   };
@@ -182,25 +183,27 @@ async function service(page: Page) {
           ? [sport]
           : suffix === '/matches'
             ? state.matches
-            : suffix === '/tickers'
-              ? state.richNews
-                ? articles.filter((article) => article.isTicker)
-                : []
-              : suffix === '/news' || suffix === '/media'
-                ? {
-                    items: suffix === '/news' && state.richNews ? articles : [],
-                    pagination: {
-                      page: 1,
-                      limit: 100,
-                      total: suffix === '/news' && state.richNews ? 2 : 0,
-                      totalPages: 1,
-                    },
-                  }
-                : suffix === '/medals'
-                  ? { eventId: event.id, calculatedAt: timestamp, standings: [] }
-                  : suffix.endsWith('/placements')
-                    ? placements
-                    : [];
+            : suffix === '/venues'
+              ? state.venues
+              : suffix === '/tickers'
+                ? state.richNews
+                  ? articles.filter((article) => article.isTicker)
+                  : []
+                : suffix === '/news' || suffix === '/media'
+                  ? {
+                      items: suffix === '/news' && state.richNews ? articles : [],
+                      pagination: {
+                        page: 1,
+                        limit: 100,
+                        total: suffix === '/news' && state.richNews ? 2 : 0,
+                        totalPages: 1,
+                      },
+                    }
+                  : suffix === '/medals'
+                    ? { eventId: event.id, calculatedAt: timestamp, standings: [] }
+                    : suffix.endsWith('/placements')
+                      ? placements
+                      : [];
     await route.fulfill({ json });
   });
   return { state, reads };
@@ -269,6 +272,76 @@ test('failed match reads never become empty schedules', async ({ page }) => {
   await page.goto(`/e/${event.slug}/schedule`);
   await expect(page.getByText('ยังแสดงข้อมูลส่วนนี้ไม่ได้', { exact: false })).toBeVisible();
   await expect(page.getByText('ยังไม่มีรายการแข่งขัน', { exact: true })).toHaveCount(0);
+});
+
+test('PCNK live schedule keeps filters and match cards usable at phone, tablet and desktop widths', async ({
+  page,
+}) => {
+  const { state } = await service(page);
+  const longName = 'มหาวิทยาลัยการแข่งขันกีฬาระหว่างสถาบัน'.repeat(5);
+  state.venues = [{ ...venueFixture, name: longName }];
+  state.matches = [
+    ...[0, 1, 2].map((index) => ({
+      ...matchFixture,
+      id: id(100 + index),
+      matchNumber: index + 1,
+      startAt: `2026-12-${22 + index}T03:00:00.000Z`,
+      entries: matchFixture.entries.map((entry) => ({
+        ...entry,
+        teamName: `${entry.teamName}${longName}`,
+        scoreNumeric: 123456.789,
+      })),
+    })),
+    { ...matchFixture, id: id(103), status: 'scheduled', resultStatus: 'pending' },
+  ];
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto('/e/pcnk/schedule?status=live');
+  const main = page.getByRole('main');
+  const statuses = main.getByRole('group', { name: 'กรองตามสถานะ' });
+  const live = statuses.getByRole('button', { name: 'กำลังแข่งขัน', exact: true });
+  await expect(live).toHaveAttribute('aria-pressed', 'true');
+  const list = main.getByRole('region', { name: 'รายการแข่งขัน' });
+  const cards = list.getByRole('link');
+  await expect(cards).toHaveCount(3);
+  await expect(cards.first()).toHaveAttribute('href', `/e/pcnk/matches/${id(100)}?status=live`);
+  await main.getByRole('button', { name: 'ตัวกรองเพิ่มเติม' }).click();
+  await main.getByRole('searchbox', { name: 'ค้นหาการแข่งขัน' }).fill('มหาวิทยาลัย');
+
+  for (const [width, columns] of [
+    [320, 1],
+    [390, 1],
+    [768, 2],
+    [1440, 3],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await list.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').length),
+    ).toBe(columns);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    expect(
+      await list.evaluate((node) =>
+        [...node.querySelectorAll('a')].every((card) => card.scrollWidth <= card.clientWidth + 1),
+      ),
+    ).toBe(true);
+    for (const control of [
+      live,
+      main.getByRole('button', { name: 'ล้างคำค้นหา' }),
+      main.getByLabel('วันที่', { exact: true }),
+    ]) {
+      const box = await control.boundingBox();
+      expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+    }
+  }
+
+  await main.getByRole('button', { name: 'ล้างคำค้นหา' }).click();
+  await statuses.getByRole('button', { name: 'ทั้งหมด', exact: true }).click();
+  await expect(cards).toHaveCount(4);
+  await expect(page).toHaveURL(/\/e\/pcnk\/schedule$/);
+  await page.goBack();
+  await expect(live).toHaveAttribute('aria-pressed', 'true');
+  await expect(cards).toHaveCount(3);
 });
 
 test('scheduled match becomes live while the visitor leaves home open', async ({ page }) => {

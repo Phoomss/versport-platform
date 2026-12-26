@@ -22,5 +22,9 @@ export async function photoFixture(page: Page) {
     context.putImageData(pixels, 0, 0);
     return canvas.toDataURL('image/jpeg', 0.94);
   });
-  return { name: 'event-photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dataUrl.split(',')[1]!, 'base64') };
+  return {
+    name: 'event-photo.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(dataUrl.split(',')[1]!, 'base64'),
+  };
 }

@@ -23,6 +23,11 @@ import {
   type AdminEventSummaryDto,
   type AdminUserSummaryDto,
 } from '../../../lib/api-super-admin';
+import {
+  tenantListSportsApi,
+  tenantListTeamsApi,
+  tenantUpdateSettingsApi,
+} from '../../../lib/api-event-admin';
 import { ApiError } from '../../../lib/api-http';
 import { AuthError } from '../auth/contracts';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
@@ -286,14 +291,22 @@ export function createRealSuperAdminAdapter(request: AuthorizedRequestFn): Super
       }
     },
 
+    async updateEventVisibility(slug, isPublic) {
+      try {
+        const updated = await request((token) =>
+          tenantUpdateSettingsApi(token, slug, { isPublic }),
+        );
+        return { id: updated.id, status: updated.status, isPublic: updated.isPublic };
+      } catch (error) {
+        throw mapPlatformError(error, 'ไม่สามารถบันทึกการมองเห็นของงานกีฬาได้');
+      }
+    },
+
     async createUser(input) {
       const parsed = userInput.safeParse(input);
       if (!parsed.success) {
         const issue = parsed.error.issues[0];
-        throw new PlatformError(
-          issue?.message ?? 'ตรวจสอบข้อมูลบัญชี',
-          issue?.path[0]?.toString(),
-        );
+        throw new PlatformError(issue?.message ?? 'ตรวจสอบข้อมูลบัญชี', issue?.path[0]?.toString());
       }
       if (input.password !== undefined && input.password !== '') {
         if (input.password.trim().length < 10) {
@@ -332,6 +345,25 @@ export function createRealSuperAdminAdapter(request: AuthorizedRequestFn): Super
         return toPlatformUser(result.user);
       } catch (error) {
         throw mapPlatformError(error, 'ไม่สามารถเปลี่ยนสถานะบัญชีได้');
+      }
+    },
+
+    async listMembershipScope(slug, kind) {
+      try {
+        return await fetchAllPages(async (page) => {
+          const result =
+            kind === 'teams'
+              ? await request((token) => tenantListTeamsApi(token, slug, { page, limit: 100 }))
+              : await request((token) =>
+                  tenantListSportsApi(token, slug, { page, limit: 100, includeInactive: false }),
+                );
+          return {
+            items: result.items.map(({ id, name }) => ({ id, name })),
+            totalPages: result.pagination.totalPages,
+          };
+        });
+      } catch (error) {
+        throw mapPlatformError(error, 'ไม่สามารถโหลดทีมและชนิดกีฬาของงานนี้ได้');
       }
     },
 

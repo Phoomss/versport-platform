@@ -331,9 +331,9 @@ async function main() {
   assert.equal(cardRes.status, 200);
   assert.ok((cardRes.headers.get('content-type') || '').includes('image/png'));
   const cardBuf = Buffer.from(await cardRes.arrayBuffer());
-  assert.equal(cardBuf.readUInt32BE(16), 1200);
-  assert.equal(cardBuf.readUInt32BE(20), 630);
-  console.log(`[PASS] 6. Social Card PNG rendered live (1200x630, ${cardBuf.length} bytes)`);
+  assert.equal(cardBuf.readUInt32BE(16), 1080);
+  assert.equal(cardBuf.readUInt32BE(20), 1080);
+  console.log(`[PASS] 6. Social Card PNG rendered live (1080x1080, ${cardBuf.length} bytes)`);
 
   // 7. Real MinIO Upload + Live Worker BullMQ WebP Compression (<= 300KB)
   const largePng = await sharp({

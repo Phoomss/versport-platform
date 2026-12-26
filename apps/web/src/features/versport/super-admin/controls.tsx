@@ -47,6 +47,7 @@ export function ConfirmChange({
   children,
   reasonMin,
   reasonMax,
+  confirmLabel = 'ยืนยัน',
   onClose,
   onConfirm,
   onSuccess,
@@ -55,6 +56,7 @@ export function ConfirmChange({
   children: ReactNode;
   reasonMin?: number;
   reasonMax?: number;
+  confirmLabel?: string;
   onClose: () => void;
   onConfirm: (reason?: string) => Promise<void>;
   onSuccess: () => void;
@@ -85,7 +87,7 @@ export function ConfirmChange({
         {submission.error && <ErrorNotice error={submission.error} />}
         <div className="vs-actions">
           <Button primary type="submit" disabled={submission.pending}>
-            {submission.pending ? 'กำลังบันทึก…' : 'ยืนยัน'}
+            {submission.pending ? 'กำลังบันทึก…' : confirmLabel}
           </Button>
           <Button onClick={onClose} disabled={submission.pending}>
             ยกเลิก

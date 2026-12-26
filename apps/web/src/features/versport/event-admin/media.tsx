@@ -1,14 +1,18 @@
 'use client';
 
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { Images, Trash2, Upload } from 'lucide-react';
+import { mediaCategorySchema } from '@versport/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Images, Tag, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   tenantDeleteMediaApi,
   tenantListMediaApi,
+  tenantListMediaCategoriesApi,
+  tenantUpdateMediaCategoryApi,
   tenantUploadMediaApi,
   type MediaAssetItemDto,
 } from '../../../lib/api-event-admin-extended';
+import { ApiError } from '../../../lib/api-http';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import { AdapterError, type ManagementData } from '../contracts';
 import { validateDemoFile } from './assets';
@@ -18,6 +22,59 @@ import { Button, Dialog, FormField, Input, Select } from '../primitives';
 import { Action, dateLabel, ErrorNotice, Notice } from '../ui';
 import { eventPath } from '../routes';
 import { isReadonly } from './shell';
+
+type CategoryDraft = { selection: string; name: string };
+const emptyCategory: CategoryDraft = { selection: '', name: '' };
+const categoryOption = (category: string) => `category:${category}`;
+const categoryFromOption = (option: string) => option.slice('category:'.length);
+
+function resolveCategory(draft: CategoryDraft): string | null {
+  if (!draft.selection) return null;
+  const value = draft.selection === 'new' ? draft.name : categoryFromOption(draft.selection);
+  const category = mediaCategorySchema.safeParse(value);
+  if (!category.success) throw new AdapterError('VALIDATION', 'กรอกชื่อหมวดภาพ 1–80 ตัวอักษร');
+  return category.data;
+}
+
+function ImageCategoryField({
+  draft,
+  categories,
+  onChange,
+}: {
+  draft: CategoryDraft;
+  categories: string[];
+  onChange: (draft: CategoryDraft) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      <FormField label="หมวดภาพ">
+        <Select
+          value={draft.selection}
+          onChange={(event) => onChange({ selection: event.target.value, name: '' })}
+        >
+          <option value="">ไม่จัดหมวด</option>
+          {categories.map((category) => (
+            <option key={category} value={categoryOption(category)}>
+              {category}
+            </option>
+          ))}
+          <option value="new">สร้างหมวดใหม่</option>
+        </Select>
+      </FormField>
+      {draft.selection === 'new' && (
+        <FormField label="ชื่อหมวดใหม่">
+          <Input
+            required
+            maxLength={80}
+            placeholder="เช่น พิธีเปิด"
+            value={draft.name}
+            onChange={(event) => onChange({ ...draft, name: event.target.value })}
+          />
+        </FormField>
+      )}
+    </div>
+  );
+}
 
 export function MediaGalleryManagement(props: {
   data: ManagementData;
@@ -29,8 +86,14 @@ export function MediaGalleryManagement(props: {
 function MediaWorkspace({ data, request }: { data: ManagementData; request: AuthorizedRequestFn }) {
   const slug = data.event.slug;
   const readOnly = isReadonly(data.event);
+  const client = useQueryClient();
+  const mediaKey = ['versport', 'private', 'manage', slug, 'media'] as const;
   const [page, setPage] = useState(1);
   const [caption, setCaption] = useState('');
+  const [category, setCategory] = useState<CategoryDraft>(emptyCategory);
+  const [categoryTarget, setCategoryTarget] = useState<MediaAssetItemDto>();
+  const [categoryDraft, setCategoryDraft] = useState<CategoryDraft>(emptyCategory);
+  const [filterCategory, setFilterCategory] = useState('');
   const [newsId, setNewsId] = useState('');
   const [matchId, setMatchId] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -85,7 +148,7 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
   }, [selectedFile]);
 
   const mediaQuery = useQuery({
-    queryKey: ['versport', 'private', 'manage', slug, 'media', page, filterNews, filterMatch],
+    queryKey: [...mediaKey, page, filterNews, filterMatch, filterCategory],
     queryFn: () =>
       request((token) =>
         tenantListMediaApi(token, slug, {
@@ -93,9 +156,29 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
           limit: 24,
           ...(filterNews ? { newsId: filterNews } : {}),
           ...(filterMatch ? { matchId: filterMatch } : {}),
+          ...(filterCategory === 'uncategorized'
+            ? { uncategorized: true }
+            : filterCategory
+              ? { category: categoryFromOption(filterCategory) }
+              : {}),
         }),
       ),
   });
+
+  const categoryQuery = useQuery({
+    queryKey: [...mediaKey, 'categories'],
+    queryFn: () => request((token) => tenantListMediaCategoriesApi(token, slug)),
+  });
+  const categories = [
+    ...new Set([
+      ...(categoryQuery.data ?? []),
+      ...(categoryTarget?.category ? [categoryTarget.category] : []),
+      ...(category.selection.startsWith('category:')
+        ? [categoryFromOption(category.selection)]
+        : []),
+      ...(filterCategory.startsWith('category:') ? [categoryFromOption(filterCategory)] : []),
+    ]),
+  ];
 
   const uploadMutation = useMutation({
     retry: false,
@@ -104,10 +187,12 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
     },
     mutationFn: async () => {
       if (!preparedFile) throw new Error('กรุณาเลือกไฟล์รูปภาพและรอการบีบอัด');
+      const resolvedCategory = resolveCategory(category);
       return request((token) =>
         tenantUploadMediaApi(token, slug, {
           file: preparedFile,
           caption: caption.trim() || undefined,
+          category: resolvedCategory ?? undefined,
           newsId: newsId || undefined,
           matchId: matchId || undefined,
         }),
@@ -115,13 +200,14 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
     },
     onSuccess: async () => {
       setCaption('');
+      setCategory(emptyCategory);
       setNewsId('');
       setMatchId('');
       setSelectedFile(null);
       if (fileInput.current) fileInput.current.value = '';
       setFeedback('อัปโหลดภาพเข้าคลังสื่อเรียบร้อยแล้ว');
-      if (page !== 1) setPage(1);
-      else await mediaQuery.refetch();
+      setPage(1);
+      await client.invalidateQueries({ queryKey: mediaKey });
     },
   });
 
@@ -135,7 +221,32 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
       setDeleteTarget(undefined);
       setFeedback('นำภาพออกจากคลังสื่อแล้ว');
       if (page > 1 && mediaQuery.data?.items.length === 1) setPage(page - 1);
-      else await mediaQuery.refetch();
+      await client.invalidateQueries({ queryKey: mediaKey });
+    },
+  });
+
+  const categoryMutation = useMutation({
+    retry: false,
+    mutationFn: (target: MediaAssetItemDto) => {
+      const updatedCategory = resolveCategory(categoryDraft);
+      return request((token) =>
+        tenantUpdateMediaCategoryApi(token, slug, target.id, updatedCategory),
+      );
+    },
+    onSuccess: async (updated) => {
+      setCategoryTarget(undefined);
+      setFeedback('บันทึกหมวดภาพแล้ว');
+      if (
+        page > 1 &&
+        filterCategory &&
+        categoryTarget?.category !== updated.category &&
+        mediaQuery.data?.items.length === 1
+      )
+        setPage(page - 1);
+      await client.invalidateQueries({ queryKey: mediaKey });
+    },
+    onSettled: () => {
+      writeLock.current = false;
     },
   });
 
@@ -149,7 +260,8 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
       fileError ||
       validating ||
       uploadMutation.isPending ||
-      deleteMutation.isPending
+      deleteMutation.isPending ||
+      categoryMutation.isPending
     )
       return;
     writeLock.current = true;
@@ -157,13 +269,13 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
   }
 
   const result = mediaQuery.data;
-  const busy = uploadMutation.isPending || deleteMutation.isPending;
+  const busy = uploadMutation.isPending || deleteMutation.isPending || categoryMutation.isPending;
 
   return (
     <div className="vs-stack">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
-          เลือกภาพ → ตรวจตัวอย่างและคำบรรยาย → ผูกข่าวหรือแมตช์ตามต้องการ → อัปโหลด
+          จัดหมวดภาพเพื่อง่ายต่อการค้นหา เช่น พิธีเปิด ฟุตบอล หรือทักษะวิชาการ
         </p>
         <Action href={eventPath(slug, '/manage/news')}>จัดการข่าวสาร</Action>
       </div>
@@ -207,6 +319,7 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
                   onChange={(e) => setCaption(e.target.value)}
                 />
               </FormField>
+              <ImageCategoryField draft={category} categories={categories} onChange={setCategory} />
               <FormField label="ผูกกับข่าวสาร (ไม่บังคับ)">
                 <Select value={newsId} onChange={(e) => setNewsId(e.target.value)}>
                   <option value="">ไม่ผูกกับข่าว</option>
@@ -258,12 +371,13 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
                 <Upload size={16} aria-hidden="true" />
                 {uploadMutation.isPending ? 'กำลังอัปโหลด…' : 'อัปโหลดภาพ'}
               </Button>
-              {(selectedFile || caption || newsId || matchId) && (
+              {(selectedFile || caption || category.selection || newsId || matchId) && (
                 <Button
                   disabled={busy}
                   onClick={() => {
                     setSelectedFile(null);
                     setCaption('');
+                    setCategory(emptyCategory);
                     setNewsId('');
                     setMatchId('');
                     uploadMutation.reset();
@@ -280,6 +394,23 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
 
       <TableCard>
         <div className="flex flex-wrap gap-3 border-b border-border p-4">
+          <Select
+            aria-label="กรองภาพตามหมวด"
+            className="w-auto min-w-[160px] max-w-full"
+            value={filterCategory}
+            onChange={(event) => {
+              setFilterCategory(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">ทุกหมวดภาพ</option>
+            <option value="uncategorized">ไม่จัดหมวด</option>
+            {categories.map((item) => (
+              <option key={item} value={categoryOption(item)}>
+                {item}
+              </option>
+            ))}
+          </Select>
           <Select
             aria-label="กรองภาพตามข่าว"
             className="w-auto min-w-[160px]"
@@ -312,9 +443,10 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
               </option>
             ))}
           </Select>
-          {(filterNews || filterMatch) && (
+          {(filterCategory || filterNews || filterMatch) && (
             <Button
               onClick={() => {
+                setFilterCategory('');
                 setFilterNews('');
                 setFilterMatch('');
                 setPage(1);
@@ -325,7 +457,7 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
           )}
           <Button
             disabled={mediaQuery.isFetching || busy}
-            onClick={() => void mediaQuery.refetch()}
+            onClick={() => void client.invalidateQueries({ queryKey: mediaKey })}
           >
             อัปเดตคลังสื่อ
           </Button>
@@ -339,6 +471,9 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
           )}
         </div>
         <div className="p-5">
+          {categoryQuery.isError && (
+            <Notice kind="warning">โหลดรายชื่อหมวดภาพไม่สำเร็จ กดอัปเดตคลังสื่อเพื่อลองอีกครั้ง</Notice>
+          )}
           {mediaQuery.isPending && <Notice>กำลังโหลดคลังสื่อ…</Notice>}
           {mediaQuery.isError && (
             <>
@@ -362,6 +497,10 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
                       <strong className="text-sm font-semibold text-foreground [overflow-wrap:anywhere]">
                         {item.caption || 'ไม่มีคำบรรยาย'}
                       </strong>
+                      <span className="inline-flex w-fit max-w-full items-center gap-1 rounded-lg bg-accent px-2 py-1 text-xs font-medium text-accent-foreground [overflow-wrap:anywhere]">
+                        <Tag size={12} className="shrink-0" aria-hidden="true" />
+                        {item.category ?? 'ไม่จัดหมวด'}
+                      </span>
                       <small className="text-xs text-muted-foreground">
                         {dateLabel(item.createdAt)}
                         {item.fileSizeBytes ? ` · ${Math.ceil(item.fileSizeBytes / 1024)} KB` : ''}
@@ -383,16 +522,33 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
                         </Action>
                       )}
                       {!readOnly && (
-                        <Button
-                          disabled={busy}
-                          onClick={() => {
-                            deleteMutation.reset();
-                            setDeleteTarget(item);
-                          }}
-                        >
-                          <Trash2 size={15} aria-hidden="true" />
-                          ลบภาพ
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            disabled={busy}
+                            onClick={() => {
+                              categoryMutation.reset();
+                              setCategoryDraft(
+                                item.category
+                                  ? { selection: categoryOption(item.category), name: '' }
+                                  : emptyCategory,
+                              );
+                              setCategoryTarget(item);
+                            }}
+                          >
+                            <Tag size={15} aria-hidden="true" />
+                            เปลี่ยนหมวด
+                          </Button>
+                          <Button
+                            disabled={busy}
+                            onClick={() => {
+                              deleteMutation.reset();
+                              setDeleteTarget(item);
+                            }}
+                          >
+                            <Trash2 size={15} aria-hidden="true" />
+                            ลบภาพ
+                          </Button>
+                        </div>
                       )}
                     </figcaption>
                   </figure>
@@ -401,7 +557,11 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
             ) : (
               <EmptyPanel
                 icon={Images}
-                title={filterNews || filterMatch ? 'ไม่พบภาพตามตัวกรอง' : 'ยังไม่มีภาพในคลังสื่อของงานนี้'}
+                title={
+                  filterCategory || filterNews || filterMatch
+                    ? 'ไม่พบภาพตามตัวกรอง'
+                    : 'ยังไม่มีภาพในคลังสื่อของงานนี้'
+                }
                 description="อัปโหลดภาพบรรยากาศการแข่งขันด้านบนเพื่อเผยแพร่ในแกลเลอรี"
               />
             ))}
@@ -418,6 +578,55 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
           />
         )}
       </TableCard>
+      {categoryTarget && !readOnly && (
+        <Dialog
+          title="เปลี่ยนหมวดภาพ"
+          closeDisabled={busy}
+          onClose={() => setCategoryTarget(undefined)}
+        >
+          <form
+            className="grid gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy || readOnly || writeLock.current) return;
+              writeLock.current = true;
+              categoryMutation.mutate(categoryTarget);
+            }}
+          >
+            <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+              {categoryTarget.caption || 'ภาพที่ไม่มีคำบรรยาย'}
+            </p>
+            <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+              <ImageCategoryField
+                draft={categoryDraft}
+                categories={categories}
+                onChange={setCategoryDraft}
+              />
+            </fieldset>
+            {categoryMutation.isError &&
+              (categoryMutation.error instanceof ApiError &&
+              categoryMutation.error.status === 409 ? (
+                <Notice kind="warning">
+                  ภาพนี้มีการเปลี่ยนแปลงแล้ว ปิดกล่องนี้และกดอัปเดตคลังสื่อก่อนลองอีกครั้ง
+                </Notice>
+              ) : (
+                <ErrorNotice error={categoryMutation.error} />
+              ))}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                primary
+                type="submit"
+                disabled={busy || (categoryDraft.selection === 'new' && !categoryDraft.name.trim())}
+              >
+                {categoryMutation.isPending ? 'กำลังบันทึก…' : 'บันทึกหมวดภาพ'}
+              </Button>
+              <Button type="button" disabled={busy} onClick={() => setCategoryTarget(undefined)}>
+                ยกเลิก
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
       {deleteTarget && !readOnly && (
         <Dialog
           title="ยืนยันลบภาพจากคลังสื่อ"
