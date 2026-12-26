@@ -2,7 +2,7 @@ import { themeConfigV1Schema } from '@versport/shared';
 import type { EventTheme, SportEvent } from './contracts';
 import type { PublicEventProfile } from './public-event-api';
 
-type AssetSlot = keyof NonNullable<EventTheme['assets']>;
+type AssetSlot = Extract<keyof NonNullable<EventTheme['assets']>, 'logo' | 'banner' | 'favicon'>;
 const brandingSlots: Record<AssetSlot, string> = {
   logo: 'logo',
   banner: 'hero_banner',

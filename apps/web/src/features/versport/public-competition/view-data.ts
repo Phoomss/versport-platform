@@ -16,7 +16,7 @@ export type CompetitionMatch = Pick<
   | 'scoreDisplay'
   | 'isBye'
 > &
-  Partial<Pick<Match, 'score' | 'scoreSummary'>> & { unsupportedParticipants?: boolean };
+  Partial<Pick<Match, 'score' | 'scoreSummary' | 'rankedEntries'>> & { unsupportedParticipants?: boolean };
 
 export type CompetitionData = Pick<
   EventData,
@@ -24,6 +24,7 @@ export type CompetitionData = Pick<
 > & {
   sports: Pick<EventData['sports'][number], 'id' | 'name'>[];
   divisions: (Pick<EventData['divisions'][number], 'id' | 'name' | 'sportId'> & {
+    scoreType?: EventData['divisions'][number]['scoreType'];
     format: EventData['divisions'][number]['format'] | 'ranking' | 'esports';
   })[];
   teams: (Pick<EventData['teams'][number], 'id' | 'name'> & { logoUrl?: string | null })[];

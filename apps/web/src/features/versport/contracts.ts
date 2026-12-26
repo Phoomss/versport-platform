@@ -38,18 +38,14 @@ export interface EventTheme {
   mode: ThemeMode;
   brand?: string;
   font?: EventFont;
-<<<<<<< HEAD
-  assets?: Partial<Record<'logo' | 'banner' | 'favicon', { name: string; src: string }>>;
-  publishedColors?: Pick<
-    ThemeConfigV1,
-    'secondary_color' | 'accent_color' | 'background_color' | 'surface_color'
-  >;
-=======
   assets?: Partial<
     Record<'logo' | 'banner' | 'favicon' | 'socialCardLogo' | 'socialCardBg', { name: string; src: string }>
   >;
   socialCard?: EventSocialCardSettings;
->>>>>>> origin/develop
+  publishedColors?: Pick<
+    ThemeConfigV1,
+    'secondary_color' | 'accent_color' | 'background_color' | 'surface_color'
+  >;
 }
 
 export interface SportEvent {

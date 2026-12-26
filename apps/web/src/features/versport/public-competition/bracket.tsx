@@ -160,7 +160,6 @@ export function BracketBoard({
   onSelect?: (id: string, button: HTMLButtonElement) => void;
   published?: boolean;
 }) {
-<<<<<<< HEAD
   const matchNumbers = new Map(
     [...rounds.values()].flatMap((records) =>
       records.map(({ match }) => [match.id, match.matchNumber] as const),
@@ -170,9 +169,6 @@ export function BracketBoard({
   const visibleRounds = [...rounds].filter(
     ([round]) => !selectedRound || selectedRound === round,
   );
-=======
-  const visibleRounds = [...rounds].filter(([round]) => !selectedRound || selectedRound === round);
->>>>>>> origin/develop
 
   return (
     <div className="space-y-4" aria-label={list ? 'รายการตามรอบ' : 'สายการแข่งขันตามรอบ'}>

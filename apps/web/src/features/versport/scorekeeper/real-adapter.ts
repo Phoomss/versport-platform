@@ -21,14 +21,9 @@ import {
   toSportRecord,
   toVenueRecord,
 } from '../event-admin/real-adapter';
-<<<<<<< HEAD
-import { scoreCommandSchema, validated } from '../event-admin/result-model';
+import { multiEntryScoreCommandSchema, validated } from '../event-admin/result-model';
 import { getPublicEventProfile, getPublicSports } from '../public-event-api';
 import { readVenues } from '../public-supporting/content-api';
-=======
-import { multiEntryScoreCommandSchema, validated } from '../event-admin/result-model';
-import { getPublicEventProfile, getPublicSports, getPublicVenues } from '../public-event-api';
->>>>>>> origin/develop
 import { eventFromThemeDto } from '../theme';
 
 export type ScorekeeperAdapter = Pick<

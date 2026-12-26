@@ -18,12 +18,8 @@ import {
 import { ShadcnInput } from '@/components/ui/input';
 import { ShadcnSelect } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-<<<<<<< HEAD
 import type { CompetitionData, CompetitionMatch } from './view-data';
-=======
 import { RankedResults } from '../ranked-results';
-import type { EventData, Match } from '../contracts';
->>>>>>> origin/develop
 import { dateLabel, matchStatusLabels, timeLabel } from '../ui';
 
 export const filterKeys = ['date', 'sport', 'team', 'venue', 'status', 'division'] as const;
@@ -263,46 +259,12 @@ export function PublicMatchCard({
         </Badge>
       </div>
 
-<<<<<<< HEAD
-      <div
-        className={cn(
-          'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-center sm:gap-5',
-          large ? 'py-4 sm:py-6' : 'py-2 sm:py-3',
-        )}
-      >
-        <PublicTeamCrest
-          name={homeName}
-          logoUrl={homeTeam?.logoUrl ?? undefined}
-          href={
-            linkTeams && !href && homeTeam
-              ? `/e/${encodeURIComponent(data.event.slug)}/teams/${encodeURIComponent(homeTeam.id)}`
-              : undefined
-          }
-          size={large ? 'lg' : 'md'}
-        />
-
-        <div className="flex flex-col items-center gap-1 px-1">
-          <strong
-            className={cn(
-              'font-sans font-extrabold leading-none tracking-tight tabular-nums text-foreground',
-              large ? 'text-[2.25rem] sm:text-[2.75rem]' : 'text-[1.8rem] sm:text-[2.15rem]',
-            )}
-          >
-            {scoreValue}
-          </strong>
-          <span className="text-xs font-medium text-muted-foreground sm:text-sm">{venueName}</span>
-          {match.startsAt && match.scoreDisplay !== null && !large && (
-            <span className="text-[0.7rem] text-muted-foreground/80">
-              {timeLabel(match.startsAt)} น.
-            </span>
-=======
       {match.rankedEntries ? (
         <div className="grid min-w-0 gap-2 py-2 [overflow-wrap:anywhere]">
           {large ? (
             <RankedResults entries={match.rankedEntries} time={division?.scoreType === 'time'} />
           ) : (
             <strong>รอบจัดอันดับ · {match.rankedEntries.length} รายการสมัคร</strong>
->>>>>>> origin/develop
           )}
           <p className="text-xs text-muted-foreground">
             {venueName}
@@ -318,7 +280,7 @@ export function PublicMatchCard({
         >
           <PublicTeamCrest
             name={homeName}
-            logoUrl={homeTeam?.logoUrl}
+            logoUrl={homeTeam?.logoUrl ?? undefined}
             href={
               linkTeams && !href && homeTeam
                 ? `/e/${encodeURIComponent(data.event.slug)}/teams/${encodeURIComponent(homeTeam.id)}`
@@ -327,19 +289,6 @@ export function PublicMatchCard({
             size={large ? 'lg' : 'md'}
           />
 
-<<<<<<< HEAD
-        <PublicTeamCrest
-          name={awayName}
-          logoUrl={awayTeam?.logoUrl ?? undefined}
-          href={
-            linkTeams && !href && awayTeam
-              ? `/e/${encodeURIComponent(data.event.slug)}/teams/${encodeURIComponent(awayTeam.id)}`
-              : undefined
-          }
-          size={large ? 'lg' : 'md'}
-        />
-      </div>
-=======
           <div className="min-w-0">
             <strong
               className={cn(
@@ -353,7 +302,7 @@ export function PublicMatchCard({
 
           <PublicTeamCrest
             name={awayName}
-            logoUrl={awayTeam?.logoUrl}
+            logoUrl={awayTeam?.logoUrl ?? undefined}
             href={
               linkTeams && !href && awayTeam
                 ? `/e/${encodeURIComponent(data.event.slug)}/teams/${encodeURIComponent(awayTeam.id)}`
@@ -370,7 +319,6 @@ export function PublicMatchCard({
           </p>
         </div>
       )}
->>>>>>> origin/develop
 
       {showResultBadge && (
         <div className="flex justify-center">

@@ -1,14 +1,7 @@
 import { mock } from 'node:test';
 import { expect, test } from '@playwright/test';
-<<<<<<< HEAD
 import { getPublicEventProfile } from '../../../apps/web/src/features/versport/public-event-api';
 import { readArticle, readNews } from '../../../apps/web/src/features/versport/public-supporting/content-api';
-=======
-import {
-  getPublicEventProfile,
-  getPublicNews,
-} from '../../../apps/web/src/features/versport/public-event-api';
->>>>>>> origin/develop
 import { apiFetch, type ApiFetchOptions } from '../../../apps/web/src/lib/api-client';
 import { sendApiRequest, type ApiRequestOptions } from '../../../apps/web/src/lib/api-http';
 import { apiTransportMode, internalApiOrigin } from '../../../apps/web/transport-config.mjs';
@@ -355,7 +348,6 @@ test.describe('INT-01 transport selection', () => {
       if (url.endsWith(`${path}/news/public-notice`)) return Response.json(item);
       return Response.json({ ...item, slug: 'draft-news', status: 'draft' });
     });
-<<<<<<< HEAD
     const list = await readNews(syntheticEvent, 1, '', undefined, 100);
     expect(list.items).toMatchObject([{ title: item.title }]);
     expect(list.items[0]).not.toHaveProperty('authorId');
@@ -366,17 +358,6 @@ test.describe('INT-01 transport selection', () => {
     await expect(readArticle(syntheticEvent, 'draft-news')).rejects.toMatchObject({
       kind: 'invalid-response',
     });
-=======
-    await expect(getPublicNews(syntheticEvent.slug, syntheticEvent.id)).resolves.toMatchObject([
-      { name: item.title },
-    ]);
-    await expect(
-      getPublicNews(syntheticEvent.slug, syntheticEvent.id, item.slug),
-    ).resolves.toMatchObject([{ body: item.content }]);
-    await expect(
-      getPublicNews(syntheticEvent.slug, syntheticEvent.id, 'draft-news'),
-    ).rejects.toMatchObject({ kind: 'invalid-response' });
->>>>>>> origin/develop
     expect(fetch.mock.callCount()).toBe(3);
   });
 

@@ -292,11 +292,7 @@ export function MatchCard({
     | 'scoreDisplay'
     | 'matchNumber'
   > &
-<<<<<<< HEAD
-    Partial<Pick<Match, 'locked' | 'isBye'>>;
-=======
-    Partial<Pick<Match, 'locked' | 'rankedEntries'>>;
->>>>>>> origin/develop
+    Partial<Pick<Match, 'locked' | 'isBye' | 'rankedEntries'>>;
   data: {
     teams: Pick<EventData['teams'][number], 'id' | 'name'>[];
     divisions: (Pick<EventData['divisions'][number], 'id' | 'sportId'> &

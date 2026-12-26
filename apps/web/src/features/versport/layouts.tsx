@@ -327,7 +327,7 @@ export function PublicLayout({
 
           {/* Center: Desktop Primary Navigation */}
           {navigation && (
-            <nav aria-label="เมนูงานกีฬา" className="vs-public-nav hidden items-center gap-1 md:flex">
+            <nav aria-label="เมนูงานกีฬา" className="hidden items-center gap-1 md:flex">
               {PUBLIC_NAV_ITEMS.map(({ key, label, tail, Icon }) => {
                 const active = key === selected;
                 return (
@@ -758,31 +758,6 @@ function buildNavGroups(platform: boolean, slug: string, realMode: boolean): Nav
             label: 'บันทึกเหตุการณ์ระบบ',
             icon: History,
           },
-<<<<<<< HEAD
-        ]
-      : []),
-  ];
-}
-
-function buildNavGroups(
-  platform: boolean,
-  slug: string,
-  realMode: boolean,
-  includePlatformGroup = false,
-): NavGroup[] {
-  if (platform) {
-    return [
-      {
-        title: 'จัดการแพลตฟอร์ม',
-        items: buildPlatformAdminItems(realMode),
-      },
-      {
-        title: 'บัญชีและพื้นที่ทำงาน',
-        items: [
-          { key: 'account', href: '/me/account', label: 'บัญชีของฉัน', icon: UserCog },
-          { key: 'workspace', href: '/me/workspaces', label: 'พื้นที่ทำงานของฉัน', icon: ArrowLeftRight },
-=======
->>>>>>> origin/develop
         ],
       });
     }
@@ -856,21 +831,7 @@ function buildNavGroups(
           },
         ]
       : []),
-<<<<<<< HEAD
-    {
-      title: 'ทีมงานและบัญชี',
-      items: [
-        sectionItem('members'),
-        ...(slug
-          ? [{ key: 'public', href: eventPath(slug), label: 'หน้าสาธารณะ', icon: ExternalLink }]
-          : []),
-        { key: 'account', href: '/me/account', label: 'บัญชีของฉัน', icon: UserCog },
-        { key: 'workspace', href: '/me/workspaces', label: 'พื้นที่ทำงานของฉัน', icon: ArrowLeftRight },
-      ],
-    },
-=======
     workspaceGroup,
->>>>>>> origin/develop
   ];
 }
 
@@ -916,52 +877,6 @@ function buildBreadcrumbs(route: ScreenRoute, heading: string): { label: string;
   return items;
 }
 
-<<<<<<< HEAD
-function sidebarInitials(name?: string, email?: string) {
-  const source = (name || email || 'U').trim();
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase();
-  return source.slice(0, 2).toUpperCase() || 'U';
-}
-
-function SidebarProfileCard({
-  profile,
-  roleLabel,
-  onSelect,
-}: {
-  profile?: Session | null;
-  roleLabel: string;
-  onSelect?: () => void;
-}) {
-  if (!profile) return null;
-  return (
-    <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-border bg-background/70 px-2.5 py-2">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background"
-          aria-hidden="true"
-        >
-          {sidebarInitials(profile.name, profile.email)}
-        </span>
-        <div className="grid min-w-0 leading-tight">
-          <strong className="truncate text-xs font-semibold text-foreground">{profile.name}</strong>
-          <small className="truncate text-[0.7rem] text-muted-foreground">{roleLabel}</small>
-        </div>
-      </div>
-      <Link
-        href="/me/account"
-        onClick={onSelect}
-        aria-label="ตั้งค่าบัญชีผู้ใช้"
-        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-      >
-        <Settings size={15} aria-hidden="true" />
-      </Link>
-    </div>
-  );
-}
-
-=======
->>>>>>> origin/develop
 function SidebarEventSwitcher({
   currentSlug,
   currentTitle,
@@ -1114,77 +1029,6 @@ export function ManagementLayout({
     );
   }
 
-<<<<<<< HEAD
-  const quickNavItems: {
-    key: string;
-    href: string;
-    label: string;
-    ariaLabel: string;
-    icon: LucideIcon;
-  }[] = platform
-    ? [
-        {
-          key: 'events',
-          href: '/super-admin/events',
-          label: 'งานกีฬา',
-          ariaLabel: 'เมนูลัด งานกีฬา',
-          icon: Trophy,
-        },
-        {
-          key: 'accounts',
-          href: '/super-admin/accounts',
-          label: 'บัญชี',
-          ariaLabel: 'เมนูลัด บัญชีผู้ใช้',
-          icon: Users,
-        },
-        {
-          key: 'workspace',
-          href: '/me/workspaces',
-          label: 'พื้นที่',
-          ariaLabel: 'พื้นที่ทำงานของฉัน',
-          icon: ArrowLeftRight,
-        },
-        {
-          key: 'account',
-          href: '/me/account',
-          label: 'บัญชีฉัน',
-          ariaLabel: 'บัญชีของฉัน',
-          icon: UserCog,
-        },
-      ]
-    : [
-        {
-          key: 'overview',
-          href: manage,
-          label: 'ภาพรวม',
-          ariaLabel: 'เมนูลัด ภาพรวม',
-          icon: LayoutDashboard,
-        },
-        {
-          key: 'schedule',
-          href: `${manage}/schedule`,
-          label: 'ตาราง',
-          ariaLabel: 'เมนูลัด ตารางแข่งขัน',
-          icon: CalendarDays,
-        },
-        {
-          key: 'results',
-          href: `${manage}/results`,
-          label: 'ตรวจผล',
-          ariaLabel: 'เมนูลัด ตรวจผล',
-          icon: ClipboardCheck,
-        },
-        {
-          key: 'sports',
-          href: `${manage}/sports`,
-          label: 'กีฬา',
-          ariaLabel: 'เมนูลัด กีฬา',
-          icon: Medal,
-        },
-      ];
-
-=======
->>>>>>> origin/develop
   return (
     <ControlPanelFrame
       platform={platform}
@@ -1223,8 +1067,6 @@ export function ManagementLayout({
     </ControlPanelFrame>
   );
 }
-<<<<<<< HEAD
-=======
 
 export function AccountControlLayout({
   profile,
@@ -1364,4 +1206,3 @@ export function AccountControlLayout({
     </ThemeScope>
   );
 }
->>>>>>> origin/develop

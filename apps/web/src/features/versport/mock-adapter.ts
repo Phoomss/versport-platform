@@ -1424,17 +1424,15 @@ const adapter: VersportAdapter = {
         .map(({ id, name }) => ({ id, name })),
       venues: venues.filter(({ id }) => venueIds.has(id)).map(({ id, name }) => ({ id, name })),
       matches: ownMatches,
-<<<<<<< HEAD
       opponents: Object.fromEntries(
         teams
           .filter(({ id }) => id !== teamId && opponents.has(id))
           .map(({ id, name, logoUrl }) => [id, { name, logoUrl }]),
-=======
+      ),
       opponentNames: Object.fromEntries(
         teams
           .filter(({ id }) => id !== teamId && opponents.has(id))
           .map(({ id, name }) => [id, name]),
->>>>>>> origin/develop
       ),
       placements: ownPlacements,
       medals: ownPlacements.length

@@ -98,16 +98,12 @@ function EventDetails({ event }: { event: PublishedEvent }) {
 function About({ slug, event }: { slug: string; event?: PublishedEvent }) {
   return (
     <div className="space-y-5">
-<<<<<<< HEAD
       {event && <EventDetails event={event} />}
       <Heading
         title="เกี่ยวกับผู้พัฒนา"
         backHref={eventPath(slug, '/more')}
         backLabel="กลับหน้าเพิ่มเติม"
       >
-=======
-      <Heading title="เกี่ยวกับผู้พัฒนา" backHref={eventPath(slug, '/more')} backLabel="กลับหน้าเพิ่มเติม">
->>>>>>> origin/develop
         Versport · Every Sport. Every Scale.
       </Heading>
 

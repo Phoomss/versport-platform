@@ -5,13 +5,8 @@ const eventManage = '/e/npru-games/manage';
 
 for (const [persona, path, platform] of [
   ['demo', '/super-admin/events', true],
-<<<<<<< HEAD
-  ['event-admin', '/e/npru-games/manage', false],
-  ['limited', '/me/workspaces', false],
-=======
   ['event-admin', eventManage, false],
-  ['limited', '/workspace', false],
->>>>>>> origin/develop
+  ['limited', '/me/workspaces', false],
 ] as const) {
   test(`Layout navigation for ${persona}: responsive targets, role scope and drawer recovery`, async ({
     page,
