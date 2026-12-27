@@ -1,0 +1,37 @@
+/* Athletic Liquid tokens are scoped to the root public portal. */
+[data-homepage-mode] {
+  --home-lime: #c6f432;
+  --home-ink: #080808;
+  --home-base: #fff;
+  --home-text: var(--home-ink);
+  --home-accent: #354d0a;
+  --home-panel: #f7f9f3;
+  --home-muted: #59634f;
+  --home-line: #354d0a29;
+  --home-glass: #ffffffe0;
+  --home-shadow: 0 12px 32px #354d0a14, inset 0 1px #fff;
+  color-scheme: light;
+}
+
+[data-homepage-mode='dark'] {
+  --home-base: var(--home-ink);
+  --home-text: #fff;
+  --home-accent: var(--home-lime);
+  --home-panel: #141613;
+  --home-muted: #a5ada0;
+  --home-line: #ffffff26;
+  --home-glass: #171a15ed;
+  --home-shadow: 0 12px 32px #0003, inset 0 1px #ffffff12;
+  color-scheme: dark;
+}
+
+@keyframes homepage-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

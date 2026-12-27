@@ -1,4 +1,4 @@
-import { colorHexSchema, slugSchema, uuidSchema } from '@versport/shared';
+import { colorHexSchema, slugSchema, stripHtmlTags, uuidSchema } from '@versport/shared';
 import { z } from 'zod';
 import { apiFetch } from '../../../lib/api-client';
 
@@ -93,9 +93,18 @@ export function readNews(
     })
     .refine((value) => value.totalPages === Math.ceil(value.total / limit));
   const items = news
-    .extend({ eventId: scoped(event.id) })
+    .extend({
+      eventId: scoped(event.id),
+      coverImage: nullableText.optional(),
+      content: text.optional(),
+    })
     .refine((item) => !category || item.category === category)
-    .transform(({ eventId: _eventId, status: _status, ...item }) => item);
+    .transform(({ eventId: _eventId, status: _status, content, ...item }) => ({
+      ...item,
+      summary: content
+        ? stripHtmlTags(content).replace(/\s+/g, ' ').trim().slice(0, 160)
+        : undefined,
+    }));
   const result = z.object({ items: z.array(items).max(limit), pagination });
   return request(event, `news?${query}`, (data) => result.parse(data), signal);
 }
