@@ -2795,3 +2795,41 @@ for seed commands, asset upload, and account usage.
 **Decision.** CONDITIONAL GO for local DEV-02 use. No schema, backend API,
 authorization policy, or DEV-01 security remediation is included. Management
 outside the approved Team Manager scope remains deferred.
+
+### DEV-03 Athletic Liquid public homepage
+
+The verified base is `09ef52c` on both `origin/dev/frontend` and
+`origin/develop`. DEV-01 and DEV-02 are ancestors. The Docker API on port
+4000 served both existing tenants and PostgreSQL reported eight completed
+migrations. Verification used the existing database and volumes.
+
+| Verification | Result |
+|---|---|
+| Live published data and Mock parity | 6 Playwright tests passed. Real on port 3001 loaded `school-sports-2569` and `versport-demo`. Mock on port 3000 loaded the School fixture and `npru-games` while API traffic was blocked. The browser checks covered search, status/sport/institution/year filters, Grid/List persistence, match states and links, standings, news filters and article navigation. Real homepage requested zero tenant endpoints. |
+| Visual and accessibility evidence | Twelve screenshots in ignored `tests/e2e/test-results/dev03-verified-home/` cover 390, 768 and 1440 px in both themes and modes. Playwright checked image decoding and horizontal overflow. Axe checks passed with reduced motion enabled. |
+| Public journey and catalog | 23 controlled-API Playwright tests passed on port 3001. The Mock visibility test passed on mobile with published, archived, and excluded events. Loading, empty states, pagination, browser Back, section errors and retry were exercised. |
+| Admin asset compatibility | Rendered the existing public School banner from the local object store. The same browser test verified a logo exposed via a controlled published DTO response. This run made no live Admin upload or settings changes. |
+| Staff and auth | Real Event Admin, Scorekeeper and Team Manager logins reached Personal Workspace and opened assigned university workspaces with successful API reads. Auth, staff, offline School and parity checks passed in the 63 passing cases from the broader run. The backend tenant guard suite passed 9/9. |
+| Build | Web lint, TypeScript typecheck and the explicitly configured Real production build passed. |
+
+The broader Mock run reproduced five FE-02 failures from the baseline. Four
+unmodified FE-03 event-page checks also failed at the same assertions on
+`09ef52c` and the feature branch. They involve ambiguous news link selectors,
+an obsolete navigation selector and a legacy CSS selector. The FE-03 root
+visibility check now targets the new Explorer and passes.
+
+Reproduce the homepage and public journey checks with both documented local
+web modes running.
+
+```powershell
+$env:DEV03_REAL_BASE_URL = 'http://localhost:3001'
+$env:PUBLIC_JOURNEY_BASE_URL = 'http://localhost:3001'
+pnpm.cmd --filter @versport/e2e test --project=desktop-chromium homepage-redesign.spec.ts public-journey-regressions.spec.ts
+```
+
+**Decision.** GO for local homepage review. The existing tenant match OBS token
+disclosure remains a production deployment blocker. The active backend origin
+allowlist still leaves hard-refresh session restoration on port 3001 blocked.
+See the [frontend specification](VERSPORT_FE_SPEC.md#dev-03-athletic-liquid-public-homepage)
+for public API mappings and the homepage-specific customization requests
+deferred to backend review.
