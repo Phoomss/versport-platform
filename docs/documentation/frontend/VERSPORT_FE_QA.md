@@ -2713,6 +2713,55 @@ published competition endpoints. Private or unpublished events can still show
 authenticated team identity and the saved theme. No schema, authorization policy,
 or shared API contract change was required for the published-event integration.
 
-**Decision.** CONDITIONAL GO for PR review of the published-event read-only
-workspace. Full private competition parity and live multi-assignment and
-existing second-event verification remain open.
+**Security review and backend handoff for Phoom.** Source review confirmed the
+following paths on `origin/develop` (`acf58b5`) and `origin/dev/frontend`
+(`dcce8e8`). SRS `PERM-OBS-01` and `DEC-BIZ-012` reserve token management for
+Event Admins and grant the OBS crew read-only overlay access. Team Manager and
+Scorekeeper memberships do not grant OBS token access. A token holder can read
+and subscribe to a match's live overlay without signing in, including
+provisional scores and match metadata for private active or archived events.
+
+| Confirmed disclosure path | Source behavior |
+|---|---|
+| `GET /e/:slug/matches` and `GET /e/:slug/matches/:matchId` | Both handlers admit Team Managers and Scorekeepers. The service serializes `obsOverlayToken` under the event role check without a separate OBS permission check. |
+| `PATCH /e/:slug/matches/:matchId/score` and `POST /e/:slug/matches/:matchId/submit` | Scorekeeper responses include the token-bearing match. The same response is stored and returned on idempotent replay. |
+| `POST /e/:slug/matches/:matchId/score/sync-batch` | The nested `latestMatch` can carry the token from a score operation or from the fallback tenant detail read. |
+| Live score, match status, and result verification broadcasts | `RealtimePublisherService` uses the token to select the OBS room and then emits the same token-bearing payload to the event and match rooms. Ordinary subscribers, including public subscribers where permitted, can receive it. |
+
+**Proposed remediation, pending Phoom's approval.**
+
+1. Gate credential disclosure server-side using the approved OBS permissions.
+   Preserve Event Admin management and existing score and match behavior. Apply
+   the response filter to fresh and replayed scoring responses and nested batch
+   results. Keep credentials out of newly stored score replay bodies.
+2. Keep the OBS token internal to realtime routing and omit it from emitted
+   payloads. Preserve read-only overlay subscriptions and score updates.
+3. Decide explicitly whether to retain the existing Super Admin rotation
+   override. Removing it changes authorization policy and requires Phoom's
+   approval. Review affected events for prior exposure and coordinate rotation
+   and OBS source updates after the fix. Production rotation requires separate
+   approval.
+
+**Backend acceptance criteria.**
+
+- Team Managers and Scorekeepers receive no OBS credential in tenant list or
+  detail responses. Scorekeeper save, submit, replay of a previously stored
+  response, and batch success and fallback responses omit credentials.
+- Public match and bracket responses and realtime score, status, and verification
+  events contain no OBS credentials. Include a public event subscriber in
+  realtime coverage.
+- Authorized Event Admin management and credential delivery remain functional.
+  Assert the approved Super Admin behavior. OBS clients can read and receive
+  live updates for the intended match. A local rotation test verifies that
+  the old credential and its subscription are revoked.
+- Private event and cross-tenant checks preserve existing authorization.
+  Existing match and scorekeeper operations still work. Run focused match,
+  realtime, and tenant security tests plus backend lint, typecheck, and build.
+  Use local test accounts and report credential presence or absence without
+  logging token values.
+
+**Decision.** NO-GO for merge pending backend remediation. The published-event
+read-only workspace remains conditionally accepted and uses published HTTP reads
+that omit the token. Private competition data, athlete and roster mutations,
+live multi-team switching, and isolation against a second seeded event remain
+deferred.
