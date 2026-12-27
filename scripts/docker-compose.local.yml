@@ -1,0 +1,25 @@
+services:
+  postgres:
+    ports: !override ["127.0.0.1:5433:5432"]
+  redis:
+    ports: !override ["127.0.0.1:6379:6379"]
+  minio:
+    ports: !override ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+  mailpit:
+    ports: !override ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+  api:
+    ports: !override ["127.0.0.1:4000:4000"]
+  web:
+    ports: !override ["127.0.0.1:3003:3000"]
+  caddy:
+    ports: !override ["127.0.0.1:80:80", "127.0.0.1:443:443"]
+volumes:
+  postgres_data:
+    external: true
+    name: versport-local_postgres_dev_data
+  minio_data:
+    external: true
+    name: versport-dev_minio_dev_data
+  redis_data:
+    external: true
+    name: versport-dev_redis_dev_data

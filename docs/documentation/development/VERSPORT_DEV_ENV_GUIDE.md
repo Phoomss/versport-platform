@@ -1,5 +1,34 @@
 # VERSPORT Development Environment
 
+## Docker ในเครื่อง ENV-03
+
+รันจาก root ด้วย PowerShell สคริปต์ใช้ `scripts/docker-compose.local.yml` ผูก PostgreSQL และ MinIO กับ volumes ของ ENV-03 ตรวจ cluster ID ก่อนเริ่มระบบ และปิด seed อัตโนมัติ
+
+```powershell
+Set-Location D:\versport-platform
+git status --short
+git fetch origin --prune
+git switch dev/frontend
+git pull --ff-only origin dev/frontend
+git merge origin/develop
+
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-up.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-status.ps1
+```
+
+หลังตรวจ SQL ของ migration ที่ค้างแล้ว `dev-up.ps1` จะรัน migration deployment ผ่าน Compose เมื่อ source เปลี่ยน ใช้ `dev-up.ps1 -Rebuild` เพื่อ rebuild โดยตรวจว่า `apps/web/build` ไม่มี artifacts จาก host ที่อาจถูกคัดลอกเข้า Docker build context
+
+เปิด frontend Real Mode ใน terminal แยกด้วย `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1` เว็บใช้พอร์ต 3001 ส่วนเว็บ Docker ใช้พอร์ต 3003 และ API ใช้พอร์ต 4000
+
+รัน seed เฉพาะเมื่อจำเป็น หลังยืนยันฐาน local และตรวจข้อมูลเดิม
+
+```powershell
+$env:SEED_ON_START = 'false'
+docker compose --env-file .env -f infra/docker-compose.yml -f scripts/docker-compose.local.yml run --rm --no-deps migrate node packages/database/dist/seed/prisma/seed.js
+```
+
+หยุด stack ด้วย `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-stop.ps1` ข้อมูลอยู่ใน volumes เดิม
+
 ## A. ตั้งค่าครั้งแรก
 
 ใช้ Windows PowerShell, Node.js 24, pnpm 11.1.1 และ Docker Desktop พร้อม Compose V2 ขึ้นไป เครื่องที่ตรวจสอบใช้ Node.js 24.8.0 และ PostgreSQL 16 ใน Docker
