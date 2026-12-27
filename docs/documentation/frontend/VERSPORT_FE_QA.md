@@ -2765,3 +2765,33 @@ read-only workspace remains conditionally accepted and uses published HTTP reads
 that omit the token. Private competition data, athlete and roster mutations,
 live multi-team switching, and isolation against a second seeded event remain
 deferred.
+
+### DEV-02 School Sports seed and Mock parity
+
+DEV-02 starts at `2d192c9`. The remote-tracking reflog records that
+`dev/frontend` advanced to that commit by push, and its first-parent history
+contains DEV-01. This is the approved local DEV-02 baseline. The DEV-01 OBS
+token disclosure remains a separate merge and deployment blocker.
+
+The School Sports fixture uses one deterministic source under
+`packages/database/prisma/`. The opt-in Prisma path inserts a separate tenant,
+and the offline generator projects the same source into Mock data and standings.
+The Mock standings are the initial fixture snapshot. Generated data contains no
+real credentials or OBS tokens. The runtime uses the selected transport.
+See the [development guide](../development/VERSPORT_DEV_ENV_GUIDE.md#dev-02-school-sports-fixture)
+for seed commands, asset upload, and account usage.
+
+| Verification | Result |
+|---|---|
+| Local database identity | The public API on port 4000 and the Real proxy on port 3001 returned the same university event ID as PostgreSQL. The API connected to `postgres:5432/versport` on `versport_default`. The active `versport_postgres_data` cluster differs from ENV-03, which uses `versport-local_postgres_dev_data`. Ran the opt-in seed against the verified active cluster through the local migrate image. |
+| Real data and public UI | School directory, home, teams, schedule, results, and medals loaded. PostgreSQL contains 4 teams, 4 venues, 4 sports, 7 divisions, 64 athletes, 28 entries, 28 matches (14 finished, 1 live, 13 scheduled), 12 placements, 2 announcements, and 5 memberships. Public cover and four team logos returned 200. |
+| Rerun and edit preservation | A School Event Admin description update persisted through a new request and a reseed. Restored the original description. Verified unchanged entity counts in both events, including 44 university athletes and 13 university matches. |
+| Real role and tenant checks | Event Admin, Scorekeeper, and single-team Team Manager loaded their assigned workspace. The school-only manager switched between Blue and Green in-session. An unassigned school team's protected athlete read returned 403, and the existing university event settings were denied. Session restore after hard reload returned 403 because the active API's allowed origins omit port 3001. Switching across reload remains unverified. |
+| Mock and parity | The school event opens offline with API routes blocked. Verified Mock standings and second-team selection, and compared live Real and Mock event metadata, teams and logo bytes, sports, divisions, entries, venues, fixtures and scores, standings, placements, medals, and announcements. |
+| Seed validation | Prisma schema validation passed via the direct CLI on Windows, the seed entry compiled, and regenerating the Mock fixture produced identical bytes. |
+| Focused regressions | PASS 63/63 in the final Playwright run covering School Sports parity and Mock, FE-04, FE-08, Auth service integration, and Scorekeeper service integration. Tenant guards passed 9/9. |
+| Web checks | Lint, TypeScript, and the standalone Real production build passed. The compiled Real JavaScript contained no generated School Sports fixture markers. |
+
+**Decision.** CONDITIONAL GO for local DEV-02 use. No schema, backend API,
+authorization policy, or DEV-01 security remediation is included. Management
+outside the approved Team Manager scope remains deferred.

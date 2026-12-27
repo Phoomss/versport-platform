@@ -15,6 +15,8 @@ const personas = [
   'limited',
   'event-admin',
   'team-manager',
+  'school-manager',
+  'school-scorekeeper',
   'platform-admin',
   'empty',
   'change',
@@ -52,7 +54,7 @@ export function createMockAuth(
     const audience = Object.prototype.hasOwnProperty.call(restrictedAudience, persona)
       ? restrictedAudience[persona as keyof typeof restrictedAudience]
       : undefined;
-    return persona === 'empty'
+    return persona === 'empty' || persona === 'school-manager' || persona === 'school-scorekeeper'
       ? []
       : persona === 'platform-admin'
         ? workspaces.filter((workspace) => workspace.audience === 'super-admin')

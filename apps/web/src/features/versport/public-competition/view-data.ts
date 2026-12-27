@@ -20,7 +20,7 @@ export type CompetitionMatch = Pick<
 
 export type CompetitionData = Pick<
   EventData,
-  'event' | 'bracket' | 'medals' | 'medalsByDivision' | 'opponentNames'
+  'event' | 'bracket' | 'medals' | 'medalsByDivision' | 'opponentNames' | 'standingsByDivision'
 > & {
   sports: Pick<EventData['sports'][number], 'id' | 'name'>[];
   divisions: (Pick<EventData['divisions'][number], 'id' | 'name' | 'sportId'> & {

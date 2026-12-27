@@ -18,11 +18,16 @@ import {
 import argon2 from 'argon2';
 import { TenantPrismaClient } from '../src/tenant-prisma.service.js';
 import { demoTeams, seedDemoCompetition } from './demo-competition.js';
+import { seedSchoolSports } from './school-sports-seed.js';
 
 const prisma = new PrismaClient();
 const tenantClient = new TenantPrismaClient(prisma);
 
 async function main(): Promise<void> {
+  if (process.env.SEED_SCHOOL_SPORTS === 'true') {
+    await seedSchoolSports(prisma);
+    return;
+  }
   console.log('[seed] Starting idempotent Versport database seed...');
 
   // 1. System Users across all roles (DEC-TECH-001 Argon2id / DEC-SEC-004 password >= 10 chars)
@@ -318,7 +323,12 @@ async function main(): Promise<void> {
 
 main()
   .catch((error) => {
-    console.error('[seed] Failed:', error);
+    if (process.env.SEED_SCHOOL_SPORTS === 'true') {
+      // Prisma can include the failed insert's values in its error message.
+      console.error('[seed] School Sports failed:', error?.constructor === Error ? error.message : error?.code ?? error?.name);
+    } else {
+      console.error('[seed] Failed:', error);
+    }
     process.exitCode = 1;
   })
   .finally(async () => {

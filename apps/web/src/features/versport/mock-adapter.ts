@@ -17,6 +17,7 @@ import {
   type VersportAdapter,
 } from './contracts';
 import { createMockAuth } from './auth/mock';
+import { schoolSportsFixture } from './fixtures/school-sports.generated';
 import { invalidThemeDates, newsCommandSchema, type NewsStatus } from './event-admin/contracts';
 import { opaqueHex } from './theme';
 import { defaultTieBreakers, validateDivision } from './division-config';
@@ -120,6 +121,7 @@ const demoEvents: SportEvent[] = [
     theme: { preset: 'Future', mode: 'light' },
   },
   bracketEvent,
+  schoolSportsFixture.event,
 ];
 
 const seeds: { [K in SetupKind]: SetupRecords[K][] } = {
@@ -590,9 +592,11 @@ interface FixtureEvent {
   deletedSports?: Set<string>;
   athleteTeamIds?: readonly string[];
   rosterEntryIds?: readonly string[];
+  standings?: EventData['standingsByDivision'];
 }
 
 function makeFixture(event: SportEvent): FixtureEvent {
+  if (event.slug === schoolSportsFixture.event.slug) return structuredClone(schoolSportsFixture);
   if (event.slug === bracketEvent.slug) {
     return {
       event,
@@ -830,6 +834,7 @@ function projection(source: FixtureEvent, isPublic = false): EventData {
       teams,
     ),
     medals: tallyPlacements(source.records.placements, teams),
+    ...(isPublic && source.standings ? { standingsByDivision: source.standings } : {}),
     ...(isPublic ? { placementsByDivision } : {}),
     medalsByDivision: Object.fromEntries(
       Object.entries(placementsByDivision).map(([id, rows]) => [

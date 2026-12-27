@@ -15,6 +15,7 @@ import { Heading } from './controls';
 import { MatchDetail } from './match-detail';
 import { CompetitionList } from './match-list';
 import { MedalTable } from './medals';
+import { StandingsTable } from './standings-table';
 import {
   readBracket,
   readMatches,
@@ -156,38 +157,8 @@ function Standings({ event, divisionId }: { event: PublishedEvent; divisionId: s
           {table.groups
             .filter((group) => group.rows.length)
             .map((group) => (
-              <div key={group.groupName ?? ''} className="vs-card vs-competition-table">
-                <table className="vs-medal-table">
-                  <caption>{group.groupName ?? 'ทุกทีม'}</caption>
-                  <thead>
-                    <tr>
-                      {['อันดับ', event.teamLabel, 'แข่ง', 'ชนะ', 'เสมอ', 'แพ้', 'คะแนน'].map(
-                        (field) => (
-                          <th key={field} scope="col">
-                            {field}
-                          </th>
-                        ),
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.rows.map((row, index) => (
-                      <tr key={index}>
-                        <td>{row.rank}</td>
-                        <th scope="row">
-                          {row.teamName}
-                          {row.needsManualTieBreak && ' · รอตัดสินอันดับ'}
-                        </th>
-                        <td>{row.played}</td>
-                        <td>{row.won}</td>
-                        <td>{row.drawn}</td>
-                        <td>{row.lost}</td>
-                        <td>{row.points}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <StandingsTable key={group.groupName ?? ''} caption={group.groupName ?? 'ทุกทีม'}
+                teamLabel={event.teamLabel} rows={group.rows} />
             ))}
         </Refresh>
       )}

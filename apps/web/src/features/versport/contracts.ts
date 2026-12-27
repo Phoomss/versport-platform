@@ -246,6 +246,17 @@ export interface MedalRow {
   totalPoints: number;
 }
 
+export interface StandingRow {
+  rank: number;
+  teamName: string;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  points: number;
+  needsManualTieBreak: boolean;
+}
+
 export type PublicRecords = Pick<
   SetupRecords,
   'sports' | 'divisions' | 'teams' | 'venues' | 'news' | 'entries'
@@ -276,6 +287,7 @@ export type EventData = { [K in keyof PublicRecords]: PublicRecords[K][] } & {
   bracket: BracketSlot[];
   medals: MedalRow[];
   medalsByDivision?: Record<string, MedalRow[]>;
+  standingsByDivision?: Record<string, StandingRow[]>;
   placementsByDivision?: Record<string, SetupRecords['placements'][]>;
   tickers?: SetupRecords['news'][];
   media?: PublicMediaItem[];

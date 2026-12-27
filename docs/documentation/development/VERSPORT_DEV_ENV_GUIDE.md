@@ -131,6 +131,66 @@ pnpm.cmd --filter @versport/database build
 
 ## D. หลัง seed data เปลี่ยน
 
+### DEV-02 School Sports fixture
+
+`school-sports-2569` adds one fictional school event with four teams, four
+sports, seven divisions, four venues, 64 athletes, 28 entries, 28 matches,
+12 placements, and two announcements. Three divisions use round robin, two
+use knockout, and two use timed ranking. The fixture includes 14 completed,
+one live, and 13 scheduled matches.
+
+This seed is opt-in and development-only. The normal seed continues to
+populate `versport-demo`. The School Sports path creates the new event and its
+rows in one tenant-scoped transaction, then skips an already initialized
+event. Reruns preserve edits and intentional deletions. It requires the
+existing local demo users `eventadmin`, `scorekeeper`, and `teammanager`.
+The latter manages Red. The school-only `schoolmanager` account manages Blue
+and Green. Supply its password through the local environment as
+`SEED_SCHOOL_STAFF_PASSWORD` (at least 12 characters). Keep it out of source
+control and logs. A rerun does not change account passwords.
+
+Before writing, inspect the running API's database host and its PostgreSQL
+container and volume. Set `DATABASE_URL` to the verified local database owner
+connection. Set `SEED_SCHOOL_EXPECTED_CLUSTER_ID` from the target database's
+`pg_control_system().system_identifier` and `SEED_SCHOOL_EXPECTED_DEMO_ID` from
+the running API's `GET /api/v1/public/e/versport-demo`. Compare that event ID
+with the database before running the seed. The seed enforces both identifiers.
+The existing local S3 settings provide the endpoint and public asset URL.
+Upload the fixture assets to the existing MinIO public bucket before inserting
+the event. The upload uses the existing event key layout and preserves existing
+objects at those keys.
+
+```powershell
+$env:SEED_SCHOOL_SPORTS = 'true'
+node --env-file=.env --import ./packages/database/node_modules/tsx/dist/loader.mjs packages/database/scripts/upload-school-sports-assets.ts
+node --env-file=.env --import ./packages/database/node_modules/tsx/dist/loader.mjs packages/database/prisma/seed.ts
+Remove-Item Env:SEED_SCHOOL_SPORTS
+```
+
+If the host PostgreSQL port resolves to a different server, use the existing
+local migrate image on the running API's Docker network. Compile the seed
+into a temporary directory with the same TypeScript options as
+`apps/api/Dockerfile`, bind it read-only to `/app/packages/database/dist/seed`,
+and run `node packages/database/dist/seed/prisma/seed.js`. Pass the same
+opt-in and verification variables, set `NODE_ENV=development` explicitly,
+and use the verified container database URL. If the public S3 URL is
+host-only, set `SEED_SCHOOL_ASSET_CHECK_BASE` to the matching internal public
+bucket URL. Browser-facing URLs still use `S3_PUBLIC_BASE_URL`.
+
+Real Mode reads PostgreSQL through the running API. Mock Mode uses the
+generated snapshot, with local artwork and existing Mock credentials.
+Use `event-admin`, `school-scorekeeper`, `team-manager`, or `school-manager` for the
+respective Mock roles. Regenerate after changing the canonical seed inputs:
+
+```powershell
+node --import ./packages/database/node_modules/tsx/dist/loader.mjs packages/database/scripts/generate-school-sports-mock.ts
+```
+
+- Real event on [port 3001](http://localhost:3001/e/school-sports-2569).
+- Mock event on [port 3000](http://localhost:3000/e/school-sports-2569).
+
+### Existing university fixture
+
 **ตามเงื่อนไข** ใช้ seed เฉพาะเมื่อยืนยันฐานข้อมูล local และยืนยันว่า slug `versport-demo` กับบัญชีของ seed เป็นข้อมูลสาธิตหรือยังไม่มีอยู่ Seed เพิ่มข้อมูลตามคีย์เดิม และอัปเดต QR placeholder ของนักกีฬาสาธิตรุ่นเก่า ตรวจเงื่อนไขของ seed ก่อนรันบนฐานที่มีข้อมูลจริง Seed นี้ไม่ต้องใช้ object storage และไม่ต้องรันทุกวัน
 
 ```powershell

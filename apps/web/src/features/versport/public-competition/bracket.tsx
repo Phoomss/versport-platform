@@ -13,6 +13,7 @@ import type { CompetitionData, CompetitionMatch } from './view-data';
 import { eventPath, type ScreenRoute } from '../routes';
 import { matchStatusLabels, resultStatusLabels } from '../ui';
 import { FilterSelect, Heading } from './controls';
+import { StandingsTable } from './standings-table';
 
 function BracketCard({
   slot,
@@ -228,6 +229,7 @@ export function Bracket({ route, data }: { route: ScreenRoute; data: Competition
   const division = data.divisions.find((item) => item.id === route.resourceId);
   const sport = data.sports.find((item) => item.id === division?.sportId);
   const rounds = groupBracketRounds(data, division?.id);
+  const standings = division && data.standingsByDivision?.[division.id];
   const format =
     division?.format === 'group_knockout'
       ? 'Group Knockout'
@@ -306,7 +308,12 @@ export function Bracket({ route, data }: { route: ScreenRoute; data: Competition
             </div>
           </Card>
 
-          {rounds.size > 0 ? (
+          {standings ? (
+            <section aria-labelledby="mock-standings">
+              <h2 id="mock-standings">ตารางคะแนน</h2>
+              <StandingsTable teamLabel={data.event.teamLabel} caption="ทุกทีม" rows={standings} />
+            </section>
+          ) : rounds.size > 0 ? (
             <BracketBoard rounds={rounds} slug={slug} list={list} selectedRound={selectedRound} published={data.published} />
           ) : (
             <Card className="flex flex-col items-center gap-3 border-dashed border-border bg-card/80 px-6 py-12 text-center shadow-none">
