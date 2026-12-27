@@ -902,6 +902,7 @@ test('FE-08C limits private fields and denies unassigned reads and administrativ
     'event',
     'matches',
     'medals',
+    'opponentNames',
     'opponents',
     'placements',
     'sports',
@@ -1245,7 +1246,7 @@ test('FE-08C filters the match center and captures every view in both workspace 
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
   await expect(page).toHaveURL(adminTheme);
   const customColor = '#EFB15C';
-  await page.getByLabel('สีหลัก').fill(customColor);
+  await page.getByLabel('สีหลัก', { exact: true }).fill(customColor);
   await page.getByRole('button', { name: 'บันทึกธีม (จำลอง)' }).click();
   await expect(page.getByText('บันทึกธีมในโหมดตัวอย่างแล้ว')).toBeVisible();
   const menu = page.getByRole('button', { name: 'เปิดเมนูจัดการงาน' });

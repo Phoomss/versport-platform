@@ -184,7 +184,7 @@ export function toVenueRecord(
   };
 }
 
-function toTeamRecord(dto: TenantTeamItemDto): SetupRecords['teams'] {
+export function toTeamRecord(dto: TenantTeamItemDto): SetupRecords['teams'] {
   return {
     id: dto.id,
     name: dto.name,
@@ -425,7 +425,7 @@ function toPlacementRecord(
   };
 }
 
-function toMedalRow(dto: TenantMedalRowDto): MedalRow {
+export function toMedalRow(dto: TenantMedalRowDto): MedalRow {
   return {
     teamId: dto.teamId,
     team: dto.teamName,

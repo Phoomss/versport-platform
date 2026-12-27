@@ -304,10 +304,12 @@ export type TeamWorkspaceData = {
     | 'awayId'
     | 'venueId'
     | 'round'
+    | 'matchNumber'
     | 'startsAt'
     | 'matchStatus'
     | 'resultStatus'
     | 'scoreDisplay'
+    | 'rankedEntries'
   >[];
   placements: Pick<SetupRecords['placements'], 'id' | 'divisionId' | 'rank' | 'medalType'>[];
   medals: MedalRow[];

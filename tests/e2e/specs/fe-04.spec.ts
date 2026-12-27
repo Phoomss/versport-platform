@@ -296,7 +296,7 @@ test('UX-AUT-03 logout-all invalidates other tabs and discards private draft', a
   await submitLogin(page, 'demo');
   await page.locator('a[href="/e/npru-games/manage"]').click();
   await page.locator('main a[href="/e/npru-games/manage/theme"]').first().click();
-  await page.getByLabel('ชื่องาน').fill('ชื่อฉบับร่างก่อนออกจากระบบ');
+  await page.getByLabel('ชื่องาน', { exact: true }).fill('ชื่อฉบับร่างก่อนออกจากระบบ');
   const other = await context.newPage();
   await other.goto('/login?returnTo=%2Fme%2Faccount');
   await submitLogin(other, 'demo');
@@ -315,7 +315,7 @@ test('UX-AUT-03 logout-all invalidates other tabs and discards private draft', a
   await page.getByRole('link', { name: 'เข้าสู่ระบบ' }).click();
   await submitLogin(page, 'demo');
   await expect(page).toHaveURL(/\/manage\/theme$/);
-  await expect(page.getByLabel('ชื่องาน')).toHaveValue('NPRU Sport Games');
+  await expect(page.getByLabel('ชื่องาน', { exact: true })).toHaveValue('NPRU Sport Games');
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
 });
 

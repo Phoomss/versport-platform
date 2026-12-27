@@ -2675,3 +2675,44 @@ The original `localhost:3000` listener belongs to Docker Desktop. Docker CLI acc
 - Web ESLint, TypeScript, and the Linux Docker production build passed.
   The production image served the new and legacy assets and returned 404 for
   the development preview.
+
+### DEV-01 Real Team Manager
+
+**Scope.** The Real route resolved to a standalone theme preview. It now mounts
+the existing Team Workspace with the same responsive navigation and Light/Dark
+controls. Active memberships supply the team IDs for selection and the guarded
+event settings supply the saved theme. The workspace shows team identity,
+competition summaries, the Match Center and match detail, sports and divisions,
+supported standings, official placements, and medals. It uses the existing
+session gate and shows loading, empty, error, retry, and unavailable states.
+
+| Workspace data | Verified backend reads |
+|---|---|
+| Event, assigned teams, read-only theme | Bearer-authenticated `GET /users/me/memberships` and `GET /e/:slug/settings` |
+| Match Center and team metadata | Published `GET /public/e/:slug/matches?teamId=…`, `/teams`, `/venues`, `/sports`, and `/divisions/:divisionId/entries` |
+| Competition results | Published `/divisions/:divisionId/standings` for round-robin and group-knockout, `/divisions/:divisionId/placements`, and `/medals` |
+
+| Verification | Result |
+|---|---|
+| `team-manager-real.spec.ts`, Edge, Real Mode on port 3001 | PASS 1/1 against the existing PostgreSQL seed. Verified assigned identity, dashboard counts, a completed match score with opponent and venue, sports, entries, standings, medals, read-only theme, refresh, 390/768/1440 px, and dark mode. An unassigned team's protected athlete read returned 403. An unknown event was rejected. Controlled HTTP 503 and expired refresh responses verified retry and session gating. No tenant match calls were issued. |
+| `fe-04.spec.ts`, `fe-08.spec.ts`, `auth-service-integration.spec.ts`, `scorekeeper-service-integration.spec.ts` | PASS 60/60. Includes Mock Team Manager and second-team selection, authentication, Personal Workspace, and controlled Scorekeeper transport. Updated stale exact-label selectors and the Mock preview projection allowlist. |
+| `tenant-context.guards.spec.ts` | PASS 9/9, including event role, team scope, and tenant guards. |
+| Real neighboring routes on port 3001 | Public event rendered. Seeded Event Admin and Scorekeeper signed in through Personal Workspace and loaded their backend reads. |
+| Web lint, TypeScript, Real production build | Passed. Production build used the Compose upstream configuration. |
+| Mock Public Web `fe-02.spec.ts` | FAIL 5/5 on both this branch and the unchanged `origin/dev/frontend` baseline at the same assertions. Evidence is in `test-results/dev01-regression` and `test-results/dev01-baseline-warm`. |
+
+**Remaining limits.** The single seeded event and single active Team Manager
+assignment prevent live verification against a second existing event or with a
+second assigned team. Athlete and roster writes are outside the approved Phase 1
+frontend scope in the FE and UX specifications. The Team Manager athlete and
+entry-roster APIs exist, but private entry discovery is Event Admin-only.
+Private competition parity requires approved team-scoped reads for team metadata,
+entries/divisions and matches. The current tenant match list and detail checks
+are event-role based and return OBS overlay tokens, so this workspace uses the
+published competition endpoints. Private or unpublished events can still show
+authenticated team identity and the saved theme. No schema, authorization policy,
+or shared API contract change was required for the published-event integration.
+
+**Decision.** CONDITIONAL GO for PR review of the published-event read-only
+workspace. Full private competition parity and live multi-assignment and
+existing second-event verification remain open.

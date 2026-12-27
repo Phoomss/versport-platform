@@ -28,6 +28,10 @@ export function matchTeamIdentity(data: TeamWorkspaceData, id: string): TeamWork
   return data.teams.find((team) => team.id === id) ?? data.opponents[id] ?? { name: 'รอคู่แข่งขัน' };
 }
 
+export function teamMatchLabel(match: TeamMatch) {
+  return match.matchNumber === undefined ? match.id : `แมตช์ ${match.matchNumber}`;
+}
+
 export function TeamMatchCard({
   data,
   match,
@@ -46,7 +50,8 @@ export function TeamMatchCard({
   const sport = data.sports.find(({ id }) => id === division?.sportId);
   const venue = data.venues.find(({ id }) => id === match.venueId);
   const emphasis = featured || detail;
-  const title = [match.id, sport?.name, division?.name].filter(Boolean).join(' · ');
+  const matchLabel = teamMatchLabel(match);
+  const title = [matchLabel, sport?.name, division?.name].filter(Boolean).join(' · ');
 
   return (
     <Card className={styles.surface} asChild>
@@ -66,7 +71,21 @@ export function TeamMatchCard({
           </div>
           <Badge variant={matchVariants[match.matchStatus]}>{matchStatusLabels[match.matchStatus]}</Badge>
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-center sm:gap-4">
+        {match.rankedEntries?.length ? (
+          <ul className="divide-y divide-border">
+            {match.rankedEntries.map(({ entryId, teamId, teamName, rankPosition, scoreNumeric }) => {
+              const identity = teamId ? matchTeamIdentity(data, teamId) : undefined;
+              return (
+                <li key={entryId} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                  <TeamCrest name={identity?.name ?? teamName ?? 'รอคู่แข่งขัน'} logoUrl={identity?.logoUrl} size="sm" />
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{identity?.name ?? teamName}</span>
+                  {scoreNumeric !== null && <strong className="tabular-nums">{scoreNumeric}</strong>}
+                  {rankPosition !== null && <Badge variant="outline">อันดับ {rankPosition}</Badge>}
+                </li>
+              );
+            })}
+          </ul>
+        ) : <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-center sm:gap-4">
           {[match.homeId, match.awayId].map((id, slot) => {
             const { name, logoUrl } = matchTeamIdentity(data, id);
             return (
@@ -94,7 +113,7 @@ export function TeamMatchCard({
               {match.scoreDisplay ?? (match.matchStatus === 'finished' || match.matchStatus === 'cancelled' ? '–' : 'VS')}
             </strong>
           </div>
-        </div>
+        </div>}
         <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex min-w-0 items-center gap-1.5">
             <CalendarDays size={14} className="shrink-0" aria-hidden="true" />
@@ -113,7 +132,7 @@ export function TeamMatchCard({
           </Badge>
           {onOpen && (
             <ShadcnButton variant={featured ? 'default' : 'outline'} size="sm" onClick={onOpen}>
-              ดูรายละเอียด {match.id} <ChevronRight size={15} aria-hidden="true" />
+              ดูรายละเอียด {matchLabel} <ChevronRight size={15} aria-hidden="true" />
             </ShadcnButton>
           )}
         </div>

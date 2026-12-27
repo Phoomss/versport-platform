@@ -37,10 +37,10 @@ import { SetupScreen } from './setup-screens';
 import { SuperAdminWorkspace } from './super-admin';
 import type { SuperAdminAdapter } from './super-admin/contracts';
 import { createRealSuperAdminAdapter } from './super-admin/real-adapter';
-import { ThemeScope } from './theme-scope';
+import { RealTeamManagerWorkspace } from './team-manager/real-workspace';
 import { createRealScorekeeperAdapter } from './scorekeeper/real-adapter';
 import { RealScorekeeperWorkspace } from './scorekeeper/workspace';
-import { Action, Brand, ErrorNotice, Hero } from './ui';
+import { Action, Brand, ErrorNotice } from './ui';
 
 function Loading() {
   return (
@@ -237,21 +237,18 @@ function RealScreen({
     );
   }
 
-  if (
-    route.audience === 'team-manager' &&
-    route.slug &&
-    (profile.isSuperAdmin ||
-      profile.workspaces.some(
-        (item) => item.slug === route.slug && item.audience === 'team-manager',
-      ))
-  ) {
+  if (route.audience === 'team-manager' && route.slug) {
+    if (!profile.workspaces.some(
+      (item) => item.slug === route.slug && item.audience === 'team-manager',
+    )) {
+      return <SessionGate pathname={pathname} forbidden />;
+    }
     return (
-      <RealThemeScreen
-        route={route}
+      <RealTeamManagerWorkspace
+        key={`${route.slug}:${state.epoch}`}
         slug={route.slug}
         epoch={state.epoch}
-        adapter={eventAdminAdapter}
-        readOnly
+        request={request}
       />
     );
   }
@@ -294,13 +291,11 @@ function RealThemeScreen({
   slug,
   epoch,
   adapter,
-  readOnly = false,
 }: {
   route: ScreenRoute;
   slug: string;
   epoch: number;
   adapter: RealEventAdminAdapter;
-  readOnly?: boolean;
 }) {
   const client = useQueryClient();
   const result = useQuery({
@@ -308,26 +303,6 @@ function RealThemeScreen({
     queryFn: () => adapter.themeSettings(slug),
   });
   if (result.data) {
-    if (readOnly)
-      return (
-        <main id="main-content" className="vs-public vs-stack">
-          <header className="vs-public-header mb-2 flex flex-wrap items-center justify-between gap-2.5">
-            <Brand />
-          </header>
-          <h1>ตัวอย่างธีมงาน</h1>
-          <p className="vs-muted">ธีมที่บันทึกแล้ว · อ่านอย่างเดียว</p>
-          <ThemeScope theme={result.data.theme} className="vs-preview-phone vs-surface" preview>
-            {result.data.theme.assets?.logo && (
-              <img src={result.data.theme.assets.logo.src} alt="" width={30} height={30} />
-            )}
-            <Hero event={result.data} profile="preview" />
-            <p>
-              คำเรียกทีม <strong>{result.data.teamLabel}</strong>
-            </p>
-          </ThemeScope>
-          <Action href="/me/workspaces">กลับไปเลือกพื้นที่ทำงาน</Action>
-        </main>
-      );
     return (
       <ThemeStudio
         route={route}

@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ShadcnButton } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,7 +17,7 @@ import { Button, FormField, Select } from './primitives';
 import { MedalTable } from './public-competition/medals';
 import { eventPath } from './routes';
 import { TeamCrest } from './team-crest';
-import { matchTeamIdentity, TeamMatchCard } from './team-match';
+import { matchTeamIdentity, TeamMatchCard, teamMatchLabel } from './team-match';
 import styles from './team-workspace.module.css';
 import { opaqueHex } from './theme';
 import { ThemeScope } from './theme-scope';
@@ -65,7 +65,22 @@ type MatchFilter = (typeof filters)[number]['value'];
 const railAction = 'justify-start border-transparent bg-transparent text-[var(--tm-field-muted)] hover:bg-[var(--tm-field)] hover:text-[var(--tm-field-text)]';
 const moreAction = 'w-full justify-start text-left [&_svg:last-child]:ml-auto';
 
-export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
+export function TeamWorkspace({
+  data,
+  standings = [],
+  competitionState,
+}: {
+  data: TeamWorkspaceData;
+  standings?: {
+    entryId: string;
+    divisionId: string;
+    groupName: string | null;
+    rank: number;
+    points: number;
+    needsManualTieBreak: boolean;
+  }[];
+  competitionState?: ReactNode;
+}) {
   const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
   const previousView = useRef<View>('home');
@@ -234,7 +249,22 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
               <MedalTable rows={data.medals} label={event.teamLabel} />
             </div>
           )}
-          {!placements.length && !data.medals.length && <Empty>ยังไม่มีอันดับและเหรียญรางวัลของทีม</Empty>}
+          {standings.length > 0 && (
+            <section aria-labelledby="team-standings">
+              <h3 id="team-standings" className="text-sm font-semibold">ตารางคะแนนของทีม</h3>
+              <ul className="divide-y divide-border text-sm">
+                {standings.map(({ entryId, divisionId, groupName, rank, points, needsManualTieBreak }) => (
+                  <li key={entryId} className="flex flex-wrap items-center justify-between gap-2 py-2 [overflow-wrap:anywhere]">
+                    <span>{label(divisionId)}{groupName && ` · กลุ่ม ${groupName}`}</span>
+                    <Badge variant="outline">
+                      อันดับ {rank} · {points} คะแนน{needsManualTieBreak && ' · รอตัดสินอันดับ'}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {!placements.length && !data.medals.length && !standings.length && <Empty>ยังไม่มีอันดับและเหรียญรางวัลของทีม</Empty>}
         </CardContent>
       </section>
     </Card>
@@ -363,6 +393,8 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
               </section>
             </Card>
 
+            {competitionState}
+            {!competitionState && (
             <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-4" aria-label="สรุปการแข่งขันของทีม">
               {[
                 { icon: Flag, label: 'แมตช์ของทีม', count: matches.length },
@@ -383,7 +415,9 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
                 </Card>
               ))}
             </ul>
+            )}
 
+            {!competitionState && (
             <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:gap-6">
               <div className="grid min-w-0 gap-5 lg:gap-6">
                 <section className="grid min-w-0 gap-3" aria-labelledby="team-upcoming">
@@ -408,7 +442,7 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
                                         <TeamCrest key={slot} {...matchTeamIdentity(data, id)} size="sm" />
                                       ))}
                                     </span>
-                                    <span className="min-w-0 [overflow-wrap:anywhere]">{item.id} · {label(item.divisionId)}</span>
+                                    <span className="min-w-0 [overflow-wrap:anywhere]">{teamMatchLabel(item)} · {label(item.divisionId)}</span>
                                   </span>
                                   <span className="shrink-0 text-xs text-muted-foreground">{matchStatusLabels[item.matchStatus]}</span>
                                   <ChevronRight size={16} aria-hidden="true" />
@@ -440,10 +474,11 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
                 {placementsCard}
               </div>
             </div>
+            )}
           </div>
         ) : <Empty>ยังไม่มีทีมที่ได้รับมอบหมาย</Empty>)}
 
-        {view === 'matches' && (
+        {view === 'matches' && (competitionState || (
           <div className="grid gap-5">
             <Tabs value={filter} onValueChange={setFilter}>
               <TabsList aria-label="กรองการแข่งขัน" className={`${styles.raisedControl} grid w-full min-w-0 grid-cols-3 sm:inline-grid sm:w-auto`}>
@@ -472,14 +507,14 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
               <ArrowLeft size={16} aria-hidden="true" /> กลับพื้นที่ทีม
             </Button>
           </div>
-        )}
+        ))}
 
         {view === 'match' && (
           <div className="grid max-w-5xl gap-4">
             <Button className="justify-self-start" onClick={() => setView('matches')}>
               <ArrowLeft size={16} aria-hidden="true" /> กลับรายการแข่งขันของทีม
             </Button>
-            {match ? (
+            {competitionState || (match ? (
               <>
                 <TeamMatchCard data={data} match={match} detail />
                 <Card className={`${styles.surface} flex flex-wrap items-center justify-between gap-3 p-4`}>
@@ -493,7 +528,7 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
                   )}
                 </Card>
               </>
-            ) : <Empty>ไม่พบแมตช์ของทีม</Empty>}
+            ) : <Empty>ไม่พบแมตช์ของทีม</Empty>)}
           </div>
         )}
 
@@ -554,7 +589,7 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
             <Button className="justify-self-start" onClick={() => setView('more')}>
               <ArrowLeft size={16} aria-hidden="true" /> กลับเมนูเพิ่มเติม
             </Button>
-            {view === 'sports' ? sportsCard : placementsCard}
+            {competitionState || (view === 'sports' ? sportsCard : placementsCard)}
           </div>
         )}
 
@@ -591,7 +626,15 @@ export function TeamWorkspace({ data }: { data: TeamWorkspaceData }) {
                   {sample && (
                     <section aria-label="ตัวอย่างแมตช์" className="grid min-w-0 content-start gap-2">
                       <h2 className="text-sm font-semibold">ตัวอย่างแมตช์</h2>
-                      <MatchCard data={data} match={sample} />
+                      <MatchCard
+                        data={{
+                          ...data,
+                          opponentNames: Object.fromEntries(
+                            Object.entries(data.opponents).map(([id, { name }]) => [id, name]),
+                          ),
+                        }}
+                        match={sample}
+                      />
                     </section>
                   )}
                 </div>

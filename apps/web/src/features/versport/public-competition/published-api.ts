@@ -97,6 +97,8 @@ const freshness = { cached: z.boolean(), calculatedAt: date };
 const format = z.enum(['round_robin', 'group_knockout']);
 const standing = z.object({
   rank,
+  teamId: uuidSchema.optional(),
+  entryId: uuidSchema.optional(),
   teamName: name,
   played: count,
   won: count,
