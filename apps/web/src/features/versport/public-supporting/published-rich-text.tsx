@@ -57,7 +57,7 @@ export function PublishedRichText({ body }: { body: string }) {
   const template = document.createElement('template');
   template.innerHTML = body;
   return (
-    <div className="vs-news-content">
+    <div className="space-y-3 leading-[1.85] text-foreground [&_ul]:list-disc [&_ul]:ps-6 [&_ol]:list-decimal [&_ol]:ps-6 [&_a]:text-accent-foreground [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[0.9em]">
       {Array.from(template.content.childNodes, (node, index) => render(node, 0, index))}
     </div>
   );

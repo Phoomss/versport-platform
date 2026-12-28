@@ -51,6 +51,13 @@ const config: Config = {
       fontFamily: {
         sans: ['var(--versport-font, "Noto Sans Thai")', 'system-ui', 'sans-serif'],
         display: ['var(--versport-display, "Barlow Condensed")', 'sans-serif'],
+        numeric: ['var(--vs-font-numeric, "Inter")', 'system-ui', 'sans-serif'],
+      },
+      keyframes: {
+        'score-marquee': {
+          from: { transform: 'translate3d(0, 0, 0)' },
+          to: { transform: 'translate3d(-50%, 0, 0)' },
+        },
       },
     },
   },

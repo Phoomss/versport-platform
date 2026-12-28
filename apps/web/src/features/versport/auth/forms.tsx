@@ -1,9 +1,20 @@
 'use client';
 
-import { useRef, useState, type ComponentPropsWithoutRef, type ReactNode, type Ref } from 'react';
-import { Check, Eye, EyeOff, Loader2 } from 'lucide-react';
-import { IconButton, Input } from '../primitives';
-import { Field, Notice } from '../ui';
+import {
+  cloneElement,
+  useId,
+  useRef,
+  useState,
+  type ComponentPropsWithoutRef,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import { AlertTriangle, Check, CheckCircle2, Eye, EyeOff, Info, Loader2 } from 'lucide-react';
+import { ShadcnAlert } from '@/components/ui/alert';
+import { ShadcnButton } from '@/components/ui/button';
+import { ShadcnInput } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { AuthError } from './contracts';
 
 const messages: Record<AuthError['code'], string> = {
@@ -24,12 +35,55 @@ const messages: Record<AuthError['code'], string> = {
   UNAVAILABLE: 'ไม่สามารถยืนยันผลการดำเนินการได้ กรุณาลองใหม่ภายหลัง',
 };
 
+export function AuthAlert({
+  children,
+  kind = 'neutral',
+}: {
+  children: ReactNode;
+  kind?: 'neutral' | 'error' | 'warning' | 'success';
+}) {
+  return (
+    <ShadcnAlert variant={kind} role={kind === 'error' ? 'alert' : 'status'}>
+      {kind === 'error' || kind === 'warning' ? (
+        <AlertTriangle size={18} aria-hidden="true" />
+      ) : kind === 'success' ? (
+        <CheckCircle2 size={18} aria-hidden="true" />
+      ) : (
+        <Info size={18} aria-hidden="true" />
+      )}
+      <div className="min-w-0 flex-1">{children}</div>
+    </ShadcnAlert>
+  );
+}
+
+export function AuthField({
+  label,
+  labelIcon,
+  children,
+}: {
+  label: string;
+  labelIcon?: ReactNode;
+  children: ReactElement<{ id?: string }>;
+}) {
+  const generated = useId();
+  const id = children.props.id ?? generated;
+  return (
+    <div className="grid min-w-0 content-start gap-1.5">
+      <Label htmlFor={id} className={labelIcon ? 'inline-flex items-center gap-1.5' : undefined}>
+        {labelIcon}
+        {label}
+      </Label>
+      {cloneElement(children, { id })}
+    </div>
+  );
+}
+
 export function AuthSpinner({ label }: { label?: string }) {
   return (
-    <span className="vs-auth-spinner-wrap inline-flex items-center justify-center gap-2">
+    <span className="inline-flex items-center justify-center gap-2">
       <Loader2
         size={18}
-        className="vs-auth-spinner shrink-0 animate-spin motion-reduce:animate-none"
+        className="shrink-0 animate-spin motion-reduce:animate-none"
         aria-hidden="true"
       />
       {label && <span>{label}</span>}
@@ -40,10 +94,10 @@ export function AuthSpinner({ label }: { label?: string }) {
 export function AuthFeedback({ error }: { error: AuthError | null }) {
   if (!error) return null;
   return (
-    <Notice kind="error">
+    <AuthAlert kind="error">
       {messages[error.code]}
       {error.retryAfterSeconds && ` · ลองใหม่ใน ${error.retryAfterSeconds} วินาที`}
-    </Notice>
+    </AuthAlert>
   );
 }
 
@@ -91,9 +145,9 @@ export function PasswordField({
 }) {
   const [visible, setVisible] = useState(false);
   return (
-    <div className="vs-auth-password relative [&_input]:pe-[3.25rem]">
-      <Field label={label} labelIcon={labelIcon}>
-        <Input
+    <div className="relative [&_input]:pe-[3.25rem]">
+      <AuthField label={label} labelIcon={labelIcon}>
+        <ShadcnInput
           ref={inputRef}
           name={name}
           type={visible ? 'text' : 'password'}
@@ -105,16 +159,19 @@ export function PasswordField({
           aria-invalid={invalid || undefined}
           onChange={onChange}
         />
-      </Field>
-      <IconButton
-        className="absolute bottom-px end-0.5 min-h-11 border-0 bg-transparent shadow-none hover:bg-muted/50"
-        label={visible ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+      </AuthField>
+      <ShadcnButton
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="absolute bottom-px end-0.5 min-h-11 min-w-11 border-0 bg-transparent shadow-none hover:bg-muted/50"
+        aria-label={visible ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
         aria-pressed={visible}
         disabled={disabled}
         onClick={() => setVisible(!visible)}
       >
         {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-      </IconButton>
+      </ShadcnButton>
     </div>
   );
 }
@@ -135,11 +192,11 @@ export function NewPasswords({ disabled }: { disabled?: boolean }) {
         disabled={disabled}
         onChange={(event) => setPasswordValue(event.currentTarget.value)}
       />
-      <p className="vs-auth-help text-[var(--type-caption-size)] leading-[var(--type-caption-line)] text-muted-foreground">
+      <p className="text-xs leading-[1.125rem] text-muted-foreground">
         อย่างน้อย 10 และไม่เกิน 128 ตัวอักษร
       </p>
-      <Field label="ยืนยันรหัสผ่านใหม่">
-        <Input
+      <AuthField label="ยืนยันรหัสผ่านใหม่">
+        <ShadcnInput
           name="confirmation"
           type="password"
           autoComplete="new-password"
@@ -149,10 +206,10 @@ export function NewPasswords({ disabled }: { disabled?: boolean }) {
           maxLength={128}
           onChange={(event) => setConfirmValue(event.currentTarget.value)}
         />
-      </Field>
+      </AuthField>
       {(passwordValue.length > 0 || confirmValue.length > 0) && (
         <ul
-          className="vs-auth-checklist m-0 grid list-none gap-1 rounded-xl bg-muted px-3 py-2 text-[var(--type-caption-size)] [&>li]:flex [&>li]:items-center [&>li]:gap-2 [&>li]:text-muted-foreground [&>li[data-valid=true]]:font-medium [&>li[data-valid=true]]:text-[var(--color-status-live-fg)]"
+          className="m-0 grid list-none gap-1 rounded-xl bg-muted px-3 py-2 text-xs [&>li]:flex [&>li]:items-center [&>li]:gap-2 [&>li]:text-muted-foreground [&>li[data-valid=true]]:font-medium [&>li[data-valid=true]]:text-[var(--color-status-live-fg)]"
           aria-live="polite"
         >
           <li data-valid={lengthOk ? 'true' : 'false'}>

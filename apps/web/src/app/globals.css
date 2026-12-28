@@ -24,7 +24,7 @@
   --brand-logo-dark-display: flex;
 }
 
-/* Component-facing aliases are resolved inside each theme scope. */
+/* Component-facing semantic aliases resolved inside each theme scope. */
 :root,
 [data-versport-theme] {
   --primary: var(--color-brand);
@@ -55,6 +55,7 @@
   --success-text: var(--color-status-live-fg);
 }
 
+<<<<<<< HEAD
 @layer components {
 body,
 .vs-surface {
@@ -1161,234 +1162,63 @@ small {
 @media (max-width: 600px) {
   .vs-kpi-card {
     padding: 0.8rem 0.9rem;
+=======
+@layer base {
+  body {
+    color: var(--foreground);
+    background: var(--background);
+    font-family: var(--versport-font);
+    font-size: var(--type-body-size);
+    line-height: var(--type-body-line);
+>>>>>>> origin/develop
   }
 
-  .vs-kpi-card strong {
-    font-size: 1.45rem;
+  h1 {
+    font-weight: 750;
+    font-size: clamp(1.45rem, 3vw, 2rem);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
 
-  .vs-dialog {
-    width: calc(100% - 1.25rem);
-    border-radius: 1rem;
-  }
-}
-
-.vs-kpi-static {
-  cursor: default;
-}
-.vs-kpi-static:hover {
-  transform: none;
-  border-color: var(--border);
-  box-shadow: 0 1px 2px rgba(17, 23, 16, 0.04);
-}
-.vs-kpi-static small {
-  font-size: 0.78rem;
-}
-
-.vs-audit-filters {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
-}
-
-.vs-audit-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.65rem;
-}
-
-.vs-audit-item {
-  display: grid;
-  gap: 0.45rem;
-  padding: 0.9rem 1rem;
-  border-radius: 0.85rem;
-  border: 1px solid var(--border);
-  background: var(--background);
-}
-
-.vs-audit-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.vs-audit-title {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-
-.vs-audit-details summary {
-  cursor: pointer;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--accent-foreground);
-  min-height: 36px;
-  display: flex;
-  align-items: center;
-}
-
-.vs-audit-diff {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: 0.65rem;
-  margin-top: 0.4rem;
-}
-
-.vs-audit-diff pre {
-  margin: 0;
-  padding: 0.7rem;
-  border-radius: 0.6rem;
-  background: var(--card);
-  border: 1px solid var(--border);
-  font-size: 0.75rem;
-  overflow-x: auto;
-  max-height: 220px;
-}
-
-.vs-media-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
-  gap: 0.85rem;
-}
-
-.vs-media-card {
-  margin: 0;
-  border-radius: 0.85rem;
-  border: 1px solid var(--border);
-  background: var(--background);
-  overflow: hidden;
-  display: grid;
-  align-content: start;
-}
-
-.vs-media-card img {
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  display: block;
-}
-
-.vs-media-card figcaption {
-  padding: 0.75rem;
-}
-
-.vs-code-pill {
-  display: block;
-  padding: 0.65rem 0.85rem;
-  border-radius: 0.65rem;
-  background: var(--background);
-  border: 1px solid var(--border);
-  font-size: 0.82rem;
-  overflow-wrap: anywhere;
-}
-
-.vs-tab-bar {
-  align-self: end;
-}
-
-
-
-.vs-account-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.85rem;
-}
-
-.vs-workspace-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 0.85rem;
-}
-
-.vs-account-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 0.9rem;
-  align-items: start;
-}
-
-.vs-account-form {
-  max-width: 34rem;
-}
-
-.vs-management .vs-card {
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  background: var(--card);
-  box-shadow: 0 1px 2px rgba(17, 23, 16, 0.03);
-}
-
-.vs-management .vs-management-record {
-  border: 1px solid var(--border);
-  border-radius: 0.85rem;
-  background: var(--card);
-  padding: 0.95rem 1.05rem;
-  transition: background-color 140ms ease, border-color 140ms ease;
-}
-
-.vs-management .vs-management-record:hover {
-  background: color-mix(in srgb, var(--muted) 32%, var(--card));
-}
-
-@keyframes vs-score-marquee-scroll {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
-.vs-score-marquee {
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    #000 18px,
-    #000 calc(100% - 18px),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    #000 18px,
-    #000 calc(100% - 18px),
-    transparent 100%
-  );
-}
-
-.vs-score-marquee-track {
-  display: flex;
-  width: max-content;
-  will-change: transform;
-  animation: vs-score-marquee-scroll var(--vs-marquee-duration, 30s) linear infinite;
-}
-
-.vs-score-marquee:hover .vs-score-marquee-track,
-.vs-score-marquee:focus-within .vs-score-marquee-track {
-  animation-play-state: paused;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .vs-score-marquee {
-    overflow-x: auto;
-    -webkit-mask-image: none;
-    mask-image: none;
+  h2 {
+    font-weight: 600;
+    font-size: var(--type-heading-size);
+    line-height: var(--type-heading-line);
   }
 
-  .vs-score-marquee-track {
-    animation: none;
-    will-change: auto;
+  h3,
+  legend {
+    font-weight: 700;
   }
 
-  .vs-score-marquee-duplicate {
-    display: none;
+  fieldset {
+    min-width: 0;
   }
-}
+
+  fieldset > legend {
+    margin-bottom: 0.75rem;
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--color-focus-outer);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 3px var(--color-focus-inner);
+  }
+
+  h1[tabindex='-1']:focus {
+    outline: none;
+    box-shadow: none;
+  }
+
+  html:has([data-published-event]) {
+    scroll-padding-bottom: calc(80px + max(var(--spacing-20), env(safe-area-inset-bottom)));
+  }
 }

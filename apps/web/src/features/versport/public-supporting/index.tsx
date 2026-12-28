@@ -59,39 +59,51 @@ function EventDetails({ event }: { event: PublishedEvent }) {
   ] as const;
 
   return (
-    <section className="vs-card vs-supporting-panel vs-stack">
-      <h2>ข้อมูลงานกีฬา</h2>
-      {event.description && <p>{event.description}</p>}
-      <dl className="vs-profile-values">
-        <div>
-          <dt>สถาบัน</dt>
-          <dd>{event.institution}</dd>
-        </div>
-        <div>
-          <dt>สถานะงาน</dt>
-          <dd>{event.status === 'archived' ? 'เก็บถาวร' : 'เปิดเผยสาธารณะ'}</dd>
-        </div>
-        <div>
-          <dt>ชื่อเรียกทีม</dt>
-          <dd>{event.teamLabel}</dd>
-        </div>
-        <div>
-          <dt>เขตเวลา</dt>
-          <dd>{event.timezone}</dd>
-        </div>
-        {dates.map(
-          ([label, value, formatter]) =>
-            value && (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>
-                  <time dateTime={value}>{formatter.format(new Date(value))}</time>
-                </dd>
-              </div>
-            ),
+    <Card
+      asChild
+      className="grid min-w-0 content-start gap-3 border-border bg-card p-5 [overflow-wrap:anywhere] sm:p-6"
+    >
+      <section>
+        <h2 className="text-lg font-extrabold tracking-tight text-foreground">ข้อมูลงานกีฬา</h2>
+        {event.description && (
+          <p className="text-sm leading-relaxed text-muted-foreground">{event.description}</p>
         )}
-      </dl>
-    </section>
+        <dl className="grid gap-2 text-sm">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2 [overflow-wrap:anywhere]">
+            <dt className="font-semibold text-foreground">สถาบัน</dt>
+            <dd className="text-muted-foreground">{event.institution}</dd>
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2 [overflow-wrap:anywhere]">
+            <dt className="font-semibold text-foreground">สถานะงาน</dt>
+            <dd className="text-muted-foreground">
+              {event.status === 'archived' ? 'เก็บถาวร' : 'เปิดเผยสาธารณะ'}
+            </dd>
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2 [overflow-wrap:anywhere]">
+            <dt className="font-semibold text-foreground">ชื่อเรียกทีม</dt>
+            <dd className="text-muted-foreground">{event.teamLabel}</dd>
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2 [overflow-wrap:anywhere]">
+            <dt className="font-semibold text-foreground">เขตเวลา</dt>
+            <dd className="text-muted-foreground">{event.timezone}</dd>
+          </div>
+          {dates.map(
+            ([label, value, formatter]) =>
+              value && (
+                <div
+                  key={label}
+                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2 [overflow-wrap:anywhere]"
+                >
+                  <dt className="font-semibold text-foreground">{label}</dt>
+                  <dd className="text-muted-foreground">
+                    <time dateTime={value}>{formatter.format(new Date(value))}</time>
+                  </dd>
+                </div>
+              ),
+          )}
+        </dl>
+      </section>
+    </Card>
   );
 }
 

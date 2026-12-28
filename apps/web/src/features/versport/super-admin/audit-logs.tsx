@@ -243,9 +243,10 @@ export function PlatformAuditLogsWorkspace({
             <Download size={15} aria-hidden="true" />
             ส่งออก JSON หน้านี้
           </Button>
-          <Button
-            primary
-            className="vs-btn-dark"
+          <ShadcnButton
+            type="button"
+            variant="default"
+            className="border-[#111710] bg-[#111710] text-white hover:bg-[#232e21] hover:brightness-100"
             onClick={() => void logsQuery.refetch()}
             disabled={logsQuery.isFetching}
           >
@@ -255,7 +256,7 @@ export function PlatformAuditLogsWorkspace({
               className={logsQuery.isFetching ? 'animate-spin' : undefined}
             />
             รีเฟรช
-          </Button>
+          </ShadcnButton>
         </>
       }
     >

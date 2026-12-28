@@ -32,7 +32,7 @@ export function PlatformLayout({
   return (
     <ThemeScope
       theme={{ preset: 'Athletic', mode: 'light' }}
-      className="vs-surface vs-sa-shell min-h-dvh bg-background text-foreground"
+      className="min-h-dvh bg-background font-sans text-foreground"
     >
       <ManagementLayout
         route={route}

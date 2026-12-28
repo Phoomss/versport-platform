@@ -1,17 +1,21 @@
 'use client';
 
 import { uuidSchema } from '@versport/shared';
+import { Info, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { ShadcnAlert } from '@/components/ui/alert';
+import { ShadcnButton } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import type { BracketSlot } from '../contracts';
-import { Button } from '../primitives';
 import type { PublishedEvent } from '../public-event-profile';
 import { readSports, readTeams, readVenues } from '../public-supporting/content-api';
 import { ContentResult, usePublicContent } from '../public-supporting/content-query';
 import { eventPath, type ScreenRoute } from '../routes';
-import { Action, dateLabel, Empty, MatchCard, Notice, timeLabel } from '../ui';
+import { dateLabel, timeLabel } from '../ui';
 import { Bracket } from './bracket';
-import { Heading } from './controls';
+import { Heading, PublicMatchCard } from './controls';
 import { MatchDetail } from './match-detail';
 import { CompetitionList } from './match-list';
 import { MedalTable } from './medals';
@@ -25,7 +29,26 @@ import {
   type PublishedMatch,
 } from './published-api';
 import type { CompetitionData, CompetitionMatch } from './view-data';
-import '../public-competition.css';
+
+function StatusNotice({ children }: { children: ReactNode }) {
+  return (
+    <ShadcnAlert variant="neutral" role="status">
+      <Info className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+      <div className="min-w-0 flex-1">{children}</div>
+    </ShadcnAlert>
+  );
+}
+
+function EmptyNotice({ children }: { children: ReactNode }) {
+  return (
+    <Card
+      role="status"
+      className="flex flex-col items-center justify-center border-dashed border-border bg-card/80 px-4 py-8 text-center text-sm text-muted-foreground shadow-none"
+    >
+      {children}
+    </Card>
+  );
+}
 
 function useCompetitionContent<T>(
   key: readonly string[],
@@ -109,7 +132,7 @@ function MatchViews({
     readMatches(event, signal),
   );
   return (
-    <ContentResult query={query} missing={<Notice>ไม่พบข้อมูลการแข่งขันสาธารณะ</Notice>}>
+    <ContentResult query={query} missing={<StatusNotice>ไม่พบข้อมูลการแข่งขันสาธารณะ</StatusNotice>}>
       {(rows) => {
         const view = { ...data, matches: checkedMatches(rows, data) };
         return route.section === 'matches' ? (
@@ -124,7 +147,7 @@ function MatchViews({
 
 function Freshness({ calculatedAt, cached }: { calculatedAt: string; cached: boolean }) {
   return (
-    <p className="vs-muted">
+    <p className="text-xs text-muted-foreground">
       คำนวณเมื่อ{' '}
       <time dateTime={calculatedAt}>
         {dateLabel(calculatedAt, 'long')} · {timeLabel(calculatedAt)} น.
@@ -136,9 +159,19 @@ function Freshness({ calculatedAt, cached }: { calculatedAt: string; cached: boo
 
 function Refresh({ children, refresh }: { children: ReactNode; refresh: () => void }) {
   return (
-    <section className="vs-competition">
+    <section className="grid min-w-0 content-start gap-4">
       {children}
-      <Button onClick={refresh}>โหลดข้อมูลล่าสุด</Button>
+      <div className="flex flex-wrap gap-2">
+        <ShadcnButton
+          type="button"
+          variant="outline"
+          onClick={refresh}
+          className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
+        >
+          <RefreshCw className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
+          <span>โหลดข้อมูลล่าสุด</span>
+        </ShadcnButton>
+      </div>
     </section>
   );
 }
@@ -148,17 +181,23 @@ function Standings({ event, divisionId }: { event: PublishedEvent; divisionId: s
     readStandings(event, divisionId, signal),
   );
   return (
-    <ContentResult query={query} missing={<Notice>ไม่พบตารางคะแนนของรุ่นนี้</Notice>}>
+    <ContentResult query={query} missing={<StatusNotice>ไม่พบตารางคะแนนของรุ่นนี้</StatusNotice>}>
       {(table) => (
         <Refresh refresh={() => void query.refetch()}>
-          <h2>ตารางคะแนน</h2>
+          <h2 className="text-base font-bold text-foreground">ตารางคะแนน</h2>
           <Freshness {...table} />
-          {!table.groups.some((group) => group.rows.length) && <Empty>ยังไม่มีข้อมูลตารางคะแนน</Empty>}
+          {!table.groups.some((group) => group.rows.length) && (
+            <EmptyNotice>ยังไม่มีข้อมูลตารางคะแนน</EmptyNotice>
+          )}
           {table.groups
             .filter((group) => group.rows.length)
             .map((group) => (
-              <StandingsTable key={group.groupName ?? ''} caption={group.groupName ?? 'ทุกทีม'}
-                teamLabel={event.teamLabel} rows={group.rows} />
+              <StandingsTable
+                key={group.groupName ?? ''}
+                caption={group.groupName ?? 'ทุกทีม'}
+                teamLabel={event.teamLabel}
+                rows={group.rows}
+              />
             ))}
         </Refresh>
       )}
@@ -173,37 +212,59 @@ function Placements({ event, divisionId }: { event: PublishedEvent; divisionId: 
     readPlacements(event, divisionId, signal),
   );
   return (
-    <section className="vs-competition">
-      <h2>อันดับของรุ่นการแข่งขัน</h2>
-      <ContentResult query={query} missing={<Notice>ไม่พบรุ่นการแข่งขัน</Notice>}>
+    <section className="grid min-w-0 content-start gap-4">
+      <h2 className="text-base font-bold text-foreground">อันดับของรุ่นการแข่งขัน</h2>
+      <ContentResult query={query} missing={<StatusNotice>ไม่พบรุ่นการแข่งขัน</StatusNotice>}>
         {(rows) =>
           rows.length ? (
-            <div className="vs-card vs-competition-table">
-              <table className="vs-medal-table">
-                <caption>อันดับที่เผยแพร่</caption>
-                <thead>
-                  <tr>
-                    {['อันดับ', event.teamLabel, 'เหรียญ', 'คะแนน'].map((field) => (
-                      <th scope="col" key={field}>
-                        {field}
+            <Card className="overflow-hidden border-border bg-card">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[300px] border-collapse text-sm">
+                  <caption className="border-b border-border px-4 py-3 text-left text-base font-semibold text-foreground">
+                    อันดับที่เผยแพร่
+                  </caption>
+                  <thead>
+                    <tr className="border-b border-border bg-background/70 text-xs font-semibold text-muted-foreground">
+                      <th scope="col" className="w-16 px-3 py-3 text-center">
+                        อันดับ
                       </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.id}>
-                      <td>{row.rank}</td>
-                      <th scope="row">{row.teamName ?? 'ไม่ระบุทีม'}</th>
-                      <td>{medalLabel[row.medalType]}</td>
-                      <td>{row.points}</td>
+                      <th scope="col" className="px-3 py-3 text-left">
+                        {event.teamLabel}
+                      </th>
+                      <th scope="col" className="w-24 px-3 py-3 text-center">
+                        เหรียญ
+                      </th>
+                      <th scope="col" className="w-20 px-3 py-3 text-center">
+                        คะแนน
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {rows.map((row) => (
+                      <tr key={row.id} className="transition-colors hover:bg-accent/40">
+                        <td className="px-3 py-3 text-center font-numeric font-bold tabular-nums text-foreground">
+                          {row.rank}
+                        </td>
+                        <th
+                          scope="row"
+                          className="px-3 py-3 text-left text-sm font-semibold text-foreground [overflow-wrap:anywhere]"
+                        >
+                          {row.teamName ?? 'ไม่ระบุทีม'}
+                        </th>
+                        <td className="px-3 py-3 text-center font-medium text-muted-foreground">
+                          {medalLabel[row.medalType]}
+                        </td>
+                        <td className="px-3 py-3 text-center font-numeric font-bold tabular-nums text-accent-foreground">
+                          {row.points}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
           ) : (
-            <Empty>ยังไม่มีอันดับที่เผยแพร่</Empty>
+            <EmptyNotice>ยังไม่มีอันดับที่เผยแพร่</EmptyNotice>
           )
         }
       </ContentResult>
@@ -226,12 +287,13 @@ function BracketDetail({
     readBracket(event, divisionId, signal),
   );
   return (
-    <ContentResult query={query} missing={<Notice>ไม่พบสายแข่งขันของรุ่นนี้</Notice>}>
+    <ContentResult query={query} missing={<StatusNotice>ไม่พบสายแข่งขันของรุ่นนี้</StatusNotice>}>
       {(rows) => {
         const matches = checkedMatches(rows, data);
         const byId = new Map(rows.map((row) => [row.id, row]));
         const available = new Set(matches.map((row) => row.id));
-        const team = (id: string) => data.teams.find((item) => item.id === id)?.name ?? 'รอคู่แข่งขัน';
+        const team = (id: string) =>
+          data.teams.find((item) => item.id === id)?.name ?? 'รอคู่แข่งขัน';
         const bracket = matches.flatMap((match): BracketSlot[] => {
           const row = byId.get(match.id);
           if (!row) return [];
@@ -255,10 +317,20 @@ function BracketDetail({
           ];
         });
         return (
-          <>
+          <div className="grid min-w-0 content-start gap-4">
             <Bracket route={route} data={{ ...data, matches, bracket }} />
-            <Button onClick={() => void query.refetch()}>โหลดสายแข่งขันล่าสุด</Button>
-          </>
+            <div className="flex flex-wrap gap-2">
+              <ShadcnButton
+                type="button"
+                variant="outline"
+                onClick={() => void query.refetch()}
+                className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
+              >
+                <RefreshCw className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
+                <span>โหลดสายแข่งขันล่าสุด</span>
+              </ShadcnButton>
+            </div>
+          </div>
         );
       }}
     </ContentResult>
@@ -277,22 +349,29 @@ function BracketViews({
   const division = data.divisions.find((item) => item.id === route.resourceId);
   if (!route.resourceId)
     return (
-      <section className="vs-competition">
+      <section className="grid min-w-0 content-start gap-4">
         <Heading title={route.title} />
         {data.divisions.length ? (
-          data.divisions.map((item) => (
-            <Action key={item.id} href={eventPath(event.slug, `/bracket/${item.id}`)}>
-              {item.name}
-            </Action>
-          ))
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {data.divisions.map((item) => (
+              <ShadcnButton
+                key={item.id}
+                asChild
+                variant="outline"
+                className="justify-start rounded-2xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
+              >
+                <Link href={eventPath(event.slug, `/bracket/${item.id}`)}>{item.name}</Link>
+              </ShadcnButton>
+            ))}
+          </div>
         ) : (
-          <Empty>ยังไม่มีรุ่นการแข่งขัน</Empty>
+          <EmptyNotice>ยังไม่มีรุ่นการแข่งขัน</EmptyNotice>
         )}
       </section>
     );
-  if (!division) return <Notice>ไม่พบรุ่นการแข่งขัน</Notice>;
+  if (!division) return <StatusNotice>ไม่พบรุ่นการแข่งขัน</StatusNotice>;
   return (
-    <>
+    <div className="grid min-w-0 content-start gap-5">
       {division.format === 'knockout' || division.format === 'group_knockout' ? (
         <BracketDetail
           key={division.id}
@@ -307,10 +386,20 @@ function BracketViews({
       {['round_robin', 'group_knockout'].includes(division.format) && (
         <Standings event={event} divisionId={division.id} />
       )}
-      {['ranking', 'esports'].includes(division.format) && <Notice>ยังไม่รองรับผังสายของรูปแบบนี้</Notice>}
+      {['ranking', 'esports'].includes(division.format) && (
+        <StatusNotice>ยังไม่รองรับผังสายของรูปแบบนี้</StatusNotice>
+      )}
       <Placements event={event} divisionId={division.id} />
-      <Action href={eventPath(event.slug, '/bracket')}>เลือกรุ่นการแข่งขัน</Action>
-    </>
+      <div className="flex flex-wrap gap-2">
+        <ShadcnButton
+          asChild
+          variant="outline"
+          className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
+        >
+          <Link href={eventPath(event.slug, '/bracket')}>เลือกรุ่นการแข่งขัน</Link>
+        </ShadcnButton>
+      </div>
+    </div>
   );
 }
 
@@ -329,7 +418,7 @@ function PublishedMedals({
   const params = useSearchParams();
   const team = params.get('team');
   return (
-    <ContentResult query={query} missing={<Notice>ไม่พบตารางเหรียญสาธารณะ</Notice>}>
+    <ContentResult query={query} missing={<StatusNotice>ไม่พบตารางเหรียญสาธารณะ</StatusNotice>}>
       {(result) => (
         <Refresh refresh={() => void query.refetch()}>
           <Heading title={route.title}>อันดับตามทอง → เงิน → ทองแดง → คะแนน</Heading>
@@ -343,13 +432,35 @@ function PublishedMedals({
               showPoints
             />
           ) : (
-            <Empty>ยังไม่มีตารางเหรียญสำหรับรายการที่เลือก</Empty>
+            <EmptyNotice>ยังไม่มีตารางเหรียญสำหรับรายการที่เลือก</EmptyNotice>
           )}
-          {team && <Action href={eventPath(event.slug, '/medals')}>ดูทุกทีม</Action>}
-          {data.divisions.length > 0 && (
-            <Action href={eventPath(event.slug, '/bracket')}>ดูอันดับแยกตามรุ่น</Action>
-          )}
-          <Action href={eventPath(event.slug, '/results')}>กลับผลการแข่งขัน</Action>
+          <div className="flex flex-wrap gap-2">
+            {team && (
+              <ShadcnButton
+                asChild
+                variant="outline"
+                className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
+              >
+                <Link href={eventPath(event.slug, '/medals')}>ดูทุกทีม</Link>
+              </ShadcnButton>
+            )}
+            {data.divisions.length > 0 && (
+              <ShadcnButton
+                asChild
+                variant="outline"
+                className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
+              >
+                <Link href={eventPath(event.slug, '/bracket')}>ดูอันดับแยกตามรุ่น</Link>
+              </ShadcnButton>
+            )}
+            <ShadcnButton
+              asChild
+              variant="outline"
+              className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
+            >
+              <Link href={eventPath(event.slug, '/results')}>กลับผลการแข่งขัน</Link>
+            </ShadcnButton>
+          </div>
         </Refresh>
       )}
     </ContentResult>
@@ -365,7 +476,7 @@ export function PublishedCompetition({
 }) {
   const query = useDirectory(event);
   return (
-    <ContentResult query={query} missing={<Notice>ไม่พบข้อมูลการแข่งขันสาธารณะ</Notice>}>
+    <ContentResult query={query} missing={<StatusNotice>ไม่พบข้อมูลการแข่งขันสาธารณะ</StatusNotice>}>
       {(data) => {
         if (route.section === 'bracket')
           return <BracketViews event={event} route={route} data={data} />;
@@ -381,34 +492,48 @@ export function PublishedCompetition({
 
 export type MatchPreviewScope = readonly ['sportId' | 'teamId' | 'venueId', string];
 
-export function PublishedMatchPreview({ event, filter }: { event: PublishedEvent; filter?: MatchPreviewScope }) {
+export function PublishedMatchPreview({
+  event,
+  filter,
+}: {
+  event: PublishedEvent;
+  filter?: MatchPreviewScope;
+}) {
   const directory = useDirectory(event);
-  const query = useCompetitionContent([event.slug, event.id, 'competition-matches', ...(filter ?? [])], (signal) =>
-    readMatches(event, signal, filter ? { [filter[0]]: filter[1] } : {}),
+  const query = useCompetitionContent(
+    [event.slug, event.id, 'competition-matches', ...(filter ?? [])],
+    (signal) => readMatches(event, signal, filter ? { [filter[0]]: filter[1] } : {}),
   );
   return (
-    <section className="vs-competition">
-      <h2>{filter ? 'รายการแข่งขัน' : 'กำลังแข่งขันและรายการถัดไป'}</h2>
+    <section className="grid min-w-0 content-start gap-4">
+      <h2 className="text-base font-bold text-foreground">
+        {filter ? 'รายการแข่งขัน' : 'กำลังแข่งขันและรายการถัดไป'}
+      </h2>
       <ContentResult query={directory}>
         {(data) => (
           <ContentResult query={query}>
             {(rows) => {
               const matches = checkedMatches(rows, data)
-                .filter((row) => filter || row.matchStatus === 'live' || row.matchStatus === 'scheduled')
+                .filter(
+                  (row) => filter || row.matchStatus === 'live' || row.matchStatus === 'scheduled',
+                )
                 .sort((a, b) => Number(b.matchStatus === 'live') - Number(a.matchStatus === 'live'))
                 .slice(0, 3);
               return matches.length ? (
-                matches.map((match) => (
-                  <MatchCard
-                    key={match.id}
-                    match={match}
-                    data={data}
-                    published
-                    href={eventPath(event.slug, `/matches/${match.id}`)}
-                  />
-                ))
+                <div className="grid min-w-0 grid-cols-1 gap-3">
+                  {matches.map((match) => (
+                    <PublicMatchCard
+                      key={match.id}
+                      match={match}
+                      data={data}
+                      href={eventPath(event.slug, `/matches/${match.id}`)}
+                    />
+                  ))}
+                </div>
               ) : (
-                <Empty>{filter ? 'ยังไม่มีรายการแข่งขัน' : 'ยังไม่มีรายการแข่งขันถัดไป'}</Empty>
+                <EmptyNotice>
+                  {filter ? 'ยังไม่มีรายการแข่งขัน' : 'ยังไม่มีรายการแข่งขันถัดไป'}
+                </EmptyNotice>
               );
             }}
           </ContentResult>

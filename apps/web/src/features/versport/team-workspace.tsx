@@ -1,10 +1,12 @@
 'use client';
 
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
   CalendarDays,
+  CheckCircle2,
   ChevronRight,
   ExternalLink,
   FileBadge,
@@ -21,8 +23,9 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ShadcnButton } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -40,14 +43,20 @@ import {
 } from './control-layout';
 import { EmptyPanel, StatStrip, StatusDotBadge } from './control-ui';
 import type { TeamWorkspaceData } from './contracts';
-import { Button } from './primitives';
 import { MedalTable } from './public-competition/medals';
 import { eventPath } from './routes';
 import { TeamCrest } from './team-crest';
-import type { TeamOperationTab } from './team-manager/operation-ui';
+import {
+  TeamAlert,
+  type TeamOperationalSummary,
+  type TeamOperationTab,
+} from './team-manager/operation-ui';
+import { TeamPlacementsPanel } from './team-manager/placements-panel';
+import { TeamSportsPanel } from './team-manager/sports-panel';
+import { TeamThemePreviewPanel } from './team-manager/theme-preview-panel';
 import { matchTeamIdentity, TeamMatchCard, teamMatchLabel } from './team-match';
 import { ThemeScope } from './theme-scope';
-import { Action, EventIdentity, Hero, MatchCard, Notice, matchStatusLabels } from './ui';
+import { matchStatusLabels } from './ui';
 
 type View =
   | 'home'
@@ -57,6 +66,18 @@ type View =
   | 'placements'
   | 'preview'
   | TeamOperationTab;
+
+const validUrlViews = new Set<View>([
+  'home',
+  'matches',
+  'sports',
+  'placements',
+  'preview',
+  'athletes',
+  'rosters',
+  'disputes',
+  'certificates',
+]);
 
 const operationViews = new Set<TeamOperationTab>([
   'athletes',
@@ -72,7 +93,7 @@ function isOperationView(view: View): view is TeamOperationTab {
 const viewMeta: Record<View, { title: string; subtitle: string }> = {
   home: {
     title: 'พื้นที่ผู้จัดการทีม',
-    subtitle: 'สรุปตารางแข่ง สถานะทีม และทางลัดจัดการข้อมูลประจำวัน',
+    subtitle: 'สรุปความพร้อมของทีม ตารางแข่ง และงานที่ต้องดำเนินการ',
   },
   athletes: {
     title: 'นักกีฬาและ E-ID',
@@ -80,7 +101,7 @@ const viewMeta: Record<View, { title: string; subtitle: string }> = {
   },
   rosters: {
     title: 'รายชื่อตามรุ่น',
-    subtitle: 'จัดรายชื่อนักกีฬาของทีมลงในแต่ละรายการสมัครก่อนปิดลงทะเบียน',
+    subtitle: 'จัดรายชื่อนักกีฬาของทีมลงในแต่ละรุ่นที่สมัครก่อนปิดลงทะเบียน',
   },
   disputes: {
     title: 'คำร้องคัดค้านผล',
@@ -88,7 +109,7 @@ const viewMeta: Record<View, { title: string; subtitle: string }> = {
   },
   certificates: {
     title: 'เกียรติบัตร',
-    subtitle: 'ติดตามสถานะการจัดทำไฟล์ PDF และดาวน์โหลดเกียรติบัตรของทีม',
+    subtitle: 'ติดตามสถานะการจัดทำไฟล์ PDF คัดลอกรหัสตรวจสอบ และดาวน์โหลดเกียรติบัตร',
   },
   matches: {
     title: 'การแข่งขันของทีม',
@@ -122,7 +143,7 @@ const medals = [
   {
     type: 'gold',
     label: 'ทอง',
-    className: 'border-[#f5d080] bg-[#fef7e0] text-[#7c5308]',
+    className: 'border-amber-200 bg-amber-50 text-amber-900',
   },
   {
     type: 'silver',
@@ -132,7 +153,7 @@ const medals = [
   {
     type: 'bronze',
     label: 'ทองแดง',
-    className: 'border-[#e8c3ab] bg-[#fdf1e8] text-[#7c3f1d]',
+    className: 'border-orange-200 bg-orange-50 text-orange-900',
   },
 ] as const;
 
@@ -150,6 +171,7 @@ export function TeamWorkspace({
   operations,
   renderOperations,
   registrationClosed = false,
+  summary,
 }: {
   data: TeamWorkspaceData;
   standings?: {
@@ -165,18 +187,33 @@ export function TeamWorkspace({
   renderOperations?: (params: {
     tab: TeamOperationTab;
     onTabChange: (tab: TeamOperationTab) => void;
+    initialEntryId?: string;
+    clearInitialEntryId: () => void;
     initialDisputeMatchId?: string;
     clearInitialDisputeMatchId: () => void;
   }) => ReactNode;
   registrationClosed?: boolean;
+  summary?: TeamOperationalSummary;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const hasOperations = Boolean(renderOperations || operations);
+
+  const resolveInitialView = useCallback((): View => {
+    const raw = searchParams.get('view') as View | null;
+    if (!raw || !validUrlViews.has(raw)) return 'home';
+    if (isOperationView(raw) && !hasOperations) return 'home';
+    return raw;
+  }, [searchParams, hasOperations]);
+
   const heading = useRef<HTMLHeadingElement>(null);
   const previousView = useRef<View>('home');
   const [drawer, setDrawer] = useState(false);
-  const [view, setView] = useState<View>('home');
+  const [view, setViewState] = useState<View>(resolveInitialView);
   const [matchId, setMatchId] = useState('');
   const [filter, setFilter] = useState<string>('all');
+  const [sportFilter, setSportFilter] = useState<string>('all');
+  const [rosterEntryId, setRosterEntryId] = useState<string | undefined>();
   const [disputeMatchId, setDisputeMatchId] = useState<string | undefined>();
 
   const { event, matches, divisions, sports, placements } = data;
@@ -186,32 +223,82 @@ export function TeamWorkspace({
     event.status in lifecycle ? lifecycle[event.status as keyof typeof lifecycle] : undefined;
   const isPublic = event.visibility === 'public' && ['active', 'archived'].includes(event.status);
   const publicPath = eventPath(event.slug);
-  const hasOperations = Boolean(renderOperations || operations);
   const entryIds = new Set(data.entries.map(({ divisionId }) => divisionId));
 
-  const upcoming = matches
+  // Sync view to URL (?view=...) so refresh and browser Back/Forward work naturally.
+  const setView = useCallback(
+    (next: View, push = true) => {
+      setViewState(next);
+      if (typeof window === 'undefined') return;
+      const url = new URL(window.location.href);
+      if (next === 'home' || next === 'match') {
+        url.searchParams.delete('view');
+      } else {
+        url.searchParams.set('view', next);
+      }
+      const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+      if (push) window.history.pushState({ teamView: next }, '', nextUrl);
+      else window.history.replaceState({ teamView: next }, '', nextUrl);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      const url = new URL(window.location.href);
+      const raw = url.searchParams.get('view') as View | null;
+      if (raw && validUrlViews.has(raw) && (!isOperationView(raw) || hasOperations)) {
+        setViewState(raw);
+      } else {
+        setViewState('home');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [hasOperations]);
+
+  const sportByDivision = new Map(divisions.map((d) => [d.id, d.sportId]));
+  const matchesBySport =
+    sportFilter === 'all'
+      ? matches
+      : matches.filter((m) => sportByDivision.get(m.divisionId) === sportFilter);
+
+  const upcomingAll = matches
     .filter(({ matchStatus }) => ['scheduled', 'live', 'postponed'].includes(matchStatus))
     .sort((a, b) => (a.startsAt ?? '\uffff').localeCompare(b.startsAt ?? '\uffff'));
-  const results = matches
+  const resultsAll = matches
     .filter(({ matchStatus }) => matchStatus === 'finished' || matchStatus === 'cancelled')
     .sort((a, b) => (b.startsAt ?? '').localeCompare(a.startsAt ?? ''));
-  const recent = results.filter(({ matchStatus }) => matchStatus === 'finished').slice(0, 3);
-  const featured = upcoming.find(({ matchStatus }) => matchStatus === 'live') ?? upcoming[0];
-  const sample = upcoming[0] ?? results[0];
+
+  const upcoming = matchesBySport
+    .filter(({ matchStatus }) => ['scheduled', 'live', 'postponed'].includes(matchStatus))
+    .sort((a, b) => (a.startsAt ?? '\uffff').localeCompare(b.startsAt ?? '\uffff'));
+  const results = matchesBySport
+    .filter(({ matchStatus }) => matchStatus === 'finished' || matchStatus === 'cancelled')
+    .sort((a, b) => (b.startsAt ?? '').localeCompare(a.startsAt ?? ''));
+
+  const recent = resultsAll.filter(({ matchStatus }) => matchStatus === 'finished').slice(0, 3);
+  const featured = upcomingAll.find(({ matchStatus }) => matchStatus === 'live') ?? upcomingAll[0];
   const medalRow = data.medals.find(({ teamId }) => teamId === team?.id);
   const totalMedals = medalRow ? medalRow.gold + medalRow.silver + medalRow.bronze : 0;
-  const liveCount = upcoming.filter(({ matchStatus }) => matchStatus === 'live').length;
+  const liveCount = upcomingAll.filter(({ matchStatus }) => matchStatus === 'live').length;
   const canSelectTeam = Boolean(team && data.teamOptions.length > 1);
   const selectedNav = view === 'match' ? 'matches' : view;
 
   function openMatch(id: string) {
     setMatchId(id);
-    setView('match');
+    setViewState('match');
   }
 
-  function openCenter(nextFilter: MatchFilter = 'all') {
+  function openCenter(nextFilter: MatchFilter = 'all', nextSport = 'all') {
     setFilter(nextFilter);
+    setSportFilter(nextSport);
     setView('matches');
+  }
+
+  function openRosterForEntry(entryId: string) {
+    setRosterEntryId(entryId);
+    setView('rosters');
   }
 
   function openOperation(tab: TeamOperationTab, preselectDisputeMatch?: string) {
@@ -230,6 +317,94 @@ export function TeamWorkspace({
     previousView.current = view;
     heading.current?.focus({ preventScroll: true });
   }, [view]);
+
+  // 4-step team readiness checklist matching Event Admin's Dashboard experience
+  const readinessSteps =
+    hasOperations && team
+      ? [
+          {
+            key: 'athletes',
+            label: '1. ลงทะเบียนนักกีฬาและอัปโหลดรูป',
+            description:
+              summary && summary.athletesNeedsFix > 0
+                ? `มีนักกีฬา ${summary.athletesNeedsFix} คนที่ผู้จัดขอให้แก้ไขข้อมูล`
+                : summary && summary.athletesTotal > 0
+                  ? `ลงทะเบียนแล้ว ${summary.athletesTotal} คน · รับรองแล้ว ${summary.athletesVerified} คน`
+                  : 'เพิ่มรายชื่อนักกีฬาทีละคน หรือนำเข้าหลายคนจาก Excel / Sheets',
+            complete: Boolean(summary && summary.athletesTotal > 0 && summary.athletesNeedsFix === 0),
+            warning: Boolean(summary && summary.athletesNeedsFix > 0),
+            statusText:
+              summary && summary.athletesNeedsFix > 0
+                ? `ต้องแก้ไข ${summary.athletesNeedsFix} คน`
+                : summary && summary.athletesTotal > 0
+                  ? 'พร้อมแล้ว'
+                  : 'ยังไม่เริ่ม',
+            cta: summary && summary.athletesNeedsFix > 0 ? 'แก้ไขทันที' : 'จัดการนักกีฬา',
+            onClick: () => openOperation('athletes'),
+          },
+          {
+            key: 'eid',
+            label: '2. ตรวจสอบบัตรนักกีฬาดิจิทัล (E-ID)',
+            description:
+              summary && summary.athletesActiveEid > 0
+                ? `มีบัตร QR E-ID พร้อมใช้สำหรับเช็กชื่อข้างสนามแล้ว ${summary.athletesActiveEid} คน`
+                : 'เมื่อผู้ดูแลงานรับรองข้อมูลนักกีฬา บัตร E-ID QR จะพร้อมใช้งานทันที',
+            complete: Boolean(summary && summary.athletesActiveEid > 0),
+            warning: false,
+            statusText:
+              summary && summary.athletesActiveEid > 0
+                ? `พร้อมใช้ ${summary.athletesActiveEid} ใบ`
+                : 'รอรับรอง',
+            cta: 'ดูบัตร E-ID',
+            onClick: () => openOperation('athletes'),
+          },
+          {
+            key: 'rosters',
+            label: '3. จัดรายชื่อนักกีฬาลงรุ่นที่สมัคร',
+            description:
+              data.entries.length > 0
+                ? `ทีมมีรายการสมัคร ${data.entries.length} รุ่น · ตรวจสอบจำนวนนักกีฬาให้ครบตามเกณฑ์`
+                : 'เมื่อทีมได้รับรายการสมัคร สามารถกำหนดผู้เล่นและบทบาทในแต่ละรุ่นได้ที่นี่',
+            complete: data.entries.length > 0 && Boolean(summary && summary.athletesTotal > 0),
+            warning: false,
+            statusText: data.entries.length > 0 ? `${data.entries.length} รุ่น` : 'รอรายการสมัคร',
+            cta: 'จัดรายชื่อรุ่น',
+            onClick: () => openOperation('rosters'),
+          },
+          {
+            key: 'schedule-certs',
+            label: '4. ติดตามตารางแข่ง ผล และเกียรติบัตร',
+            description:
+              summary && summary.certificatesReady > 0
+                ? `มีเกียรติบัตร PDF พร้อมดาวน์โหลดแล้ว ${summary.certificatesReady} ฉบับ`
+                : upcomingAll.length > 0
+                  ? `มีโปรแกรมแข่งขันรอลงสนาม ${upcomingAll.length} แมตช์`
+                  : 'ตรวจสอบตารางแข่ง อันดับเหรียญ และดาวน์โหลดเกียรติบัตรเมื่อจบการแข่งขัน',
+            complete: Boolean(
+              (summary && summary.certificatesReady > 0) ||
+                resultsAll.length > 0 ||
+                upcomingAll.length > 0,
+            ),
+            warning: false,
+            statusText:
+              summary && summary.certificatesReady > 0
+                ? `PDF พร้อม ${summary.certificatesReady} ฉบับ`
+                : upcomingAll.length > 0
+                  ? `${upcomingAll.length} แมตช์รอแข่ง`
+                  : 'รอประกาศตาราง',
+            cta: summary && summary.certificatesReady > 0 ? 'ดาวน์โหลดเกียรติบัตร' : 'ดูตารางแข่ง',
+            onClick: () =>
+              summary && summary.certificatesReady > 0
+                ? openOperation('certificates')
+                : openCenter('all'),
+          },
+        ]
+      : [];
+
+  const readyCount = readinessSteps.filter((step) => step.complete).length;
+  const readyPct = readinessSteps.length
+    ? Math.round((readyCount / readinessSteps.length) * 100)
+    : 0;
 
   const navGroups: NavGroup[] = [
     {
@@ -252,24 +427,52 @@ export function TeamWorkspace({
                 label: 'นักกีฬาและ E-ID',
                 icon: IdCard,
                 onClick: () => openOperation('athletes'),
+                badge:
+                  summary && summary.athletesNeedsFix > 0 ? (
+                    <Badge variant="danger" className="px-2 py-0 text-[0.7rem] tabular-nums">
+                      แก้ {summary.athletesNeedsFix}
+                    </Badge>
+                  ) : summary && summary.athletesTotal > 0 ? (
+                    <Badge variant="secondary" className="px-2 py-0 text-[0.7rem] tabular-nums">
+                      {summary.athletesTotal}
+                    </Badge>
+                  ) : undefined,
               },
               {
                 key: 'rosters',
                 label: 'รายชื่อตามรุ่น',
                 icon: Users,
                 onClick: () => openOperation('rosters'),
+                badge:
+                  data.entries.length > 0 ? (
+                    <Badge variant="secondary" className="px-2 py-0 text-[0.7rem] tabular-nums">
+                      {data.entries.length}
+                    </Badge>
+                  ) : undefined,
               },
               {
                 key: 'disputes',
                 label: 'คำร้องคัดค้าน',
                 icon: Scale,
                 onClick: () => openOperation('disputes'),
+                badge:
+                  summary && summary.disputesOpen > 0 ? (
+                    <Badge variant="warning" className="px-2 py-0 text-[0.7rem] tabular-nums">
+                      {summary.disputesOpen}
+                    </Badge>
+                  ) : undefined,
               },
               {
                 key: 'certificates',
                 label: 'เกียรติบัตร',
                 icon: FileBadge,
                 onClick: () => openOperation('certificates'),
+                badge:
+                  summary && summary.certificatesReady > 0 ? (
+                    <Badge variant="live" className="px-2 py-0 text-[0.7rem] tabular-nums">
+                      {summary.certificatesReady}
+                    </Badge>
+                  ) : undefined,
               },
             ],
           } satisfies NavGroup,
@@ -285,13 +488,13 @@ export function TeamWorkspace({
           onClick: () => openCenter('all'),
           badge:
             liveCount > 0 ? (
-              <span className="rounded-full bg-[#dcfce7] px-2 py-0.5 text-[0.7rem] font-bold text-[#166534]">
+              <Badge variant="live" className="px-2 py-0 text-[0.7rem]">
                 สด {liveCount}
-              </span>
-            ) : upcoming.length > 0 ? (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[0.7rem] font-semibold text-muted-foreground tabular-nums">
-                {upcoming.length}
-              </span>
+              </Badge>
+            ) : upcomingAll.length > 0 ? (
+              <Badge variant="secondary" className="px-2 py-0 text-[0.7rem] tabular-nums">
+                {upcomingAll.length}
+              </Badge>
             ) : undefined,
         },
         {
@@ -331,13 +534,13 @@ export function TeamWorkspace({
         {
           key: 'workspace',
           href: '/me/workspaces',
-          label: 'พื้นที่ทำงานของฉัน',
+          label: 'ศูนย์รวมพื้นที่ทำงาน',
           icon: ArrowLeftRight,
         },
         {
           key: 'account',
           href: '/me/account',
-          label: 'บัญชีของฉัน',
+          label: 'บัญชีและความปลอดภัย',
           icon: UserCog,
         },
       ],
@@ -409,7 +612,7 @@ export function TeamWorkspace({
 
   const breadcrumbs: BreadcrumbItem[] =
     view === 'home'
-      ? []
+      ? [{ label: 'ศูนย์รวมพื้นที่ทำงาน', href: '/me/workspaces' }, { label: 'พื้นที่ผู้จัดการทีม' }]
       : view === 'match'
         ? [
             { label: 'ภาพรวมทีม', onClick: () => setView('home') },
@@ -427,7 +630,7 @@ export function TeamWorkspace({
   ];
 
   const filterCounts: Record<MatchFilter, number> = {
-    all: matches.length,
+    all: matchesBySport.length,
     upcoming: upcoming.length,
     results: results.length,
   };
@@ -444,9 +647,9 @@ export function TeamWorkspace({
           value={team.id}
           className="min-h-11 w-full rounded-lg bg-card px-2.5 py-1.5 text-xs font-semibold"
           onChange={(event) => {
-            router.replace(
-              `${publicPath}/team-manager?${new URLSearchParams({ team: event.target.value })}`,
-            );
+            const params = new URLSearchParams({ team: event.target.value });
+            if (view !== 'home' && view !== 'match') params.set('view', view);
+            router.replace(`${publicPath}/team-manager?${params}`);
             setDrawer(false);
           }}
         >
@@ -530,7 +733,7 @@ export function TeamWorkspace({
                 >
                   <Medal size={18} aria-hidden="true" />
                   <span className="text-xs font-semibold [overflow-wrap:anywhere]">{label}</span>
-                  <strong className="font-[family-name:var(--vs-font-numeric)] text-2xl font-bold leading-none tabular-nums">
+                  <strong className="font-numeric text-2xl font-bold leading-none tabular-nums">
                     {medalRow[type]}
                   </strong>
                 </li>
@@ -611,7 +814,9 @@ export function TeamWorkspace({
           {
             key: 'athletes',
             label: 'นักกีฬาและ E-ID',
-            hint: 'ลงทะเบียน อัปโหลดรูป และเปิดบัตร QR',
+            hint: summary
+              ? `ทั้งหมด ${summary.athletesTotal} คน · มี E-ID ${summary.athletesActiveEid} ใบ`
+              : 'ลงทะเบียน อัปโหลดรูป และเปิดบัตร QR',
             icon: IdCard,
             onClick: () => openOperation('athletes'),
           },
@@ -625,14 +830,20 @@ export function TeamWorkspace({
           {
             key: 'disputes',
             label: 'คำร้องคัดค้านผล',
-            hint: 'ยื่นคำร้องและแนบหลักฐานภายใน 30 นาที',
+            hint:
+              summary && summary.disputesOpen > 0
+                ? `กำลังพิจารณา ${summary.disputesOpen} คำร้อง`
+                : 'ยื่นคำร้องและแนบหลักฐานภายใน 30 นาที',
             icon: Scale,
             onClick: () => openOperation('disputes'),
           },
           {
             key: 'certificates',
             label: 'เกียรติบัตร',
-            hint: 'ตรวจสอบสถานะและดาวน์โหลดไฟล์ PDF',
+            hint:
+              summary && summary.certificatesReady > 0
+                ? `พร้อมดาวน์โหลด ${summary.certificatesReady} ฉบับ`
+                : 'ตรวจสอบสถานะและดาวน์โหลดไฟล์ PDF',
             icon: FileBadge,
             onClick: () => openOperation('certificates'),
           },
@@ -641,7 +852,7 @@ export function TeamWorkspace({
     {
       key: 'matches',
       label: 'ตารางและผลการแข่งขัน',
-      hint: `${upcoming.length} แมตช์ในตาราง · ${results.length} ผลแข่ง`,
+      hint: `${upcomingAll.length} แมตช์ในตาราง · ${resultsAll.length} ผลแข่ง`,
       icon: CalendarDays,
       onClick: () => openCenter('all'),
     },
@@ -672,28 +883,80 @@ export function TeamWorkspace({
     view === 'home' ? (
       <>
         {isPublic && (
-          <Action href={publicPath}>
-            <ExternalLink size={16} aria-hidden="true" />
-            ดูหน้าสาธารณะ
-          </Action>
+          <ShadcnButton asChild variant="outline">
+            <Link href={publicPath}>
+              <ExternalLink size={16} aria-hidden="true" />
+              ดูหน้าสาธารณะ
+            </Link>
+          </ShadcnButton>
         )}
         {hasOperations && team ? (
-          <Button primary onClick={() => openOperation('athletes')}>
+          <ShadcnButton type="button" variant="default" onClick={() => openOperation('athletes')}>
             <IdCard size={16} aria-hidden="true" />
             จัดการทีม
-          </Button>
+          </ShadcnButton>
         ) : (
-          <Button primary onClick={() => openCenter('all')}>
+          <ShadcnButton type="button" variant="default" onClick={() => openCenter('all')}>
             <CalendarDays size={16} aria-hidden="true" />
             ดูการแข่งขันของทีม
-          </Button>
+          </ShadcnButton>
         )}
       </>
+    ) : view === 'sports' ? (
+      <>
+        {hasOperations && data.entries.length > 0 && (
+          <ShadcnButton type="button" variant="default" onClick={() => openOperation('rosters')}>
+            <Users size={16} aria-hidden="true" />
+            จัดรายชื่อตามรุ่น
+          </ShadcnButton>
+        )}
+        <ShadcnButton type="button" variant="outline" onClick={() => openCenter('all')}>
+          <CalendarDays size={16} aria-hidden="true" />
+          ตารางแข่งทั้งหมด
+        </ShadcnButton>
+      </>
+    ) : view === 'placements' ? (
+      <>
+        {hasOperations && (
+          <ShadcnButton
+            type="button"
+            variant="default"
+            onClick={() => openOperation('certificates')}
+          >
+            <FileBadge size={16} aria-hidden="true" />
+            เกียรติบัตรของทีม
+            {summary && summary.certificatesReady > 0 ? ` (${summary.certificatesReady})` : ''}
+          </ShadcnButton>
+        )}
+        {isPublic && (
+          <ShadcnButton asChild variant="outline">
+            <Link href={`${publicPath}/medals`}>
+              <ExternalLink size={16} aria-hidden="true" />
+              ตารางเหรียญรวมของงาน
+            </Link>
+          </ShadcnButton>
+        )}
+      </>
+    ) : view === 'preview' ? (
+      <>
+        {isPublic && (
+          <ShadcnButton asChild variant="default">
+            <Link href={publicPath}>
+              <ExternalLink size={16} aria-hidden="true" />
+              เปิดหน้าสาธารณะจริง
+            </Link>
+          </ShadcnButton>
+        )}
+        <ShadcnButton type="button" variant="outline" onClick={() => setView('home')}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          กลับภาพรวมทีม
+        </ShadcnButton>
+      </>
     ) : view === 'match' ? (
-      <Button onClick={() => setView('matches')}>
+      <ShadcnButton type="button" variant="outline" onClick={() => setView('matches')}>
         <ArrowLeft size={16} aria-hidden="true" />
         กลับรายการแข่งขัน
-      </Button>
+      </ShadcnButton>
     ) : undefined;
 
   const headingMeta =
@@ -712,7 +975,7 @@ export function TeamWorkspace({
 
   return (
     <ThemeScope
-      className="vs-surface vs-ea-shell min-h-dvh bg-background text-foreground [overflow-wrap:anywhere]"
+      className="min-h-dvh bg-background font-sans text-foreground [overflow-wrap:anywhere]"
       theme={{ preset: 'Athletic', mode: 'light' }}
     >
       <ControlPanelFrame
@@ -725,13 +988,21 @@ export function TeamWorkspace({
         context={
           <>
             <p>{event.title}</p>
-            <small>{team ? `ผู้จัดการทีม · ${team.name}` : 'ผู้จัดการทีม'}</small>
+            <small>{team ? `พื้นที่ผู้จัดการทีม · ${team.name}` : 'พื้นที่ผู้จัดการทีม'}</small>
           </>
         }
         mobileLabel={team?.name ?? 'ผู้จัดการทีม'}
-        drawerDescription={`ผู้จัดการทีม · ${event.title}`}
-        topbarTitle={`ผู้จัดการทีม / ${event.title}`}
-        scopeLabel={team ? `ทีมที่ดูแล: ${team.name}` : `ขอบเขตงาน: ${event.slug}`}
+        drawerDescription={`พื้นที่ผู้จัดการทีม · ${event.title}`}
+        topbarTitle={
+          view === 'home'
+            ? `พื้นที่ผู้จัดการทีม / ${event.title}`
+            : `พื้นที่ผู้จัดการทีม / ${event.title} · ${viewMeta[view].title}`
+        }
+        scopeLabel={
+          team
+            ? `ตำแหน่งปัจจุบัน: ${viewMeta[view].title} · ทีม ${team.name}`
+            : `ตำแหน่งปัจจุบัน: /e/${event.slug}/team-manager`
+        }
         selected={selectedNav}
         viewMotion={{
           identity: view === 'match' ? `match/${matchId}` : view,
@@ -761,14 +1032,37 @@ export function TeamWorkspace({
         )}
       >
         {restricted && (
-          <Notice kind="warning">{restricted} · พื้นที่นี้เปิดให้อ่านอย่างเดียว</Notice>
+          <TeamAlert variant="warning">
+            {restricted} · พื้นที่นี้เปิดให้อ่านอย่างเดียว
+          </TeamAlert>
         )}
 
         {view === 'home' &&
           (team ? (
             <div className="grid min-w-0 gap-5">
+              {/* Urgent Action-Needed Banner when athletes need fixes */}
+              {hasOperations && summary && summary.athletesNeedsFix > 0 && (
+                <TeamAlert variant="error">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span>
+                      <strong>มีนักกีฬา {summary.athletesNeedsFix} คนที่ต้องแก้ไขข้อมูล</strong>{' '}
+                      ตามหมายเหตุจากผู้จัดงาน เพื่อให้ผ่านการรับรองและออกบัตร E-ID
+                    </span>
+                    <ShadcnButton
+                      type="button"
+                      variant="default"
+                      size="sm"
+                      onClick={() => openOperation('athletes')}
+                    >
+                      ไปแก้ไขทันที
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </ShadcnButton>
+                  </div>
+                </TeamAlert>
+              )}
+
               {/* Team Identity Card */}
-              <Card className="border-border bg-card shadow-[0_1px_2px_rgba(17,23,16,0.03)]">
+              <Card className="border-border bg-card shadow-xs">
                 <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
                   <div className="flex min-w-0 items-center gap-3.5">
                     <TeamCrest name={team.name} logoUrl={team.logoUrl} size="lg" highlighted />
@@ -796,11 +1090,15 @@ export function TeamWorkspace({
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {hasOperations && (
-                      <Button primary onClick={() => openOperation('athletes')}>
+                      <ShadcnButton
+                        type="button"
+                        variant="default"
+                        onClick={() => openOperation('athletes')}
+                      >
                         จัดการทีม
-                      </Button>
+                      </ShadcnButton>
                     )}
-                    <ShadcnButton variant="outline" onClick={() => openCenter('all')}>
+                    <ShadcnButton type="button" variant="outline" onClick={() => openCenter('all')}>
                       ดูการแข่งขันของทีม
                       <ArrowRight size={16} aria-hidden="true" />
                     </ShadcnButton>
@@ -812,61 +1110,221 @@ export function TeamWorkspace({
 
               {!competitionState && (
                 <>
-                  {/* Unified 4-column KPI StatStrip matching Event Admin & Super Admin */}
+                  {/* Unified 4-column KPI StatStrip */}
                   <StatStrip
                     label="สรุปการแข่งขันของทีม"
-                    items={[
-                      {
-                        key: 'matches',
-                        label: 'แมตช์ของทีม',
-                        value: matches.length,
-                        caption: 'ทั้งหมดในงานนี้',
-                        icon: Flag,
-                        tone: 'default',
-                        onClick: () => openCenter('all'),
-                      },
-                      {
-                        key: 'upcoming',
-                        label: 'แมตช์ในตาราง',
-                        value: upcoming.length,
-                        caption: liveCount > 0 ? `กำลังแข่งสด ${liveCount} แมตช์` : 'รอลงสนาม',
-                        icon: CalendarDays,
-                        tone: liveCount > 0 ? 'live' : upcoming.length > 0 ? 'finished' : 'default',
-                        onClick: () => openCenter('upcoming'),
-                      },
-                      {
-                        key: 'sports',
-                        label: 'กีฬาของทีม',
-                        value: sports.length,
-                        caption: `${divisions.length} รุ่นการแข่งขัน`,
-                        icon: Trophy,
-                        tone: 'default',
-                        onClick: () => setView('sports'),
-                      },
-                      {
-                        key: 'medals',
-                        label: 'เหรียญรางวัล',
-                        value: totalMedals,
-                        caption: medalRow
-                          ? `ทอง ${medalRow.gold} · เงิน ${medalRow.silver} · ทองแดง ${medalRow.bronze}`
-                          : 'รอประกาศผล',
-                        icon: Medal,
-                        tone: totalMedals > 0 ? 'warning' : 'default',
-                        onClick: () => setView('placements'),
-                      },
-                    ]}
+                    items={
+                      hasOperations && summary
+                        ? [
+                            {
+                              key: 'athletes',
+                              label: 'นักกีฬาของทีม',
+                              value: summary.athletesTotal,
+                              caption:
+                                summary.athletesNeedsFix > 0
+                                  ? `ต้องแก้ไข ${summary.athletesNeedsFix} คน`
+                                  : `รับรองแล้ว ${summary.athletesVerified} · E-ID ${summary.athletesActiveEid}`,
+                              icon: IdCard,
+                              tone:
+                                summary.athletesNeedsFix > 0
+                                  ? 'danger'
+                                  : summary.athletesActiveEid > 0
+                                    ? 'live'
+                                    : 'default',
+                              onClick: () => openOperation('athletes'),
+                            },
+                            {
+                              key: 'upcoming',
+                              label: 'แมตช์ในตาราง',
+                              value: upcomingAll.length,
+                              caption:
+                                liveCount > 0
+                                  ? `กำลังแข่งสด ${liveCount} แมตช์`
+                                  : `ทั้งหมด ${matches.length} แมตช์`,
+                              icon: CalendarDays,
+                              tone:
+                                liveCount > 0
+                                  ? 'live'
+                                  : upcomingAll.length > 0
+                                    ? 'finished'
+                                    : 'default',
+                              onClick: () => openCenter('upcoming'),
+                            },
+                            {
+                              key: 'sports',
+                              label: 'กีฬาและรุ่นสมัคร',
+                              value: `${sports.length} / ${divisions.length}`,
+                              caption: `${data.entries.length} รายการสมัครของทีม`,
+                              icon: Trophy,
+                              tone: 'default',
+                              onClick: () => openOperation('rosters'),
+                            },
+                            {
+                              key: 'medals',
+                              label: 'เหรียญและเกียรติบัตร',
+                              value: totalMedals,
+                              caption:
+                                summary.certificatesReady > 0
+                                  ? `เกียรติบัตรพร้อม ${summary.certificatesReady} ฉบับ`
+                                  : medalRow
+                                    ? `ทอง ${medalRow.gold} · เงิน ${medalRow.silver} · ทองแดง ${medalRow.bronze}`
+                                    : 'รอประกาศผล',
+                              icon: Medal,
+                              tone:
+                                summary.certificatesReady > 0 || totalMedals > 0
+                                  ? 'warning'
+                                  : 'default',
+                              onClick: () =>
+                                summary.certificatesReady > 0
+                                  ? openOperation('certificates')
+                                  : setView('placements'),
+                            },
+                          ]
+                        : [
+                            {
+                              key: 'matches',
+                              label: 'แมตช์ของทีม',
+                              value: matches.length,
+                              caption: 'ทั้งหมดในงานนี้',
+                              icon: Flag,
+                              tone: 'default',
+                              onClick: () => openCenter('all'),
+                            },
+                            {
+                              key: 'upcoming',
+                              label: 'แมตช์ในตาราง',
+                              value: upcomingAll.length,
+                              caption: liveCount > 0 ? `กำลังแข่งสด ${liveCount} แมตช์` : 'รอลงสนาม',
+                              icon: CalendarDays,
+                              tone:
+                                liveCount > 0
+                                  ? 'live'
+                                  : upcomingAll.length > 0
+                                    ? 'finished'
+                                    : 'default',
+                              onClick: () => openCenter('upcoming'),
+                            },
+                            {
+                              key: 'sports',
+                              label: 'กีฬาของทีม',
+                              value: sports.length,
+                              caption: `${divisions.length} รุ่นการแข่งขัน`,
+                              icon: Trophy,
+                              tone: 'default',
+                              onClick: () => setView('sports'),
+                            },
+                            {
+                              key: 'medals',
+                              label: 'เหรียญรางวัล',
+                              value: totalMedals,
+                              caption: medalRow
+                                ? `ทอง ${medalRow.gold} · เงิน ${medalRow.silver} · ทองแดง ${medalRow.bronze}`
+                                : 'รอประกาศผล',
+                              icon: Medal,
+                              tone: totalMedals > 0 ? 'warning' : 'default',
+                              onClick: () => setView('placements'),
+                            },
+                          ]
+                    }
                   />
 
                   {/* Main 2-column Dashboard mirroring Event Admin */}
                   <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-                    {/* Left Column: Matches & Results */}
+                    {/* Left Column: Guided Readiness Checklist + Matches & Results */}
                     <div className="grid min-w-0 gap-5">
+                      {readinessSteps.length > 0 && (
+                        <Card>
+                          <CardHeader className="pb-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <CardTitle className="text-base">
+                                ขั้นตอนเตรียมความพร้อมของทีม
+                              </CardTitle>
+                              <span className="text-xs font-semibold text-[var(--color-status-live-fg)]">
+                                พร้อมแล้ว {readyCount} จาก {readinessSteps.length} ขั้นตอน ({readyPct}
+                                %)
+                              </span>
+                            </div>
+                            <div
+                              className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted"
+                              aria-hidden="true"
+                            >
+                              <div
+                                className="h-full rounded-full bg-accent-foreground transition-all duration-300"
+                                style={{ width: `${readyPct}%` }}
+                              />
+                            </div>
+                          </CardHeader>
+                          <CardContent className="p-0">
+                            <ul className="divide-y divide-border">
+                              {readinessSteps.map((step) => (
+                                <li
+                                  key={step.key}
+                                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-muted/25 sm:px-6"
+                                >
+                                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                                    {step.complete ? (
+                                      <CheckCircle2
+                                        size={20}
+                                        aria-hidden="true"
+                                        className="mt-0.5 shrink-0 text-[var(--color-status-live-fg)]"
+                                      />
+                                    ) : (
+                                      <AlertCircle
+                                        size={20}
+                                        aria-hidden="true"
+                                        className={
+                                          step.warning
+                                            ? 'mt-0.5 shrink-0 text-[var(--color-status-danger-fg)]'
+                                            : 'mt-0.5 shrink-0 text-[var(--color-status-warning-fg)]'
+                                        }
+                                      />
+                                    )}
+                                    <div className="grid min-w-0 gap-0.5">
+                                      <span className="flex flex-wrap items-center gap-2">
+                                        <strong className="text-sm font-semibold text-foreground">
+                                          {step.label}
+                                        </strong>
+                                        <StatusDotBadge
+                                          status={
+                                            step.warning
+                                              ? 'danger'
+                                              : step.complete
+                                                ? 'live'
+                                                : 'warning'
+                                          }
+                                        >
+                                          {step.statusText}
+                                        </StatusDotBadge>
+                                      </span>
+                                      <span className="text-xs text-muted-foreground">
+                                        {step.description}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <ShadcnButton
+                                    type="button"
+                                    variant={step.warning || !step.complete ? 'default' : 'outline'}
+                                    size="sm"
+                                    onClick={step.onClick}
+                                    className="shrink-0 text-xs"
+                                  >
+                                    {step.cta}
+                                    <ArrowRight size={14} aria-hidden="true" />
+                                  </ShadcnButton>
+                                </li>
+                              ))}
+                            </ul>
+                          </CardContent>
+                        </Card>
+                      )}
+
                       <section className="grid min-w-0 gap-3" aria-labelledby="team-upcoming">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <h2 id="team-upcoming" className="text-base font-bold text-foreground">
                             แมตช์ถัดไปและกำลังแข่งขัน
                           </h2>
                           <ShadcnButton
+                            type="button"
                             variant="ghost"
                             size="sm"
                             onClick={() => openCenter('upcoming')}
@@ -884,15 +1342,16 @@ export function TeamWorkspace({
                               featured
                               onOpen={() => openMatch(featured.id)}
                             />
-                            {upcoming.length > 1 && (
+                            {upcomingAll.length > 1 && (
                               <Card className="border-border bg-card">
                                 <ul className="divide-y divide-border px-3 sm:px-4">
-                                  {upcoming
+                                  {upcomingAll
                                     .filter(({ id }) => id !== featured.id)
                                     .slice(0, 3)
                                     .map((item) => (
                                       <li key={item.id} className="py-1.5">
                                         <ShadcnButton
+                                          type="button"
                                           variant="ghost"
                                           onClick={() => openMatch(item.id)}
                                           className="h-auto w-full justify-between gap-2 whitespace-normal px-1.5 py-2 text-left"
@@ -942,6 +1401,7 @@ export function TeamWorkspace({
                             ผลการแข่งขันล่าสุด
                           </h2>
                           <ShadcnButton
+                            type="button"
                             variant="ghost"
                             size="sm"
                             onClick={() => openCenter('results')}
@@ -986,11 +1446,12 @@ export function TeamWorkspace({
                         </CardHeader>
                         <CardContent className="grid gap-1.5 pt-0">
                           {quickShortcuts.map(({ key, label, hint, icon: Icon, onClick }) => (
-                            <button
+                            <ShadcnButton
                               key={key}
                               type="button"
+                              variant="ghost"
                               onClick={onClick}
-                              className="group flex min-h-[54px] w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className="group h-auto min-h-[54px] w-full justify-between gap-3 rounded-xl px-2.5 py-2 text-left font-normal hover:bg-muted/50"
                             >
                               <div className="flex min-w-0 items-center gap-3">
                                 <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-foreground/80 group-hover:bg-card group-hover:text-accent-foreground">
@@ -1010,7 +1471,7 @@ export function TeamWorkspace({
                                 aria-hidden="true"
                                 className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
                               />
-                            </button>
+                            </ShadcnButton>
                           ))}
                         </CardContent>
                       </Card>
@@ -1036,6 +1497,8 @@ export function TeamWorkspace({
               ? renderOperations({
                   tab: view,
                   onTabChange: (next) => setView(next),
+                  initialEntryId: rosterEntryId,
+                  clearInitialEntryId: () => setRosterEntryId(undefined),
                   initialDisputeMatchId: disputeMatchId,
                   clearInitialDisputeMatchId: () => setDisputeMatchId(undefined),
                 })
@@ -1046,6 +1509,49 @@ export function TeamWorkspace({
         {view === 'matches' &&
           (competitionState || (
             <div className="grid min-w-0 gap-5">
+              {/* Sport Filter Pills when team plays multiple sports */}
+              {sports.length > 1 && (
+                <div
+                  role="group"
+                  aria-label="กรองตามชนิดกีฬา"
+                  className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3"
+                >
+                  <span className="px-1 text-xs font-semibold text-muted-foreground">
+                    ชนิดกีฬา:
+                  </span>
+                  <ShadcnButton
+                    type="button"
+                    size="sm"
+                    variant={sportFilter === 'all' ? 'default' : 'outline'}
+                    aria-pressed={sportFilter === 'all'}
+                    onClick={() => setSportFilter('all')}
+                    className="h-auto min-h-11 px-3 text-xs"
+                  >
+                    ทุกกีฬา ({matches.length})
+                  </ShadcnButton>
+                  {sports.map((sport) => {
+                    const count = matches.filter(
+                      (m) => sportByDivision.get(m.divisionId) === sport.id,
+                    ).length;
+                    const active = sportFilter === sport.id;
+                    return (
+                      <ShadcnButton
+                        key={sport.id}
+                        type="button"
+                        size="sm"
+                        variant={active ? 'default' : 'outline'}
+                        aria-pressed={active}
+                        onClick={() => setSportFilter(active ? 'all' : sport.id)}
+                        className="h-auto min-h-11 px-3 text-xs"
+                      >
+                        <Trophy size={13} aria-hidden="true" />
+                        {sport.name} ({count})
+                      </ShadcnButton>
+                    );
+                  })}
+                </div>
+              )}
+
               <Tabs value={filter} onValueChange={setFilter}>
                 <TabsList
                   aria-label="กรองการแข่งขัน"
@@ -1119,17 +1625,21 @@ export function TeamWorkspace({
                       {hasOperations &&
                         event.status === 'active' &&
                         match.resultStatus === 'verified' && (
-                          <Button
+                          <ShadcnButton
+                            type="button"
+                            variant="outline"
                             onClick={() => openOperation('disputes', match.id)}
                           >
                             <Scale size={15} aria-hidden="true" />
                             ยื่นคำร้องคัดค้านผล
-                          </Button>
+                          </ShadcnButton>
                         )}
                       {isPublic && (
-                        <Action href={`${publicPath}/matches/${encodeURIComponent(match.id)}`}>
-                          ดูผลสาธารณะ <ExternalLink size={15} aria-hidden="true" />
-                        </Action>
+                        <ShadcnButton asChild variant="outline">
+                          <Link href={`${publicPath}/matches/${encodeURIComponent(match.id)}`}>
+                            ดูผลสาธารณะ <ExternalLink size={15} aria-hidden="true" />
+                          </Link>
+                        </ShadcnButton>
                       )}
                     </div>
                   </Card>
@@ -1139,9 +1649,13 @@ export function TeamWorkspace({
                   icon={CalendarDays}
                   title="ไม่พบแมตช์ของทีม"
                   action={
-                    <Button onClick={() => setView('matches')}>
+                    <ShadcnButton
+                      type="button"
+                      variant="outline"
+                      onClick={() => setView('matches')}
+                    >
                       กลับรายการแข่งขันของทีม
-                    </Button>
+                    </ShadcnButton>
                   }
                 />
               ))}
@@ -1149,67 +1663,49 @@ export function TeamWorkspace({
         )}
 
         {view === 'sports' && (
-          <div className="grid max-w-4xl gap-4">{competitionState || sportsCard}</div>
+          <div className="grid min-w-0 gap-4">
+            {competitionState || (
+              <TeamSportsPanel
+                data={data}
+                standings={standings}
+                hasOperations={hasOperations}
+                onOpenRoster={openRosterForEntry}
+                onOpenSportMatches={(sportId, nextFilter) =>
+                  openCenter(nextFilter ?? 'all', sportId)
+                }
+                onOpenMatch={openMatch}
+                onOpenPlacements={() => setView('placements')}
+              />
+            )}
+          </div>
         )}
 
         {view === 'placements' && (
-          <div className="grid max-w-4xl gap-4">{competitionState || placementsCard}</div>
+          <div className="grid min-w-0 gap-4">
+            {competitionState || (
+              <TeamPlacementsPanel
+                data={data}
+                standings={standings}
+                hasOperations={hasOperations}
+                isPublic={isPublic}
+                publicMedalsHref={`${publicPath}/medals`}
+                summary={summary}
+                onOpenSportResults={(sportId) => openCenter('results', sportId)}
+                onOpenCertificates={() => openOperation('certificates')}
+                onOpenMatches={() => openCenter('all')}
+              />
+            )}
+          </div>
         )}
 
         {view === 'preview' && (
-          <div className="grid max-w-5xl gap-4">
-            <Card className="overflow-hidden border-border bg-card">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4 sm:px-6">
-                <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <Palette size={17} className="text-accent-foreground" aria-hidden="true" />
-                  {isPublic ? 'ธีมที่เผยแพร่ของงาน' : 'ธีมที่บันทึกของงาน'}
-                </p>
-                <StatusDotBadge status="neutral">
-                  <LockKeyhole size={12} aria-hidden="true" />
-                  อ่านอย่างเดียว
-                </StatusDotBadge>
-              </div>
-              <ThemeScope
-                className="rounded-none border-0 bg-background p-4 font-sans text-foreground sm:p-6"
-                theme={event.theme}
-                preview
-                aria-label="ตัวอย่างธีมงาน"
-              >
-                <div className="mb-3 flex min-w-0 flex-wrap items-center gap-2">
-                  {event.theme.assets?.logo && (
-                    <div className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-                      <EventIdentity title={event.title} theme={event.theme} />
-                    </div>
-                  )}
-                  <Badge className="ml-auto" variant="outline" lang="en">
-                    {event.theme.preset} · {event.theme.mode === 'dark' ? 'Dark' : 'Light'}
-                  </Badge>
-                </div>
-                <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-                  <Hero event={event} profile="preview" profileHeading="h2">
-                    {isPublic && (
-                      <Action href={`${publicPath}/schedule`} primary>
-                        ดูตารางการแข่งขัน
-                      </Action>
-                    )}
-                  </Hero>
-                  {sample && (
-                    <section aria-label="ตัวอย่างแมตช์" className="grid min-w-0 content-start gap-2">
-                      <h2 className="text-sm font-semibold">ตัวอย่างแมตช์</h2>
-                      <MatchCard
-                        data={{
-                          ...data,
-                          opponentNames: Object.fromEntries(
-                            Object.entries(data.opponents).map(([id, { name }]) => [id, name]),
-                          ),
-                        }}
-                        match={sample}
-                      />
-                    </section>
-                  )}
-                </div>
-              </ThemeScope>
-            </Card>
+          <div className="grid min-w-0 gap-4">
+            <TeamThemePreviewPanel
+              data={data}
+              isPublic={isPublic}
+              publicPath={publicPath}
+              onOpenMatches={() => openCenter('all')}
+            />
           </div>
         )}
       </ControlPanelFrame>

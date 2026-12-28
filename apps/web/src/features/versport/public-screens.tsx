@@ -39,7 +39,6 @@ import type { PublishedEvent } from './public-event-profile';
 import { PublishedCompetition } from './public-competition/published-views';
 import { isCompetitionScreen, PublicCompetition } from './public-competition';
 import { PublicMatchCard } from './public-competition/controls';
-import './public-competition.css';
 import {
   estimateReadingMinutes,
   getBracketHref,
@@ -49,8 +48,12 @@ import {
 } from './public-newsroom';
 import { PublicSupporting } from './public-supporting';
 import { PublicImage, publicImageSource } from './public-supporting/components';
+<<<<<<< HEAD
 import { formatThaiEventDateRange } from './public-supporting/date-range';
 import './public-supporting/screens.css';
+=======
+import { formatThaiEventDateRange } from './public-supporting/directory';
+>>>>>>> origin/develop
 import { eventPath, type ScreenRoute } from './routes';
 import { dateLabel } from './ui';
 
@@ -199,7 +202,7 @@ export function PublicHome({ data }: { data: EventData }) {
   );
 
   return (
-    <div className="vs-home-content space-y-6">
+    <div className="space-y-6">
       {/* 1. Breaking News Wire Bar */}
       {tickerItems.length > 0 && (
         <section
@@ -231,7 +234,7 @@ export function PublicHome({ data }: { data: EventData }) {
       {/* 2. Compact Editorial Event Masthead Banner */}
       <section
         aria-labelledby="event-hero-title"
-        className="vs-hero relative overflow-hidden rounded-3xl border border-white/10 bg-[var(--versport-hero)] text-white shadow-lg"
+        className="relative overflow-hidden rounded-3xl border border-white/10 bg-[var(--versport-hero)] text-white shadow-lg"
       >
         {bannerSrc ? (
           <>

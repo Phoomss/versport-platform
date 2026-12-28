@@ -177,7 +177,7 @@ function AuditWorkspace({ data, request }: { data: ManagementData; request: Auth
   }
 
   return (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       <div className="grid gap-2 rounded-xl border border-border bg-card p-4 text-sm">
         <p className="font-semibold">ประวัติการเปลี่ยนแปลงในงาน {data.event.title}</p>
         <p className="text-muted-foreground">

@@ -121,7 +121,7 @@ export function PublicScoreStrip({ data }: { data: EventData }) {
           isLive
             ? 'border-red-400/50 bg-red-500/15 hover:bg-red-500/25'
             : 'border-white/15 bg-white/5 hover:bg-white/15',
-          isDuplicate && 'vs-score-marquee-duplicate',
+          isDuplicate && 'motion-reduce:hidden',
         )}
       >
         <div className="flex flex-col leading-tight">
@@ -199,10 +199,10 @@ export function PublicScoreStrip({ data }: { data: EventData }) {
         </Link>
 
         {shouldAnimate ? (
-          <div className="vs-score-marquee min-w-0 flex-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="group min-w-0 flex-1 overflow-hidden py-0.5 [mask-image:linear-gradient(to_right,transparent_0,#000_18px,#000_calc(100%-18px),transparent_100%)] [scrollbar-width:none] motion-reduce:overflow-x-auto motion-reduce:[mask-image:none] [&::-webkit-scrollbar]:hidden">
             <div
-              className="vs-score-marquee-track"
-              style={{ '--vs-marquee-duration': `${durationSeconds}s` } as CSSProperties}
+              className="flex w-max animate-[score-marquee_var(--marquee-duration,30s)_linear_infinite] will-change-transform group-focus-within:[animation-play-state:paused] group-hover:[animation-play-state:paused] motion-reduce:animate-none motion-reduce:will-change-auto"
+              style={{ '--marquee-duration': `${durationSeconds}s` } as CSSProperties}
             >
               {[0, 1].map((halfIndex) => (
                 <div
@@ -210,7 +210,7 @@ export function PublicScoreStrip({ data }: { data: EventData }) {
                   aria-hidden={halfIndex === 1 ? true : undefined}
                   className={cn(
                     'flex shrink-0 items-center gap-2 pr-2',
-                    halfIndex === 1 && 'vs-score-marquee-duplicate',
+                    halfIndex === 1 && 'motion-reduce:hidden',
                   )}
                 >
                   {Array.from({ length: repeatCount }, (_, repeatIndex) =>

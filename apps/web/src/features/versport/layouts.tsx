@@ -70,9 +70,9 @@ import { MotionContent, navigationFeedback, SlidingIndicator } from './navigatio
 import { getBracketHref, PublicScoreStrip } from './public-newsroom';
 import { adminSections, eventPath, type ScreenRoute } from './routes';
 import { ThemeScope } from './theme-scope';
-import { Action, Brand } from './ui';
-import { useAuth, useAuthMode } from './auth/provider';
-import { ScorekeeperAccountMenu } from './scorekeeper/header-actions';
+import { Brand } from './ui';
+import { workspacePath } from './auth/membership';
+import { useAuth, useAuthMode, useOptionalAuth } from './auth/provider';
 import { ScorekeeperNetworkBadge } from './scorekeeper-status';
 
 function PublicEventShareTrigger({ slug, title }: { slug: string; title: string }) {
@@ -250,6 +250,16 @@ export function PublicLayout({
   children: ReactNode;
 }) {
   const { slug, title } = event;
+  const auth = useOptionalAuth();
+  const profile = auth?.profile;
+  const matchedWorkspace = profile?.workspaces.find((item) => item.slug === slug);
+  const staffReturnHref = profile
+    ? matchedWorkspace
+      ? workspacePath(matchedWorkspace)
+      : profile.isSuperAdmin
+        ? eventPath(slug, '/manage')
+        : '/me/workspaces'
+    : undefined;
   const favicon = event.theme.assets?.favicon?.src;
   const logo = event.theme.assets?.logo?.src;
   const sectionKey = activeSection ?? selected;
@@ -283,10 +293,8 @@ export function PublicLayout({
   return (
     <ThemeScope
       theme={theme}
-      className={cn(
-        'vs-event-home flex min-h-[100dvh] flex-col bg-background font-sans text-foreground',
-        published && 'vs-published-event',
-      )}
+      data-published-event={published || undefined}
+      className="flex min-h-[100dvh] flex-col bg-background font-sans text-foreground"
     >
       {/* Top Live Scoreboard Ribbon across all /e/[slug]/* pages */}
       {navigation && eventData && <PublicScoreStrip data={eventData} />}
@@ -354,8 +362,21 @@ export function PublicLayout({
             </nav>
           )}
 
-          {/* Right: Share / QR */}
-          <div className="flex shrink-0 items-center">
+          {/* Right: Staff Return (when logged in) + Share / QR */}
+          <div className="flex shrink-0 items-center gap-1">
+            {staffReturnHref && (
+              <ShadcnButton
+                asChild
+                variant="outline"
+                size="sm"
+                className="min-h-[44px] gap-1.5 rounded-xl px-2.5 text-xs font-semibold sm:px-3"
+              >
+                <Link href={staffReturnHref}>
+                  <LayoutDashboard className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
+                  <span className="hidden sm:inline">พื้นที่ทำงาน</span>
+                </Link>
+              </ShadcnButton>
+            )}
             <PublicEventShareTrigger slug={slug} title={title} />
           </div>
         </div>
@@ -492,8 +513,11 @@ export function PublicLayout({
                       </Link>
                     </li>
                     <li>
-                      <Link href="/login" className="hover:text-foreground">
-                        เข้าสู่ระบบสำหรับเจ้าหน้าที่
+                      <Link
+                        href={staffReturnHref ?? '/login'}
+                        className="hover:text-foreground"
+                      >
+                        {staffReturnHref ? 'กลับพื้นที่ทำงานเจ้าหน้าที่' : 'เข้าสู่ระบบสำหรับเจ้าหน้าที่'}
                       </Link>
                     </li>
                   </ul>
@@ -518,6 +542,7 @@ export function PublicLayout({
 
       {/* Mobile Bottom Navigation */}
       {navigation && (
+<<<<<<< HEAD
         <GlassBottomNavigation
           label="เมนูงานกีฬามือถือ"
           items={PUBLIC_NAV_ITEMS.map(({ label, tail, Icon }) => ({
@@ -528,6 +553,38 @@ export function PublicLayout({
           activeHref={eventPath(slug, PUBLIC_NAV_ITEMS.find(({ key }) => key === selected)?.tail)}
           accent={theme.publishedColors?.accent_color}
         />
+=======
+        <nav
+          aria-label="เมนูงานกีฬามือถือ"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-popover/95 px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur-md md:hidden"
+        >
+          <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+            {PUBLIC_NAV_ITEMS.map(({ key, label, tail, Icon }) => {
+              const active = key === selected;
+              return (
+                <Link
+                  key={key}
+                  href={eventPath(slug, tail)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1.5 text-[0.7rem] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    active
+                      ? 'bg-primary font-bold text-primary-foreground'
+                      : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground',
+                  )}
+                >
+                  <Icon
+                    className="h-5 w-5 shrink-0"
+                    strokeWidth={active ? 2.1 : 1.75}
+                    aria-hidden="true"
+                  />
+                  <span className="leading-none">{label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+>>>>>>> origin/develop
       )}
     </ThemeScope>
   );
@@ -548,29 +605,29 @@ export function AuthLayout({
   return (
     <ThemeScope
       theme={{ preset: 'Athletic', mode: 'light' }}
-      className="vs-auth-shell min-h-dvh overflow-x-clip bg-background text-foreground [background-image:radial-gradient(circle_at_96%_8%,color-mix(in_srgb,var(--color-brand)_24%,transparent),transparent_40%),radial-gradient(circle_at_0%_100%,color-mix(in_srgb,var(--color-brand)_8%,transparent),transparent_44%)] [&_.vs-brand]:min-h-12 [&_.vs-brand]:text-[1.75rem] [&_.vs-brand]:leading-none [&_.vs-button]:min-h-12 [&_.vs-button]:rounded-xl [&_.vs-button]:font-semibold motion-reduce:[&_.vs-button]:transition-none"
+      className="min-h-dvh overflow-x-clip bg-background text-foreground [background-image:radial-gradient(circle_at_96%_8%,color-mix(in_srgb,var(--color-brand)_24%,transparent),transparent_40%),radial-gradient(circle_at_0%_100%,color-mix(in_srgb,var(--color-brand)_8%,transparent),transparent_44%)]"
     >
-      <div className="vs-auth-stage grid min-h-dvh grid-cols-1 lg:grid-cols-[minmax(24rem,42%)_minmax(0,1fr)]">
+      <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-[minmax(24rem,42%)_minmax(0,1fr)]">
         <aside
-          className="vs-auth-showcase relative hidden flex-col justify-center overflow-hidden bg-[var(--color-hero)] bg-cover bg-center p-[clamp(40px,5vw,64px)] text-white lg:flex [background-image:radial-gradient(circle_at_22%_14%,color-mix(in_srgb,var(--color-brand)_24%,transparent),transparent_46%),linear-gradient(180deg,rgba(12,18,13,0.72),rgba(12,18,13,0.56)_48%,rgba(12,18,13,0.82)),url(/images/auth-stadium.webp)]"
+          className="relative hidden flex-col justify-center overflow-hidden bg-[var(--color-hero)] bg-cover bg-center p-[clamp(40px,5vw,64px)] text-white lg:flex [background-image:radial-gradient(circle_at_22%_14%,color-mix(in_srgb,var(--color-brand)_24%,transparent),transparent_46%),linear-gradient(180deg,rgba(12,18,13,0.72),rgba(12,18,13,0.56)_48%,rgba(12,18,13,0.82)),url(/images/auth-stadium.webp)]"
           aria-hidden="true"
         >
-          <div className="vs-auth-showcase-inner relative z-10 mx-auto grid max-w-[27rem] gap-5">
-            <span className="vs-auth-showcase-badge inline-flex items-center justify-self-start gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] px-3.5 py-1.5 text-xs font-bold tracking-[0.08em] text-primary backdrop-blur-sm">
+          <div className="relative z-10 mx-auto grid max-w-[27rem] gap-5">
+            <span className="inline-flex items-center justify-self-start gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] px-3.5 py-1.5 text-xs font-bold tracking-[0.08em] text-primary backdrop-blur-sm">
               <Activity size={14} aria-hidden="true" />
               VERSPORT PLATFORM
             </span>
-            <p className="vs-auth-showcase-title m-0 text-[clamp(1.85rem,2.5vw,2.35rem)] font-bold leading-[1.24] text-white [text-shadow:0_2px_16px_rgb(0_0_0/0.35)]">
+            <p className="m-0 text-[clamp(1.85rem,2.5vw,2.35rem)] font-bold leading-[1.24] text-white [text-shadow:0_2px_16px_rgb(0_0_0/0.35)]">
               ระบบบริหารจัดการการ
               <br />
               แข่งขันกีฬาส่วนกลาง
             </p>
-            <p className="vs-auth-showcase-desc m-0 text-[0.98rem] leading-[1.65] text-white/85">
+            <p className="m-0 text-[0.98rem] leading-[1.65] text-white/85">
               เข้าถึงตารางแข่ง บันทึกผลคะแนน และจัดการสิทธิ์ทุกบทบาทได้อย่างปลอดภัยในที่เดียว
             </p>
-            <ul className="vs-auth-showcase-list m-0 mt-2 grid list-none gap-3 p-0 [&>li]:grid [&>li]:grid-cols-[42px_minmax(0,1fr)] [&>li]:items-center [&>li]:gap-3.5 [&>li]:rounded-2xl [&>li]:border [&>li]:border-white/10 [&>li]:bg-black/40 [&>li]:px-4 [&>li]:py-3.5 [&>li]:shadow-lg [&>li]:backdrop-blur-md [&_strong]:mb-0.5 [&_strong]:block [&_strong]:text-[0.95rem] [&_strong]:font-[650] [&_strong]:text-white [&_li>div>span]:block [&_li>div>span]:text-[0.83rem] [&_li>div>span]:leading-[1.48] [&_li>div>span]:text-white/85">
+            <ul className="m-0 mt-2 grid list-none gap-3 p-0 [&>li]:grid [&>li]:grid-cols-[42px_minmax(0,1fr)] [&>li]:items-center [&>li]:gap-3.5 [&>li]:rounded-2xl [&>li]:border [&>li]:border-white/10 [&>li]:bg-black/40 [&>li]:px-4 [&>li]:py-3.5 [&>li]:shadow-lg [&>li]:backdrop-blur-md [&_strong]:mb-0.5 [&_strong]:block [&_strong]:text-[0.95rem] [&_strong]:font-[650] [&_strong]:text-white [&_li>div>span]:block [&_li>div>span]:text-[0.83rem] [&_li>div>span]:leading-[1.48] [&_li>div>span]:text-white/85">
               <li>
-                <span className="vs-auth-showcase-icon inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
+                <span className="inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
                   <Shield size={19} />
                 </span>
                 <div>
@@ -579,7 +636,7 @@ export function AuthLayout({
                 </div>
               </li>
               <li>
-                <span className="vs-auth-showcase-icon inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
+                <span className="inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
                   <Trophy size={19} />
                 </span>
                 <div>
@@ -588,7 +645,7 @@ export function AuthLayout({
                 </div>
               </li>
               <li>
-                <span className="vs-auth-showcase-icon inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
+                <span className="inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
                   <Smartphone size={19} />
                 </span>
                 <div>
@@ -600,21 +657,21 @@ export function AuthLayout({
           </div>
         </aside>
         <main
-          className="vs-auth m-0 flex min-h-dvh w-full max-w-none flex-col items-center px-[clamp(16px,5vw,32px)] pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(20px,env(safe-area-inset-top))] [overflow-wrap:anywhere] md:justify-center md:px-8 md:pb-7 md:pt-10 lg:px-[clamp(32px,5vw,64px)] lg:py-12"
+          className="m-0 flex min-h-dvh w-full max-w-none flex-col items-center px-[clamp(16px,5vw,32px)] pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(20px,env(safe-area-inset-top))] [overflow-wrap:anywhere] md:justify-center md:px-8 md:pb-7 md:pt-10 lg:px-[clamp(32px,5vw,64px)] lg:py-12"
           id="main-content"
         >
-          <div className="vs-auth-inner flex w-full max-w-md flex-[1_0_auto] flex-col gap-4 md:max-w-[30rem] md:flex-[0_1_auto] lg:max-w-[31rem]">
+          <div className="flex w-full max-w-md flex-[1_0_auto] flex-col gap-4 md:max-w-[30rem] md:flex-[0_1_auto] lg:max-w-[31rem]">
             <header className="mb-1 flex items-center">
               <Brand />
             </header>
-            <div className="vs-auth-heading grid gap-1 [&>h1]:text-[clamp(1.5rem,4vw,1.875rem)] [&>h1]:font-bold [&>h1]:leading-[1.3] [&>h1]:tracking-[-0.01em] [&>p]:text-muted-foreground">
+            <div className="grid gap-1 [&>h1]:text-[clamp(1.5rem,4vw,1.875rem)] [&>h1]:font-bold [&>h1]:leading-[1.3] [&>h1]:tracking-[-0.01em] [&>p]:text-muted-foreground">
               <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
                 {title}
               </h1>
               {subtitle && <p>{subtitle}</p>}
             </div>
-            <div className="vs-stack vs-auth-body grid content-start gap-4">{children}</div>
-            <footer className="vs-auth-footer mt-auto pt-4 text-center text-[var(--type-caption-size)] leading-[var(--type-caption-line)] text-muted-foreground md:mt-4">
+            <div className="grid content-start gap-4">{children}</div>
+            <footer className="mt-auto pt-4 text-center text-xs text-muted-foreground md:mt-4">
               {mode === 'real'
                 ? '© VERSPORT · ระบบบริหารจัดการแข่งขันกีฬามาตรฐานองค์กร'
                 : 'VERSPORT · โหมดตัวอย่าง'}
@@ -643,49 +700,139 @@ export function ScorekeeperLayout({
   headerActions?: ReactNode;
   children: ReactNode;
 }) {
+  const [drawer, setDrawer] = useState(false);
+  const scorekeeperHome = eventPath(event.slug, '/scorekeeper');
+  const isPublic = event.visibility === 'public' && ['active', 'archived'].includes(event.status);
+
+  const navGroups: NavGroup[] = [
+    {
+      title: 'พื้นที่ผู้บันทึกคะแนน',
+      items: [
+        {
+          key: 'assigned',
+          href: scorekeeperHome,
+          label: 'แมตช์ที่ได้รับมอบหมาย',
+          icon: ClipboardCheck,
+        },
+      ],
+    },
+    ...(isPublic
+      ? [
+          {
+            title: 'หน้าสาธารณะ',
+            items: [
+              {
+                key: 'public',
+                href: eventPath(event.slug),
+                label: 'หน้าสาธารณะของงาน',
+                icon: ExternalLink,
+              },
+            ],
+          } satisfies NavGroup,
+        ]
+      : []),
+    workspaceGroup,
+  ];
+
+  const quickNavItems: QuickNavItem[] = [
+    {
+      key: 'assigned',
+      href: scorekeeperHome,
+      label: 'แมตช์',
+      ariaLabel: 'แมตช์ที่ได้รับมอบหมาย',
+      icon: ClipboardCheck,
+    },
+    {
+      key: 'workspace',
+      href: '/me/workspaces',
+      label: 'พื้นที่ทำงาน',
+      ariaLabel: 'ศูนย์รวมพื้นที่ทำงาน',
+      icon: ArrowLeftRight,
+    },
+    {
+      key: 'account',
+      href: '/me/account',
+      label: 'บัญชี',
+      ariaLabel: 'บัญชีและความปลอดภัย',
+      icon: UserCog,
+    },
+  ];
+
+  const breadcrumbs = scoreEntry
+    ? [
+        { label: 'ศูนย์รวมพื้นที่ทำงาน', href: '/me/workspaces' },
+        { label: 'พื้นที่ผู้บันทึกคะแนน', href: scorekeeperHome },
+        { label: title },
+      ]
+    : [
+        { label: 'ศูนย์รวมพื้นที่ทำงาน', href: '/me/workspaces' },
+        { label: 'พื้นที่ผู้บันทึกคะแนน' },
+      ];
+
   return (
-    <ThemeScope className="min-h-dvh bg-background font-sans text-foreground" theme={event.theme}>
-      <main
-        id="main-content"
-        className={`mx-auto grid min-w-0 w-full max-w-6xl content-start gap-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] [overflow-wrap:anywhere] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:gap-6 lg:pt-8 [&>*]:min-w-0 [&>h1]:m-0 [&>h1]:text-2xl [&>h1]:font-bold sm:[&>h1]:text-3xl ${scoreEntry ? 'lg:max-w-5xl' : ''}`}
-      >
-        <header className="mb-3 flex flex-wrap items-center justify-between gap-3 lg:mb-6">
-          <Brand />
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {headerActions}
-            <Action href="/me/workspaces">พื้นที่ทำงานของฉัน</Action>
-            {scorekeeperActions && <ScorekeeperAccountMenu actions={scorekeeperActions} />}
+    <ThemeScope
+      className="min-h-dvh bg-background font-sans text-foreground [overflow-wrap:anywhere]"
+      theme={{ preset: 'Athletic', mode: 'light' }}
+    >
+      <ControlPanelFrame
+        platform={false}
+        drawer={drawer}
+        onDrawerChange={setDrawer}
+        drawerTitle="เมนูผู้บันทึกคะแนน"
+        menuButtonLabel="เปิดเมนูผู้บันทึกคะแนน"
+        quickNavLabel="เมนูลัดผู้บันทึกคะแนน"
+        context={
+          <>
+            <p>{event.title}</p>
+            <small>พื้นที่ผู้บันทึกคะแนน</small>
+          </>
+        }
+        mobileLabel={event.title}
+        drawerDescription={`พื้นที่ผู้บันทึกคะแนน · ${event.title}`}
+        topbarTitle={`พื้นที่ผู้บันทึกคะแนน / ${event.title}`}
+        scopeLabel={
+          scoreEntry
+            ? `ตำแหน่งปัจจุบัน: บันทึกคะแนน · /e/${event.slug}/scorekeeper`
+            : `ตำแหน่งปัจจุบัน: /e/${event.slug}/scorekeeper`
+        }
+        selected="assigned"
+        quickNavItems={quickNavItems}
+        heading={title}
+        headingRef={headingRef}
+        headingMeta={
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>{event.title}</span>
+            <ScorekeeperNetworkBadge />
           </div>
-        </header>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-          <p>
-            {event.title}
-            {scorekeeperActions && ' · ผู้บันทึกคะแนน'}
-          </p>
-          <ScorekeeperNetworkBadge />
-        </div>
-        <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
-          {title}
-        </h1>
-        {children}
-        {scorekeeperActions && (
-          <nav
-            className="mt-4 grid items-center gap-3 border-t pt-4 text-sm text-muted-foreground sm:grid-cols-[1fr_auto_1fr]"
-            aria-label="พื้นที่ผู้บันทึกคะแนน"
-          >
-            {event.visibility === 'public' && ['active', 'archived'].includes(event.status) && (
-              <div className="sm:justify-self-start">
-                <Action href={eventPath(event.slug)}>
-                  <ArrowLeft size={15} aria-hidden="true" />
-                  กลับสู่หน้าสาธารณะ
-                </Action>
-              </div>
-            )}
-            <p className="text-center text-xs">© VERSPORT · ระบบบริหารจัดการแข่งขันกีฬา</p>
-            <div className="grid sm:justify-self-end">{scorekeeperActions}</div>
-          </nav>
+        }
+        headerActions={headerActions}
+        breadcrumbs={breadcrumbs}
+        navigation={(onSelect) => (
+          <ControlPanelNavigation
+            ariaLabel="เมนูผู้บันทึกคะแนน"
+            groups={navGroups}
+            selected="assigned"
+            onSelect={onSelect}
+            switcher={null}
+            footer={
+              scorekeeperActions && (
+                <SidebarLogout>
+                  <LogOut
+                    size={15}
+                    aria-hidden="true"
+                    className="shrink-0 text-muted-foreground"
+                  />
+                  {scorekeeperActions}
+                </SidebarLogout>
+              )
+            }
+          />
         )}
-      </main>
+      >
+        <div className={scoreEntry ? 'mx-auto grid w-full max-w-5xl min-w-0 gap-4' : 'grid min-w-0 gap-4'}>
+          {children}
+        </div>
+      </ControlPanelFrame>
     </ThemeScope>
   );
 }
@@ -706,20 +853,20 @@ const adminSectionIcons: Record<keyof typeof adminSections, LucideIcon> = {
 
 const workspaceItem: NavItem = {
   key: 'workspace',
-  href: '/workspace',
-  label: 'เลือกพื้นที่ทำงาน',
+  href: '/me/workspaces',
+  label: 'ศูนย์รวมพื้นที่ทำงาน',
   icon: ArrowLeftRight,
 };
 
 const accountItem: NavItem = {
   key: 'account',
-  href: '/account',
-  label: 'บัญชีของฉัน',
+  href: '/me/account',
+  label: 'บัญชีและความปลอดภัย',
   icon: UserCog,
 };
 
 const workspaceGroup: NavGroup = {
-  title: 'บัญชีและพื้นที่ทำงาน',
+  title: 'หน้าหลักผู้ใช้งานและบัญชี',
   items: [workspaceItem, accountItem],
 };
 
@@ -1029,21 +1176,21 @@ export function ManagementLayout({
       navigation={navigation}
       context={
         <>
-          <p>{platform ? 'จัดการแพลตฟอร์ม' : title}</p>
-          <small>{roleLabel}</small>
+          <p>{platform ? 'ศูนย์ควบคุมแพลตฟอร์ม' : title}</p>
+          <small>{platform ? 'Super Admin · จัดการแพลตฟอร์ม' : `ศูนย์จัดการงานกีฬา · ${roleLabel}`}</small>
         </>
       }
-      mobileLabel={platform ? 'Super Admin' : title}
-      drawerDescription={platform ? 'Super Admin · จัดการแพลตฟอร์ม' : `${roleLabel} · ${title}`}
-      topbarTitle={platform ? title : `${roleLabel} / ${title}`}
+      mobileLabel={platform ? 'ศูนย์ควบคุมแพลตฟอร์ม' : title}
+      drawerDescription={platform ? 'ศูนย์ควบคุมแพลตฟอร์ม · Super Admin' : `ศูนย์จัดการงานกีฬา · ${title}`}
+      topbarTitle={platform ? `ศูนย์ควบคุมแพลตฟอร์ม / ${heading}` : `ศูนย์จัดการงานกีฬา / ${title}`}
       scopeLabel={
         platform
           ? mode === 'real'
-            ? 'สิทธิ์ระดับส่วนกลาง'
-            : 'บัญชีจำลอง · สิทธิ์ระดับส่วนกลาง'
+            ? 'ตำแหน่งปัจจุบัน: ศูนย์ควบคุมแพลตฟอร์ม (Super Admin)'
+            : 'ตำแหน่งปัจจุบัน: ศูนย์ควบคุมแพลตฟอร์ม (จำลอง)'
           : mode === 'real'
-            ? 'ขอบเขตงาน: ' + slug
-            : 'ขอบเขตงาน: ' + slug + ' · จำลอง'
+            ? `ตำแหน่งปัจจุบัน: /e/${slug}/manage`
+            : `ตำแหน่งปัจจุบัน: /e/${slug}/manage · จำลอง`
       }
       selected={route.section ?? ''}
       quickNavItems={quickNavItems}
@@ -1134,7 +1281,7 @@ export function AccountControlLayout({
   return (
     <ThemeScope
       theme={{ preset: 'Athletic', mode: 'light' }}
-      className="vs-surface vs-sa-shell min-h-dvh bg-background text-foreground"
+      className="min-h-dvh bg-background font-sans text-foreground"
     >
       <ControlPanelFrame
         platform={!primaryManage}
@@ -1144,46 +1291,46 @@ export function AccountControlLayout({
         context={
           isPlatformAdmin ? (
             <>
-              <p>จัดการแพลตฟอร์ม</p>
+              <p>ศูนย์ควบคุมแพลตฟอร์ม</p>
               <small>Super Admin</small>
             </>
           ) : primaryManage ? (
             <>
               <p>{primaryManageTitle}</p>
-              <small>Event Admin · {slug}</small>
+              <small>ศูนย์จัดการงานกีฬา · {slug}</small>
             </>
           ) : (
             <>
-              <p>VERSPORT CONTROL</p>
+              <p>ศูนย์รวมพื้นที่ทำงาน</p>
               <small>{profile.name}</small>
             </>
           )
         }
         mobileLabel={
-          isPlatformAdmin ? 'Super Admin' : primaryManage ? primaryManageTitle : 'บัญชีผู้ใช้'
+          isPlatformAdmin ? 'ศูนย์ควบคุมแพลตฟอร์ม' : primaryManage ? primaryManageTitle : 'ศูนย์รวมพื้นที่ทำงาน'
         }
         drawerDescription={
           isPlatformAdmin
-            ? 'Super Admin · จัดการแพลตฟอร์ม'
+            ? 'ศูนย์ควบคุมแพลตฟอร์ม · Super Admin'
             : primaryManage
-              ? 'Event Admin · ' + primaryManageTitle
+              ? 'ศูนย์จัดการงานกีฬา · ' + primaryManageTitle
               : profile.email
         }
         topbarTitle={
           isPlatformAdmin
-            ? 'Super Admin / แพลตฟอร์ม'
+            ? 'ศูนย์ควบคุมแพลตฟอร์ม / บัญชีและพื้นที่ทำงาน'
             : primaryManage
-              ? 'Event Admin / ' + primaryManageTitle
-              : 'บัญชีและพื้นที่ทำงาน'
+              ? 'ศูนย์จัดการงานกีฬา / ' + primaryManageTitle
+              : 'ศูนย์รวมพื้นที่ทำงาน'
         }
         scopeLabel={
           isPlatformAdmin
             ? mode === 'real'
-              ? 'สิทธิ์ระดับส่วนกลาง'
-              : 'บัญชีจำลอง · สิทธิ์ระดับส่วนกลาง'
+              ? 'ตำแหน่งปัจจุบัน: ศูนย์ควบคุมแพลตฟอร์ม (Super Admin)'
+              : 'ตำแหน่งปัจจุบัน: ศูนย์ควบคุมแพลตฟอร์ม (จำลอง)'
             : primaryManage
-              ? 'ขอบเขตงาน: ' + slug
-              : profile.email
+              ? 'ตำแหน่งปัจจุบัน: /e/' + slug + '/manage'
+              : 'ตำแหน่งปัจจุบัน: /me/workspaces'
         }
         selected={section}
         quickNavItems={quickNavItems}

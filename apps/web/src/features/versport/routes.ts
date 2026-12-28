@@ -41,8 +41,8 @@ const authSections = {
   activate: ['UX-AUT-02', 'เปิดใช้งานบัญชี'],
   'forgot-password': ['UX-AUT-02', 'ลืมรหัสผ่าน'],
   'reset-password': ['UX-AUT-02', 'ตั้งรหัสผ่านใหม่'],
-  account: ['UX-AUT-03', 'บัญชีของฉัน'],
-  workspace: ['UX-AUT-03', 'พื้นที่ทำงานของฉัน'],
+  account: ['UX-AUT-03', 'บัญชีและความปลอดภัย'],
+  workspace: ['UX-AUT-03', 'ศูนย์รวมพื้นที่ทำงาน'],
 } as const;
 
 const shared = {
@@ -161,3 +161,55 @@ export function resolveScreen(parts: readonly string[]): ScreenRoute | undefined
 export const publicMore = (
   ['bracket', 'medals', 'news', 'sports', 'teams', 'venues', 'about'] as const
 ).map((key) => [key, publicSections[key][1]] as const);
+
+export function routeRootInfo(route: ScreenRoute): {
+  rootName: string;
+  rootPath: string;
+  pageTitle: string;
+} {
+  switch (route.audience) {
+    case 'super-admin':
+      return {
+        rootName: 'ศูนย์ควบคุมแพลตฟอร์ม',
+        rootPath: '/super-admin/events',
+        pageTitle: `${route.title} · ศูนย์ควบคุมแพลตฟอร์ม · Versport`,
+      };
+    case 'manage':
+      return {
+        rootName: 'ศูนย์จัดการงานกีฬา',
+        rootPath: route.slug ? eventPath(route.slug, '/manage') : '/me/workspaces',
+        pageTitle: `${route.title} · ศูนย์จัดการงานกีฬา · Versport`,
+      };
+    case 'team-manager':
+      return {
+        rootName: 'พื้นที่ผู้จัดการทีม',
+        rootPath: route.slug ? eventPath(route.slug, '/team-manager') : '/me/workspaces',
+        pageTitle: `${route.title} · Versport`,
+      };
+    case 'scorekeeper':
+      return {
+        rootName: 'พื้นที่ผู้บันทึกคะแนน',
+        rootPath: route.slug ? eventPath(route.slug, '/scorekeeper') : '/me/workspaces',
+        pageTitle: `${route.title} · ผู้บันทึกคะแนน · Versport`,
+      };
+    case 'auth':
+      if (route.section === 'workspace' || route.section === 'account') {
+        return {
+          rootName: 'ศูนย์รวมพื้นที่ทำงาน',
+          rootPath: personalPaths.workspace,
+          pageTitle: `${route.title} · Versport`,
+        };
+      }
+      return {
+        rootName: 'ยืนยันตัวตน',
+        rootPath: '/login',
+        pageTitle: `${route.title} · Versport`,
+      };
+    default:
+      return {
+        rootName: 'หน้าสาธารณะงานกีฬา',
+        rootPath: route.slug ? eventPath(route.slug) : '/',
+        pageTitle: `${route.title} · Versport`,
+      };
+  }
+}

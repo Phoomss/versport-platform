@@ -1,14 +1,26 @@
 'use client';
 
 import { skipToken, useQuery } from '@tanstack/react-query';
+import { RefreshCw } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { ShadcnButton } from '@/components/ui/button';
+import {
+  tenantListCertificatesApi,
+  tenantListDisputesApi,
+  tenantListTeamAthletesApi,
+} from '../../../lib/api-event-admin-extended';
 import { SessionGate } from '../auth/account';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import { AdapterError } from '../contracts';
-import { Button, Skeleton } from '../primitives';
 import { TeamWorkspace } from '../team-workspace';
 import { ThemeScope } from '../theme-scope';
-import { Action, ErrorNotice, Notice } from '../ui';
+import {
+  TeamAlert,
+  TeamError,
+  TeamSkeleton,
+  type TeamOperationalSummary,
+} from './operation-ui';
 import { TeamOperations } from './operations';
 import { loadPublishedTeamCompetition, loadTeamContext } from './real-adapter';
 
@@ -43,14 +55,69 @@ export function RealTeamManagerWorkspace({
         : skipToken,
   });
 
+  const opsKey = memberTeam ? [...key, 'operations', memberTeam.id] : [...key, 'operations'];
+  const summaryEnabled = Boolean(workspace && memberTeam);
+
+  const athletesSummary = useQuery({
+    queryKey: [...opsKey, 'athletes', 'summary'],
+    queryFn:
+      workspace && memberTeam
+        ? ({ signal }) =>
+            request((token) =>
+              tenantListTeamAthletesApi(
+                token,
+                slug,
+                memberTeam.id,
+                { page: 1, limit: 100 },
+                signal,
+              ),
+            )
+        : skipToken,
+    enabled: summaryEnabled,
+  });
+
+  const disputesSummary = useQuery({
+    queryKey: [...opsKey, 'disputes', 'summary'],
+    queryFn:
+      workspace && memberTeam
+        ? ({ signal }) =>
+            request((token) =>
+              tenantListDisputesApi(
+                token,
+                slug,
+                { teamId: memberTeam.id, page: 1, limit: 50 },
+                signal,
+              ),
+            )
+        : skipToken,
+    enabled: summaryEnabled,
+  });
+
+  const certsSummary = useQuery({
+    queryKey: [...opsKey, 'certificates', 'summary'],
+    queryFn:
+      workspace && memberTeam
+        ? ({ signal }) =>
+            request((token) =>
+              tenantListCertificatesApi(
+                token,
+                slug,
+                { teamId: memberTeam.id, page: 1, limit: 50 },
+                signal,
+              ),
+            )
+        : skipToken,
+    enabled: summaryEnabled,
+  });
+
   if (context.isPending)
     return (
       <ThemeScope
         theme={{ preset: 'Athletic', mode: 'light' }}
-        className="vs-surface min-h-dvh bg-background text-foreground"
+        className="min-h-dvh bg-background font-sans text-foreground"
       >
-        <main id="main-content" className="vs-public">
-          <Skeleton />
+        <main id="main-content" className="mx-auto grid w-full max-w-4xl gap-4 px-4 py-8">
+          <TeamSkeleton label="กำลังโหลดพื้นที่ผู้จัดการทีม…" />
         </main>
       </ThemeScope>
     );
@@ -62,12 +129,20 @@ export function RealTeamManagerWorkspace({
     return (
       <ThemeScope
         theme={{ preset: 'Athletic', mode: 'light' }}
-        className="vs-surface min-h-dvh bg-background text-foreground"
+        className="min-h-dvh bg-background font-sans text-foreground"
       >
-        <main id="main-content" className="vs-public vs-stack">
-          <h1>พื้นที่ผู้จัดการทีม</h1>
-          <ErrorNotice error={context.error} />
-          <Button onClick={() => void context.refetch()}>ลองอีกครั้ง</Button>
+        <main id="main-content" className="mx-auto grid w-full max-w-4xl gap-4 px-4 py-8">
+          <h1 className="text-2xl font-bold">พื้นที่ผู้จัดการทีม</h1>
+          <TeamError error={context.error} />
+          <ShadcnButton
+            type="button"
+            variant="outline"
+            className="justify-self-start"
+            onClick={() => void context.refetch()}
+          >
+            <RefreshCw size={15} aria-hidden="true" />
+            ลองอีกครั้ง
+          </ShadcnButton>
         </main>
       </ThemeScope>
     );
@@ -76,12 +151,14 @@ export function RealTeamManagerWorkspace({
     return (
       <ThemeScope
         theme={{ preset: 'Athletic', mode: 'light' }}
-        className="vs-surface min-h-dvh bg-background text-foreground"
+        className="min-h-dvh bg-background font-sans text-foreground"
       >
-        <main id="main-content" className="vs-public vs-stack">
-          <h1>พื้นที่ผู้จัดการทีม</h1>
-          <Notice kind="error">คุณไม่ได้รับมอบหมายให้จัดการทีมนี้</Notice>
-          <Action href={pathname}>กลับพื้นที่ทีม</Action>
+        <main id="main-content" className="mx-auto grid w-full max-w-4xl gap-4 px-4 py-8">
+          <h1 className="text-2xl font-bold">พื้นที่ผู้จัดการทีม</h1>
+          <TeamAlert variant="error">คุณไม่ได้รับมอบหมายให้จัดการทีมนี้</TeamAlert>
+          <ShadcnButton asChild variant="outline" className="justify-self-start">
+            <Link href={pathname}>กลับพื้นที่ทีม</Link>
+          </ShadcnButton>
         </main>
       </ThemeScope>
     );
@@ -100,15 +177,24 @@ export function RealTeamManagerWorkspace({
   const competitionState =
     memberTeam &&
     (!isPublished ? (
-      <Notice>ข้อมูลการแข่งขันยังไม่เปิดเผยสำหรับงานนี้</Notice>
+      <TeamAlert>ข้อมูลการแข่งขันยังไม่เปิดเผยสำหรับงานนี้</TeamAlert>
     ) : competition.isError ? (
-      <div className="vs-stack">
-        <ErrorNotice error={competition.error} />
-        <Button onClick={() => void competition.refetch()}>ลองอีกครั้ง</Button>
+      <div className="grid gap-3">
+        <TeamError error={competition.error} />
+        <ShadcnButton
+          type="button"
+          variant="outline"
+          className="justify-self-start"
+          onClick={() => void competition.refetch()}
+        >
+          <RefreshCw size={15} aria-hidden="true" />
+          ลองอีกครั้ง
+        </ShadcnButton>
       </div>
     ) : competition.isPending ? (
-      <Skeleton />
+      <TeamSkeleton label="กำลังโหลดข้อมูลการแข่งขันของทีม…" />
     ) : undefined);
+
   const event = context.data.event;
   const now = Date.now();
   const registrationClosed = Boolean(
@@ -120,23 +206,65 @@ export function RealTeamManagerWorkspace({
     request,
     eventId: context.data.scope.id,
     teamId: memberTeam.id,
-    key: [...key, 'operations', memberTeam.id],
+    key: opsKey,
     readOnly: event.status !== 'active',
     registrationClosed,
   };
+
+  const scopedAthletes =
+    athletesSummary.data?.items.filter(
+      (a) => a.teamId === memberTeam?.id && a.eventId === context.data.scope.id,
+    ) ?? [];
+  const scopedDisputes =
+    disputesSummary.data?.items.filter(
+      (d) => d.teamId === memberTeam?.id && d.eventId === context.data.scope.id,
+    ) ?? [];
+  const scopedCerts =
+    certsSummary.data?.items.filter(
+      (c) => c.teamId === memberTeam?.id && c.eventId === context.data.scope.id,
+    ) ?? [];
+
+  const summary: TeamOperationalSummary | undefined = memberTeam
+    ? {
+        athletesTotal: athletesSummary.data?.pagination.total ?? scopedAthletes.length,
+        athletesVerified: scopedAthletes.filter((a) => a.isVerified).length,
+        athletesNeedsFix: scopedAthletes.filter((a) => !a.isVerified && Boolean(a.rejectionReason))
+          .length,
+        athletesPending: scopedAthletes.filter((a) => !a.isVerified && !a.rejectionReason).length,
+        athletesActiveEid: scopedAthletes.filter((a) => a.hasActiveEid).length,
+        disputesOpen: scopedDisputes.filter((d) => ['open', 'under_review'].includes(d.status))
+          .length,
+        disputesTotal: disputesSummary.data?.pagination.total ?? scopedDisputes.length,
+        certificatesReady: scopedCerts.filter((c) => c.status === 'active' && c.pdfReady).length,
+        certificatesTotal: certsSummary.data?.pagination.total ?? scopedCerts.length,
+        loading:
+          athletesSummary.isPending || disputesSummary.isPending || certsSummary.isPending,
+      }
+    : undefined;
 
   return (
     <TeamWorkspace
       key={teamId}
       registrationClosed={registrationClosed}
+      summary={summary}
       renderOperations={
         teamScope
-          ? ({ tab, onTabChange, initialDisputeMatchId, clearInitialDisputeMatchId }) => (
+          ? ({
+              tab,
+              onTabChange,
+              initialEntryId,
+              clearInitialEntryId,
+              initialDisputeMatchId,
+              clearInitialDisputeMatchId,
+            }) => (
               <TeamOperations
                 scope={teamScope}
                 competition={published}
                 activeTab={tab}
                 onTabChange={onTabChange}
+                summary={summary}
+                initialEntryId={initialEntryId}
+                clearInitialEntryId={clearInitialEntryId}
                 initialDisputeMatchId={initialDisputeMatchId}
                 clearInitialDisputeMatchId={clearInitialDisputeMatchId}
               />

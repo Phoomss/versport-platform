@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { ShadcnButton } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { CalendarDays, ChevronRight, Ellipsis, House, Trophy } from 'lucide-react';
+import { CalendarDays, ChevronRight, Ellipsis, House, Shield, Trophy } from 'lucide-react';
 import QRCode from 'qrcode';
+import { Badge } from '@/components/ui/badge';
+import { ShadcnButton } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { BrandLogo } from './brand-logo';
 import type { EventData, Match, MatchStatus, ResultStatus, SportEvent } from './contracts';
 import { eventPath } from './routes';
@@ -55,14 +56,31 @@ export const resultStatusLabels: Record<ResultStatus, string> = {
   disputed: 'อยู่ระหว่างพิจารณา',
 };
 
+const matchStatusBadgeVariant: Record<
+  MatchStatus,
+  'neutral' | 'live' | 'finished' | 'warning' | 'danger'
+> = {
+  scheduled: 'neutral',
+  live: 'live',
+  finished: 'finished',
+  postponed: 'warning',
+  cancelled: 'danger',
+};
+
 export function Brand({ logoAppearance }: { logoAppearance?: 'light' | 'dark' | 'auto' } = {}) {
   return (
-    <Link href="/" className="vs-brand">
+    <Link
+      href="/"
+      className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap font-numeric text-[1.625rem] font-bold italic leading-none text-foreground"
+    >
       {logoAppearance ? (
         <BrandLogo appearance={logoAppearance} size="sm" alt="versport" />
       ) : (
         <>
-          <span className="vs-art vs-art-brand" aria-hidden="true" />
+          <span
+            className="inline-block h-[27px] w-[30px] flex-none bg-accent-foreground [mask:url('/versport/brand.svg')_center/auto_no-repeat] [@media(forced-colors:active)]:bg-[CanvasText] [@media(forced-colors:active)]:[forced-color-adjust:none]"
+            aria-hidden="true"
+          />
           versport
         </>
       )}
@@ -124,12 +142,17 @@ export function RecordLink({
   description?: ReactNode;
 }) {
   return (
-    <Link className="vs-record" href={href}>
-      <span>
-        <strong>{title}</strong>
-        {description && <small>{description}</small>}
+    <Link
+      className="flex min-h-[54px] min-w-[min(280px,100%)] items-center justify-between gap-4 rounded-2xl bg-card px-4 py-3 text-foreground transition-colors hover:bg-accent [overflow-wrap:anywhere]"
+      href={href}
+    >
+      <span className="min-w-0">
+        <strong className="block">{title}</strong>
+        {description && (
+          <small className="mt-0.5 block text-xs text-muted-foreground">{description}</small>
+        )}
       </span>
-      <ChevronRight size={20} aria-hidden="true" />
+      <ChevronRight size={20} aria-hidden="true" className="shrink-0 text-accent-foreground" />
     </Link>
   );
 }
@@ -144,34 +167,28 @@ export function PublicNav({
   preview?: boolean;
 }) {
   const links = [
-    { key: 'home', label: 'หน้าแรก', path: '', icon: 'home', PreviewIcon: House },
-    {
-      key: 'schedule',
-      label: 'ตาราง',
-      path: '/schedule',
-      icon: 'calendar',
-      PreviewIcon: CalendarDays,
-    },
-    { key: 'results', label: 'ผลแข่ง', path: '/results', icon: 'trophy', PreviewIcon: Trophy },
-    { key: 'more', label: 'เพิ่มเติม', path: '/more', icon: 'menu', PreviewIcon: Ellipsis },
+    { key: 'home', label: 'หน้าแรก', path: '', Icon: House },
+    { key: 'schedule', label: 'ตาราง', path: '/schedule', Icon: CalendarDays },
+    { key: 'results', label: 'ผลแข่ง', path: '/results', Icon: Trophy },
+    { key: 'more', label: 'เพิ่มเติม', path: '/more', Icon: Ellipsis },
   ];
   return (
     <nav
       className={
         preview
-          ? 'grid static w-full grid-cols-4 rounded-none border-t border-border bg-card px-[0.3rem] pb-[0.4rem] pt-[0.15rem]'
-          : 'vs-public-nav fixed bottom-[max(var(--spacing-20),env(safe-area-inset-bottom))] left-1/2 z-10 grid w-[min(calc(100%-var(--home-gutter,var(--spacing-16))*2),560px)] -translate-x-1/2 grid-cols-4 gap-1 rounded-[var(--radius-40)] border border-[var(--color-glass-border)] bg-[var(--versport-nav-solid)] p-1.5 text-muted-foreground shadow-lg supports-[backdrop-filter:blur(12px)]:bg-[var(--versport-nav-glass)] supports-[backdrop-filter:blur(12px)]:backdrop-blur-md [@media(forced-colors:active)]:bg-[Canvas] [@media(forced-colors:active)]:backdrop-blur-none [@media(prefers-reduced-transparency:reduce)]:bg-[var(--versport-nav-solid)] [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none'
+          ? 'static grid w-full grid-cols-4 rounded-none border-t border-border bg-card px-[0.3rem] pb-[0.4rem] pt-[0.15rem]'
+          : 'fixed bottom-[max(var(--spacing-20),env(safe-area-inset-bottom))] left-1/2 z-10 grid w-[min(calc(100%-2rem),560px)] -translate-x-1/2 grid-cols-4 gap-1 rounded-[var(--radius-40)] border border-[var(--color-glass-border)] bg-[var(--versport-nav-solid)] p-1.5 text-muted-foreground shadow-lg supports-[backdrop-filter:blur(12px)]:bg-[var(--versport-nav-glass)] supports-[backdrop-filter:blur(12px)]:backdrop-blur-md [@media(forced-colors:active)]:bg-[Canvas] [@media(forced-colors:active)]:backdrop-blur-none [@media(prefers-reduced-transparency:reduce)]:bg-[var(--versport-nav-solid)] [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none'
       }
       aria-label="เมนูงานกีฬา"
     >
-      {links.map(({ key, label, path, icon, PreviewIcon }) =>
+      {links.map(({ key, label, path, Icon }) =>
         preview ? (
           <span
-            className="vs-theme-nav-item grid min-h-[42px] content-center justify-items-center gap-[0.15rem] text-[0.67rem] text-muted-foreground aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_2px_currentColor]"
+            className="grid min-h-[42px] content-center justify-items-center gap-[0.15rem] text-[0.67rem] text-muted-foreground aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_2px_currentColor]"
             key={key}
             aria-current={key === selected ? 'page' : undefined}
           >
-            <PreviewIcon size={18} aria-hidden="true" />
+            <Icon size={18} aria-hidden="true" />
             {label}
           </span>
         ) : (
@@ -186,7 +203,7 @@ export function PublicNav({
               href={eventPath(slug, path)}
               aria-current={key === selected ? 'page' : undefined}
             >
-              <span className={`vs-art vs-art-${icon}`} aria-hidden="true" />
+              <Icon size={21} aria-hidden="true" />
               {label}
             </Link>
           </ShadcnButton>
@@ -213,53 +230,88 @@ export function Hero({
 }) {
   const ProfileHeading = profileHeading ?? (profile === 'public' ? 'h1' : 'h3');
   return (
-    <section className={compact ? 'vs-hero min-h-0 rounded-none' : 'vs-hero'}>
-      <span className="vs-art vs-art-speed-lines" aria-hidden="true" />
+    <section
+      className={cn(
+        'relative isolate grid overflow-hidden bg-[var(--versport-hero)] text-white',
+        compact ? 'min-h-0 rounded-none' : 'min-h-[196px] rounded-2xl',
+      )}
+    >
+      <span
+        className="pointer-events-none absolute right-0 top-0 -z-10 h-[118px] w-[110px] bg-[var(--color-hero-accent)] [mask:url('/versport/speed-lines.svg')_center/auto_no-repeat]"
+        aria-hidden="true"
+      />
       {event.theme.assets?.banner &&
         (published ? (
           <img
-            className="vs-hero-image vs-published-banner"
+            className="absolute inset-0 -z-20 size-full object-cover opacity-[0.22]"
             src={event.theme.assets.banner.src}
             alt=""
             referrerPolicy="no-referrer"
           />
         ) : (
           <div
-            className={compact ? 'vs-hero-image opacity-[0.85]' : 'vs-hero-image'}
+            className={cn(
+              'absolute inset-0 -z-20 bg-cover bg-center',
+              compact ? 'opacity-[0.85]' : 'opacity-[0.22]',
+            )}
             style={{ backgroundImage: `url("${event.theme.assets.banner.src}")` }}
           />
         ))}
       <div
-        className={
+        className={cn(
+          'grid',
           compact
-            ? 'vs-hero-content min-h-[150px] content-center gap-[0.45rem] bg-gradient-to-r from-black/80 to-black/25 p-[0.8rem]'
-            : 'vs-hero-content'
-        }
+            ? 'min-h-[150px] content-center gap-2 bg-gradient-to-r from-black/80 to-black/25 p-3.5'
+            : 'content-start gap-1.5 px-4 pb-3 pt-3.5 md:px-6 md:py-5',
+        )}
       >
         {profile ? (
           <>
-            {event.institution && <p className="vs-hero-event">{event.institution}</p>}
-            <ProfileHeading className="vs-hero-profile-title">
+            {event.institution && (
+              <p className="font-numeric text-[0.6875rem] font-semibold uppercase leading-[1.125rem] text-[var(--color-hero-muted)]">
+                {event.institution}
+              </p>
+            )}
+            <ProfileHeading
+              className={cn(
+                'font-sans font-extrabold leading-[1.2] [overflow-wrap:anywhere]',
+                compact ? 'text-2xl' : 'text-[clamp(1.55rem,5vw,3rem)]',
+              )}
+            >
               {event.title || 'ชื่องานกีฬา'}
             </ProfileHeading>
           </>
         ) : (
           <>
-            <p className={compact ? 'hidden' : 'vs-hero-event'} lang={published ? undefined : 'en'}>
+            <p
+              className={
+                compact
+                  ? 'hidden'
+                  : 'font-numeric text-[0.6875rem] font-semibold uppercase leading-[1.125rem] text-[var(--color-hero-muted)]'
+              }
+              lang={published ? undefined : 'en'}
+            >
               {event.title}
             </p>
             <div
               className={
                 compact
-                  ? 'font-[inherit] text-[clamp(1.12rem,2.15vw,1.55rem)] font-extrabold not-italic leading-[1.2]'
-                  : 'vs-hero-title'
+                  ? 'font-sans text-[clamp(1.12rem,2.15vw,1.55rem)] font-extrabold not-italic leading-[1.2]'
+                  : 'font-display text-[2.375rem] font-extrabold italic leading-[2.75rem]'
               }
               lang="en"
             >
               <div>GAME ON.</div>
-              <span>PLAY TOGETHER.</span>
+              <span
+                className={cn(
+                  'block text-[var(--versport-hero-accent)]',
+                  !compact && 'text-[1.8125rem] leading-[2.1875rem]',
+                )}
+              >
+                PLAY TOGETHER.
+              </span>
             </div>
-            <p>ทุกการแข่งขัน อยู่ใกล้กว่าที่เคย</p>
+            <p className="text-xs leading-tight text-white/90">ทุกการแข่งขัน อยู่ใกล้กว่าที่เคย</p>
           </>
         )}
         {children}
@@ -311,9 +363,11 @@ export function MatchCard({
   const division = data.divisions.find((row) => row.id === match.divisionId);
   const sport = data.sports.find((row) => row.id === division?.sportId);
   const team = (id: string) =>
-    data.teams.find((row) => row.id === id)?.name ?? data.opponentNames?.[id] ??
+    data.teams.find((row) => row.id === id)?.name ??
+    data.opponentNames?.[id] ??
     (published && !id && match.isBye ? 'บาย' : 'รอคู่แข่งขัน');
   const venue = data.venues.find((row) => row.id === match.venueId)?.name ?? 'รอยืนยันสนาม';
+
   if (scorekeeper) {
     const readonly =
       readOnly ||
@@ -344,19 +398,7 @@ export function MatchCard({
             {match.matchNumber !== undefined && ` · แมตช์ที่ ${match.matchNumber}`}
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant={
-                match.matchStatus === 'live'
-                  ? 'live'
-                  : match.matchStatus === 'cancelled'
-                    ? 'danger'
-                    : match.matchStatus === 'postponed'
-                      ? 'warning'
-                      : match.matchStatus === 'finished'
-                        ? 'finished'
-                        : 'neutral'
-              }
-            >
+            <Badge variant={matchStatusBadgeVariant[match.matchStatus]}>
               {matchStatusLabels[match.matchStatus]}
             </Badge>
             <StatusChip>{resultStatusLabels[match.resultStatus]}</StatusChip>
@@ -365,7 +407,7 @@ export function MatchCard({
           <p className="flex flex-wrap items-center justify-between gap-2">
             <span>คะแนนล่าสุด</span>
             <strong
-              className={`min-w-0 font-bold tabular-nums [overflow-wrap:anywhere] ${match.rankedEntries ? 'text-base' : 'text-2xl'}`}
+              className={`min-w-0 font-numeric font-bold tabular-nums [overflow-wrap:anywhere] ${match.rankedEntries ? 'text-base' : 'text-2xl'}`}
             >
               {match.scoreDisplay ?? '–'}
             </strong>
@@ -384,55 +426,87 @@ export function MatchCard({
       </Card>
     );
   }
+
   return (
-    <article className={`vs-match vs-card${featured ? ' vs-match-featured' : ''}`}>
-      <div className="vs-match-head">
-        <span>
-          {sport?.name} · {match.round}
-        </span>
-        <span className={featured ? 'vs-match-status' : `vs-badge vs-match-${match.matchStatus}`}>
-          {matchStatusLabels[match.matchStatus]}
-        </span>
-      </div>
-      <div className="vs-match-body">
-        <span>
-          <span className="vs-art vs-art-shield" aria-hidden="true" />
-          {team(match.homeId)}
-        </span>
-        <span>
-          <strong className="vs-score">
-            {match.scoreDisplay ??
-              (!scoreOnly && match.matchStatus === 'scheduled' ? timeLabel(match.startsAt) : '–')}
-          </strong>
-          <small>{venue}</small>
-        </span>
-        <span>
-          <span className="vs-art vs-art-shield" aria-hidden="true" />
-          {team(match.awayId)}
-        </span>
-      </div>
-      {(match.scoreDisplay !== null ||
-        match.matchStatus === 'finished' ||
-        match.resultStatus !== 'pending') && (
-        <StatusChip status={match.resultStatus === 'official' ? 'verified' : 'provisional'}>
-          {published ? resultStatusLabels[match.resultStatus] :
-            match.resultStatus === 'official' ? 'ผลทางการ' : 'ผลไม่เป็นทางการ'}
-        </StatusChip>
+    <Card
+      asChild
+      className={cn(
+        'border-border bg-card shadow-xs',
+        featured && 'relative min-h-[146px] content-center px-4 py-3',
       )}
-      {href && (
-        <Link
-          className={featured ? 'vs-match-overlay' : 'vs-match-link'}
-          href={href}
-          aria-label={`ดูรายละเอียด · เปิดแมตช์ ${match.id} ${team(match.homeId)} พบ ${team(match.awayId)}`}
-        >
-          {!featured && (
-            <>
-              ดูรายละเอียด <ChevronRight size={16} aria-hidden="true" />
-            </>
+    >
+      <article className={cn('grid min-w-0 [overflow-wrap:anywhere]', featured ? 'gap-2' : 'gap-2.5 p-4')}>
+        <div className="flex items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
+          <span>
+            {sport?.name} · {match.round}
+          </span>
+          {featured ? (
+            <span className="text-[var(--color-status-neutral-fg)]">
+              {matchStatusLabels[match.matchStatus]}
+            </span>
+          ) : (
+            <Badge variant={matchStatusBadgeVariant[match.matchStatus]}>
+              {matchStatusLabels[match.matchStatus]}
+            </Badge>
           )}
-        </Link>
-      )}
-    </article>
+        </div>
+        <div
+          className={cn(
+            'grid items-center text-center',
+            featured ? 'grid-cols-3 gap-2' : 'grid-cols-[minmax(0,1fr)_minmax(64px,auto)_minmax(0,1fr)] gap-1.5',
+          )}
+        >
+          <span className="grid justify-items-center gap-1.5 text-xs font-semibold [overflow-wrap:anywhere]">
+            <Shield size={20} aria-hidden="true" className="text-muted-foreground" />
+            {team(match.homeId)}
+          </span>
+          <span className="grid justify-items-center gap-1">
+            <strong
+              className={cn(
+                'font-numeric font-bold tabular-nums [overflow-wrap:anywhere]',
+                featured ? 'text-2xl leading-8' : 'text-[clamp(1.2rem,5vw,1.7rem)] leading-tight',
+              )}
+            >
+              {match.scoreDisplay ??
+                (!scoreOnly && match.matchStatus === 'scheduled' ? timeLabel(match.startsAt) : '–')}
+            </strong>
+            <small className="text-xs font-normal text-muted-foreground">{venue}</small>
+          </span>
+          <span className="grid justify-items-center gap-1.5 text-xs font-semibold [overflow-wrap:anywhere]">
+            <Shield size={20} aria-hidden="true" className="text-muted-foreground" />
+            {team(match.awayId)}
+          </span>
+        </div>
+        {(match.scoreDisplay !== null ||
+          match.matchStatus === 'finished' ||
+          match.resultStatus !== 'pending') && (
+          <StatusChip status={match.resultStatus === 'official' ? 'verified' : 'provisional'}>
+            {published
+              ? resultStatusLabels[match.resultStatus]
+              : match.resultStatus === 'official'
+                ? 'ผลทางการ'
+                : 'ผลไม่เป็นทางการ'}
+          </StatusChip>
+        )}
+        {href && (
+          <Link
+            className={
+              featured
+                ? 'absolute inset-0 rounded-[inherit]'
+                : 'inline-flex min-h-11 items-center justify-between text-sm font-semibold text-accent-foreground hover:underline'
+            }
+            href={href}
+            aria-label={`ดูรายละเอียด · เปิดแมตช์ ${match.id} ${team(match.homeId)} พบ ${team(match.awayId)}`}
+          >
+            {!featured && (
+              <>
+                ดูรายละเอียด <ChevronRight size={16} aria-hidden="true" />
+              </>
+            )}
+          </Link>
+        )}
+      </article>
+    </Card>
   );
 }
 
@@ -474,10 +548,18 @@ export function Share({
           </Field>
           {qr && (
             <>
-              <img className="vs-qr" src={qr} width={240} height={240} alt="QR สำหรับเปิดลิงก์นี้" />
-              <a className="vs-button" download="versport-qr.png" href={qr}>
-                ดาวน์โหลด QR
-              </a>
+              <img
+                className="mx-auto rounded-xl bg-white p-2"
+                src={qr}
+                width={240}
+                height={240}
+                alt="QR สำหรับเปิดลิงก์นี้"
+              />
+              <ShadcnButton asChild variant="outline">
+                <a download="versport-qr.png" href={qr}>
+                  ดาวน์โหลด QR
+                </a>
+              </ShadcnButton>
             </>
           )}
           {qrFailed && <Notice kind="warning">สร้าง QR ไม่สำเร็จ ใช้ลิงก์ด้านบนเพื่อแชร์ได้</Notice>}

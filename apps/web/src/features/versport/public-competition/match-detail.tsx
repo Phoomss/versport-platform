@@ -15,6 +15,7 @@ import {
   Network,
   Trophy,
 } from 'lucide-react';
+import { ShadcnAlert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { ShadcnButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -88,7 +89,9 @@ export function MatchDetail({
       <PublicMatchCard match={match} data={data} scoreOnly large linkTeams />
 
       {match.unsupportedParticipants && (
-        <p role="status">ยังไม่รองรับการแสดงผู้เข้าร่วมในรูปแบบนี้</p>
+        <ShadcnAlert variant="warning" role="status">
+          ยังไม่รองรับการแสดงผู้เข้าร่วมในรูปแบบนี้
+        </ShadcnAlert>
       )}
 
       {/* Set Breakdown */}
@@ -113,7 +116,7 @@ export function MatchDetail({
                   {setsBreakdown.map((set, idx) => (
                     <td
                       key={idx}
-                      className="px-2 py-2.5 text-center font-bold tabular-nums text-foreground"
+                      className="px-2 py-2.5 text-center font-numeric font-bold tabular-nums text-foreground"
                     >
                       {set.home}
                     </td>
@@ -124,7 +127,7 @@ export function MatchDetail({
                   {setsBreakdown.map((set, idx) => (
                     <td
                       key={idx}
-                      className="px-2 py-2.5 text-center font-bold tabular-nums text-foreground"
+                      className="px-2 py-2.5 text-center font-numeric font-bold tabular-nums text-foreground"
                     >
                       {set.away}
                     </td>
@@ -157,7 +160,7 @@ export function MatchDetail({
           {venue ? (
             <Link
               href={path(`/venues/${venue.id}`)}
-              className="group flex items-center justify-between gap-3 rounded-xl bg-background/70 p-3.5 transition-colors hover:bg-accent"
+              className="group flex min-h-[44px] items-center justify-between gap-3 rounded-xl bg-background/70 p-3.5 transition-colors hover:bg-accent"
             >
               <div className="flex min-w-0 items-start gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">

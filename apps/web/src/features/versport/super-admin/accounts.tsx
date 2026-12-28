@@ -347,10 +347,15 @@ export function AccountWorkspace({
             <ShieldPlus size={16} aria-hidden="true" />
             {assignRoleLabel}
           </Button>
-          <Button primary className="vs-btn-dark" onClick={() => navigate('create')}>
+          <ShadcnButton
+            type="button"
+            variant="default"
+            className="border-[#111710] bg-[#111710] text-white hover:bg-[#232e21] hover:brightness-100"
+            onClick={() => navigate('create')}
+          >
             <UserPlus size={16} aria-hidden="true" />
             สร้างบัญชี
-          </Button>
+          </ShadcnButton>
         </>
       }
     >
@@ -685,10 +690,15 @@ export function AccountWorkspace({
                     ล้างตัวกรองทั้งหมด
                   </Button>
                 ) : (
-                  <Button primary className="vs-btn-dark" onClick={() => navigate('create')}>
+                  <ShadcnButton
+                    type="button"
+                    variant="default"
+                    className="border-[#111710] bg-[#111710] text-white hover:bg-[#232e21] hover:brightness-100"
+                    onClick={() => navigate('create')}
+                  >
                     <UserPlus size={16} aria-hidden="true" />
                     สร้างบัญชี
-                  </Button>
+                  </ShadcnButton>
                 )
               }
             />
@@ -764,14 +774,14 @@ function CreateAccount({
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
-      <form className="vs-stack" onSubmit={submit} noValidate>
+      <form className="grid content-start gap-3" onSubmit={submit} noValidate>
         {submission.error && <ErrorNotice error={submission.error} />}
         <fieldset
-          className="vs-sa-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+          className="m-0 grid min-w-0 content-start gap-3 border-0 p-0"
           disabled={submission.pending}
         >
           <TableCard className="p-5">
-            <div className="vs-stack">
+            <div className="grid content-start gap-3">
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
                   <UserPlus size={16} aria-hidden="true" />
@@ -784,7 +794,7 @@ function CreateAccount({
                 </div>
               </div>
 
-              <div className="vs-form-grid vs-sa-form-grid grid max-w-[690px] grid-cols-1 gap-4 min-[601px]:grid-cols-2">
+              <div className="grid max-w-[690px] grid-cols-1 items-start gap-4 min-[601px]:grid-cols-2">
                 <FormField
                   label="อีเมลบัญชี"
                   error={submission.error?.field === 'email' ? submission.error.message : undefined}
@@ -873,7 +883,7 @@ function CreateAccount({
 
           {mode === 'real' ? (
             <TableCard className="p-5">
-              <div className="vs-stack">
+              <div className="grid content-start gap-3">
                 <div className="flex items-center gap-2.5">
                   <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
                     <KeyRound size={16} aria-hidden="true" />
@@ -934,7 +944,7 @@ function CreateAccount({
                 </div>
 
                 {activationMode === 'password' ? (
-                  <div className="vs-stack rounded-xl border border-border bg-muted/20 p-4">
+                  <div className="grid content-start gap-3 rounded-xl border border-border bg-muted/20 p-4">
                     <FormField
                       label="รหัสผ่านเริ่มต้น (อย่างน้อย 10 ตัวอักษร)"
                       error={
@@ -1010,9 +1020,13 @@ function CreateAccount({
 
           <div className="flex flex-wrap items-center justify-end gap-2.5 rounded-2xl border border-border bg-card px-5 py-4 shadow-sm">
             <Button onClick={onCancel}>ยกเลิก</Button>
-            <Button primary type="submit" className="vs-btn-dark">
+            <ShadcnButton
+              variant="default"
+              type="submit"
+              className="border-[#111710] bg-[#111710] text-white hover:bg-[#232e21] hover:brightness-100"
+            >
               {submission.pending ? 'กำลังบันทึก…' : mode === 'real' ? 'สร้างบัญชี' : 'สร้างบัญชี (จำลอง)'}
-            </Button>
+            </ShadcnButton>
           </div>
         </fieldset>
       </form>
@@ -1167,10 +1181,10 @@ function AssignEventRole({
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
       <TableCard className="p-5">
-        <form className="vs-stack" onSubmit={submit}>
+        <form className="grid content-start gap-3" onSubmit={submit}>
           {submission.error && <ErrorNotice error={submission.error} />}
           <fieldset
-            className="vs-sa-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+            className="m-0 grid min-w-0 content-start gap-3 border-0 p-0"
             disabled={submission.pending}
           >
             <div className="flex items-center gap-2.5">
@@ -1183,7 +1197,7 @@ function AssignEventRole({
               </div>
             </div>
 
-            <div className="vs-form-grid vs-sa-form-grid grid max-w-[690px] grid-cols-1 gap-4 min-[601px]:grid-cols-2">
+            <div className="grid max-w-[690px] grid-cols-1 items-start gap-4 min-[601px]:grid-cols-2">
               <FormField label="บัญชีผู้ใช้">
                 <Select
                   name="userId"
@@ -1277,14 +1291,14 @@ function AssignEventRole({
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
               <Button onClick={onCancel}>ยกเลิก</Button>
-              <Button
-                primary
+              <ShadcnButton
+                variant="default"
                 type="submit"
                 disabled={!pickedEvent || !pickedUser || !role}
-                className="vs-btn-dark"
+                className="border-[#111710] bg-[#111710] text-white hover:bg-[#232e21] hover:brightness-100"
               >
                 {submission.pending ? 'กำลังบันทึก…' : 'ยืนยันการแต่งตั้ง'}
-              </Button>
+              </ShadcnButton>
             </div>
           </fieldset>
         </form>
@@ -1374,7 +1388,7 @@ function AccountDetail({
   }
 
   return (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       {feedback && <Notice kind="success">{feedback}</Notice>}
       {status === 'Pending' && (
         <Notice kind="warning">รอเปิดใช้งาน · คำขอใช้ได้ครั้งเดียวภายใน 24 ชั่วโมง</Notice>
@@ -1427,7 +1441,7 @@ function AccountDetail({
       )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <div className="vs-stack">
+        <div className="grid content-start gap-3">
           <TableCard className="p-5">
             <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-foreground">ข้อมูลบัญชีผู้ใช้</h2>
@@ -1810,7 +1824,7 @@ function AccountDetail({
           onClose={() => setEditingUser(false)}
         >
           <form
-            className="vs-stack"
+            className="grid content-start gap-3"
             onSubmit={(ev) => {
               ev.preventDefault();
               const form = new FormData(ev.currentTarget);
@@ -1834,7 +1848,7 @@ function AccountDetail({
           >
             {editSubmission.error && <ErrorNotice error={editSubmission.error} />}
             <fieldset
-              className="vs-sa-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+              className="m-0 grid min-w-0 content-start gap-3 border-0 p-0"
               disabled={editSubmission.pending}
             >
               <FormField label="ชื่อที่แสดง">
@@ -1871,7 +1885,7 @@ function AccountDetail({
                   <option value="true">บังคับเปลี่ยนรหัสผ่าน</option>
                 </Select>
               </FormField>
-              <div className="vs-actions">
+              <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
                 <Button primary type="submit">
                   {editSubmission.pending ? 'กำลังบันทึก…' : 'บันทึกการแก้ไข'}
                 </Button>
@@ -1888,7 +1902,7 @@ function AccountDetail({
           onClose={() => setEditingMember(undefined)}
         >
           <form
-            className="vs-stack"
+            className="grid content-start gap-3"
             onSubmit={(ev) => {
               ev.preventDefault();
               const form = new FormData(ev.currentTarget);
@@ -1925,7 +1939,7 @@ function AccountDetail({
             </p>
             {memberSubmission.error && <ErrorNotice error={memberSubmission.error} />}
             <fieldset
-              className="vs-sa-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+              className="m-0 grid min-w-0 content-start gap-3 border-0 p-0"
               disabled={memberSubmission.pending}
             >
               <FormField label="บทบาทในงาน">
@@ -1966,7 +1980,7 @@ function AccountDetail({
               >
                 <Input name="reason" maxLength={500} placeholder="เช่น ปรับบทบาทหลังเริ่มงาน" />
               </FormField>
-              <div className="vs-actions">
+              <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
                 <Button primary type="submit">
                   {memberSubmission.pending ? 'กำลังบันทึก…' : 'บันทึกสิทธิ์'}
                 </Button>

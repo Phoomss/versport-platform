@@ -118,7 +118,7 @@ function ScheduleList({
   const visiblePage = Math.min(page, pages);
 
   return (
-    <div className="vs-stack vs-schedule">
+    <div className="grid content-start gap-3">
       <StatStrip
         label="ภาพรวมตารางแข่งขัน"
         items={[
@@ -229,7 +229,7 @@ function ScheduleList({
           <ul className="divide-y divide-border" aria-label="รายการแมตช์">
             {matches.slice((visiblePage - 1) * pageSize, visiblePage * pageSize).map((match) => (
               <li
-                className="vs-management-record vs-schedule-record grid grid-cols-1 gap-3 px-4 py-3.5 transition-colors hover:bg-muted/25 md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_auto_auto] md:items-center md:gap-4 md:px-5"
+                className="grid grid-cols-1 gap-3 px-4 py-3.5 transition-colors hover:bg-muted/25 md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_auto_auto] md:items-center md:gap-4 md:px-5"
                 key={match.id}
               >
                 <div className="min-w-0">
@@ -566,16 +566,16 @@ function ScheduleWorkspace({
       </div>
       {draft && (
         <Card asChild className="p-4 sm:p-6">
-          <form className="vs-card vs-stack vs-schedule" onSubmit={submit}>
+          <form className="grid content-start gap-3 [overflow-wrap:anywhere]" onSubmit={submit}>
             <h2 ref={editorTitle} tabIndex={-1}>
               {match ? `รายละเอียดแมตช์ ${match.id}` : 'สร้างแมตช์'}
             </h2>
-            {match && <p className="vs-muted">{participants(data, match)}</p>}
+            {match && <p className="text-sm text-muted-foreground">{participants(data, match)}</p>}
             {readOnly && <Notice kind="warning">แมตช์นี้เปิดให้อ่านอย่างเดียว</Notice>}
             {save.isError && !conflict && <ErrorNotice error={save.error} />}
             <fieldset
               disabled={readOnly || save.isPending}
-              className="vs-ea-fieldset m-0 min-w-0 border-0 p-0 vs-form-grid vs-ea-form-grid grid !grid-cols-1 min-[601px]:!grid-cols-2"
+              className="m-0 grid min-w-0 grid-cols-1 items-start gap-3 border-0 p-0 min-[601px]:grid-cols-2"
             >
               {match ? (
                 <>
@@ -720,7 +720,7 @@ function ScheduleWorkspace({
               </Field>
             </fieldset>
             {startPreview && (
-              <p className="vs-muted">
+              <p className="text-sm text-muted-foreground">
                 {dateLabel(startPreview, 'long')} · {timeLabel(startPreview)}
                 {endPreview && (
                   <>
@@ -730,7 +730,7 @@ function ScheduleWorkspace({
                 )}
               </p>
             )}
-            <div className="vs-actions vs-schedule-actions [&>a]:w-full [&>a]:flex-[1_1_100%] [&>button]:w-full [&>button]:flex-[1_1_100%] min-[761px]:[&>a]:w-auto min-[761px]:[&>a]:flex-[0_1_15rem] min-[761px]:[&>button]:w-auto min-[761px]:[&>button]:flex-[0_1_15rem]">
+            <div className="flex flex-wrap items-end gap-2 [&>a]:w-full [&>a]:flex-[1_1_100%] [&>button]:w-full [&>button]:flex-[1_1_100%] min-[761px]:[&>a]:w-auto min-[761px]:[&>a]:flex-[0_1_15rem] min-[761px]:[&>button]:w-auto min-[761px]:[&>button]:flex-[0_1_15rem]">
               {!readOnly && (match || division?.format !== 'ranking') && (
                 <Button type="submit" primary disabled={save.isPending || !dirty}>
                   {save.isPending
@@ -753,7 +753,7 @@ function ScheduleWorkspace({
       {discard && (
         <Modal title="ละทิ้งการเปลี่ยนแปลงหรือไม่" onClose={() => setDiscard(undefined)}>
           <p>ข้อมูลที่ยังไม่ได้บันทึกจะหายไป</p>
-          <div className="vs-actions">
+          <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
             <Button onClick={() => setDiscard(undefined)}>แก้ไขต่อ</Button>
             <Button primary onClick={closeEditor}>
               ละทิ้งการเปลี่ยนแปลง
@@ -768,7 +768,7 @@ function ScheduleWorkspace({
           onClose={() => setConflict(undefined)}
         >
           <Notice kind="warning">ยังไม่บันทึกแมตช์ กรุณาเปลี่ยนเวลา สนาม หรือคู่แข่งขัน</Notice>
-          <ul className="vs-stack">
+          <ul className="grid content-start gap-3">
             {conflict.collisions.map((item) => (
               <li key={item.matchId}>
                 <strong>{item.matchId}</strong> · {dateLabel(item.startsAt)} ·{' '}
@@ -781,7 +781,7 @@ function ScheduleWorkspace({
             ))}
           </ul>
           {mode === 'real' && editor && (
-            <div className="vs-stack">
+            <div className="grid content-start gap-3">
               {save.isError && !(save.error instanceof ScheduleConflict) && (
                 <ErrorNotice error={save.error} />
               )}

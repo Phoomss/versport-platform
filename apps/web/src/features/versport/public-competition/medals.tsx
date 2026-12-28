@@ -68,7 +68,7 @@ export function MedalTable({
                   <td className="px-3 py-3 text-center">
                     <span
                       className={cn(
-                        'inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-extrabold tabular-nums',
+                        'inline-flex h-7 w-7 items-center justify-center rounded-full font-numeric text-xs font-extrabold tabular-nums',
                         row.rank === 1
                           ? 'bg-[#fef3c7] text-[#92400e]'
                           : row.rank === 2
@@ -90,20 +90,20 @@ export function MedalTable({
                   >
                     {row.team}
                   </th>
-                  <td className="px-2 py-3 text-center font-bold tabular-nums text-foreground">
+                  <td className="px-2 py-3 text-center font-numeric font-bold tabular-nums text-foreground">
                     {row.gold}
                   </td>
-                  <td className="px-2 py-3 text-center font-semibold tabular-nums text-muted-foreground">
+                  <td className="px-2 py-3 text-center font-numeric font-semibold tabular-nums text-muted-foreground">
                     {row.silver}
                   </td>
-                  <td className="px-2 py-3 text-center font-semibold tabular-nums text-muted-foreground">
+                  <td className="px-2 py-3 text-center font-numeric font-semibold tabular-nums text-muted-foreground">
                     {row.bronze}
                   </td>
-                  <td className="px-3 py-3 text-center font-extrabold tabular-nums text-accent-foreground">
+                  <td className="px-3 py-3 text-center font-numeric font-extrabold tabular-nums text-accent-foreground">
                     {total}
                   </td>
                   {showPoints && (
-                    <td className="px-3 py-3 text-center font-semibold tabular-nums text-muted-foreground">
+                    <td className="px-3 py-3 text-center font-numeric font-semibold tabular-nums text-muted-foreground">
                       {row.totalPoints}
                     </td>
                   )}
@@ -210,7 +210,7 @@ export function Medals({ route, data }: { route: ScreenRoute; data: EventData })
                   </Badge>
                 </div>
                 <p className="mt-1 truncate text-sm font-bold text-foreground">{row.team}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                <p className="mt-0.5 font-numeric text-xs tabular-nums text-muted-foreground">
                   ทอง {row.gold} · เงิน {row.silver} · ทองแดง {row.bronze}
                 </p>
               </div>

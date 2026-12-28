@@ -489,7 +489,7 @@ function ResultDetail({ match, data, adapter, refresh }: Omit<Props, 'route'> & 
     save.mutate(submission);
   }
   const error = save.isError && (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       <ErrorNotice error={save.error} />
       {save.error instanceof ScheduleConflict && (
         <ul>
@@ -886,7 +886,7 @@ function RankedScoreForm({
   return (
     <Card asChild className="p-4 sm:p-6">
       <form
-        className="vs-card vs-stack"
+        className="grid content-start gap-3 [overflow-wrap:anywhere]"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -972,9 +972,9 @@ function ResultScoreForm({
   }
   return (
     <Card asChild className="p-4 sm:p-6">
-      <form className="vs-card vs-stack" onSubmit={onSubmit}>
+      <form className="grid content-start gap-3 [overflow-wrap:anywhere]" onSubmit={onSubmit}>
         <h2>กรอกผลการแข่งขัน</h2>
-        <fieldset className="vs-ea-fieldset m-0 min-w-0 border-0 p-0 vs-stack" disabled={disabled}>
+        <fieldset className="m-0 grid min-w-0 content-start gap-3 border-0 p-0" disabled={disabled}>
           <ScoreInputs
             draft={draft}
             setDraft={setDraft}
@@ -1036,8 +1036,8 @@ function ExceptionFields({
     });
   }
   return (
-    <form className="vs-stack" onSubmit={onSubmit}>
-      <fieldset className="vs-ea-fieldset m-0 min-w-0 border-0 p-0 vs-stack" disabled={disabled}>
+    <form className="grid content-start gap-3" onSubmit={onSubmit}>
+      <fieldset className="m-0 grid min-w-0 content-start gap-3 border-0 p-0" disabled={disabled}>
         <Field label="ประเภทข้อยกเว้น">
           <select
             value={kind}
@@ -1151,7 +1151,7 @@ function UnlockResult({
   }
   const stale = impact && (impact.version !== match.version || apply.isError);
   return (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       <Button disabled={disabled || preview.isPending} onClick={requestPreview}>
         ดูผลกระทบก่อนปลดล็อก
       </Button>

@@ -43,7 +43,7 @@ export function EventAdminShell({
   }, [route.section, route.resourceId, route.mode]);
   return (
     <ThemeScope
-      className="vs-ea-shell min-h-dvh bg-background text-foreground [overflow-wrap:anywhere]"
+      className="min-h-dvh bg-background text-foreground [overflow-wrap:anywhere]"
       theme={{ preset: 'Athletic', mode: 'light' }}
     >
       <ManagementLayout

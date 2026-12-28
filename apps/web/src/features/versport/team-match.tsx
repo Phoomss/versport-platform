@@ -109,9 +109,7 @@ export function TeamMatchCard({
                       {identity?.name ?? teamName}
                     </span>
                     {scoreNumeric !== null && (
-                      <strong className="font-[family-name:var(--vs-font-numeric)] tabular-nums">
-                        {scoreNumeric}
-                      </strong>
+                      <strong className="font-numeric tabular-nums">{scoreNumeric}</strong>
                     )}
                     {rankPosition !== null && <Badge variant="outline">อันดับ {rankPosition}</Badge>}
                   </li>
@@ -160,7 +158,7 @@ export function TeamMatchCard({
             >
               <strong
                 className={cn(
-                  'block font-[family-name:var(--vs-font-numeric)] leading-none tabular-nums [overflow-wrap:anywhere]',
+                  'block font-numeric leading-none tabular-nums [overflow-wrap:anywhere]',
                   emphasis ? 'text-2xl font-bold sm:text-4xl' : 'text-xl font-bold',
                 )}
                 lang="en"

@@ -93,8 +93,8 @@ export function ImageField({
   }
   if (compactTitle) {
     return (
-      <div className="vs-theme-asset grid min-w-0 content-start gap-[0.32rem]">
-        <p className="vs-theme-field-label text-[0.9rem] font-[650]">{compactTitle}</p>
+      <div className="grid min-w-0 content-start gap-[0.32rem]">
+        <p className="text-[0.9rem] font-[650]">{compactTitle}</p>
         <input
           ref={fileInput}
           className="sr-only"
@@ -105,19 +105,19 @@ export function ImageField({
           onChange={select}
           disabled={disabled || reading}
         />
-        <div className="vs-theme-asset-row grid grid-cols-[48px_minmax(0,1fr)] items-start gap-[0.4rem] min-[521px]:max-[1180px]:grid-cols-1">
-          <div className="vs-theme-asset-thumbnail grid size-12 place-items-center overflow-hidden rounded-lg border border-border bg-muted text-muted-foreground [&>img]:size-full [&>img]:object-contain">
+        <div className="grid grid-cols-[48px_minmax(0,1fr)] items-start gap-[0.4rem] min-[521px]:max-[1180px]:grid-cols-1">
+          <div className="grid size-12 place-items-center overflow-hidden rounded-lg border border-border bg-muted text-muted-foreground [&>img]:size-full [&>img]:object-contain">
             {asset?.src ? (
               <img src={asset.src} alt="" />
             ) : (
               <ImageIcon size={23} aria-hidden="true" />
             )}
           </div>
-          <div className="vs-theme-asset-details grid min-w-0 content-start gap-[0.32rem] [&>small]:truncate [&_.vs-actions]:gap-1 [&_button]:flex-none [&_button]:px-[0.42rem] [&_button]:text-[0.78rem]">
-            <small className="vs-muted" title={asset?.name}>
+          <div className="grid min-w-0 content-start gap-[0.32rem] [&>small]:truncate [&_button]:flex-none [&_button]:px-[0.42rem] [&_button]:text-[0.78rem]">
+            <small className="text-sm text-muted-foreground" title={asset?.name}>
               {asset?.name ?? 'ยังไม่มีรูป'}
             </small>
-            <div className="vs-actions">
+            <div className="flex flex-wrap items-end gap-1">
               <Button
                 disabled={disabled || reading}
                 aria-label={`${asset ? 'เปลี่ยนไฟล์' : 'เลือกไฟล์'} ${compactTitle}`}
@@ -143,7 +143,7 @@ export function ImageField({
         {reading && <small role="status">กำลังย่อและบีบอัดภาพ…</small>}
         {asset && sizeInfo && <small role="status">{sizeInfo}</small>}
         {error && (
-          <small className="vs-field-error" role="alert">
+          <small className="text-xs font-medium text-[var(--color-error)]" role="alert">
             {error}
           </small>
         )}
@@ -151,7 +151,7 @@ export function ImageField({
     );
   }
   return (
-    <div className="vs-stack vs-ea-asset min-w-0 [&_input[type=file]]:text-sm">
+    <div className="grid min-w-0 content-start gap-3 [&_input[type=file]]:text-sm">
       <FormField label={label} error={error || undefined}>
         <Input
           type="file"
@@ -172,7 +172,7 @@ export function ImageField({
         </p>
       )}
       {asset && (
-        <div className="vs-ea-asset-current flex flex-wrap items-center gap-x-2.5 gap-y-1.5 [&>img]:h-11 [&>img]:w-11 [&>img]:rounded-md [&>img]:border [&>img]:border-border [&>img]:object-contain">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 [&>img]:h-11 [&>img]:w-11 [&>img]:rounded-md [&>img]:border [&>img]:border-border [&>img]:object-contain">
           <img src={asset.src} alt="" width={44} height={44} />
           <span>{asset.name}</span>
           <Button

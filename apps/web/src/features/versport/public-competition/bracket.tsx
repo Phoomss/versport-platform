@@ -65,7 +65,7 @@ function BracketCard({
         >
           <span className="truncate">{slot.bye && !match.homeId ? 'บาย' : slot.home}</span>
           {homeScore !== undefined && (
-            <span className="shrink-0 font-extrabold tabular-nums">{homeScore}</span>
+            <span className="shrink-0 font-numeric font-extrabold tabular-nums">{homeScore}</span>
           )}
         </div>
         <div
@@ -76,13 +76,13 @@ function BracketCard({
         >
           <span className="truncate">{slot.bye && !match.awayId ? 'บาย' : slot.away}</span>
           {awayScore !== undefined && (
-            <span className="shrink-0 font-extrabold tabular-nums">{awayScore}</span>
+            <span className="shrink-0 font-numeric font-extrabold tabular-nums">{awayScore}</span>
           )}
         </div>
       </div>
 
       {match.scoreDisplay !== null && homeScore === undefined && (
-        <span className="text-center text-sm font-bold tabular-nums text-foreground">
+        <span className="text-center font-numeric text-sm font-bold tabular-nums text-foreground">
           {match.scoreDisplay}
         </span>
       )}
@@ -196,15 +196,25 @@ export function BracketBoard({
               {records.map(({ slot, match }) => (
                 <li key={slot.matchId}>
                   <BracketCard slot={slot} match={match} slug={slug} onSelect={onSelect} />
-                  {published && slot.nextMatchId && (
-                    <Link href={eventPath(slug, `/matches/${slot.nextMatchId}`)}>
-                      ผู้ชนะ → แมตช์ {matchNumbers.get(slot.nextMatchId)}
-                    </Link>
-                  )}
-                  {published && slot.loserNextMatchId && (
-                    <Link href={eventPath(slug, `/matches/${slot.loserNextMatchId}`)}>
-                      ผู้แพ้ → แมตช์ {matchNumbers.get(slot.loserNextMatchId)}
-                    </Link>
+                  {published && (slot.nextMatchId || slot.loserNextMatchId) && (
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 px-1">
+                      {slot.nextMatchId && (
+                        <Link
+                          href={eventPath(slug, `/matches/${slot.nextMatchId}`)}
+                          className="inline-flex min-h-[44px] items-center text-xs font-semibold text-accent-foreground underline-offset-4 hover:underline"
+                        >
+                          ผู้ชนะ → แมตช์ {matchNumbers.get(slot.nextMatchId)}
+                        </Link>
+                      )}
+                      {slot.loserNextMatchId && (
+                        <Link
+                          href={eventPath(slug, `/matches/${slot.loserNextMatchId}`)}
+                          className="inline-flex min-h-[44px] items-center text-xs font-semibold text-accent-foreground underline-offset-4 hover:underline"
+                        >
+                          ผู้แพ้ → แมตช์ {matchNumbers.get(slot.loserNextMatchId)}
+                        </Link>
+                      )}
+                    </div>
                   )}
                 </li>
               ))}
@@ -309,8 +319,10 @@ export function Bracket({ route, data }: { route: ScreenRoute; data: Competition
           </Card>
 
           {standings ? (
-            <section aria-labelledby="mock-standings">
-              <h2 id="mock-standings">ตารางคะแนน</h2>
+            <section aria-labelledby="mock-standings" className="space-y-3">
+              <h2 id="mock-standings" className="text-base font-bold text-foreground">
+                ตารางคะแนน
+              </h2>
               <StandingsTable teamLabel={data.event.teamLabel} caption="ทุกทีม" rows={standings} />
             </section>
           ) : rounds.size > 0 ? (

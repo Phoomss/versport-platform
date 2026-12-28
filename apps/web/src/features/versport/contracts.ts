@@ -304,8 +304,22 @@ export type TeamWorkspaceData = {
   teamOptions: Entity[];
   teams: SetupRecords['teams'][];
   entries: Pick<SetupRecords['entries'], 'id' | 'divisionId'>[];
-  divisions: Pick<SetupRecords['divisions'], 'id' | 'name' | 'sportId'>[];
-  sports: Entity[];
+  divisions: (Pick<SetupRecords['divisions'], 'id' | 'name' | 'sportId'> &
+    Partial<Pick<SetupRecords['divisions'], 'format' | 'scoreType' | 'thirdPlace'>>)[];
+  sports: (Entity &
+    Partial<
+      Pick<
+        SetupRecords['sports'],
+        | 'sportCategory'
+        | 'competitionTrack'
+        | 'description'
+        | 'venueId'
+        | 'minAthletesPerTeam'
+        | 'maxAthletesPerTeam'
+        | 'ruleUrl'
+        | 'contactInfo'
+      >
+    >)[];
   venues: Entity[];
   opponents: Record<string, Pick<SetupRecords['teams'], 'name' | 'logoUrl'>>;
   matches: Pick<

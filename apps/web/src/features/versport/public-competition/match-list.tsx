@@ -165,7 +165,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Com
       <Heading
         title={route.title}
         badge={
-          <Badge className="rounded-full bg-accent px-3 py-0.5 text-xs font-semibold text-accent-foreground">
+          <Badge className="rounded-full bg-accent px-3 py-0.5 font-numeric text-xs font-semibold tabular-nums text-accent-foreground">
             <span role="status">{matched.length} รายการ</span>
           </Badge>
         }
@@ -264,7 +264,7 @@ export function CompetitionList({ route, data }: { route: ScreenRoute; data: Com
                   <span className="hidden min-[360px]:max-sm:inline">ตัวกรอง</span>
                 </span>
                 {activeFilterCount > 0 && (
-                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.7rem] font-bold text-primary-foreground">
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 font-numeric text-[0.7rem] font-bold tabular-nums text-primary-foreground">
                     {activeFilterCount}
                   </span>
                 )}

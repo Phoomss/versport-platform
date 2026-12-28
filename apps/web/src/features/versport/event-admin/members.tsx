@@ -63,7 +63,7 @@ function MembersWorkspace({ data, adapter, refresh, readOnly }: Props) {
   }
 
   return (
-    <section className="vs-stack">
+    <section className="grid content-start gap-3">
       <div className="grid gap-3 sm:grid-cols-3">
         {[
           ['สมาชิกทั้งหมด', data.members.length],
@@ -169,7 +169,7 @@ function MembersWorkspace({ data, adapter, refresh, readOnly }: Props) {
           <div className="divide-y divide-border">
             {visible.map((member) => (
               <div
-                className="vs-management-record flex flex-wrap items-center justify-between gap-3 rounded-none border-0 bg-transparent px-5 py-4 transition-colors hover:bg-muted/20"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-none border-0 bg-transparent px-5 py-4 transition-colors hover:bg-muted/20"
                 key={member.id}
               >
                 <div className="grid min-w-0 gap-1">
@@ -398,7 +398,7 @@ function MemberDialog({
       )}
       {panel.kind === 'link' && (
         <form
-          className="vs-stack"
+          className="grid content-start gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             if (!pending)
@@ -460,7 +460,7 @@ function MemberDialog({
         </form>
       )}
       {(panel.kind !== 'link' || found?.canLink) && (
-        <form className="vs-stack" onSubmit={submit}>
+        <form className="grid content-start gap-3" onSubmit={submit}>
           {panel.kind === 'invite' && (
             <>
               <Field label="ชื่อผู้ใช้ใหม่">
@@ -482,7 +482,7 @@ function MemberDialog({
               <Field label="ชื่อสมาชิก">
                 <Input name="fullName" required maxLength={255} disabled={pending} />
               </Field>
-              <p className="vs-muted">
+              <p className="text-sm text-muted-foreground">
                 {mode === 'real'
                   ? 'ระบบจะส่งลิงก์เปิดใช้งานแบบใช้ครั้งเดียวภายใน 24 ชั่วโมงไปยังอีเมลที่ระบุ'
                   : 'บัญชีจำลองรอเปิดใช้งานหลังเชิญ'}
@@ -550,7 +550,7 @@ function MemberDialog({
               {!data.sports.some(
                 ({ id }) => assignmentMode === 'replace' || !panel.member.sportIds.includes(id),
               ) && <Notice>ไม่มีกีฬาเพิ่มเติมให้เลือก</Notice>}
-              <fieldset key={assignmentMode} className="vs-stack" disabled={pending}>
+              <fieldset key={assignmentMode} className="grid content-start gap-3" disabled={pending}>
                 <legend>เลือกชนิดกีฬา</legend>
                 {data.sports
                   .filter(
@@ -559,7 +559,7 @@ function MemberDialog({
                   .map(({ id, name }) => (
                     <label
                       key={id}
-                      className="vs-member-option flex min-h-[44px] cursor-pointer items-center gap-2"
+                      className="flex min-h-[44px] cursor-pointer items-center gap-2"
                     >
                       <Input
                         type="checkbox"
@@ -574,7 +574,7 @@ function MemberDialog({
               {panel.member.sportIds.map((id) => {
                 const label = data.sports.find((sport) => sport.id === id)?.name ?? 'กีฬาที่นำออกแล้ว';
                 return (
-                  <div className="vs-member-actions flex flex-wrap items-center gap-2.5" key={id}>
+                  <div className="flex flex-wrap items-center gap-2.5" key={id}>
                     <span>{label}</span>
                     <Button
                       aria-label={`ถอนสิทธิ์กีฬา ${label}`}

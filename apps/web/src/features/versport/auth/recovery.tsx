@@ -1,13 +1,22 @@
 'use client';
 
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ShadcnButton } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { ShadcnInput } from '@/components/ui/input';
 import { AuthLayout } from '../layouts';
-import { Button, Input } from '../primitives';
-import { Action, Field, Notice } from '../ui';
 import { validPassword } from './contracts';
-import { AuthFeedback, AuthSpinner, NewPasswords, readPassword, useSubmission } from './forms';
+import {
+  AuthAlert,
+  AuthFeedback,
+  AuthField,
+  AuthSpinner,
+  NewPasswords,
+  readPassword,
+  useSubmission,
+} from './forms';
 import { useAuth } from './provider';
 
 export function Recovery({ section, title }: { section: string; title: string }) {
@@ -28,15 +37,15 @@ export function Recovery({ section, title }: { section: string; title: string })
       subtitle={complete ? undefined : forgot ? 'ขอลิงก์ตั้งรหัสผ่านใหม่' : 'กำหนดรหัสผ่านสำหรับบัญชีของคุณ'}
     >
       {complete ? (
-        <Notice kind="success">
+        <AuthAlert kind="success">
           {forgot ? 'หากอีเมลนี้มีบัญชีอยู่ ระบบจะส่งขั้นตอนถัดไป' : 'ตั้งรหัสผ่านเรียบร้อย กรุณาเข้าสู่ระบบ'}
-        </Notice>
+        </AuthAlert>
       ) : (
-        <Card className="vs-auth-card rounded-2xl border border-border bg-card p-0 border-border/90 shadow-md">
+        <Card className="rounded-2xl border-border/90 bg-card p-0 shadow-md">
           <CardContent className="p-5 sm:p-6">
             <form
               method="post"
-              className="vs-stack vs-auth-form [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none gap-4"
+              className="grid content-start gap-4 [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none"
               aria-busy={submission.pending || undefined}
               onSubmit={(event) => {
                 event.preventDefault();
@@ -61,8 +70,8 @@ export function Recovery({ section, title }: { section: string; title: string })
             >
               {forgot ? (
                 <div className="grid gap-1.5">
-                  <Field label="อีเมลบัญชี">
-                    <Input
+                  <AuthField label="อีเมลบัญชี">
+                    <ShadcnInput
                       type="email"
                       name="email"
                       autoComplete="email"
@@ -71,14 +80,14 @@ export function Recovery({ section, title }: { section: string; title: string })
                       required
                       maxLength={255}
                     />
-                  </Field>
+                  </AuthField>
                   <p className="text-xs text-muted-foreground">ระบบจะไม่เปิดเผยว่ามีบัญชีหรือไม่</p>
                 </div>
               ) : (
                 <>
                   {!linkToken && (
-                    <Field label="รหัสจากลิงก์">
-                      <Input
+                    <AuthField label="รหัสจากลิงก์">
+                      <ShadcnInput
                         name="token"
                         autoComplete="off"
                         placeholder="วางรหัสที่ได้รับจากอีเมล"
@@ -86,16 +95,23 @@ export function Recovery({ section, title }: { section: string; title: string })
                         required
                         maxLength={256}
                       />
-                    </Field>
+                    </AuthField>
                   )}
                   <NewPasswords disabled={submission.pending} />
                 </>
               )}
               <AuthFeedback error={submission.error} />
               {submission.error?.code === 'LINK_INVALID' && !activation && (
-                <Action href="/forgot-password">ขอลิงก์ใหม่</Action>
+                <ShadcnButton asChild variant="outline" className="min-h-12 w-full">
+                  <Link href="/forgot-password">ขอลิงก์ใหม่</Link>
+                </ShadcnButton>
               )}
-              <Button primary type="submit" className="w-full" disabled={submission.pending}>
+              <ShadcnButton
+                variant="default"
+                type="submit"
+                className="min-h-12 w-full"
+                disabled={submission.pending}
+              >
                 {submission.pending ? (
                   <AuthSpinner
                     label={
@@ -109,12 +125,14 @@ export function Recovery({ section, title }: { section: string; title: string })
                 ) : (
                   'ตั้งรหัสผ่านใหม่'
                 )}
-              </Button>
+              </ShadcnButton>
             </form>
           </CardContent>
         </Card>
       )}
-      <Action href="/login">กลับเข้าสู่ระบบ</Action>
+      <ShadcnButton asChild variant="outline" className="min-h-12">
+        <Link href="/login">กลับเข้าสู่ระบบ</Link>
+      </ShadcnButton>
     </AuthLayout>
   );
 }
