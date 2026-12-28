@@ -3,6 +3,7 @@ import tailwindcssAnimate from 'tailwindcss-animate';
 
 const config: Config = {
   content: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
+  darkMode: ['selector', '[data-homepage-mode="dark"]'],
   theme: {
     extend: {
       colors: {

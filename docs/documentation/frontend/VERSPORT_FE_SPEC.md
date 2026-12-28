@@ -636,3 +636,39 @@ Input SHA-256 (for reproducibility; not a signature):
 - FE v0.1.0 input: `5df47aa238a01253d0d9a35b2c075f6a8c4cf9f74fe1c193dc67b6ad5d15260d`
 
 Revision v0.2.0-RC: integration audit, scope-aware SSR/cache/session corrections, command replay/reconciliation contract, error mapping, health route conflict, joint gate and review record; no new FR, no change to phase baseline.
+
+## DEV-03 Athletic Liquid public homepage
+
+The root route shares one presentation in Real and Mock Mode. The hero and Event
+Explorer share URL-backed search, status, sport, institution, year, view, and
+pagination. Desktop navigation and the mobile dock link to the homepage sections.
+Match cards link to the existing public match detail and open supported division
+standings on demand. News cards link to the published article routes.
+
+| Homepage surface | Real public source |
+|---|---|
+| Featured Events and Explorer | Paginated `GET /public/events` for visibility, dates, institution, logo, and banner. Featured cards prioritize live and upcoming events. Date buckets use the current day in the event timezone. |
+| Sport tiles and competition metadata | `GET /public/e/:slug/sports` for published sports and division context. Public `/teams` and `/matches` supply available team and match counts. |
+| Match Center | Public `/matches` and `/teams` for state, display scores, and team identity. Public `/divisions/:divisionId/standings` supplies eligible standings. |
+| News and announcements | Public `/news` for category, pin, publish time, summary, and cover where supplied. The homepage reads six items per event and presents a three-card preview per filter. The event newsroom provides the full list. |
+
+Real reads use TanStack Query and the existing public adapters. Changes published
+in the Admin workspaces appear on reload or normal query revalidation. The Mock
+adapter projects the existing School Sports and NPRU fixtures into the same
+view model and operates offline. Event theme settings continue to apply on the
+event's public pages. The root page uses the shared Athletic theme and Brand
+Asset System.
+
+Tailwind 3.4 utilities provide the responsive layouts, glass surfaces, typography,
+hover depth, and reduced-motion and focus states. Shared homepage components use
+scoped Athletic color and shadow variables with Tailwind's dark selector. The
+homepage CSS defines those variables and the hero entrance keyframe.
+
+Public uploaded assets take precedence. The optimized photos under
+`apps/web/public/assets/public-homepage/{events,sports,news,fallbacks}/` supply
+matching event covers, sport illustrations, and labeled news illustrations.
+Other events receive a neutral fallback when no usable cover is available.
+
+Global featured-event curation, sport tile visibility and artwork overrides,
+site-wide editorial ordering, and an English subtitle have no approved public
+homepage contract. These require a separate backend review with Phoom.
