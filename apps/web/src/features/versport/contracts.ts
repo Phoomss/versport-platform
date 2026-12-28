@@ -287,6 +287,7 @@ export type EventData = { [K in keyof PublicRecords]: PublicRecords[K][] } & {
   event: SportEvent;
   matches: Match[];
   opponentNames?: Record<string, string>;
+  scorekeeperMembershipId?: string;
   bracket: BracketSlot[];
   medals: MedalRow[];
   medalsByDivision?: Record<string, MedalRow[]>;

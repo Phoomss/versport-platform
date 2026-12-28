@@ -1,6 +1,11 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { liveQuery } from 'dexie';
+import { offlineDb, scoreScope } from '@/lib/offline-db';
+import { Action, Notice } from '../ui';
+import type { Match } from '../contracts';
 import { useAuth } from '../auth/provider';
 import { LogoutActions } from '../auth/account';
 import { Scorekeeper } from '../competition-screens';
@@ -48,6 +53,7 @@ export function RealScorekeeperWorkspace({
   if (detail)
     return (
       <ScoreEntry
+        key={JSON.stringify([scopeKey, data.scorekeeperMembershipId, route.resourceId])}
         data={data}
         adapter={adapter}
         scopeKey={scopeKey}
@@ -73,6 +79,14 @@ export function RealScorekeeperWorkspace({
         />
       }
     >
+      {data.scorekeeperMembershipId && (
+        <PendingScores
+          key={data.scorekeeperMembershipId}
+          membership={data.scorekeeperMembershipId}
+          slug={slug}
+          matches={data.matches}
+        />
+      )}
       <Scorekeeper
         data={data}
         scopeKey={scopeKey}
@@ -81,5 +95,41 @@ export function RealScorekeeperWorkspace({
         refreshedAt={result.dataUpdatedAt}
       />
     </ScorekeeperLayout>
+  );
+}
+
+function PendingScores({
+  membership,
+  slug,
+  matches,
+}: {
+  membership: string;
+  slug: string;
+  matches: Match[];
+}) {
+  const [pending, setPending] = useState<string[]>([]);
+  useEffect(() => {
+    const scopes = matches.map((match) => scoreScope(membership, slug, match.id));
+    const query = liveQuery(async () => {
+      const rows = await offlineDb.scoreQueue.where('scope').anyOf(scopes).toArray();
+      return [
+        ...new Set(rows.filter((item) => item.expiresAt > Date.now()).map((item) => item.matchId)),
+      ];
+    }).subscribe({ next: setPending, error: () => setPending([]) });
+    return () => query.unsubscribe();
+  }, [matches, membership, slug]);
+  const available = matches.filter((match) => pending.includes(match.id));
+  if (!available.length) return null;
+  return (
+    <Notice kind="warning">
+      มีคะแนนรอซิงค์หรือตรวจสอบ เปิดแมตช์เมื่อออนไลน์ภายใน 24 ชั่วโมง
+      <div className="flex flex-wrap gap-2">
+        {available.map((match) => (
+          <Action key={match.id} href={eventPath(slug, '/scorekeeper/matches/' + match.id)}>
+            แมตช์ที่ {match.matchNumber} · {match.round}
+          </Action>
+        ))}
+      </div>
+    </Notice>
   );
 }

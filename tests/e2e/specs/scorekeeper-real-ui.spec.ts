@@ -232,3 +232,77 @@ test('real Scorekeeper reconciles a lost mutation response without replaying it'
   expect(transport.writes).toHaveLength(1);
   expect(transport.unexpected).toEqual([]);
 });
+
+for (const mode of ['normal', 'lost', 'conflict'] as const) {
+  test(`offline scores preserve FIFO and require review of uncertain writes (${mode})`, async ({
+    page,
+    context,
+  }) => {
+    const transport = await service(page, mode);
+    const batches: { action: string; version: number; clientRequestId: string }[][] = [];
+    page.on('request', (req) => {
+      if (req.url().endsWith('/score/sync-batch')) batches.push(req.postDataJSON().operations);
+    });
+    await page.getByRole('link', { name: 'ไปบันทึกแมตช์นี้', exact: true }).click();
+    const scores = page.getByRole('spinbutton');
+    await scores.first().fill('3');
+    await scores.last().fill('1');
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'บันทึกคะแนนออฟไลน์' }).click();
+    await expect(page.getByText(/รอซิงค์ 1 รายการ/)).toBeVisible();
+    if (mode === 'normal') {
+      await scores.first().fill('5');
+      await page.getByRole('button', { name: 'ส่งผลจบแมตช์' }).click();
+      await page.getByRole('button', { name: 'ยืนยันเก็บผลเพื่อส่งเมื่อออนไลน์' }).click();
+      await expect(page.getByText(/รอซิงค์ 2 รายการ/)).toBeVisible();
+    }
+    expect(batches).toHaveLength(0);
+    await context.setOffline(false);
+    if (mode === 'normal') {
+      await expect(page.getByRole('heading', { name: 'ส่งผลการแข่งขันเรียบร้อย' })).toBeVisible();
+      expect(batches[0]!.map((op) => [op.version, op.action])).toEqual([
+        [3, 'update_score'],
+        [4, 'submit'],
+      ]);
+      expect(new Set(batches[0]!.map((op) => op.clientRequestId)).size).toBe(2);
+      await expect(page.getByLabel('คะแนนล่าสุด')).toContainText('5 : 1');
+    } else if (mode === 'lost') {
+      await page.getByRole('button', { name: 'ตรวจสอบคะแนนล่าสุด' }).click();
+      await expect(page.getByText('คะแนนล่าสุดตรงกับร่างแล้ว')).toBeVisible();
+    } else {
+      await page.getByRole('button', { name: 'ทิ้งร่างและใช้คะแนนล่าสุด' }).click();
+      await expect(scores.first()).toHaveValue('0');
+    }
+    expect(batches).toHaveLength(1);
+    expect(transport.writes).toHaveLength(0);
+    expect(transport.unexpected).toEqual([]);
+  });
+}
+
+test('stored scores survive page closure and only the original membership can resume', async ({
+  page,
+  context,
+}) => {
+  await service(page);
+  await page.getByRole('link', { name: 'ไปบันทึกแมตช์นี้', exact: true }).click();
+  const scores = page.getByRole('spinbutton');
+  await scores.first().fill('9');
+  await scores.last().fill('4');
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'บันทึกคะแนนออฟไลน์' }).click();
+  await expect(page.getByText(/รอซิงค์ 1 รายการ/)).toBeVisible();
+  await page.close();
+  await context.setOffline(false);
+  const other = await context.newPage();
+  await service(other, 'normal', { membershipId: '10000000-0000-4000-8000-000000000078' });
+  await other.getByRole('link', { name: 'ไปบันทึกแมตช์นี้', exact: true }).click();
+  await expect(other.getByRole('spinbutton').first()).toBeEnabled();
+  await expect(other.getByRole('spinbutton').first()).toHaveValue('0');
+  await other.close();
+  const original = await context.newPage();
+  await service(original);
+  await expect(original.getByText(/มีคะแนนรอซิงค์หรือตรวจสอบ/)).toBeVisible();
+  await original.getByRole('link', { name: 'ไปบันทึกแมตช์นี้', exact: true }).click();
+  await expect(original.getByText('ซิงค์คะแนนที่บันทึกออฟไลน์แล้ว')).toBeVisible();
+  await expect(original.getByLabel('คะแนนล่าสุด')).toContainText('9 : 4');
+});

@@ -16,6 +16,7 @@ import { EmptyPanel, SearchField, StatStrip, StatusDotBadge, TableCard } from '.
 import { Button, Dialog, FormField, Input, Select } from '../primitives';
 import { Action, dateLabel, ErrorNotice, matchStatusLabels, Notice, timeLabel } from '../ui';
 import { eventPath } from '../routes';
+import { QrCamera } from './qr-camera';
 import { isReadonly } from './shell';
 
 function QrError({ error }: { error: Error }) {
@@ -81,8 +82,8 @@ function CheckinWorkspace({
   });
 
   const verifyQrMutation = useMutation({
-    mutationFn: () =>
-      request((token) => tenantVerifyCheckinQrApi(token, slug, matchId, qrToken.trim())),
+    mutationFn: (value: string) =>
+      request((token) => tenantVerifyCheckinQrApi(token, slug, matchId, value)),
     retry: false,
     onSettled: () => {
       operation.current = false;
@@ -111,10 +112,13 @@ function CheckinWorkspace({
 
   function handleVerify(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    verify(qrToken.trim());
+  }
+  function verify(value: string) {
     if (
       readOnly ||
-      qrToken.trim().length < 10 ||
-      qrToken.trim().length > 2048 ||
+      value.length < 10 ||
+      value.length > 2048 ||
       operation.current ||
       !matchId ||
       verifyQrMutation.isPending ||
@@ -123,7 +127,9 @@ function CheckinWorkspace({
       return;
     setVerified(null);
     operation.current = true;
-    verifyQrMutation.mutate();
+    setQrToken(value);
+    confirmMutation.reset();
+    verifyQrMutation.mutate(value);
   }
 
   if (!data.matches.length) {
@@ -217,6 +223,7 @@ function CheckinWorkspace({
               <h2 className="text-base font-bold text-foreground">
                 ตรวจสอบและเช็กชื่อด้วย Digital E-ID QR
               </h2>
+              {!busy && !verified && !manual && <QrCamera key={matchId} onScan={verify} />}
               {verifyQrMutation.isError && <QrError error={verifyQrMutation.error} />}
               {confirmMutation.isError && <ErrorNotice error={confirmMutation.error} />}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end">

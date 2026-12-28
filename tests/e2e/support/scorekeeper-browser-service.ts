@@ -23,7 +23,12 @@ export async function setupScorekeeperService(
     | 'full-sets'
     | 'empty'
     | 'official' = 'normal',
-  options: { longLabels?: boolean; twoMatches?: boolean; ranking?: 'points' | 'time' } = {},
+  options: {
+    membershipId?: string;
+    longLabels?: boolean;
+    twoMatches?: boolean;
+    ranking?: 'points' | 'time';
+  } = {},
 ) {
   let current: Omit<typeof match, 'entries'> & {
     entries: (Omit<(typeof match.entries)[number], 'scoreNumeric'> & {
@@ -147,6 +152,7 @@ export async function setupScorekeeperService(
         items: [
           {
             ...member,
+            membershipId: options.membershipId ?? member.membershipId,
             eventName: eventProfile.name,
             assignedSports: member.assignedSports.map((item) => ({
               ...item,
@@ -196,6 +202,31 @@ export async function setupScorekeeperService(
     if (request.method() === 'GET' && path === `/api/v1/e/versport-demo/matches/${matchId}`) {
       reads.push(path);
       return json(mode === 'unassigned' ? { ...current, sportId: id(91) } : wireMatch());
+    }
+    if (path.endsWith('/score/sync-batch')) {
+      expect(request.headers().authorization).toBe('Bearer scorekeeper-browser-token');
+      const { operations } = request.postDataJSON();
+      const results = [];
+      for (const op of operations) {
+        expect(op.version).toBe(current.version);
+        if (mode === 'conflict') {
+          results.push({ clientRequestId: op.clientRequestId, status: 'conflict' });
+          continue;
+        }
+        current = {
+          ...current,
+          version: current.version + 1,
+          resultStatus: op.action === 'submit' ? 'submitted' : 'live_provisional',
+          status: op.action === 'submit' ? 'finished' : 'live',
+          entries: current.entries.map((entry) => ({
+            ...entry,
+            ...op.entries.find((e: { entryId: string }) => e.entryId === entry.entryId),
+          })),
+        };
+        results.push({ clientRequestId: op.clientRequestId, status: 'applied' });
+      }
+      if (mode === 'lost') return route.abort('failed');
+      return json({ matchId, results });
     }
     if (path.endsWith('/score') || path.endsWith('/submit')) {
       const body = request.postDataJSON();

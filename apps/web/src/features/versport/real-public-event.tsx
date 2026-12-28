@@ -8,6 +8,7 @@ import { ShadcnButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ShadcnSkeleton } from '@/components/ui/skeleton';
 import { loadPublicEventData } from './public-event-api';
+import { useLiveScores } from './live-score';
 import { PublicEvent } from './public-screens';
 import type { ScreenRoute } from './routes';
 
@@ -66,15 +67,34 @@ function PublicEventLoadingShell() {
 }
 
 function RealPublicEventContent({ slug, route }: { slug: string; route: ScreenRoute }) {
+  const [joined, setJoined] = useState<string>();
   const result = useQuery({
     queryKey: ['versport', 'public', 'event-data', slug],
     queryFn: ({ signal }) => loadPublicEventData(slug, signal),
+    structuralSharing: (old, fresh) => {
+      // A REST snapshot can finish after a newer socket update.
+      const previous = old as Awaited<ReturnType<typeof loadPublicEventData>> | undefined;
+      const next = fresh as Awaited<ReturnType<typeof loadPublicEventData>>;
+      if (previous?.event.id !== next.event.id) return next;
+      const current = new Map(previous.matches.map((m) => [m.id, m]));
+      return {
+        ...next,
+        matches: next.matches.map((m) => {
+          const live = current.get(m.id);
+          return live && live.version > m.version ? live : m;
+        }),
+      };
+    },
     networkMode: 'always',
     staleTime: 15_000,
-    refetchInterval: (query) => (query.state.data?.event.status === 'archived' ? false : 30_000),
+    refetchInterval: (query) =>
+      query.state.data?.event.status === 'archived' ? false : joined ? 60_000 : 10_000,
     retry: false,
   });
 
+  const activeEvent = result.data?.event.status === 'active' ? result.data.event.id : undefined;
+  useLiveScores(slug, activeEvent, setJoined);
+  const live = !!activeEvent && joined === activeEvent;
   const errorStatus = result.error && 'status' in result.error ? result.error.status : undefined;
   const missing = errorStatus === 404 || errorStatus === 403;
   if (missing || (result.isError && !result.isFetching && !result.data)) {
@@ -132,6 +152,7 @@ function RealPublicEventContent({ slug, route }: { slug: string; route: ScreenRo
   if (result.data) {
     return (
       <PublicEvent
+        live={live}
         route={route}
         data={result.data}
         publishedEvent={result.data.event}

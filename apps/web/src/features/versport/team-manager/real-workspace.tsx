@@ -249,6 +249,7 @@ export function RealTeamManagerWorkspace({
               <TeamOperations
                 scope={teamScope}
                 competition={competitionData}
+                competitionState={competitionState}
                 activeTab={tab}
                 onTabChange={onTabChange}
                 summary={summary}

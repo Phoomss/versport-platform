@@ -34,6 +34,7 @@ import {
 import { cn } from '@/lib/utils';
 import { presets, type EventData, type PublicDataSection, type PublicMediaItem } from './contracts';
 import { PublicDataStatus, publicDataUnavailable } from './public-data-status';
+import { FanMode } from './fan-mode';
 import { PublicLayout } from './layouts';
 import type { PublishedEvent } from './public-event-profile';
 import { PublishedCompetition } from './public-competition/published-views';
@@ -95,7 +96,7 @@ function SectionAccentHeading({
   );
 }
 
-export function PublicHome({ data }: { data: EventData }) {
+export function PublicHome({ data, eventId }: { data: EventData; eventId?: string }) {
   const { event } = data;
   const matchesUnavailable = publicDataUnavailable(data, ['matches', 'sports', 'teams', 'venues']);
   const newsUnavailable = publicDataUnavailable(data, ['news']);
@@ -147,7 +148,7 @@ export function PublicHome({ data }: { data: EventData }) {
         title={matchSectionTitle}
         subtitle={
           liveMatches.length > 0
-            ? `กำลังแข่งขัน ${liveMatches.length} คู่ · อัปเดตผลอัตโนมัติทุก 30 วินาที`
+            ? `กำลังแข่งขัน ${liveMatches.length} คู่ · อัปเดตผลอัตโนมัติ`
             : 'ติดตามโปรแกรมแข่ง ผลคะแนนสด และผลอย่างเป็นทางการ'
         }
         badge={
@@ -445,6 +446,7 @@ export function PublicHome({ data }: { data: EventData }) {
           </div>
         </div>
       </section>
+      {eventId && !isArchived && <FanMode key={eventId} eventId={eventId} data={data} />}
 
       <nav aria-label="ทางลัดติดตามการแข่งขัน" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {(
@@ -860,6 +862,7 @@ export function PublicEvent({
   route,
   data,
   publishedEvent,
+  live,
   onRetry,
   refreshing,
   refreshError,
@@ -868,6 +871,7 @@ export function PublicEvent({
   route: ScreenRoute;
   data: EventData;
   publishedEvent?: PublishedEvent;
+  live?: boolean;
   onRetry?: () => void;
   refreshing?: boolean;
   refreshError?: boolean;
@@ -922,6 +926,7 @@ export function PublicEvent({
     >
       {real && (
         <PublicDataStatus
+          live={live}
           data={data}
           onRetry={onRetry}
           refreshing={refreshing}
@@ -940,7 +945,7 @@ export function PublicEvent({
           </ShadcnButton>
         </Card>
       ) : home ? (
-        <PublicHome data={data} />
+        <PublicHome data={data} eventId={publishedEvent?.id} />
       ) : publishedEvent && route.section === 'bracket' ? (
         <PublishedCompetition route={route} event={publishedEvent} />
       ) : competition ? (

@@ -1299,3 +1299,47 @@ test('Athlete single review and correction use exact service payloads and search
   await expect(row).toBeVisible();
   expect(service.unexpected).toEqual([]);
 });
+
+test('Check-in decodes a camera frame, releases the track and waits for confirmation', async ({
+  page,
+}) => {
+  const qr = require(
+    require.resolve('qrcode', { paths: [require.resolve('../../../apps/web/package.json')] }),
+  );
+  const source = await qr.toDataURL('fixture-eid-token', { width: 360, margin: 4 });
+  await page.addInitScript((url: string) => {
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      value: async () => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 480;
+        const ctx = canvas.getContext('2d')!;
+        const stream = canvas.captureStream(10);
+        const track = stream.getVideoTracks()[0]!;
+        const draw = () => {
+          if (track.readyState === 'ended') {
+            document.documentElement.dataset.cameraStopped = 'yes';
+            return;
+          }
+          ctx.fillStyle = 'white';
+          ctx.fillRect(0, 0, 480, 480);
+          ctx.drawImage(image, 60, 60);
+          setTimeout(draw, 100);
+        };
+        draw();
+        return stream;
+      },
+    });
+  }, source);
+  const service = await installService(page, false, true);
+  await page.getByRole('button', { name: 'เปิดกล้องสแกน QR' }).click();
+  await expect(page.getByRole('button', { name: 'ยืนยันเช็กชื่อด้วย QR' })).toBeVisible({
+    timeout: 10000,
+  });
+  await expect(page.locator('html')).toHaveAttribute('data-camera-stopped', 'yes');
+  expect(service.writes).toEqual([
+    { path: `/matches/${id(100)}/check-in/verify-qr`, body: { token: 'fixture-eid-token' } },
+  ]);
+});

@@ -212,8 +212,8 @@ function toEntryRecord(
   };
 }
 
-function reconstructScore(
-  entries: TenantMatchItemDto['entries'],
+export function reconstructScore(
+  entries: Pick<TenantMatchItemDto['entries'][number], 'slot' | 'scoreNumeric' | 'scoreDetail'>[],
   scoreType: ScoreType,
 ): { score: ScoreValue | null; scoreDisplay: string | null } {
   const home = entries.find((e) => e.slot === 1);

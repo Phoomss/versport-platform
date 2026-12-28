@@ -8,7 +8,16 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { LogoutActions } from './auth/account';
 import { useAuthMode } from './auth/provider';
-import { AdapterError, type EventData, type VersportAdapter } from './contracts';
+import {
+  appendScore,
+  claimScores,
+  scoreScope,
+  readQueue,
+  removeScores,
+  type OfflineScoreMutation,
+} from '@/lib/offline-db';
+import type { ScorekeeperAdapter } from './scorekeeper/real-adapter';
+import { AdapterError, type EventData } from './contracts';
 import {
   evaluateScore,
   initialScore,
@@ -61,7 +70,7 @@ export function ScoreEntry({
   scopeKey,
 }: {
   data: EventData;
-  adapter: Pick<VersportAdapter, 'assigned' | 'saveAssignedScore' | 'submitAssignedResult'>;
+  adapter: ScorekeeperAdapter;
   publish: (latest: EventData) => void;
   scopeKey: string;
 }) {
@@ -108,7 +117,145 @@ export function ScoreEntry({
     (draft?.score.type !== 'ranking' ||
       (currentScore?.type === 'ranking' && draft.score.metric === currentScore.metric));
   const changed = draft !== undefined && (draft.version !== match.version || !canRebase);
-  const score = draft?.score ?? currentScore;
+  const memberId = data.scorekeeperMembershipId;
+  const queueScope =
+    mode === 'real' && memberId && adapter.syncScores
+      ? scoreScope(memberId, event.slug, match.id)
+      : undefined;
+  const [queued, setQueued] = useState<OfflineScoreMutation[]>([]);
+  const [queueReady, setQueueReady] = useState(!queueScope);
+  const [storageFailed, setStorageFailed] = useState(false);
+  const lastQueued = queued.at(-1);
+  const waiting = !!lastQueued && (online || lastQueued.action === 'submit' || !!review);
+  const blocked = (!online && (!queueScope || storageFailed)) || !queueReady || waiting;
+  const stored = lastQueued?.score;
+  const restored: AssignedScore | undefined =
+    stored?.type === 'ranking'
+      ? {
+          ...stored,
+          entries: stored.entries.map((entry) => ({
+            ...ranked?.find((current) => current.entryId === entry.entryId),
+            ...entry,
+          })),
+        }
+      : stored;
+  const score = draft?.score ?? restored ?? currentScore;
+  const [syncing, setSyncing] = useState(false);
+  const queuedDraft = (row: OfflineScoreMutation): Draft => ({
+    score: restored ?? row.score,
+    version: row.version,
+    participants: row.participants,
+    names,
+  });
+
+  useEffect(() => {
+    if (!queueScope) return;
+    let active = true;
+    void readQueue(queueScope)
+      .then((items) => {
+        if (active) setQueued(items);
+      })
+      .catch(() => {
+        if (active) setStorageFailed(true);
+      })
+      .finally(() => {
+        if (active) setQueueReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [queueScope]);
+
+  async function syncQueue() {
+    if (!lastQueued || !memberId || !adapter.syncScores || busy.current || review || !online)
+      return;
+    const items = queued;
+    const first = items[0]!;
+    const last = lastQueued;
+    lastOperation.current = last.action === 'submit' ? 'submit' : 'save';
+    start('read');
+    setSyncing(true);
+    try {
+      if (
+        !canWrite ||
+        first.version !== match.version ||
+        first.participants !== participants ||
+        last.score.type !== currentScore?.type ||
+        items.some((item) => item.status === 'review')
+      ) {
+        setDraft(draft ?? queuedDraft(last));
+        setReview('check');
+        return;
+      }
+      const operations = items.map(({ version, entries, action, clientRequestId }) => ({
+        ...validated(multiEntryScoreCommandSchema, { version, entries }),
+        action,
+        clientRequestId,
+      }));
+      await claimScores(items);
+      const results = await adapter.syncScores(event.slug, match.id, memberId, operations);
+      const failed = results.findIndex((r) => r.status !== 'applied');
+      const applied = failed < 0 ? items.length : failed;
+      await removeScores(items.slice(0, applied));
+      setQueued(items.slice(applied));
+      const latest = await readLatest();
+      if (failed >= 0) {
+        setDraft(draft ?? queuedDraft(last));
+        setReview('compare');
+        setMessage('ซิงค์ได้บางส่วนหรือข้อมูลเปลี่ยน กรุณาเปรียบเทียบคะแนนก่อนดำเนินการต่อ');
+      } else {
+        if (
+          draft &&
+          latest.version === last.version + 1 &&
+          assignedParticipants(latest) === participants &&
+          matchesStoredScore(latest, last.score)
+        )
+          setDraft({ ...draft, version: latest.version });
+        setMessage('ซิงค์คะแนนที่บันทึกออฟไลน์แล้ว');
+      }
+    } catch (cause) {
+      setDraft(draft ?? queuedDraft(last));
+      setReview('check');
+      setError(
+        cause instanceof AdapterError
+          ? cause
+          : new AdapterError('UNAVAILABLE', 'ซิงค์ไม่สำเร็จ กรุณาตรวจสอบคะแนนล่าสุด'),
+      );
+      if (
+        cause instanceof AdapterError &&
+        ['UNAUTHENTICATED', 'FORBIDDEN', 'NOT_FOUND'].includes(cause.code)
+      )
+        setAccessLost(true);
+    } finally {
+      setSyncing(false);
+      finish();
+    }
+  }
+  const syncRef = useRef(syncQueue);
+  useEffect(() => {
+    syncRef.current = syncQueue;
+  });
+  useEffect(() => {
+    if (online && lastQueued && !pending && !review && !confirmSubmit) void syncRef.current();
+  }, [online, lastQueued, pending, review, confirmSubmit]);
+
+  async function clearQueue() {
+    await removeScores(queued);
+    setQueued([]);
+  }
+  async function resolveQueue(keep: boolean) {
+    if (busy.current) return;
+    start('read');
+    try {
+      if (queued.length) await clearQueue();
+      setDraft(keep && draft ? { ...draft, version: match.version } : undefined);
+      setReview(undefined);
+    } catch {
+      setError(new AdapterError('UNAVAILABLE', 'ยังล้างคิวในอุปกรณ์ไม่ได้ กรุณาลองใหม่'));
+    } finally {
+      finish();
+    }
+  }
   const resultSummary = (label: string) =>
     ranked ? (
       <section aria-label={label} className="min-w-0">
@@ -231,12 +378,15 @@ export function ScoreEntry({
         latest.resultStatus === expectedStatus &&
         matchesStoredScore(latest, draft.score);
       if (sameScore) {
+        if (queued.length) await clearQueue();
         setDraft(undefined);
         setReview(undefined);
         setMessage('คะแนนล่าสุดตรงกับร่างแล้ว');
       } else {
         setReview(
-          draft && (latest.version !== draft.version || !sameParticipants) ? 'compare' : undefined,
+          draft && (queued.length > 0 || latest.version !== draft.version || !sameParticipants)
+            ? 'compare'
+            : undefined,
         );
         setMessage('โหลดคะแนนล่าสุดแล้ว');
       }
@@ -248,7 +398,7 @@ export function ScoreEntry({
   }
 
   async function write(operation: Operation) {
-    if (busy.current || !canWrite || review || changed || !score || !online) return;
+    if (busy.current || !canWrite || review || changed || !score || blocked) return;
     const current = draft ?? { score, version: match.version, participants, names };
     let command;
     try {
@@ -267,8 +417,49 @@ export function ScoreEntry({
     lastOperation.current = operation;
     setDraft(current);
     let accepted = false;
+    const persist = async (status: OfflineScoreMutation['status']) => {
+      if (!queueScope) return;
+      const storedScore =
+        score.type === 'ranking'
+          ? {
+              ...score,
+              entries: score.entries.map(({ entryId, slot, scoreNumeric, rankPosition }) => ({
+                entryId,
+                slot,
+                scoreNumeric,
+                rankPosition,
+              })),
+            }
+          : score;
+      const items = await appendScore({
+        scope: queueScope,
+        matchId: match.id,
+        participants,
+        score: storedScore,
+        clientRequestId: status === 'pending' ? crypto.randomUUID() : requestId,
+        version: lastQueued ? lastQueued.version + 1 : current.version,
+        action: operation === 'submit' ? 'submit' : 'update_score',
+        entries: command.entries,
+        status,
+      });
+      setQueued(items);
+    };
     try {
-      if (!navigator.onLine) throw new AdapterError('UNAVAILABLE', 'ออฟไลน์ กรุณาเชื่อมต่อก่อนบันทึกคะแนน');
+      if (!navigator.onLine || !online || lastQueued) {
+        if (!queueScope) throw new AdapterError('UNAVAILABLE', 'ไม่สามารถบันทึกออฟไลน์ได้');
+        try {
+          await persist('pending');
+          setDraft(undefined);
+        } catch {
+          setError(
+            new AdapterError(
+              'UNAVAILABLE',
+              'บันทึกลงอุปกรณ์ไม่ได้ คิวอาจเต็มหรือมีการเปลี่ยนแปลง กรุณาเก็บหน้านี้ไว้',
+            ),
+          );
+        }
+        return;
+      }
       const input = { ...command, client_request_id: requestId };
       if (operation === 'save') await adapter.saveAssignedScore(event.slug, match.id, input);
       else await adapter.submitAssignedResult(event.slug, match.id, input);
@@ -288,6 +479,19 @@ export function ScoreEntry({
         ['UNAUTHENTICATED', 'NOT_FOUND'].includes(cause.code)
       )
         setAccessLost(true);
+      if (
+        !accepted &&
+        cause instanceof AdapterError &&
+        cause.code === 'UNKNOWN_OUTCOME' &&
+        queueScope
+      ) {
+        // A response lost after dispatch may already have committed. Never auto-replay it.
+        try {
+          await persist('review');
+        } catch {
+          setStorageFailed(true);
+        }
+      }
       if (cause instanceof AdapterError && !accepted && cause.code === 'FORBIDDEN') {
         try {
           await readLatest();
@@ -343,7 +547,21 @@ export function ScoreEntry({
             <ChevronLeft size={16} aria-hidden="true" /> แมตช์ที่ได้รับมอบหมาย
           </Action>
         </div>
-        {!online && <ScorekeeperConnection online={online} hasDraft={!!draft} />}
+        {!online &&
+          (queueScope && !storageFailed ? (
+            <Notice kind="warning">
+              ออฟไลน์ · บันทึกลงอุปกรณ์ได้ เก็บไว้ 24 ชั่วโมง เปิดแมตช์นี้เมื่อออนไลน์เพื่อซิงค์
+            </Notice>
+          ) : (
+            <ScorekeeperConnection online={online} hasDraft={!!draft} />
+          ))}
+        {lastQueued && (
+          <Notice kind="warning">
+            {syncing ? 'กำลังซิงค์' : review ? 'รอตรวจสอบ' : 'รอซิงค์'} {queued.length} รายการ ·{' '}
+            {lastQueued.action === 'submit' ? 'รอส่งผลจบแมตช์' : 'คะแนนชั่วคราว'}{' '}
+            ยังไม่ได้รับการยืนยันจากเซิร์ฟเวอร์
+          </Notice>
+        )}
         {submitted && (
           <Card className="grid justify-items-center gap-4 p-6 text-center sm:p-8">
             <CheckCircle2 className="size-12 text-[var(--success-text)]" aria-hidden="true" />
@@ -479,7 +697,9 @@ export function ScoreEntry({
               </div>
               <fieldset
                 className="m-0 grid min-w-0 gap-3 border-0 p-0"
-                disabled={!!pending || !!review || changed || confirmSubmit}
+                disabled={
+                  !queueReady || waiting || !!pending || !!review || changed || confirmSubmit
+                }
               >
                 <legend className="sr-only">คะแนนที่ต้องการบันทึก</legend>
                 {score.type === 'ranking' ? (
@@ -559,14 +779,18 @@ export function ScoreEntry({
               )}
               <div className="sticky bottom-0 z-10 grid min-w-0 gap-3 border-t bg-background py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:grid-cols-2 [@media(max-height:500px)]:static">
                 <Button
-                  disabled={!online || !!pending || !!review || changed}
+                  disabled={blocked || !!pending || !!review || changed}
                   onClick={() => void write('save')}
                 >
-                  {pending === 'save' ? 'กำลังบันทึก…' : 'บันทึกคะแนนชั่วคราว'}
+                  {pending === 'save'
+                    ? 'กำลังบันทึก…'
+                    : !online && queueScope
+                      ? 'บันทึกคะแนนออฟไลน์'
+                      : 'บันทึกคะแนนชั่วคราว'}
                 </Button>
                 <Button
                   primary
-                  disabled={!online || !!pending || !!review || changed}
+                  disabled={blocked || !!pending || !!review || changed}
                   onClick={() => {
                     try {
                       const { entries } = validated(multiEntryScoreCommandSchema, {
@@ -584,7 +808,11 @@ export function ScoreEntry({
                   {pending === 'submit' ? 'กำลังส่งผล…' : `ส่งผลจบแมตช์${demo}`}
                 </Button>
                 <p className="text-sm text-muted-foreground sm:col-span-2" role="status">
-                  {draft ? 'มีการแก้ไขที่ยังไม่ได้บันทึก' : 'ส่งผลเมื่อจบการแข่งขันเพื่อให้ผู้ดูแลตรวจสอบ'}
+                  {lastQueued && !draft
+                    ? 'บันทึกในอุปกรณ์แล้ว · รอซิงค์'
+                    : draft
+                      ? 'มีการแก้ไขที่ยังไม่ได้บันทึก'
+                      : 'ส่งผลเมื่อจบการแข่งขันเพื่อให้ผู้ดูแลตรวจสอบ'}
                 </p>
               </div>
             </form>
@@ -594,7 +822,7 @@ export function ScoreEntry({
           !(canWrite && error instanceof AdapterError && error.code === 'VALIDATION') && (
             <ErrorNotice error={error} />
           )}
-        {message && <Notice kind="success">{message}</Notice>}
+        {message && <Notice kind={review ? 'warning' : 'success'}>{message}</Notice>}
         {(checking || review === 'compare') && (
           <div className="grid gap-3">
             <Notice kind="warning">
@@ -629,23 +857,14 @@ export function ScoreEntry({
             ) : (
               <>
                 {canWrite && canRebase && draft && (
-                  <Button
-                    onClick={() => {
-                      setDraft({ ...draft, version: match.version });
-                      setReview(undefined);
-                      setMessage('');
-                    }}
-                  >
+                  <Button disabled={!!pending} onClick={() => void resolveQueue(true)}>
                     ใช้ร่างกับเวอร์ชัน {match.version}
                   </Button>
                 )}
-                <Button
-                  onClick={() => {
-                    setDraft(undefined);
-                    setReview(undefined);
-                    setMessage('');
-                  }}
-                >
+                {lastQueued && (
+                  <p>เมื่อเลือกใช้ร่างหรือทิ้งร่าง ระบบจะล้างคิวของแมตช์นี้ หากเลือกใช้ร่างให้ตรวจสอบแล้วบันทึกอีกครั้ง</p>
+                )}
+                <Button disabled={!!pending} onClick={() => void resolveQueue(false)}>
                   ทิ้งร่างและใช้คะแนนล่าสุด
                 </Button>
               </>
@@ -693,13 +912,13 @@ export function ScoreEntry({
             )}
             <Button
               primary
-              disabled={!online || !canWrite || changed || !!review || !!pending}
+              disabled={blocked || !canWrite || changed || !!review || !!pending}
               onClick={() => {
                 setConfirmSubmit(false);
                 void write('submit');
               }}
             >
-              ยืนยันส่งผล{demo}
+              {!online && queueScope ? 'ยืนยันเก็บผลเพื่อส่งเมื่อออนไลน์' : 'ยืนยันส่งผล' + demo}
             </Button>
             <Button onClick={() => setConfirmSubmit(false)}>กลับไปแก้ไข</Button>
           </Dialog>
