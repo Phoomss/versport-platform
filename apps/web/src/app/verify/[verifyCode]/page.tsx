@@ -1,6 +1,12 @@
-import { notFound } from 'next/navigation';
+import { CertificateVerification } from '@/features/versport/certificate-verification';
 
-export default function VerifyCertificatePage() {
-  // FR-08.4 and FR-15.4 are gated until the Phase 3 verification contract is approved.
-  notFound();
+export const dynamic = 'force-dynamic';
+export const metadata = {
+  title: 'ตรวจสอบเกียรติบัตร | Versport',
+  robots: { index: false, follow: false },
+  referrer: 'no-referrer',
+};
+
+export default function VerifyCertificatePage({ params }: { params: { verifyCode: string } }) {
+  return <CertificateVerification code={params.verifyCode.trim().toUpperCase()} />;
 }

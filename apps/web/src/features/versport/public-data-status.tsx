@@ -23,12 +23,14 @@ const labels: Record<PublicDataSection, string> = {
 
 export function PublicDataStatus({
   data,
+  live,
   onRetry,
   refreshing,
   refreshError,
   updatedAt,
 }: {
   data: EventData;
+  live?: boolean;
   onRetry?: () => void;
   refreshing?: boolean;
   refreshError?: boolean;
@@ -51,7 +53,10 @@ export function PublicDataStatus({
             )}
           </>
         ) : (
-          <p className="text-muted-foreground">ข้อมูลจากผู้จัดการแข่งขัน</p>
+          <p className="text-muted-foreground">
+            ข้อมูลจากผู้จัดการแข่งขัน
+            {data.event.status === 'active' && (live ? ' · เชื่อมต่อคะแนนสดแล้ว' : ' · อัปเดตเป็นระยะ')}
+          </p>
         )}
         {updatedAt ? (
           <p className="text-xs text-muted-foreground">

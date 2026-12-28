@@ -2228,3 +2228,44 @@ export function teamCompetitionApi(
     },
   );
 }
+
+export interface BatchScoreOperation {
+  clientRequestId: string;
+  action: 'update_score' | 'submit';
+  version: number;
+  entries: ScoreEntryPayload[];
+}
+
+export function tenantSyncScoresApi(
+  accessToken: string,
+  slug: string,
+  matchId: string,
+  operations: BatchScoreOperation[],
+) {
+  return sendApiRequest(
+    (init) =>
+      fetch(`${eventPrefix(slug)}/matches/${encodeURIComponent(matchId)}/score/sync-batch`, init),
+    {
+      method: 'POST',
+      headers: bearerHeaders(accessToken),
+      json: { value: { operations }, encode: (value) => value },
+      decode: (raw) =>
+        z
+          .object({
+            matchId: z.literal(matchId),
+            results: z
+              .array(
+                z.object({
+                  clientRequestId: z.string(),
+                  status: z.enum(['applied', 'skipped', 'failed', 'conflict']),
+                }),
+              )
+              .length(operations.length),
+          })
+          .refine((r) =>
+            r.results.every((item, i) => item.clientRequestId === operations[i]?.clientRequestId),
+          )
+          .parse(raw).results,
+    },
+  );
+}

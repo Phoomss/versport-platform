@@ -4,6 +4,7 @@ import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
 import { Card } from '@/components/ui/card';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { Award, Ban, Download } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -306,6 +307,15 @@ function CertificatesWorkspace({
                       <Notice kind="warning">เหตุผลที่เพิกถอน: {cert.revokedReason}</Notice>
                     )}
                     <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {cert.verifyCode && (
+                        <Link
+                          prefetch={false}
+                          className="inline-flex min-h-11 items-center px-2 underline"
+                          href={`/verify/${encodeURIComponent(cert.verifyCode)}`}
+                        >
+                          ตรวจสอบเกียรติบัตร
+                        </Link>
+                      )}
                       {cert.status === 'active' && (
                         <Button
                           primary

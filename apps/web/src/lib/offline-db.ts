@@ -1,39 +1,75 @@
 import Dexie, { type Table } from 'dexie';
+import type { BatchScoreOperation } from './api-event-admin';
+import type { AssignedScore } from '@/features/versport/scorekeeper/scoring';
 
-export type OfflineQueueStatus = 'pending' | 'syncing' | 'conflict' | 'auth_required' | 'failed';
-
-export interface OfflineScoreMutation {
+export interface OfflineScoreMutation extends BatchScoreOperation {
   id?: number;
-  clientRequestId: string;
-  eventSlug: string;
+  scope: string;
   matchId: string;
-  expectedVersion: number;
-  endpoint: string;
-  payload: Record<string, unknown>;
-  status: OfflineQueueStatus;
-  retryCount: number;
+  participants: string;
+  score: AssignedScore;
+  status: 'pending' | 'review';
   createdAt: number;
-  expiresAt: number; // TTL 24 hours per DEC-TECH-003
-  lastError?: string;
+  expiresAt: number;
 }
 
-/**
- * Dexie.js IndexedDB Offline FIFO Queue (FR-06.3, DEC-TECH-003, SRS-ERR-11)
- * - Persists scorekeeper mutations across network drops and browser restarts.
- * - TTL: 24 hours, Max Retries: 5 (Exponential Backoff).
- * - Preserves queue on 401 Unauthorized until user completes Re-Login.
- */
 class VersportOfflineDB extends Dexie {
   scoreQueue!: Table<OfflineScoreMutation, number>;
-
   constructor() {
     super('versport-offline-db');
     this.version(1).stores({
       scoreQueue: '++id, &clientRequestId, matchId, status, createdAt, expiresAt',
     });
+    // Legacy rows lack the verified membership scope and must never be replayed.
+    this.version(2).stores({ scoreQueue: '++id, &clientRequestId, scope, expiresAt' });
   }
 }
-
 export const offlineDb = new VersportOfflineDB();
+const queue = offlineDb.scoreQueue;
 export const OFFLINE_QUEUE_TTL_MS = 24 * 60 * 60 * 1000;
-export const OFFLINE_QUEUE_MAX_RETRIES = 5;
+
+export function scoreScope(membershipId: string, slug: string, matchId: string) {
+  return JSON.stringify([membershipId, slug, matchId]);
+}
+
+export async function readQueue(scope: string) {
+  await queue.where('expiresAt').belowOrEqual(Date.now()).delete();
+  return queue.where('scope').equals(scope).sortBy('id');
+}
+
+export function appendScore(row: Omit<OfflineScoreMutation, 'createdAt' | 'expiresAt' | 'id'>) {
+  return offlineDb.transaction('rw', queue, async () => {
+    const items = await readQueue(row.scope);
+    const last = items.at(-1);
+    if (
+      items.length >= 50 ||
+      (last &&
+        (last.action === 'submit' ||
+          last.status === 'review' ||
+          last.version + 1 !== row.version ||
+          last.participants !== row.participants))
+    )
+      throw new Error('Queue changed');
+    const createdAt = Date.now();
+    const id = await queue.add({ ...row, createdAt, expiresAt: createdAt + OFFLINE_QUEUE_TTL_MS });
+    return [...items, { ...row, createdAt, expiresAt: createdAt + OFFLINE_QUEUE_TTL_MS, id }];
+  });
+}
+
+// Claim the exact FIFO snapshot atomically across tabs. Interrupted requests require review.
+export function claimScores(items: OfflineScoreMutation[]) {
+  return offlineDb.transaction('rw', queue, async () => {
+    const stored = await readQueue(items[0]!.scope);
+    if (
+      stored.length !== items.length ||
+      stored.some(
+        (row, i) => row.status !== 'pending' || row.clientRequestId !== items[i]?.clientRequestId,
+      )
+    )
+      throw new Error('Queue changed');
+    await queue.bulkPut(stored.map((row) => ({ ...row, status: 'review' as const })));
+  });
+}
+export function removeScores(items: OfflineScoreMutation[]) {
+  return queue.bulkDelete(items.map((row) => row.id!));
+}

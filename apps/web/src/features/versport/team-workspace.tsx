@@ -1368,7 +1368,7 @@ export function TeamWorkspace({
                           <EmptyPanel
                             icon={CalendarDays}
                             title="ยังไม่มีแมตช์ในตารางแข่งขันของทีม"
-                            description="เมื่อผู้จัดงานเผยแพร่ตารางแข่ง แมตช์ถัดไปจะปรากฏที่นี่"
+                            description="เมื่อผู้จัดงานกำหนดแมตช์ของทีม แมตช์ถัดไปจะปรากฏที่นี่"
                           />
                         )}
                       </section>

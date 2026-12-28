@@ -19,7 +19,7 @@ import {
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ShadcnButton } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -71,6 +71,7 @@ type CompetitionSlice = Pick<TeamWorkspaceData, 'entries' | 'divisions' | 'sport
 type Props = {
   scope: TeamScope;
   competition?: CompetitionSlice;
+  competitionState?: ReactNode;
   activeTab?: TeamOperationTab;
   onTabChange?: (tab: TeamOperationTab) => void;
   summary?: TeamOperationalSummary;
@@ -83,6 +84,7 @@ type Props = {
 export function TeamOperations({
   scope,
   competition,
+  competitionState,
   activeTab,
   onTabChange,
   summary,
@@ -145,7 +147,8 @@ export function TeamOperations({
       </div>
 
       {tab === 'athletes' && <TeamAthletesPanel scope={scope} summary={summary} />}
-      {tab === 'rosters' && (
+      {(tab === 'rosters' || tab === 'disputes') && competitionState}
+      {tab === 'rosters' && !competitionState && (
         <EntryRosters
           scope={scope}
           competition={competition}
@@ -280,7 +283,7 @@ function EntryRosters({
     return (
       <EmptyPanel
         icon={Users}
-        title={competition ? 'ทีมนี้ยังไม่มีรายการสมัครที่เปิดเผย' : 'รายการสมัครจะแสดงเมื่อเปิดเผยข้อมูลการแข่งขัน'}
+        title={competition ? 'ทีมนี้ยังไม่มีรายการสมัครที่ใช้งานอยู่' : 'ยังโหลดรายการสมัครของทีมไม่ได้'}
         description="เมื่อผู้จัดงานเพิ่มทีมเข้าสู่รุ่นการแข่งขัน คุณจะสามารถจัดรายชื่อนักกีฬาลงรุ่นได้ที่นี่"
       />
     );
@@ -1143,6 +1146,16 @@ function TeamCertificates({ scope }: Pick<Props, 'scope'>) {
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      {item.verifyCode && (
+                        <ShadcnButton asChild variant="outline" className="min-h-11">
+                          <Link
+                            prefetch={false}
+                            href={`/verify/${encodeURIComponent(item.verifyCode)}`}
+                          >
+                            ตรวจสอบเกียรติบัตร
+                          </Link>
+                        </ShadcnButton>
+                      )}
                       {item.verifyCode && (
                         <ShadcnButton
                           type="button"

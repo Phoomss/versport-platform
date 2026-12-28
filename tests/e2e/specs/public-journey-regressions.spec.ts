@@ -607,3 +607,183 @@ test('directory featured and multiple event cards remain accessible across scree
   await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
+
+async function liveTransport(page: Page) {
+  let send: (event: string, payload: unknown) => void;
+  await page.routeWebSocket(/\/socket\.io\//, (socket) => {
+    socket.send(
+      '0' +
+        JSON.stringify({
+          sid: 'qa',
+          upgrades: [],
+          pingInterval: 25000,
+          pingTimeout: 20000,
+          maxPayload: 1000000,
+        }),
+    );
+    socket.onMessage((message) => {
+      const packet = String(message);
+      if (packet.startsWith('40/live,')) socket.send('40/live,{"sid":"qa-live"}');
+      const join = /^42\/live,(\d+)(.*)$/.exec(packet);
+      if (!join) return;
+      const [name] = JSON.parse(join[2]!);
+      const resync =
+        name === 'join:obs'
+          ? {
+              ...matchFixture,
+              matchId: matchFixture.id,
+              eventName: event.name,
+              sportName: sport.name,
+              divisionName: division.name,
+              entries: matchFixture.entries.map((e) => ({ ...e, shortName: null })),
+            }
+          : undefined;
+      socket.send('43/live,' + join[1] + JSON.stringify([{ ok: true, eventId: event.id, resync }]));
+      send = (topic, payload) => socket.send('42/live,' + JSON.stringify([topic, payload]));
+    });
+  });
+  return {
+    score(version: number, value: number) {
+      send('match:score_updated', {
+        ...matchFixture,
+        matchId: matchFixture.id,
+        version,
+        entries: matchFixture.entries.map((e, i) => ({ ...e, scoreNumeric: i ? 1 : value })),
+      });
+    },
+    rotate() {
+      send('obs:token_rotated', {});
+    },
+  };
+}
+
+test('live fan pins survive reload, update within one second and ignore stale frames', async ({
+  page,
+}) => {
+  const { state } = await service(page);
+  state.matches = [matchFixture];
+  await page.route('**/public/e/*/teams', (route) =>
+    route.fulfill({
+      json: matchFixture.entries.map((e) => ({
+        id: e.teamId,
+        name: e.teamName,
+        eventId: event.id,
+        shortName: null,
+        colorHex: null,
+        logoUrl: null,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      })),
+    }),
+  );
+  const socket = await liveTransport(page);
+  await page.goto('/e/' + event.slug);
+  await page.locator('summary').filter({ hasText: 'ทีมโปรด' }).click();
+  await page.getByRole('checkbox', { name: 'ทีมแดง' }).check();
+  const pin = page.getByRole('region', { name: 'ปักหมุดแมตช์ทีมโปรด' });
+  await expect(pin).toContainText('ทีมแดง');
+  await page.reload();
+  await expect(pin).toContainText('ทีมแดง');
+  await expect(page.getByText(/เชื่อมต่อคะแนนสดแล้ว/)).toBeVisible();
+  socket.score(4, 8);
+  await expect(pin).toContainText('8 : 1', { timeout: 1000 });
+  socket.score(3, 2);
+  await page.getByRole('button', { name: 'อัปเดตข้อมูล', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'อัปเดตข้อมูล', exact: true })).toBeEnabled();
+  await expect(pin).toContainText('8 : 1');
+});
+
+test('OBS refreshes its provisional score and drops all data on rotation', async ({ page }) => {
+  const socket = await liveTransport(page);
+  const response = await page.goto('/obs/overlay/test-token-for-overlay-qa');
+  expect(response?.headers()['referrer-policy']).toBe('no-referrer');
+  await expect(page.getByText(/PROVISIONAL/)).toBeVisible();
+  socket.score(4, 12);
+  await expect(page.getByText('12', { exact: true })).toBeVisible({ timeout: 1000 });
+  socket.rotate();
+  await expect(page.getByText(/ถูกยกเลิกแล้ว/)).toBeVisible();
+  await expect(page.getByText('ทีมแดง')).toHaveCount(0);
+});
+
+test('LINE registration and cancellation use the selected event without persisting identifiers', async ({
+  page,
+}) => {
+  await service(page);
+  const requests: unknown[] = [];
+  await page.route('**/public/e/*/subscriptions', (route) => {
+    const request = route.request();
+    requests.push(request.postDataJSON());
+    return route.fulfill({
+      json:
+        request.method() === 'POST'
+          ? { channel: 'line', eventId: event.id, isActive: true }
+          : { unsubscribed: true },
+    });
+  });
+  await page.goto('/e/' + event.slug);
+  await page.locator('summary').filter({ hasText: 'Web Push' }).click();
+  await page.getByLabel('ช่องทางแจ้งเตือน').selectOption('line');
+  const input = page.getByLabel(/LINE User ID/);
+  await input.fill('qa-line-identity');
+  await page.getByRole('button', { name: 'สมัครรับการแจ้งเตือน', exact: true }).click();
+  await expect(page.getByText('สมัครรับการแจ้งเตือนแล้ว')).toBeVisible();
+  await input.fill('qa-line-identity');
+  await page.getByRole('button', { name: 'ยกเลิกการแจ้งเตือน', exact: true }).click();
+  await expect(page.getByText('ยกเลิกการแจ้งเตือนของงานนี้แล้ว')).toBeVisible();
+  expect(requests).toEqual([
+    expect.objectContaining({ channel: 'line', lineUserId: 'qa-line-identity' }),
+    { lineUserId: 'qa-line-identity' },
+  ]);
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('qa-line-identity');
+});
+
+test('Web Push uses browser subscription keys and removes only the current event', async ({
+  page,
+}) => {
+  await service(page);
+  await page.addInitScript(() => {
+    const existing = {
+      endpoint: 'https://example.test/push/123',
+      toJSON: () => ({ keys: { p256dh: 'qa-public-key', auth: 'qa-auth-key' } }),
+    };
+    let active = false;
+    Object.defineProperty(window, 'PushManager', { value: class {} });
+    Object.defineProperty(window, 'Notification', {
+      value: { requestPermission: async () => 'granted' },
+    });
+    Object.defineProperty(navigator.serviceWorker, 'getRegistration', {
+      value: async () => ({
+        active: true,
+        pushManager: {
+          getSubscription: async () => (active ? existing : null),
+          subscribe: async () => {
+            active = true;
+            return existing;
+          },
+        },
+      }),
+    });
+  });
+  const requests: unknown[] = [];
+  await page.route('**/web-push-key', (route) => route.fulfill({ json: { publicKey: 'AQIDBA' } }));
+  await page.route('**/public/e/*/subscriptions', (route) => {
+    const request = route.request();
+    requests.push(request.postDataJSON());
+    return route.fulfill({
+      json:
+        request.method() === 'POST'
+          ? { channel: 'web_push', eventId: event.id, isActive: true }
+          : { unsubscribed: true },
+    });
+  });
+  await page.goto('/e/' + event.slug);
+  await page.locator('summary').filter({ hasText: 'Web Push' }).click();
+  await page.getByRole('button', { name: 'สมัครรับการแจ้งเตือน', exact: true }).click();
+  await expect(page.getByText('สมัครรับการแจ้งเตือนแล้ว')).toBeVisible();
+  await page.getByRole('button', { name: 'ยกเลิกการแจ้งเตือน', exact: true }).click();
+  await expect(page.getByText('ยกเลิกการแจ้งเตือนของงานนี้แล้ว')).toBeVisible();
+  expect(requests).toEqual([
+    expect.objectContaining({ channel: 'web_push', p256dh: 'qa-public-key', auth: 'qa-auth-key' }),
+    { webPushEndpoint: 'https://example.test/push/123' },
+  ]);
+});

@@ -44,11 +44,18 @@ for (const role of ['scorekeeper', 'teammanager']) {
     } else {
       await expect(page.getByRole('region', { name: 'กีฬาและรุ่นที่เข้าร่วม' })).toContainText('football');
       await expect(page.getByRole('heading', { name: 'ตารางคะแนนของทีม' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'ดูหน้าสาธารณะ' })).toHaveCount(0);
       await page.getByRole('button', { name: 'ดูการแข่งขันของทีม', exact: true }).click();
       const results = page.getByRole('region', { name: 'ผลการแข่งขันของทีม' });
       await expect(results).toContainText('Red');
       await expect(results).toContainText('2 : 1');
       await expect(results).not.toContainText('Green');
+      await page.goto(workspace);
+      await page.getByRole('button', { name: 'จัดการทีม', exact: true }).first().click();
+      const tasks = page.getByRole('group', { name: 'งานผู้จัดการทีม' });
+      await tasks.getByRole('button', { name: /^รายชื่อตามรุ่น/ }).click();
+      await expect(page.getByRole('group', { name: 'เลือกรายการสมัคร' })).toContainText('football');
+      await expect(page.getByRole('heading', { name: 'บัญชีรายชื่อผู้ลงแข่งขัน' })).toBeVisible();
     }
     expect(publicReads).toEqual([]);
   });

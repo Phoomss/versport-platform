@@ -6,6 +6,8 @@ import {
   tenantGetMatchApi,
   tenantSaveScoreApi,
   tenantSubmitResultApi,
+  tenantSyncScoresApi,
+  type BatchScoreOperation,
 } from '../../../lib/api-event-admin';
 import { ApiError } from '../../../lib/api-http';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
@@ -28,7 +30,14 @@ import { eventFromThemeDto } from '../theme';
 export type ScorekeeperAdapter = Pick<
   VersportAdapter,
   'assigned' | 'saveAssignedScore' | 'submitAssignedResult'
->;
+> & {
+  syncScores?: (
+    slug: string,
+    matchId: string,
+    memberId: string,
+    operations: BatchScoreOperation[],
+  ) => ReturnType<typeof tenantSyncScoresApi>;
+};
 
 export function createRealScorekeeperAdapter(request: AuthorizedRequestFn): ScorekeeperAdapter {
   function writeError(cause: unknown) {
@@ -148,6 +157,7 @@ export function createRealScorekeeperAdapter(request: AuthorizedRequestFn): Scor
         }
       }
       return {
+        scorekeeperMembershipId: member.membershipId,
         event: { ...eventFromThemeDto(profile), status: member.eventStatus },
         sports,
         divisions,
@@ -192,6 +202,15 @@ export function createRealScorekeeperAdapter(request: AuthorizedRequestFn): Scor
 
   return {
     assigned,
+    async syncScores(slug, matchId, memberId, operations) {
+      try {
+        if ((await membership(slug)).membershipId !== memberId)
+          throw new AdapterError('FORBIDDEN', 'สิทธิ์การบันทึกคะแนนเปลี่ยนแล้ว');
+        return await request((token) => tenantSyncScoresApi(token, slug, matchId, operations));
+      } catch (cause) {
+        throw writeError(cause);
+      }
+    },
     async saveAssignedScore(slug, matchId, command) {
       try {
         const input = validated(multiEntryScoreCommandSchema, command);
