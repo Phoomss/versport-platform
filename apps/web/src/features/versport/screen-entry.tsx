@@ -9,7 +9,13 @@ import { resolveScreen } from './routes';
 const DevelopmentScreen =
   process.env.NODE_ENV !== 'production' ? dynamic(() => import('./demo-app')) : null;
 
-export function ScreenEntry({ parts }: { parts: string[] }) {
+export function ScreenEntry({
+  parts,
+  persistentEvent,
+}: {
+  parts: string[];
+  persistentEvent?: boolean;
+}) {
   const route = resolveScreen(parts);
   if (!route) notFound();
   const mode = apiTransportMode(process.env.NEXT_PUBLIC_VERSPORT_TRANSPORT, process.env.NODE_ENV);
@@ -20,6 +26,10 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
     !route.resourceId
   ) {
     notFound();
+  }
+  if (persistentEvent && mode !== 'disabled' && route.audience === 'public' && route.slug) {
+    // Give the page segment a scroll target while the event shell stays in its layout.
+    return <div aria-hidden="true" className="h-px -mb-px" />;
   }
   if (DevelopmentScreen && mode === 'mock') {
     return <DevelopmentScreen route={route} />;

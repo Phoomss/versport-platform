@@ -2880,3 +2880,65 @@ pnpm --filter @versport/e2e exec playwright test specs/glass-bottom-navigation.s
 ```
 
 **Decision.** GO for DEV-04 local feature acceptance.
+
+### DEV-05 Smooth Motion and Navigation
+
+Pre-change audit on `6227737`. Event home and nested pages each rendered
+their own screen entry under distinct Next.js page segments. Moving between
+them reset the event shell and the Real event query client, which could show
+the paler cold-load skeleton again. Mock also keyed the entire screen by its
+route JSON. The homepage read the device theme and fragment after mount,
+which could paint the default dark mode and home selection first. Public
+and Team Manager navigation painted independent active backgrounds.
+Team Manager already kept its workspace frame mounted during view changes.
+Its match filter tabs and the public editorial links used independent active
+styles. The existing Tailwind animation plugin and Radix dialogs provide
+the primitives needed for the interaction work.
+
+The per-event Next.js layout now owns the public screen. The existing page
+routes still validate requests and provide a scroll target. The public score
+strip, header, theme and query client stay mounted as sections change. The
+changing content enters over 260 ms with a short directional shift for ordered
+tabs and a vertical shift for other views. The outgoing content is replaced
+immediately. The Web Animations API cancels an unfinished entrance when the
+next view arrives. Reduced motion and browsers without that API get an
+immediate update. A View Transition API snapshot would also capture the stable
+shell unless coordinated with Next.js navigation, so DEV-05 uses content motion
+within the existing router.
+
+One measured indicator now serves each dock or tab strip. It translates and
+adjusts width over 350 ms, with its initial location set before transitions
+are enabled. A resize observer tracks tab and container geometry. The event
+editorial strip scrolls selected links into view, and Team Manager’s quick
+actions and match filters use the same indicator. The homepage presents the
+device palette in CSS before hydration and uses 140 ms press feedback on
+its common actions. The Team Manager drawer uses the shared durations and
+retains Radix focus handling. Standard interaction lasts 200 ms, the homepage
+entrance lasts 380 ms, and the shared easing is
+`cubic-bezier(0.22, 1, 0.36, 1)`.
+
+Search, grids, cards, live scores, loading, error and empty states retain
+their data and focus behavior. Existing menu, sheet and dialog primitives
+handle dismissal. Motion runs on navigation state changes, with no animation
+trigger on background refresh. No animation package was added. Browser traces
+show the transitions and their timing. They do not establish device frame rate.
+
+| Check | Result |
+|---|---|
+| Web lint, typecheck and production | Lint, TypeScript, default production build and explicit Real Mode production build passed. |
+| Focused navigation and motion | All 26 Chromium cases completed across Mock and Real Mode. The mobile safe-area case passed after a trace ZIP write error on its first attempt, then both safe-area cases passed in a run without tracing. The four focused Team Manager cases also passed with the match filter and indicator assertions enabled. |
+| Public regressions | 29/29 passed across the homepage and public journey suites. Covered live score changes, background failures, access revocation, directory filters and browser history. |
+| Broader Team Manager regressions | Four of seven FE-08C cases passed. Three older Mock browser cases and the seeded Real browser case also fail on the detached DEV-04 baseline `6227737`. Warm baseline failures target the previous workspace overview navigation, workspace mode attributes, More control and competition summary list. |
+| Browser evidence | Before and after captures at 390 × 844 are in the ignored `tests/e2e/test-results/dev05-evidence/` directory. Playwright traces are under `%TEMP%/versport-dev05/verified/` and `%TEMP%/versport-dev05/team-motion/`. |
+| Running application | Port 3000 is Real Mode on the rebuilt Docker Web image `66ef0ad95642`. Port 3001 is Real Mode on the local Next.js server. Port 3104 is Mock Mode. Docker browser verification exercised the homepage, a deep link, tab switches and Back/Forward with zero event profile requests after the initial load. Only the Web container was recreated. |
+
+The focused run exercised 320, 375, 390 and 430 px phones, 768 px tablet
+and 1440 px desktop. It checked reduced motion, safe areas, keyboard focus,
+More, route history, themes and color changes. Direct browser checks on
+Mock port 3104 and Real port 3001 verified initial indicator alignment,
+shell persistence and scroll reset. Browser inspection used Chromium
+desktop and Pixel 7 emulation. Safari and physical devices were outside
+this run.
+
+**Decision.** GO for DEV-05 local feature acceptance. The broader Team Manager
+suite retains the four DEV-04 failures recorded above.

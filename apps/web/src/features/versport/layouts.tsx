@@ -49,7 +49,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import QRCode from 'qrcode';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode, Ref } from 'react';
 import { ShadcnButton } from '@/components/ui/button';
 import {
@@ -66,6 +66,7 @@ import { cn } from '@/lib/utils';
 import { useAdminSwitcherEvents } from './admin-events-context';
 import type { EventData, EventTheme, Session, SportEvent } from './contracts';
 import { GlassBottomNavigation, glassNavigationClearance } from './glass-bottom-navigation';
+import { MotionContent, navigationFeedback, SlidingIndicator } from './navigation-motion';
 import { getBracketHref, PublicScoreStrip } from './public-newsroom';
 import { adminSections, eventPath, type ScreenRoute } from './routes';
 import { ThemeScope } from './theme-scope';
@@ -233,6 +234,7 @@ export function PublicLayout({
   theme = event.theme,
   selected,
   activeSection,
+  contentIdentity,
   navigation = true,
   published = false,
   children,
@@ -242,6 +244,7 @@ export function PublicLayout({
   theme?: EventTheme;
   selected: string;
   activeSection?: string;
+  contentIdentity: string;
   navigation?: boolean;
   published?: boolean;
   children: ReactNode;
@@ -363,18 +366,20 @@ export function PublicLayout({
             aria-label="หมวดหมู่ข่าวและการแข่งขัน"
             className="border-t border-border/80 bg-background/80"
           >
-            <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-3 sm:px-6 lg:px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="relative mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-3 sm:px-6 lg:px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <SlidingIndicator activeKey={sectionKey} underline reveal />
               {sectionLinks.map((item) => {
                 const isActive = sectionKey === item.key;
                 return (
                   <Link
                     key={item.key}
                     href={item.href}
+                    data-motion-tab=""
+                    aria-current={isActive ? 'page' : undefined}
                     className={cn(
-                      'relative inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:text-[0.8rem]',
-                      isActive
-                        ? 'font-extrabold text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-primary'
-                        : 'text-muted-foreground hover:text-foreground',
+                      navigationFeedback,
+                      'inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:text-[0.8rem]',
+                      isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
                     {item.label}
@@ -390,11 +395,16 @@ export function PublicLayout({
       <main
         id="main-content"
         className={cn(
-          'mx-auto w-full max-w-7xl flex-1 px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8',
+          'mx-auto w-full max-w-7xl flex-1 overflow-x-clip px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8',
           navigation ? 'pb-28 md:pb-12' : 'pb-12',
         )}
       >
-        {children}
+        <MotionContent
+          identity={contentIdentity}
+          order={sectionLinks.findIndex(({ key }) => key === sectionKey)}
+        >
+          <Fragment key={contentIdentity}>{children}</Fragment>
+        </MotionContent>
       </main>
 
       {/* Editorial Footer */}

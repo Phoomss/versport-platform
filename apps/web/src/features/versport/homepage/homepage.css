@@ -25,10 +25,29 @@
   color-scheme: dark;
 }
 
+[data-homepage-mode='system'] {
+  color-scheme: light dark !important;
+  --home-base: light-dark(#fff, var(--home-ink));
+  --home-text: light-dark(var(--home-ink), #fff);
+  --home-accent: light-dark(#354d0a, var(--home-lime));
+  --home-panel: light-dark(#f7f9f3, #141613);
+  --home-muted: light-dark(#59634f, #a5ada0);
+  --home-line: light-dark(#354d0a29, #ffffff26);
+  --home-glass: light-dark(#ffffffe0, #171a15ed);
+  --home-shadow: 0 12px 32px light-dark(#354d0a14, #0003), inset 0 1px light-dark(#fff, #ffffff12);
+}
+
+[data-homepage-mode] [data-glass-bottom-navigation] {
+  --card: var(--home-panel);
+  --foreground: var(--home-text);
+  --border: var(--home-line);
+  --accent-foreground: var(--home-accent);
+}
+
 @keyframes homepage-enter {
   from {
-    opacity: 0;
-    transform: translateY(14px);
+    opacity: 0.8;
+    transform: translateY(6px);
   }
   to {
     opacity: 1;

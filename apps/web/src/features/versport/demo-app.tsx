@@ -100,7 +100,11 @@ function VersportApp({
       )}
       <AuthProvider {...mockAuth}>
         <Suspense fallback={<Loading />}>
-          <VersportScreen key={JSON.stringify(route)} route={route} adapter={adapter} />
+          <VersportScreen
+            key={route.audience === 'public' ? route.slug : JSON.stringify(route)}
+            route={route}
+            adapter={adapter}
+          />
         </Suspense>
       </AuthProvider>
     </QueryClientProvider>

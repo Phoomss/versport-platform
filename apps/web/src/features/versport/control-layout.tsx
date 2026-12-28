@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { Brand } from './ui';
+import { MotionContent, navigationFeedback, SlidingIndicator } from './navigation-motion';
 
 export interface NavItem {
   key: string;
@@ -163,6 +164,7 @@ export function ControlPanelFrame({
   quickNavItems,
   selected,
   heading,
+  viewMotion,
   headingRef,
   subtitle,
   headingMeta,
@@ -186,6 +188,7 @@ export function ControlPanelFrame({
   quickNavItems: QuickNavItem[];
   selected: string;
   heading: string;
+  viewMotion?: { identity: string; order: number };
   headingRef?: Ref<HTMLHeadingElement>;
   subtitle?: string;
   headingMeta?: ReactNode;
@@ -245,7 +248,11 @@ export function ControlPanelFrame({
         <SheetContent
           side="left"
           closeLabel="ปิด"
-          className="p-0"
+          className={cn(
+            'p-0',
+            viewMotion &&
+              'motion-reduce:animate-none data-[state=open]:[animation-duration:var(--motion-content)] data-[state=closed]:[animation-duration:var(--motion-standard)]',
+          )}
           onOpenAutoFocus={() => {
             returnFocus.current =
               document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -348,26 +355,42 @@ export function ControlPanelFrame({
               </div>
             )}
           </div>
-          {children}
+          {viewMotion ? (
+            <div className="min-w-0 overflow-x-clip">
+              <MotionContent {...viewMotion} className="grid min-w-0 content-start gap-4">
+                {children}
+              </MotionContent>
+            </div>
+          ) : (
+            children
+          )}
         </main>
       </div>
       <nav
         data-menu-open={drawer}
-        className="vs-management-bottom-nav fixed inset-x-0 bottom-0 z-[25] grid auto-cols-fr grid-flow-col gap-0.5 border-t border-border bg-[var(--versport-nav-solid)] px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-1.5 shadow-lg data-[menu-open=true]:hidden min-[901px]:hidden"
+        className={cn(
+          'vs-management-bottom-nav fixed inset-x-0 bottom-0 z-[25] grid auto-cols-fr grid-flow-col gap-0.5 border-t border-border bg-[var(--versport-nav-solid)] px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-1.5 shadow-lg data-[menu-open=true]:hidden min-[901px]:hidden',
+          viewMotion && 'rounded-t-xl',
+        )}
         aria-label={quickNavLabel}
       >
+        {viewMotion && <SlidingIndicator activeKey={selected} />}
         {quickNavItems.map(({ key, href, onClick, label, ariaLabel, icon: Icon }) =>
           href ? (
             <ShadcnButton
               asChild
               variant="ghost"
               key={key}
-              className="grid min-h-[50px] min-w-0 content-center justify-items-center gap-0.5 rounded-xl px-1 py-1 text-[0.72rem] font-semibold text-muted-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
+              className={cn(
+                'grid min-h-[50px] min-w-0 content-center justify-items-center gap-0.5 rounded-xl px-1 py-1 text-[0.72rem] font-semibold text-muted-foreground aria-[current=page]:text-accent-foreground',
+                viewMotion ? navigationFeedback : 'aria-[current=page]:bg-accent',
+              )}
             >
               <Link
                 href={href}
                 aria-label={ariaLabel}
                 aria-current={key === selected ? 'page' : undefined}
+                data-motion-tab={viewMotion ? '' : undefined}
               >
                 <Icon size={19} aria-hidden="true" />
                 <span>{label}</span>
@@ -381,7 +404,11 @@ export function ControlPanelFrame({
               aria-label={ariaLabel}
               aria-current={key === selected ? 'page' : undefined}
               onClick={onClick}
-              className="grid min-h-[50px] min-w-0 content-center justify-items-center gap-0.5 rounded-xl px-1 py-1 text-[0.72rem] font-semibold text-muted-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
+              data-motion-tab={viewMotion ? '' : undefined}
+              className={cn(
+                'grid min-h-[50px] min-w-0 content-center justify-items-center gap-0.5 rounded-xl px-1 py-1 text-[0.72rem] font-semibold text-muted-foreground aria-[current=page]:text-accent-foreground',
+                viewMotion ? navigationFeedback : 'aria-[current=page]:bg-accent',
+              )}
             >
               <Icon size={19} aria-hidden="true" />
               <span>{label}</span>
@@ -394,10 +421,14 @@ export function ControlPanelFrame({
           aria-label="เมนูทั้งหมด"
           aria-haspopup="dialog"
           aria-expanded={drawer}
+          data-motion-tab={viewMotion ? '' : undefined}
+          data-motion-active={viewMotion ? sectionInDrawer : undefined}
           onClick={() => onDrawerChange(true)}
           className={cn(
             'grid min-h-[50px] min-w-0 content-center justify-items-center gap-0.5 rounded-xl px-1 py-1 text-[0.72rem] font-semibold text-muted-foreground',
-            sectionInDrawer && 'bg-accent text-accent-foreground',
+            viewMotion && navigationFeedback,
+            sectionInDrawer &&
+              (viewMotion ? 'text-accent-foreground' : 'bg-accent text-accent-foreground'),
           )}
         >
           <Menu size={19} aria-hidden="true" />
