@@ -898,6 +898,17 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
       })
       .expect(201);
 
+    const read = await request(app.getHttpServer())
+      .get(`/api/v1/e/event-a/matches/${sfId}`)
+      .set('Authorization', `Bearer ${skToken}`)
+      .expect(200);
+    expect(read.body).not.toHaveProperty('obsOverlayToken');
+    const list = await request(app.getHttpServer())
+      .get('/api/v1/e/event-a/matches')
+      .set('Authorization', `Bearer ${skToken}`)
+      .expect(200);
+    expect(list.text.includes('obsOverlayToken')).toBe(false);
+
     // 3. Unassigned Sport Scorekeeper rejected 403
     await request(app.getHttpServer())
       .patch(`/api/v1/e/event-a/matches/${sfId}/score`)
@@ -928,6 +939,12 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
     expect(liveRes.body.isProvisional).toBe(true);
     expect(liveRes.body.version).toBe(2);
 
+    expect(liveRes.body).not.toHaveProperty('obsOverlayToken');
+    const stored = idempotencyStore.get(`${assignedSkId}::idem-score-1`)!;
+    expect(stored.responseBody).not.toHaveProperty('obsOverlayToken');
+    // Simulate an unexpired response stored by an earlier API release.
+    stored.responseBody = { ...liveRes.body, obsOverlayToken: 'legacy-credential' };
+
     // Duplicate Idempotency-Key replay returns exact cached response without version error
     const replayRes = await request(app.getHttpServer())
       .patch(`/api/v1/e/event-a/matches/${sfId}/score`)
@@ -942,6 +959,7 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
       })
       .expect(200);
     expect(replayRes.body.version).toBe(2);
+    expect(replayRes.body).not.toHaveProperty('obsOverlayToken');
 
     // Stale version without matching idempotency key -> 409 OPTIMISTIC_LOCK_CONFLICT
     const staleRes = await request(app.getHttpServer())
@@ -982,6 +1000,7 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
         ],
       })
       .expect(200);
+    expect(subRes.text.includes('obsOverlayToken')).toBe(false);
     expect(subRes.body.resultStatus).toBe('submitted');
     expect(subRes.body.version).toBe(3);
 
@@ -1131,6 +1150,7 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
     const pubBracket = await request(app.getHttpServer())
       .get(`/api/v1/public/e/event-a/divisions/${divisionId}/bracket`)
       .expect(200);
+    expect(pubBracket.text.includes('obsOverlayToken')).toBe(false);
     expect(pubBracket.body.length).toBeGreaterThanOrEqual(3);
   });
 
@@ -1270,6 +1290,7 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
       })
       .expect(200);
 
+    expect(batchOkRes.text.includes('obsOverlayToken')).toBe(false);
     expect(batchOkRes.body.appliedCount).toBe(2);
     expect(batchOkRes.body.conflictCount).toBe(0);
     expect(batchOkRes.body.skippedCount).toBe(0);
@@ -1352,6 +1373,7 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
       })
       .expect(200);
 
+    expect(conflictBatchRes.text.includes('obsOverlayToken')).toBe(false);
     expect(conflictBatchRes.body.appliedCount).toBe(0);
     expect(conflictBatchRes.body.conflictCount).toBe(1);
     expect(conflictBatchRes.body.skippedCount).toBe(1);
@@ -1388,6 +1410,7 @@ describe('MatchesScoringModule HTTP Integration (FR-05.2, FR-06.2, FR-08.1, FR-1
       })
       .expect(200);
 
+    expect(failBatchRes.text.includes('obsOverlayToken')).toBe(false);
     expect(failBatchRes.body.failedCount).toBe(1);
     expect(failBatchRes.body.skippedCount).toBe(1);
     expect(failBatchRes.body.results[0].status).toBe('failed');

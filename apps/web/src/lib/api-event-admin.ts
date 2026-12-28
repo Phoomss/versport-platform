@@ -2153,3 +2153,78 @@ export async function tenantRevokeMemberSportApi(
     },
   );
 }
+
+// Authenticated competition reads. Credentials are not part of either workspace.
+const competitionVenueSchema = venueItemSchema.omit({
+  qrCodeToken: true,
+  createdAt: true,
+  updatedAt: true,
+});
+const competitionProfileSchema = eventSettingsSchema.omit({
+  approvedBy: true,
+  approvedAt: true,
+  clonedFromEventId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+const competitionMatchSchema = matchItemSchema.omit({ obsOverlayToken: true });
+
+export function scorekeeperCompetitionApi(accessToken: string, slug: string, eventId: string) {
+  const schema = z.object({
+    profile: competitionProfileSchema.refine((p) => p.id === eventId && p.slug === slug),
+    sports: z.array(sportItemSchema.refine((s) => s.eventId === eventId)),
+    venues: z.array(competitionVenueSchema.refine((v) => v.eventId === eventId)),
+  });
+  return sendApiRequest((init) => fetch(`${eventPrefix(slug)}/competition/scorekeeper`, init), {
+    method: 'GET',
+    credentials: 'omit',
+    headers: bearerHeaders(accessToken),
+    decode: (payload) => schema.parse(payload),
+  });
+}
+
+export function teamCompetitionApi(
+  accessToken: string,
+  slug: string,
+  eventId: string,
+  teamId: string,
+  signal: AbortSignal,
+) {
+  const schema = z.object({
+    eventId: z.literal(eventId),
+    teamId: z.literal(teamId),
+    teams: z.array(teamItemSchema.refine((t) => t.eventId === eventId)),
+    sports: z.array(sportItemSchema.refine((s) => s.eventId === eventId)),
+    venues: z.array(competitionVenueSchema.refine((v) => v.eventId === eventId)),
+    matches: z.array(
+      competitionMatchSchema.refine(
+        (m) => m.eventId === eventId && m.entries.some((e) => e.teamId === teamId),
+      ),
+    ),
+    entries: z.array(entryItemSchema.pick({ id: true, divisionId: true, status: true })),
+    placements: z.array(
+      placementItemSchema.pick({ id: true, divisionId: true, rank: true, medalType: true }),
+    ),
+    medals: z.array(medalRowSchema.refine((m) => m.teamId === teamId)),
+    standings: z.array(
+      z.object({
+        entryId: uuidSchema,
+        divisionId: uuidSchema,
+        groupName: z.string().nullable(),
+        rank: z.number().int(),
+        points: z.number(),
+        needsManualTieBreak: z.boolean(),
+      }),
+    ),
+  });
+  return sendApiRequest(
+    (init) => fetch(`${eventPrefix(slug)}/competition/teams/${uuidSchema.parse(teamId)}`, init),
+    {
+      method: 'GET',
+      credentials: 'omit',
+      headers: bearerHeaders(accessToken),
+      signal,
+      decode: (payload) => schema.parse(payload),
+    },
+  );
+}

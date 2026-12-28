@@ -1,5 +1,5 @@
 import { usersMyMembershipsApi } from '../../../lib/api-auth';
-import { tenantGetSettingsApi } from '../../../lib/api-event-admin';
+import { teamCompetitionApi, tenantGetSettingsApi } from '../../../lib/api-event-admin';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import { AdapterError, type TeamWorkspaceData } from '../contracts';
 import {
@@ -11,16 +11,6 @@ import {
   toTeamRecord,
   toVenueRecord,
 } from '../event-admin/real-adapter';
-import { readStandings } from '../public-competition/published-api';
-import {
-  getPublicDivisionEntries,
-  getPublicDivisionPlacements,
-  getPublicMatches,
-  getPublicMedals,
-  getPublicSports,
-  getPublicTeams,
-  getPublicVenues,
-} from '../public-event-api';
 import { eventFromThemeDto } from '../theme';
 
 export async function loadTeamContext(
@@ -51,48 +41,36 @@ export async function loadTeamContext(
   }
 }
 
-export async function loadPublishedTeamCompetition(
+export async function loadTeamCompetition(
+  request: AuthorizedRequestFn,
   scope: { slug: string; id: string },
   teamId: string,
   signal: AbortSignal,
 ) {
   const { slug, id } = scope;
   try {
-    // Tenant match reads do not enforce team scope and include OBS tokens.
-    // Request only published competition data, using the verified team ID.
-    const [sports, teams, venues, matchDtos, medalTally] = await Promise.all([
-      getPublicSports(slug, id, undefined, signal),
-      getPublicTeams(slug, id, signal),
-      getPublicVenues(slug, id, signal),
-      getPublicMatches(slug, id, signal, teamId),
-      getPublicMedals(slug, id, signal),
-    ]);
+    const {
+      teams,
+      sports,
+      venues,
+      matches: matchDtos,
+      entries: ownEntries,
+      placements,
+      medals,
+      standings,
+    } = await request((token) => teamCompetitionApi(token, slug, id, teamId, signal));
 
     const allDivisions = sports.flatMap((sport) =>
       (sport.divisions ?? []).filter(
         (division) => division.eventId === id && division.sportId === sport.id,
       ),
     );
-    const entryGroups = await Promise.all(
-      allDivisions.map((division) => getPublicDivisionEntries(slug, id, division.id, signal)),
-    );
-    const ownEntries = entryGroups.flat().filter((entry) => entry.teamId === teamId);
     const divisionIds = new Set([...ownEntries, ...matchDtos].map(({ divisionId }) => divisionId));
     const ownDivisions = allDivisions.filter((division) => divisionIds.has(division.id));
     const divisions = ownDivisions.map(toDivisionRecord);
     const divisionsById = new Map(divisions.map((division) => [division.id, division]));
     const sportIds = new Set(divisions.map(({ sportId }) => sportId));
 
-    const [placementGroups, standings] = await Promise.all([
-      Promise.all(
-        ownDivisions.map((division) => getPublicDivisionPlacements(slug, id, division.id, signal)),
-      ),
-      Promise.all(
-        ownDivisions
-          .filter(({ format }) => format === 'round_robin' || format === 'group_knockout')
-          .map(({ id: divisionId }) => readStandings(scope, divisionId, signal)),
-      ),
-    ]);
     const matches: TeamWorkspaceData['matches'] = matchDtos.map((dto) => {
       const {
         id,
@@ -142,20 +120,9 @@ export async function loadPublishedTeamCompetition(
           .map(({ id, name, logoUrl }) => [id, { name, logoUrl: logoUrl ?? undefined }]),
       ),
       matches,
-      placements: placementGroups
-        .flat()
-        .filter((row) => row.teamId === teamId)
-        .map(({ id, divisionId, rank, medalType }) => ({ id, divisionId, rank, medalType })),
-      medals: medalTally.standings.filter((row) => row.teamId === teamId).map(toMedalRow),
-      standings: standings.flatMap(({ divisionId, groups }) =>
-        groups.flatMap(({ groupName, rows }) =>
-          rows.flatMap(({ teamId: rowTeamId, entryId, rank, points, needsManualTieBreak }) =>
-            rowTeamId === teamId && entryId
-              ? [{ entryId, divisionId, groupName, rank, points, needsManualTieBreak }]
-              : [],
-          ),
-        ),
-      ),
+      placements,
+      medals: medals.map(toMedalRow),
+      standings,
     };
   } catch (cause) {
     throw mapAdapterError(cause, 'ไม่สามารถโหลดข้อมูลการแข่งขันของทีมได้');

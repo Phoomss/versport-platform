@@ -51,7 +51,7 @@ test('seeded Team Manager workspace uses real competition data and enforces scop
   await expect(page).toHaveURL(path);
   const dashboard = page.getByRole('heading', { name: 'พื้นที่ผู้จัดการทีม' });
   const sports = page.getByRole('region', { name: 'กีฬาและรุ่นที่เข้าร่วม' });
-  const overview = page.getByRole('list', { name: 'สรุปการแข่งขันของทีม' });
+  const overview = page.getByRole('group', { name: 'สรุปการแข่งขันของทีม' });
   await expect(dashboard).toBeVisible();
   await expect(overview).toBeVisible();
   const selector = page.getByLabel('ทีมที่ได้รับมอบหมาย');
@@ -62,7 +62,7 @@ test('seeded Team Manager workspace uses real competition data and enforces scop
   expect(matchResponse.ok()).toBeTruthy();
   const matches = await matchResponse.json();
   expect(matches.length).toBeGreaterThan(0);
-  await expect(overview.getByText(String(matches.length), { exact: true }).first()).toBeVisible();
+  await expect(overview.getByText(`ทั้งหมด ${matches.length} แมตช์`)).toBeVisible();
   await expect(sports.getByText('มีรายการสมัคร', { exact: false }).first()).toBeVisible();
   await expect(page.getByRole('table', { name: 'สรุปเหรียญตามทีม' })).toContainText(team.name);
   await expect(page.getByRole('heading', { name: 'ตารางคะแนนของทีม' })).toBeVisible();
@@ -73,11 +73,6 @@ test('seeded Team Manager workspace uses real competition data and enforces scop
       width,
     );
   }
-  await page.getByRole('button', { name: 'โหมดมืด' }).click();
-  await expect(page.locator('[data-workspace-mode]')).toHaveAttribute(
-    'data-workspace-mode',
-    'dark',
-  );
   await page.getByRole('button', { name: 'ดูการแข่งขันของทีม' }).click();
   type MatchEntry = { teamId: string; teamName: string; scoreNumeric: number | null };
   const completed = matches.find(
@@ -106,11 +101,20 @@ test('seeded Team Manager workspace uses real competition data and enforces scop
   await expect(page.getByRole('article')).toContainText(venue.name);
   await page.getByRole('button', { name: 'ดูตัวอย่างธีม (อ่านอย่างเดียว)' }).click();
   await expect(page.getByRole('heading', { name: 'ตัวอย่างธีมงาน' })).toBeVisible();
+  const preview = page.getByRole('group', { name: 'ขนาดหน้าจอตัวอย่าง' });
+  await preview.getByRole('button', { name: 'มือถือ' }).click();
+  await expect(preview.getByRole('button', { name: 'มือถือ' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.getByRole('button', { name: /บันทึก/ })).toHaveCount(0);
 
   if (assignments.length > 1) {
     const next = assignments.find(({ id }) => id !== teamId)!;
-    await page.getByRole('button', { name: 'ภาพรวมทีม' }).click();
+    await page
+      .getByRole('navigation', { name: 'เมนูผู้จัดการทีม' })
+      .getByRole('button', { name: 'ภาพรวมทีม' })
+      .click();
     await selector.selectOption(next.id);
     await expect(page).toHaveURL(`${path}?team=${next.id}`);
     await page.reload();
@@ -124,7 +128,10 @@ test('seeded Team Manager workspace uses real competition data and enforces scop
   expect(otherTeam).toBeTruthy();
   const ownAthletes = await page.request.get(`${eventApi}/teams/${team.id}/athletes`, { headers });
   expect(ownAthletes.ok()).toBeTruthy();
-  await page.getByRole('button', { name: 'ภาพรวมทีม', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'เมนูผู้จัดการทีม' })
+    .getByRole('button', { name: 'ภาพรวมทีม', exact: true })
+    .click();
   if (assignments.length > 1) {
     await selector.selectOption(team.id);
     await expect(page.getByRole('heading', { name: team.name, exact: true })).toBeVisible();
@@ -168,7 +175,7 @@ test('seeded Team Manager workspace uses real competition data and enforces scop
       new URL(response.url()).pathname.startsWith(`${eventApi}/entries/`) &&
       new URL(response.url()).pathname.endsWith('/athletes'),
   );
-  await tasks.getByRole('button', { name: 'รายชื่อตามรุ่น', exact: true }).click();
+  await tasks.getByRole('button', { name: /^รายชื่อตามรุ่น/ }).click();
   expect((await rosterResponse).status()).toBe(200);
   await expect(operations.getByRole('heading', { name: 'บัญชีรายชื่อผู้ลงแข่งขัน' })).toBeVisible();
   for (const [label, endpoint] of [
@@ -178,7 +185,7 @@ test('seeded Team Manager workspace uses real competition data and enforces scop
     const listed = page.waitForResponse(
       (response) => new URL(response.url()).pathname === `${eventApi}/${endpoint}`,
     );
-    await tasks.getByRole('button', { name: label, exact: true }).click();
+    await tasks.getByRole('button', { name: new RegExp('^' + label) }).click();
     const response = await listed;
     expect(response.status()).toBe(200);
     expect(new URL(response.url()).searchParams.get('teamId')).toBe(team.id);
@@ -212,12 +219,12 @@ test('seeded Team Manager workspace uses real competition data and enforces scop
   await page.goto(`/e/${otherSlug}/team-manager`);
   await expect(page.getByRole('heading', { name: 'ไม่สามารถเปิดพื้นที่นี้' })).toBeVisible();
 
-  const publicMatches = `**${publicApi}/matches?teamId=*`;
-  await page.route(publicMatches, (route) => route.fulfill({ status: 503, json: {} }));
+  const competitionRead = `**${eventApi}/competition/teams/*`;
+  await page.route(competitionRead, (route) => route.fulfill({ status: 503, json: {} }));
   await page.goto(path);
   await expect(page.getByRole('button', { name: 'ลองอีกครั้ง' })).toBeVisible();
   await expect(overview).toHaveCount(0);
-  await page.unroute(publicMatches);
+  await page.unroute(competitionRead);
   await page.getByRole('button', { name: 'ลองอีกครั้ง' }).click();
   await expect(overview).toBeVisible();
   await page.reload();

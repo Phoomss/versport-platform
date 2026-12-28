@@ -24,6 +24,7 @@ import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import {
   AllowSuperAdmin,
   CurrentEvent,
+  CurrentEventMemberships,
   EventRoles,
 } from '../../tenant-context/decorators/tenant-context.decorators';
 import { EventLifecycleGuard } from '../../tenant-context/guards/event-lifecycle.guard';
@@ -31,6 +32,7 @@ import { EventRoleGuard } from '../../tenant-context/guards/event-role.guard';
 import { EventSlugGuard } from '../../tenant-context/guards/event-slug.guard';
 import type {
   ResolvedEventContext,
+  EventMembershipContext,
   TenantAuthenticatedRequest,
 } from '../../tenant-context/interfaces/tenant-context.interfaces';
 import {
@@ -84,10 +86,12 @@ export class TenantMatchesController {
   async listMatches(
     @CurrentEvent() event: ResolvedEventContext,
     @Query(new ZodValidationPipe(listMatchesQuerySchema)) query: ListMatchesQuery,
+    @CurrentUser() actor: AuthenticatedUser,
+    @CurrentEventMemberships() memberships: EventMembershipContext[],
     @Res({ passthrough: true }) response: Response,
   ): Promise<MatchItem[]> {
     applyNoStoreHeaders(response);
-    return this.matchesScoringService.listTenantMatches(event.id, query);
+    return this.matchesScoringService.listTenantMatches(event.id, query, actor, memberships);
   }
 
   @Get(':matchId')
@@ -97,10 +101,12 @@ export class TenantMatchesController {
   async getMatch(
     @CurrentEvent() event: ResolvedEventContext,
     @Param('matchId', new ZodValidationPipe(matchUuidParamSchema)) matchId: string,
+    @CurrentUser() actor: AuthenticatedUser,
+    @CurrentEventMemberships() memberships: EventMembershipContext[],
     @Res({ passthrough: true }) response: Response,
   ): Promise<MatchItem> {
     applyNoStoreHeaders(response);
-    return this.matchesScoringService.getTenantMatchById(event.id, matchId);
+    return this.matchesScoringService.getTenantMatchById(event.id, matchId, actor, memberships);
   }
 
   @Post()

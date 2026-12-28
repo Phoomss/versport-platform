@@ -1,7 +1,8 @@
 # VERSPORT — Frontend Quality Assurance & Testing Specification
 
 > Every Sport. Every Scale. · Requirement-driven QA · Mobile-first · Multi-tenant
-> v0.1.0-RC — Test design & static traceability audit; runtime NOT RUN
+> v0.1.0-RC — Test design & static traceability audit. Historical test results are dated below.
+> [ผลล่าสุดของการแก้สิทธิ์ Private Event และ OBS วันที่ 28 ธ.ค. 2569](#prelaunch-competition) ผ่านการทดสอบในเครื่องแล้ว การตรวจรับร่วมยังรอผู้รับผิดชอบยืนยัน
 
 ## 0. Document control / วิธีใช้
 
@@ -2796,149 +2797,43 @@ for seed commands, asset upload, and account usage.
 authorization policy, or DEV-01 security remediation is included. Management
 outside the approved Team Manager scope remains deferred.
 
-### DEV-03 Athletic Liquid public homepage
+<a id="prelaunch-competition"></a>
 
-The verified base is `09ef52c` on both `origin/dev/frontend` and
-`origin/develop`. DEV-01 and DEV-02 are ancestors. The Docker API on port
-4000 served both existing tenants and PostgreSQL reported eight completed
-migrations. Verification used the existing database and volumes.
+### ผลทดสอบก่อนเปิดใช้งาน วันที่ 28 ธันวาคม 2569
 
-| Verification | Result |
+ทดสอบบน branch `fix/prelaunch-private-events-obs-access` ที่แยกจาก `develop` ณ `eef1798` บันทึกนี้อัปเดตประเด็นการอ่านแมตช์ของ Scorekeeper ใน BL-05 และการเปิดเผย OBS Token กับ Private Event ใน DEV-01 ผลเดิมด้านบนเป็นประวัติของรุ่นก่อนแก้ไข
+
+**สถานะ** ผ่านการทดสอบทางเทคนิคในเครื่อง ยังไม่ได้ deploy หรือรับรองการใช้งานจริงร่วมกับผู้ใช้
+
+| จุดตรวจ | ผลที่ยืนยันได้ |
 |---|---|
-| Live published data and Mock parity | 6 Playwright tests passed. Real on port 3001 loaded `school-sports-2569` and `versport-demo`. Mock on port 3000 loaded the School fixture and `npru-games` while API traffic was blocked. The browser checks covered search, status/sport/institution/year filters, Grid/List persistence, match states and links, standings, news filters and article navigation. Real homepage requested zero tenant endpoints. |
-| Visual and accessibility evidence | Twelve screenshots in ignored `tests/e2e/test-results/dev03-verified-home/` cover 390, 768 and 1440 px in both themes and modes. Playwright checked image decoding and horizontal overflow. Axe checks passed with reduced motion enabled. |
-| Public journey and catalog | 23 controlled-API Playwright tests passed on port 3001. The Mock visibility test passed on mobile with published, archived, and excluded events. Loading, empty states, pagination, browser Back, section errors and retry were exercised. |
-| Admin asset compatibility | Rendered the existing public School banner from the local object store. The same browser test verified a logo exposed via a controlled published DTO response. This run made no live Admin upload or settings changes. |
-| Staff and auth | Real Event Admin, Scorekeeper and Team Manager logins reached Personal Workspace and opened assigned university workspaces with successful API reads. Auth, staff, offline School and parity checks passed in the 63 passing cases from the broader run. The backend tenant guard suite passed 9/9. |
-| Build | Web lint, TypeScript typecheck and the explicitly configured Real production build passed. |
+| Scorekeeper | API จำกัดรายการและรายละเอียดแมตช์ตามกีฬาที่ได้รับมอบหมาย การระบุตัวกรองเองไม่ขยายสิทธิ์ หลังถอนกีฬาแล้วรายการว่าง รายละเอียดคืน 404 และการขอผลบันทึกเดิมซ้ำคืน 403 |
+| Team Manager | เข้าถึงทีมที่ได้รับมอบหมาย รวมคู่แข่งในแมตช์เดียวกัน รุ่น สนาม รายการสมัคร ผล อันดับและเหรียญของทีม การขอพื้นที่ของอีกทีมคืน 403 |
+| งานส่วนตัว | เว็บอ่าน `GET /api/v1/e/:slug/competition/scorekeeper` และ `GET /api/v1/e/:slug/competition/teams/:teamId` ด้วยบัญชีที่มีสิทธิ์ ทั้งสองบทบาทโหลดหน้าใหม่ได้โดยไม่เรียกข้อมูลสาธารณะของงานนั้น ผู้ชมทั่วไปเปิดแมตช์ไม่ได้ และแคชตารางคะแนนของงานหนึ่งไม่ให้ข้อมูลผ่าน slug อีกงาน |
+| OBS | ไม่พบ Token ในรายการหรือรายละเอียดที่ส่งให้ผู้บันทึกคะแนนและผู้จัดการทีม รวมถึงผลบันทึก ส่งผล เรียกซ้ำ ข้อมูลซ้อนใน batch และข้อความสดที่ผู้ชมรับ ระบบตัดการเชื่อมต่อเดิมหลังหมุน Token และปฏิเสธ Token เก่าทั้ง HTTP และ WebSocket |
+| การเผยแพร่ผล | Super Admin สร้างงานและกำหนด Event Admin ผู้จัดสร้างกีฬา สนาม ทีม และแมตช์ จากนั้นมอบหมายสิทธิ์ บันทึกคะแนนระหว่างงานส่วนตัว เปิดเผยงาน ส่งผล ตรวจผล และประกาศผลทางการได้ ผู้ชมอ่านผลที่เผยแพร่ได้ เมื่อปิดการเผยแพร่ระบบตัดผู้ชมที่เชื่อมต่อทั้งระดับงานและแมตช์ |
 
-The broader Mock run reproduced five FE-02 failures from the baseline. Four
-unmodified FE-03 event-page checks also failed at the same assertions on
-`09ef52c` and the feature branch. They involve ambiguous news link selectors,
-an obsolete navigation selector and a legacy CSS selector. The FE-03 root
-visibility check now targets the new Explorer and passes.
+#### หลักฐานและวิธีทดสอบซ้ำ
 
-Reproduce the homepage and public journey checks with both documented local
-web modes running.
+- ใช้ PostgreSQL 16 ที่ลง migration และ seed ของโครงการในฐานข้อมูลทดสอบแยก ใช้ Redis 7, API ของ branch นี้ และเว็บ standalone โหมด Real ผ่าน reverse proxy ในเครื่อง
+- [ชุดทดสอบ API และ WebSocket](../../../tests/verification/private-competition.mjs) ใช้บัญชีตัวอย่างของสี่บทบาทและผู้ชมแบบไม่เข้าสู่ระบบ รวมการสมัครรับข้อมูล OBS สร้างงานใหม่ทุกครั้งและเปลี่ยนสถานะการเผยแพร่เฉพาะงานทดสอบนั้น ตั้ง `API_BASE_URL` เป็น HTTP loopback ของ API และใช้ `SEED_ADMIN_PASSWORD` กับ `SEED_STAFF_PASSWORD` ของฐานทดสอบผ่าน environment จากนั้นรัน `ALLOW_LOCAL_COMPETITION_TEST=1 node tests/verification/private-competition.mjs` ในโฟลเดอร์หลัก
+- [ชุดทดสอบเว็บงานส่วนตัว](../../../tests/e2e/specs/private-competition-real.spec.ts) ใช้ `PRIVATE_COMPETITION_SLUG` จากผลรันขั้นก่อนหน้าและ `PRIVATE_COMPETITION_WEB_URL` ของเว็บโหมด Real พร้อม `SEED_STAFF_PASSWORD` แล้วรัน `pnpm --filter @versport/e2e test private-competition-real.spec.ts` ตรวจว่าทั้ง 4 กรณีทำงานจริง หากขาดค่าตั้งต้น Playwright จะข้ามชุดนี้
+- Jest ฝั่ง API ผ่าน 148/148 ใน 26 ชุด รวมการตอบกลับที่จัดเก็บไว้ก่อนแก้ การมอบหมายหลายบทบาท และการปกปิด URL ของ OBS ทั้ง API และเว็บผ่าน lint, typecheck และ build เว็บใช้โฟลเดอร์ build แยกเนื่องจาก Next.js อ่านไฟล์เก่าใน `.next/standalone` ไม่ได้
+- Playwright ผ่าน 62/62 บน Brave โดยจำลองจอมือถือและเดสก์ท็อป มี 4 กรณีงานส่วนตัวและ 2 กรณี Team Manager งานสาธารณะที่เชื่อม API จริงในเครื่อง อีก 56 กรณีทดสอบบริการและหน้าจอ Scorekeeper ด้วยข้อมูลตอบกลับที่ควบคุมได้
+- หน้า Team Manager รุ่นปัจจุบันใช้ตัวอย่างธีมแบบอ่านอย่างเดียว ชุดทดสอบตรวจการเปลี่ยนขนาดตัวอย่าง ไม่มีการยืนยันปุ่มสลับโหมดมืดแบบเดิม การทดสอบนี้ยังไม่ครอบคลุมมือถือจริง, Caddy ของระบบปลายทาง, Sentry ภายนอก หรือ OBS Studio ที่ใช้ถ่ายทอดจริง
 
-```powershell
-$env:DEV03_REAL_BASE_URL = 'http://localhost:3001'
-$env:PUBLIC_JOURNEY_BASE_URL = 'http://localhost:3001'
-pnpm.cmd --filter @versport/e2e test --project=desktop-chromium homepage-redesign.spec.ts public-journey-regressions.spec.ts
-```
+#### รายการตรวจรับร่วมบนระบบปลายทาง
 
-**Decision.** GO for local homepage review. The existing tenant match OBS token
-disclosure remains a production deployment blocker. The active backend origin
-allowlist still leaves hard-refresh session restoration on port 3001 blocked.
-See the [frontend specification](VERSPORT_FE_SPEC.md#dev-03-athletic-liquid-public-homepage)
-for public API mappings and the homepage-specific customization requests
-deferred to backend review.
+บันทึก URL สภาพแวดล้อม รุ่นที่ติดตั้ง วันเวลา ผู้ตรวจแต่ละบทบาท ผลที่พบ และลิงก์หลักฐานที่ปิดบังข้อมูลลับแล้ว ห้ามแนบ URL ของ Browser Source หรือ Token ลงในรายงาน
 
-### DEV-04 Unified Glass Bottom Navigation
+| ผู้ตรวจ | ขั้นตอนที่ต้องยืนยันร่วมกัน | ผล / ผู้ลงนาม / หลักฐาน |
+|---|---|---|
+| Super Admin | สร้างงานส่วนตัว แต่งตั้งผู้จัด เปิดใช้งาน และยืนยันขอบเขตสิทธิ์หมุน Token ที่คงไว้ตามระบบเดิม | รอตรวจรับ |
+| Event Admin | ตั้งกีฬา รุ่น สนาม ทีม ตารางแข่ง มอบหมายและถอนสิทธิ์ ตรวจคะแนนที่ส่งมาและประกาศผล | รอตรวจรับ |
+| Scorekeeper | เปิดงานบนมือถือ บันทึก ส่งผล ตรวจผลหลังโหลดใหม่ และยืนยันว่าข้ามกีฬาไม่ได้ | รอตรวจรับ |
+| Team Manager | ตรวจรายการสมัคร คู่แข่ง สนาม ผล และอันดับ สลับทีมที่ได้รับมอบหมายและทดสอบการปฏิเสธทีมอื่น | รอตรวจรับ |
+| ผู้ควบคุม OBS | รับลิงก์ผ่านช่องทางที่ปลอดภัย ตรวจคะแนนสด หมุน Token ของแมตช์ทดสอบและยืนยันว่าลิงก์เดิมใช้ไม่ได้ | รอตรวจรับ |
+| ผู้ชมทั่วไป | ค้นหาและแชร์ผลทางการได้เฉพาะเมื่อเปิดเผยงาน ตรวจว่าหลังปิดการเผยแพร่ลิงก์และการรับข้อมูลสดเดิมหยุดทำงาน | รอตรวจรับ |
+| QA และผู้ดูแลระบบ | ตรวจการแยกงานผ่าน HTTP และ WebSocket ตรวจ log ของ proxy และระบบติดตามข้อผิดพลาด รวมถึงทดสอบซ้ำหลังติดตั้งครบทุก instance | รอตรวจรับ |
 
-Fetched and pruned origin. DEV-03 commit `2023483` is an ancestor of
-`origin/dev/frontend` at `0c585aa`. Local `dev/frontend` fast-forwarded to
-`0c585aa` and merged `origin/develop` at `ed90a6f` without conflicts.
-Both remote tips are ancestors of the feature base `37c40bf`. The existing
-untracked homepage prototype was preserved.
-
-The Public Homepage and Event Public Web share `GlassBottomNavigation`.
-The capsule and selected pill follow Team Manager’s glass implementation in
-`0c585aa`, before the Team Manager layout update on `origin/develop`. The
-current Team Manager quick bar remains on its own layout. The Figma DS-C14
-reference (`8:138`) was inspected alongside the source.
-
-Tailwind utilities handle the capsule, responsive grid, translucent surface,
-blur, saturation, layered shadows, selected pill, focus, and motion. The
-component uses inherited foreground and surface tokens, the homepage’s Athletic
-lime, and each event’s primary and accent. The published event frontend now
-derives light or dark mode from the configured background using the same
-contrast rule as Event Admin. The homepage uses native fragment navigation.
-The event dock uses the existing selected route and More links. Safe-area
-insets apply to the dock and footer clearance, with mobile scroll padding for
-focused controls.
-
-| Verification | Evidence |
-|---|---|
-| Focused navigation | **22/22 passed** in `glass-bottom-navigation.spec.ts` across Chromium desktop and Pixel 7 emulation. Covered 320, 375, 390 and 430 px phones, 768 px tablet and 1440 px desktop. Verified 44 px targets, horizontal fit, footer clearance, keyboard focus, reduced motion, forced colors, native fragment history, event route grouping, More destinations and Team Manager’s quick navigation and drawer in both modes. Axe reported no dock violations in the tested themes. |
-| Existing public journeys | **29/29 passed** across `homepage-redesign.spec.ts` and `public-journey-regressions.spec.ts` on Chromium. Mock used port 3104. Real used port 3105 and the live API on port 4000. |
-| Theme evidence | Mock exercised five event presets in both modes. The seeded Real School and university events served different primary colors. A browser-level override of the School event’s published profile exercised a light red/green palette and a dark purple/yellow palette through the Real Mode mapper. The check made no Event Admin writes. |
-| Browser captures | The 390 × 844 comparison set is in the ignored `tests/e2e/test-results/dev04-evidence/` directory. Before images came from `37c40bf`. After images cover both homepage modes, the event dock, the dark Real palette override and Team Manager. Full Playwright artifacts are under `%TEMP%/versport-dev04/`. |
-| Web checks | Web lint, TypeScript typecheck, default production build and the explicitly configured Real Mode production build passed. |
-
-Browser verification used Chromium desktop and Pixel 7 emulation. Safe-area
-insets were injected through CDP. Physical-device and Safari captures were
-outside this run.
-
-To reproduce the focused checks against the local mode servers, set
-`TEAM_MANAGER_PASSWORD` to the local Real Mode seed password and run the suite.
-
-```powershell
-$env:DEV04_MOCK_BASE_URL = 'http://localhost:3104'
-$env:DEV04_REAL_BASE_URL = 'http://localhost:3105'
-pnpm --filter @versport/e2e exec playwright test specs/glass-bottom-navigation.spec.ts
-```
-
-**Decision.** GO for DEV-04 local feature acceptance.
-
-### DEV-05 Smooth Motion and Navigation
-
-Pre-change audit on `6227737`. Event home and nested pages each rendered
-their own screen entry under distinct Next.js page segments. Moving between
-them reset the event shell and the Real event query client, which could show
-the paler cold-load skeleton again. Mock also keyed the entire screen by its
-route JSON. The homepage read the device theme and fragment after mount,
-which could paint the default dark mode and home selection first. Public
-and Team Manager navigation painted independent active backgrounds.
-Team Manager already kept its workspace frame mounted during view changes.
-Its match filter tabs and the public editorial links used independent active
-styles. The existing Tailwind animation plugin and Radix dialogs provide
-the primitives needed for the interaction work.
-
-The per-event Next.js layout now owns the public screen. The existing page
-routes still validate requests and provide a scroll target. The public score
-strip, header, theme and query client stay mounted as sections change. The
-changing content enters over 260 ms with a short directional shift for ordered
-tabs and a vertical shift for other views. The outgoing content is replaced
-immediately. The Web Animations API cancels an unfinished entrance when the
-next view arrives. Reduced motion and browsers without that API get an
-immediate update. A View Transition API snapshot would also capture the stable
-shell unless coordinated with Next.js navigation, so DEV-05 uses content motion
-within the existing router.
-
-One measured indicator now serves each dock or tab strip. It translates and
-adjusts width over 350 ms, with its initial location set before transitions
-are enabled. A resize observer tracks tab and container geometry. The event
-editorial strip scrolls selected links into view, and Team Manager’s quick
-actions and match filters use the same indicator. The homepage presents the
-device palette in CSS before hydration and uses 140 ms press feedback on
-its common actions. The Team Manager drawer uses the shared durations and
-retains Radix focus handling. Standard interaction lasts 200 ms, the homepage
-entrance lasts 380 ms, and the shared easing is
-`cubic-bezier(0.22, 1, 0.36, 1)`.
-
-Search, grids, cards, live scores, loading, error and empty states retain
-their data and focus behavior. Existing menu, sheet and dialog primitives
-handle dismissal. Motion runs on navigation state changes, with no animation
-trigger on background refresh. No animation package was added. Browser traces
-show the transitions and their timing. They do not establish device frame rate.
-
-| Check | Result |
-|---|---|
-| Web lint, typecheck and production | Lint, TypeScript, default production build and explicit Real Mode production build passed. |
-| Focused navigation and motion | All 26 Chromium cases completed across Mock and Real Mode. The mobile safe-area case passed after a trace ZIP write error on its first attempt, then both safe-area cases passed in a run without tracing. The four focused Team Manager cases also passed with the match filter and indicator assertions enabled. |
-| Public regressions | 29/29 passed across the homepage and public journey suites. Covered live score changes, background failures, access revocation, directory filters and browser history. |
-| Broader Team Manager regressions | Four of seven FE-08C cases passed. Three older Mock browser cases and the seeded Real browser case also fail on the detached DEV-04 baseline `6227737`. Warm baseline failures target the previous workspace overview navigation, workspace mode attributes, More control and competition summary list. |
-| Browser evidence | Before and after captures at 390 × 844 are in the ignored `tests/e2e/test-results/dev05-evidence/` directory. Playwright traces are under `%TEMP%/versport-dev05/verified/` and `%TEMP%/versport-dev05/team-motion/`. |
-| Running application | Port 3000 is Real Mode on the rebuilt Docker Web image `66ef0ad95642`. Port 3001 is Real Mode on the local Next.js server. Port 3104 is Mock Mode. Docker browser verification exercised the homepage, a deep link, tab switches and Back/Forward with zero event profile requests after the initial load. Only the Web container was recreated. |
-
-The focused run exercised 320, 375, 390 and 430 px phones, 768 px tablet
-and 1440 px desktop. It checked reduced motion, safe areas, keyboard focus,
-More, route history, themes and color changes. Direct browser checks on
-Mock port 3104 and Real port 3001 verified initial indicator alignment,
-shell persistence and scroll reset. Browser inspection used Chromium
-desktop and Pixel 7 emulation. Safari and physical devices were outside
-this run.
-
-**Decision.** GO for DEV-05 local feature acceptance. The broader Team Manager
-suite retains the four DEV-04 failures recorded above.
+ก่อนเปิดจริง ให้ผู้ดูแลทบทวนแมตช์ที่อาจเคยเปิดเผย Token และประสานการหมุน Token พร้อมปรับ Browser Source เมื่อได้รับอนุมัติ การเปลี่ยนชื่อห้อง OBS ใช้ค่าที่ผ่านการแฮชแล้ว จึงควรติดตั้ง API ทุก instance ให้ครบและเชื่อมต่อ OBS ใหม่ก่อนตรวจรับ การแก้โค้ดไม่เพิกถอน Token ที่ใช้อยู่ใน production โดยอัตโนมัติ

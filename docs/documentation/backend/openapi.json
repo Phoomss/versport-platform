@@ -5462,6 +5462,72 @@
           "Public Media Gallery"
         ]
       }
+    },
+    "/api/v1/e/{slug}/competition/scorekeeper": {
+      "get": {
+        "operationId": "CompetitionController_scorekeeper",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read event branding, assigned sports, divisions and venues for scoring",
+        "tags": [
+          "Competition workspaces"
+        ]
+      }
+    },
+    "/api/v1/e/{slug}/competition/teams/{teamId}": {
+      "get": {
+        "operationId": "CompetitionController_team",
+        "parameters": [
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read fixtures, entries and results for one managed team",
+        "tags": [
+          "Competition workspaces"
+        ]
+      }
     }
   },
   "info": {

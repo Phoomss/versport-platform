@@ -10,12 +10,17 @@ import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import {
   AllowSuperAdmin,
   CurrentEvent,
+  CurrentEventMemberships,
   EventRoles,
 } from '../../tenant-context/decorators/tenant-context.decorators';
 import { EventLifecycleGuard } from '../../tenant-context/guards/event-lifecycle.guard';
 import { EventRoleGuard } from '../../tenant-context/guards/event-role.guard';
 import { EventSlugGuard } from '../../tenant-context/guards/event-slug.guard';
-import type { ResolvedEventContext } from '../../tenant-context/interfaces/tenant-context.interfaces';
+import { resultAccess } from '../../tenant-context/competition-access';
+import type {
+  EventMembershipContext,
+  ResolvedEventContext,
+} from '../../tenant-context/interfaces/tenant-context.interfaces';
 import {
   placementUuidParamSchema,
   type UpsertDivisionPlacementsInput,
@@ -37,12 +42,18 @@ export class TenantPlacementsController {
   @AllowSuperAdmin()
   @ApiOperation({ summary: 'List recorded placements for a division' })
   async listDivisionPlacements(
+    @CurrentUser() actor: AuthenticatedUser,
+    @CurrentEventMemberships() memberships: EventMembershipContext[],
     @CurrentEvent() event: ResolvedEventContext,
     @Param('divisionId', new ZodValidationPipe(placementUuidParamSchema)) divisionId: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<PlacementItem[]> {
     applyNoStoreHeaders(response);
-    return this.placementsService.listDivisionPlacements(event.id, divisionId);
+    return this.placementsService.listDivisionPlacements(
+      event.id,
+      divisionId,
+      resultAccess(event, actor, memberships),
+    );
   }
 
   @Put('divisions/:divisionId/placements')
@@ -86,10 +97,18 @@ export class TenantPlacementsController {
   @AllowSuperAdmin()
   @ApiOperation({ summary: 'Get dynamic Olympic medal tally for this event (RULE-02)' })
   async getEventMedalTally(
+    @CurrentUser() actor: AuthenticatedUser,
+    @CurrentEventMemberships() memberships: EventMembershipContext[],
     @CurrentEvent() event: ResolvedEventContext,
     @Res({ passthrough: true }) response: Response,
   ): Promise<EventMedalTallyResponse> {
     applyNoStoreHeaders(response);
-    return this.placementsService.getEventMedalTally(event.id);
+    const access = resultAccess(event, actor, memberships);
+    const tally = await this.placementsService.getEventMedalTally(event.id);
+    if (access.fullResults) return tally;
+    return {
+      ...tally,
+      standings: tally.standings.filter((row) => access.teamIds.includes(row.teamId)),
+    };
   }
 }

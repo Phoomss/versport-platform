@@ -743,7 +743,7 @@ export function ScorekeeperLayout({
       key: 'workspace',
       href: '/me/workspaces',
       label: 'พื้นที่ทำงาน',
-      ariaLabel: 'ศูนย์รวมพื้นที่ทำงาน',
+      ariaLabel: 'พื้นที่ทำงาน',
       icon: ArrowLeftRight,
     },
     {

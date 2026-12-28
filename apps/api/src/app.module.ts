@@ -15,6 +15,7 @@ import { RedisModule } from './infrastructure/redis/redis.module';
 import { StorageModule } from './infrastructure/storage/storage.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { CompetitionModule } from './modules/competition/competition.module';
 import { DisputesModule } from './modules/disputes/disputes.module';
 import { EntriesModule } from './modules/entries/entries.module';
 import { EventsModule } from './modules/events/events.module';
@@ -83,6 +84,7 @@ import { VenuesModule } from './modules/venues/venues.module';
     TeamsAthletesModule,
     EntriesModule,
     MatchesScoringModule,
+    CompetitionModule,
     RealtimeModule,
     NotificationsModule,
     DisputesModule,

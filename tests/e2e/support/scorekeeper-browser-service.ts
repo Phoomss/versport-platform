@@ -155,20 +155,22 @@ export async function setupScorekeeperService(
           },
         ],
       });
-    if (path === '/api/v1/public/e/versport-demo') return json(eventProfile);
-    if (path.endsWith('/sports'))
-      return json([
-        mode === 'legacy-sets' || mode === 'full-sets'
-          ? {
-              ...eventSport,
-              divisions: eventSport.divisions.map((division) => ({
-                ...division,
-                scoreType: 'sets',
-              })),
-            }
-          : eventSport,
-      ]);
-    if (path.endsWith('/venues')) return json([eventVenue]);
+    if (path === '/api/v1/e/versport-demo/competition/scorekeeper')
+      return json({
+        profile: { ...eventProfile, isPublic: false },
+        venues: [eventVenue],
+        sports: [
+          mode === 'legacy-sets' || mode === 'full-sets'
+            ? {
+                ...eventSport,
+                divisions: eventSport.divisions.map((division) => ({
+                  ...division,
+                  scoreType: 'sets',
+                })),
+              }
+            : eventSport,
+        ],
+      });
     if (request.method() === 'GET' && path === '/api/v1/e/versport-demo/matches') {
       expect(url.searchParams.get('sportId')).toBe(sportId);
       reads.push(path);

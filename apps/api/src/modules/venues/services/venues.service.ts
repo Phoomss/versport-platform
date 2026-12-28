@@ -355,6 +355,34 @@ export class VenuesService {
   // Public Zero-Login Venue & Venue QR Landing (FR-05.1, SRS-IF-UI-05)
   // ===========================================================================
 
+  async listCompetitionVenues(eventId: string, scope: { sportIds: string[] } | { teamId: string }) {
+    const matchScope =
+      'sportIds' in scope
+        ? { division: { sportId: { in: scope.sportIds } } }
+        : { matchEntries: { some: { entry: { teamId: scope.teamId } } } };
+    const sportScope =
+      'sportIds' in scope
+        ? { id: { in: scope.sportIds } }
+        : { divisions: { some: { entries: { some: { teamId: scope.teamId } } } } };
+    const rows = await this.prisma.withTenant(eventId, (tx) =>
+      tx.venue.findMany({
+        where: {
+          eventId,
+          OR: [
+            { matches: { some: { eventId, ...matchScope } } },
+            { defaultForSports: { some: { eventId, deletedAt: null, ...sportScope } } },
+          ],
+        },
+        orderBy: { name: 'asc' },
+      }),
+    );
+    return rows.map((row) => {
+      const { id, name, locationNote, mapLat, mapLng, mapImageUrl, googleMapsUrl } =
+        this.mapVenue(row);
+      return { id, eventId, name, locationNote, mapLat, mapLng, mapImageUrl, googleMapsUrl };
+    });
+  }
+
   async listPublicVenuesBySlug(slug: string): Promise<VenueItem[]> {
     const event = await this.prisma.platform.event.findUnique({
       where: { slug: slug.trim().toLowerCase() },

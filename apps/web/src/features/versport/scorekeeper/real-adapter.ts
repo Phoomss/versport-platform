@@ -1,6 +1,7 @@
 import { usersMyMembershipsApi } from '../../../lib/api-auth';
 import { uuidSchema } from '@versport/shared';
 import {
+  scorekeeperCompetitionApi,
   tenantListMatchesApi,
   tenantGetMatchApi,
   tenantSaveScoreApi,
@@ -22,8 +23,6 @@ import {
   toVenueRecord,
 } from '../event-admin/real-adapter';
 import { multiEntryScoreCommandSchema, validated } from '../event-admin/result-model';
-import { getPublicEventProfile, getPublicSports } from '../public-event-api';
-import { readVenues } from '../public-supporting/content-api';
 import { eventFromThemeDto } from '../theme';
 
 export type ScorekeeperAdapter = Pick<
@@ -31,9 +30,6 @@ export type ScorekeeperAdapter = Pick<
   'assigned' | 'saveAssignedScore' | 'submitAssignedResult'
 >;
 
-// REAL_API: membership, match reads, provisional scores and submitted results.
-// Public branding/sport/venue contracts currently supply scoring metadata.
-// CONTRACT_PENDING: a scorekeeper-scoped metadata read for private/non-public events.
 export function createRealScorekeeperAdapter(request: AuthorizedRequestFn): ScorekeeperAdapter {
   function writeError(cause: unknown) {
     if (cause instanceof ApiError && cause.status === 409) {
@@ -66,29 +62,16 @@ export function createRealScorekeeperAdapter(request: AuthorizedRequestFn): Scor
       if (matchId && (!uuidSchema.safeParse(matchId).success || !sportIds.size)) {
         throw new AdapterError('NOT_FOUND', 'ไม่พบแมตช์ในกีฬาที่ได้รับมอบหมาย');
       }
-      let profile: Awaited<ReturnType<typeof getPublicEventProfile>>;
-      try {
-        profile = await getPublicEventProfile(slug);
-      } catch (cause) {
-        if (cause instanceof ApiError && [403, 404].includes(cause.status ?? 0)) {
-          throw new AdapterError(
-            'UNAVAILABLE',
-            'ยังโหลดข้อมูลการแข่งขันของงานนี้ไม่ได้ กรุณาติดต่อผู้ดูแลงานเพื่อเปิดการเข้าถึงข้อมูล',
-          );
-        }
-        throw cause;
-      }
-      if (profile.id !== member.eventId)
-        throw new AdapterError('FORBIDDEN', 'ข้อมูลไม่ตรงกับงานที่ได้รับมอบหมาย');
-      const [sportDtos, venueDtos, matchGroups] = await Promise.all([
-        getPublicSports(slug, member.eventId),
-        readVenues({ slug, id: member.eventId }),
-        Promise.all(
-          [...sportIds].map((sportId) =>
-            request((token) => tenantListMatchesApi(token, slug, undefined, { sportId })),
-          ),
+      const {
+        profile,
+        sports: sportDtos,
+        venues: venueDtos,
+      } = await request((token) => scorekeeperCompetitionApi(token, slug, member.eventId));
+      const matchGroups = await Promise.all(
+        [...sportIds].map((sportId) =>
+          request((token) => tenantListMatchesApi(token, slug, undefined, { sportId })),
         ),
-      ]);
+      );
       const sports = sportDtos.filter((sport) => sportIds.has(sport.id)).map(toSportRecord);
       const divisions = sportDtos
         .filter((sport) => sportIds.has(sport.id))
@@ -172,6 +155,7 @@ export function createRealScorekeeperAdapter(request: AuthorizedRequestFn): Scor
         venues: venueDtos.map(toVenueRecord),
         matches: selected.map((dto) => {
           const match = toMatchRecord(dto, divisionMap, new Map());
+          delete match.obsOverlayToken;
           const downstreamLocked = [dto.nextMatchId, dto.loserNextMatchId].some(
             (id) => id && ['live', 'finished'].includes(statusById.get(id) ?? ''),
           );

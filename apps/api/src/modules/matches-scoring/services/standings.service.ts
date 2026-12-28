@@ -4,6 +4,7 @@ import type { ScoringConfigV1, TieBreakerRulesV1 } from '@versport/shared';
 import { TenantPrismaService } from '../../../infrastructure/database/tenant-prisma.service';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { SportsDivisionsService } from '../../sports-divisions/services/sports-divisions.service';
+import type { resultAccess } from '../../tenant-context/competition-access';
 import { STANDINGS_CACHE_KEY } from '../constants/matches-scoring.constants';
 import { computeDivisionStandings } from '../domain/standings.domain';
 import type { DivisionStandingsResponse } from '../interfaces/auto-scheduler.interfaces';
@@ -27,6 +28,27 @@ export class StandingsService {
     private readonly sportsDivisionsService: SportsDivisionsService,
   ) {}
 
+  async getTenantStandings(
+    eventId: string,
+    divisionId: string,
+    access: ReturnType<typeof resultAccess>,
+  ) {
+    if (access.fullResults) return this.getDivisionStandings(eventId, divisionId);
+    const division = await this.sportsDivisionsService.getDivisionById(eventId, divisionId);
+    const fullDivision = access.sportIds.includes(division.sportId);
+    if (!fullDivision && !access.teamIds.length) throw new NotFoundException('Division not found');
+    const table = await this.getDivisionStandings(eventId, divisionId);
+    if (fullDivision) return table;
+    const groups = table.groups
+      .map((group) => ({
+        ...group,
+        rows: group.rows.filter((row) => access.teamIds.includes(row.teamId)),
+      }))
+      .filter((group) => group.rows.length > 0);
+    if (!groups.length) throw new NotFoundException('Division not found');
+    return { ...table, groups };
+  }
+
   async getDivisionStandings(
     eventId: string,
     divisionId: string,
@@ -37,7 +59,9 @@ export class StandingsService {
       const cachedRaw = await this.redis.get(cacheKey);
       if (cachedRaw) {
         const parsed = JSON.parse(cachedRaw) as Omit<DivisionStandingsResponse, 'cached'>;
-        return { ...parsed, cached: true };
+        if (parsed.eventId === eventId && parsed.divisionId === divisionId) {
+          return { ...parsed, cached: true };
+        }
       }
     } catch (error) {
       this.logger.warn(`Standings Redis read failed; computing live: ${(error as Error).message}`);

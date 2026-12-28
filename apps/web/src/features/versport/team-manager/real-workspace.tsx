@@ -17,7 +17,7 @@ import { TeamWorkspace } from '../team-workspace';
 import { ThemeScope } from '../theme-scope';
 import { TeamAlert, TeamError, TeamSkeleton, type TeamOperationalSummary } from './operation-ui';
 import { TeamOperations } from './operations';
-import { loadPublishedTeamCompetition, loadTeamContext } from './real-adapter';
+import { loadTeamCompetition, loadTeamContext } from './real-adapter';
 
 export function RealTeamManagerWorkspace({
   slug,
@@ -39,14 +39,11 @@ export function RealTeamManagerWorkspace({
   const teamOptions = Array.from(workspace?.teams.values() ?? []);
   const teamId = requestedTeam ?? teamOptions[0]?.id;
   const memberTeam = teamId === undefined ? undefined : workspace?.teams.get(teamId);
-  const isPublished =
-    workspace?.event.visibility === 'public' &&
-    ['active', 'archived'].includes(workspace.event.status);
   const competition = useQuery({
-    queryKey: [...key, 'published', workspace?.scope.id, memberTeam?.id],
+    queryKey: [...key, 'competition', workspace?.scope.id, memberTeam?.id],
     queryFn:
-      workspace && memberTeam && isPublished
-        ? ({ signal }) => loadPublishedTeamCompetition(workspace.scope, memberTeam.id, signal)
+      workspace && memberTeam
+        ? ({ signal }) => loadTeamCompetition(request, workspace.scope, memberTeam.id, signal)
         : skipToken,
   });
 
@@ -159,9 +156,9 @@ export function RealTeamManagerWorkspace({
     );
   }
 
-  const published = isPublished && competition.isSuccess ? competition.data : undefined;
+  const competitionData = competition.isSuccess ? competition.data : undefined;
   const team =
-    published?.team ??
+    competitionData?.team ??
     (memberTeam && {
       id: memberTeam.id,
       name: memberTeam.name,
@@ -171,9 +168,7 @@ export function RealTeamManagerWorkspace({
     });
   const competitionState =
     memberTeam &&
-    (!isPublished ? (
-      <TeamAlert>ข้อมูลการแข่งขันยังไม่เปิดเผยสำหรับงานนี้</TeamAlert>
-    ) : competition.isError ? (
+    (competition.isError ? (
       <div className="grid gap-3">
         <TeamError error={competition.error} />
         <ShadcnButton
@@ -253,7 +248,7 @@ export function RealTeamManagerWorkspace({
             }) => (
               <TeamOperations
                 scope={teamScope}
-                competition={published}
+                competition={competitionData}
                 activeTab={tab}
                 onTabChange={onTabChange}
                 summary={summary}
@@ -269,16 +264,16 @@ export function RealTeamManagerWorkspace({
         event: context.data.event,
         teamOptions,
         teams: team ? [team] : [],
-        entries: published?.entries ?? [],
-        divisions: published?.divisions ?? [],
-        sports: published?.sports ?? [],
-        venues: published?.venues ?? [],
-        opponents: published?.opponents ?? {},
-        matches: published?.matches ?? [],
-        placements: published?.placements ?? [],
-        medals: published?.medals ?? [],
+        entries: competitionData?.entries ?? [],
+        divisions: competitionData?.divisions ?? [],
+        sports: competitionData?.sports ?? [],
+        venues: competitionData?.venues ?? [],
+        opponents: competitionData?.opponents ?? {},
+        matches: competitionData?.matches ?? [],
+        placements: competitionData?.placements ?? [],
+        medals: competitionData?.medals ?? [],
       }}
-      standings={published?.standings}
+      standings={competitionData?.standings}
       competitionState={competitionState}
     />
   );

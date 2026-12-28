@@ -19,11 +19,18 @@ test('reference empty state has assignment counts, working refresh, help and acc
   const readsBefore = transport.reads.length;
   await page.getByRole('button', { name: 'รีเฟรชตรวจสอบอีกครั้ง', exact: true }).click();
   await expect.poll(() => transport.reads.length).toBeGreaterThan(readsBefore);
-  await page.locator('summary').click();
-  const account = page.getByRole('group', { name: 'เมนูบัญชีผู้บันทึกคะแนน' });
-  await expect(account.getByRole('link', { name: 'บัญชีของฉัน' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(account).toBeHidden();
+  const menu = page.getByRole('button', { name: 'เปิดเมนูผู้บันทึกคะแนน' });
+  const mobile = await menu.isVisible();
+  if (mobile) await menu.click();
+  const account = page.getByRole('navigation', { name: 'เมนูผู้บันทึกคะแนน', exact: true });
+  await expect(account.getByRole('link', { name: 'บัญชีและความปลอดภัย' })).toHaveAttribute(
+    'href',
+    '/me/account',
+  );
+  if (mobile) {
+    await page.keyboard.press('Escape');
+    await expect(account).toBeHidden();
+  }
   const help = page.getByRole('button', { name: /คู่มือการบันทึกผล|วิธีบันทึกคะแนน/ }).first();
   await help.click();
   const dialog = page.getByRole('dialog', { name: 'วิธีบันทึกคะแนน' });

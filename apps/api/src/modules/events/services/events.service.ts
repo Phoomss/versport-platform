@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
@@ -17,6 +18,7 @@ import type { RequestMetadata } from '../../../common/utils/request-metadata.uti
 import { TenantPrismaService } from '../../../infrastructure/database/tenant-prisma.service';
 import { QueueProducerService } from '../../../infrastructure/queue/queue-producer.service';
 import { StorageService } from '../../../infrastructure/storage/storage.service';
+import { RealtimePublisherService } from '../../realtime/services/realtime-publisher.service';
 import { AuditService } from '../../audit/services/audit.service';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import {
@@ -61,6 +63,7 @@ export class EventsService {
     private readonly auditService: AuditService,
     private readonly storageService: StorageService,
     private readonly queueProducer: QueueProducerService,
+    @Optional() private readonly realtime?: RealtimePublisherService,
   ) {}
 
   // ===========================================================================
@@ -424,6 +427,9 @@ export class EventsService {
       return event;
     });
 
+    if (updated.status !== EventStatus.active && updated.status !== EventStatus.archived) {
+      this.realtime?.revokePublicAudience(eventId);
+    }
     return this.mapEventSummary(updated);
   }
 
@@ -538,6 +544,7 @@ export class EventsService {
       return event;
     });
 
+    if (input.isPublic === false) this.realtime?.revokePublicAudience(eventId);
     return this.mapEventSummary(updated);
   }
 
@@ -742,6 +749,11 @@ export class EventsService {
     }
 
     return this.mapPublicEventProfile(event);
+  }
+
+  async getCompetitionProfile(eventId: string) {
+    const event = await this.prisma.platform.event.findUniqueOrThrow({ where: { id: eventId } });
+    return { ...this.mapPublicEventProfile(event), isPublic: event.isPublic };
   }
 
   private mapPublicEventProfile(event: Event): PublicEventProfile {

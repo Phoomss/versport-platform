@@ -8,7 +8,12 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
-import { eventRoom, matchRoom, obsRoom } from '../interfaces/realtime.interfaces';
+import {
+  eventRoom,
+  matchRoom,
+  obsRoom,
+  publicAudienceRoom,
+} from '../interfaces/realtime.interfaces';
 import { LiveStateService } from '../services/live-state.service';
 import { RealtimePublisherService } from '../services/realtime-publisher.service';
 
@@ -64,6 +69,7 @@ export class LiveScoreGateway implements OnGatewayInit {
         slug: body?.slug,
         eventId: body?.eventId,
       });
+      await this.registerAudience(client, event.id);
       const room = eventRoom(event.id);
       await client.join(room);
       return {
@@ -102,6 +108,7 @@ export class LiveScoreGateway implements OnGatewayInit {
         };
       }
       const resync = await this.liveStateService.getPublicLiveMatch(body.slug, body.matchId);
+      await this.registerAudience(client, resync.eventId);
       const room = matchRoom(resync.matchId);
       await client.join(room);
       await client.join(eventRoom(resync.eventId));
@@ -158,6 +165,18 @@ export class LiveScoreGateway implements OnGatewayInit {
       pong: true,
       serverTime: new Date().toISOString(),
     };
+  }
+
+  private async registerAudience(client: Socket, eventId: string) {
+    const room = publicAudienceRoom(eventId);
+    await client.join(room);
+    try {
+      // Visibility may have changed while the initial read was in flight.
+      await this.liveStateService.resolvePublicEvent({ eventId });
+    } catch (error) {
+      await client.leave(room);
+      throw error;
+    }
   }
 
   private formatErrorAck(error: unknown, fallbackCode: string): Record<string, unknown> {

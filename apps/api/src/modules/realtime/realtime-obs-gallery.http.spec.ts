@@ -843,6 +843,7 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
 
       const obsOk = await gateway.handleJoinObs(socket, { token: initialObsToken });
       expect(obsOk.ok).toBe(true);
+      expect(JSON.stringify(obsOk).includes(initialObsToken)).toBe(false);
       expect(joined).toContain(obsRoom(initialObsToken));
       expect(obsOk.resync).toMatchObject({
         matchId,
@@ -910,6 +911,8 @@ describe('Sprint 2.2 Integration — Real-Time WebSocket Gateway, OBS Overlay, M
         (e) => e.event === REALTIME_EVENTS.MATCH_SCORE_UPDATED,
       );
       expect(scoreBroadcast).toBeDefined();
+      expect(scoreBroadcast!.payload).not.toHaveProperty('obsOverlayToken');
+      expect(JSON.stringify(scoreBroadcast).includes(initialObsToken)).toBe(false);
       expect(scoreBroadcast!.targets).toEqual(
         expect.arrayContaining([
           eventRoom(eventPublicId),

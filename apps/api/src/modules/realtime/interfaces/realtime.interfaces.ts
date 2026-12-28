@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { MatchOutcome, MatchStatus, ResultStatus } from '@versport/database';
 import type { SocialCardConfigV1 } from '@versport/shared';
 
@@ -10,9 +11,12 @@ export const REALTIME_EVENTS = {
   OBS_TOKEN_ROTATED: 'obs:token_rotated',
 } as const;
 
+// Separate from eventRoom so leave:event cannot keep a match subscription past unpublishing.
+export const publicAudienceRoom = (eventId: string): string => `public-audience:${eventId}`;
 export const eventRoom = (eventId: string): string => `event:${eventId}`;
 export const matchRoom = (matchId: string): string => `match:${matchId}`;
-export const obsRoom = (obsOverlayToken: string): string => `obs:${obsOverlayToken}`;
+export const obsRoom = (obsOverlayToken: string): string =>
+  `obs:${createHash('sha256').update(obsOverlayToken).digest('hex')}`;
 
 export interface LiveMatchEntrySlot {
   slot: number;
