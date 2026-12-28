@@ -70,6 +70,7 @@ describe('Sprint 3.2 HTTP Integration — Disputes Workflow & E-Certificates Pip
   const tmAId = generateUuidV7();
   const tmBId = generateUuidV7();
   const tmCId = generateUuidV7();
+  const multiTeamManagerId = generateUuidV7();
 
   const teamAId = generateUuidV7();
   const teamBId = generateUuidV7();
@@ -120,6 +121,7 @@ describe('Sprint 3.2 HTTP Integration — Disputes Workflow & E-Certificates Pip
       [tmAId, makeUser(tmAId, 'tm-a')],
       [tmBId, makeUser(tmBId, 'tm-b')],
       [tmCId, makeUser(tmCId, 'tm-c')],
+      [multiTeamManagerId, makeUser(multiTeamManagerId, 'tm-multi')],
     ]);
 
     eventRow = {
@@ -444,6 +446,20 @@ describe('Sprint 3.2 HTTP Integration — Disputes Workflow & E-Certificates Pip
         scorekeeperAssignments: [],
       },
     ];
+
+    memberships.push(
+      ...[teamBId, teamAId].map((teamId) => ({
+        id: generateUuidV7(),
+        eventId,
+        userId: multiTeamManagerId,
+        role: EventRole.team_manager,
+        teamId,
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+        scorekeeperAssignments: [],
+      })),
+    );
 
     queryRawSpy = jest.fn().mockResolvedValue([{ id: matchId }]);
 
@@ -976,6 +992,21 @@ describe('Sprint 3.2 HTTP Integration — Disputes Workflow & E-Certificates Pip
         .expect(200);
       expect(tmAList.body.items).toHaveLength(1);
 
+      const multiTeamToken = await signToken(multiTeamManagerId);
+      const selectedTeamDisputes = await request(app.getHttpServer())
+        .get('/api/v1/e/su-s32/disputes')
+        .query({ teamId: teamAId })
+        .set('Authorization', `Bearer ${multiTeamToken}`)
+        .expect(200);
+      expect(selectedTeamDisputes.body.items.map((item: Dispute) => item.id)).toEqual([disputeId]);
+      expect(selectedTeamDisputes.body.pagination.total).toBe(1);
+
+      await request(app.getHttpServer())
+        .get('/api/v1/e/su-s32/disputes')
+        .query({ teamId: teamCId })
+        .set('Authorization', `Bearer ${multiTeamToken}`)
+        .expect(403);
+
       // Attach extra evidence while open -> 201
       await request(app.getHttpServer())
         .post(`/api/v1/e/su-s32/disputes/${disputeId}/attachments`)
@@ -1089,6 +1120,31 @@ describe('Sprint 3.2 HTTP Integration — Disputes Workflow & E-Certificates Pip
       certAId = certA.id;
       certAVerifyCode = certA.verifyCode;
       expect(certAVerifyCode).toHaveLength(12);
+
+      const multiTeamToken = await signToken(multiTeamManagerId);
+      const selectedTeamCertificates = await request(app.getHttpServer())
+        .get('/api/v1/e/su-s32/certificates')
+        .query({ teamId: teamAId })
+        .set('Authorization', `Bearer ${multiTeamToken}`)
+        .expect(200);
+      expect(selectedTeamCertificates.body.items.map((item: Certificate) => item.id)).toEqual([
+        certAId,
+      ]);
+      expect(selectedTeamCertificates.body.pagination.total).toBe(1);
+
+      const defaultTeamCertificates = await request(app.getHttpServer())
+        .get('/api/v1/e/su-s32/certificates')
+        .set('Authorization', `Bearer ${multiTeamToken}`)
+        .expect(200);
+      expect(
+        defaultTeamCertificates.body.items.map((item: { teamId: string }) => item.teamId),
+      ).toEqual([teamBId]);
+
+      await request(app.getHttpServer())
+        .get('/api/v1/e/su-s32/certificates')
+        .query({ teamId: teamCId })
+        .set('Authorization', `Bearer ${multiTeamToken}`)
+        .expect(403);
 
       // Idempotent second call skips already-active certificates
       const reIssueRes = await request(app.getHttpServer())

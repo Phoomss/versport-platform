@@ -276,16 +276,21 @@ export class CertificatesService {
     let scopedTeamId = query.teamId;
 
     if (!isAdmin) {
-      const tmTeam = memberships.find(
-        (m) => m.isActive && m.role === EVENT_ROLES.TEAM_MANAGER && m.teamId,
+      const membership = memberships.find(
+        (m) =>
+          m.isActive &&
+          m.role === EVENT_ROLES.TEAM_MANAGER &&
+          m.teamId &&
+          (!query.teamId || m.teamId === query.teamId),
       );
-      if (!tmTeam?.teamId) {
+      if (!membership?.teamId) {
         throw new ForbiddenException({
           code: ERROR_CODES.FORBIDDEN,
-          message: 'Active team manager membership is required to view certificates',
+          message:
+            'Active team manager membership for the requested team is required to view certificates',
         });
       }
-      scopedTeamId = tmTeam.teamId;
+      scopedTeamId = membership.teamId;
     }
 
     const where: Prisma.CertificateWhereInput = {

@@ -266,14 +266,21 @@ export class DisputesService {
     let scopedTeamId = query.teamId;
 
     if (!isAdmin) {
-      const tmTeamId = this.getTeamManagerTeamId(memberships);
-      if (!tmTeamId) {
+      const membership = memberships.find(
+        (m) =>
+          m.isActive &&
+          m.role === EVENT_ROLES.TEAM_MANAGER &&
+          m.teamId &&
+          (!query.teamId || m.teamId === query.teamId),
+      );
+      if (!membership?.teamId) {
         throw new ForbiddenException({
           code: ERROR_CODES.FORBIDDEN,
-          message: 'Active team manager membership is required to view disputes',
+          message:
+            'Active team manager membership for the requested team is required to view disputes',
         });
       }
-      scopedTeamId = tmTeamId;
+      scopedTeamId = membership.teamId;
     }
 
     const where: Prisma.DisputeWhereInput = {
@@ -602,13 +609,6 @@ export class DisputesService {
     }
 
     return tmMemberships[0]!.teamId!;
-  }
-
-  private getTeamManagerTeamId(memberships: EventMembershipContext[]): string | null {
-    const found = memberships.find(
-      (m) => m.isActive && m.role === EVENT_ROLES.TEAM_MANAGER && m.teamId,
-    );
-    return found?.teamId ?? null;
   }
 
   private isEventAdminOrSuper(
