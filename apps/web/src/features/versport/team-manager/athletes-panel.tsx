@@ -14,8 +14,11 @@ import {
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useState, type FormEvent } from 'react';
+import { ShadcnButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
+import { ShadcnInput } from '@/components/ui/input';
+import { ShadcnSelect } from '@/components/ui/select';
+import { ShadcnTextarea } from '@/components/ui/textarea';
 import {
   type AthleteItemDto,
   type AthleteIdentity,
@@ -36,14 +39,15 @@ import {
   TableFooter,
   TableToolbar,
 } from '../control-ui';
-import { Button, FormField, Input, Select } from '../primitives';
-import { Notice } from '../ui';
 import {
+  checkboxClass,
   formActions,
   privateDownloadUrl,
   ReadState,
+  TeamAlert,
   TeamDialog,
   TeamError,
+  TeamField,
   type TeamScope,
 } from './operation-ui';
 
@@ -115,18 +119,14 @@ export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
   return (
     <div className="grid min-w-0 gap-4">
       {scope.registrationClosed && !scope.readOnly && (
-        <Notice kind="warning">
+        <TeamAlert variant="warning">
           ช่วงลงทะเบียนปิดอยู่ สามารถตรวจสอบข้อมูลและเปิดบัตร E-ID ที่ออกแล้วได้
-        </Notice>
+        </TeamAlert>
       )}
-      {message && <Notice kind="success">{message}</Notice>}
+      {message && <TeamAlert variant="success">{message}</TeamAlert>}
 
       <TableCard>
-        <TableToolbar
-          countText={
-            data ? `ทั้งหมด ${data.pagination.total} คน` : undefined
-          }
-        >
+        <TableToolbar countText={data ? `ทั้งหมด ${data.pagination.total} คน` : undefined}>
           <form
             className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
             onSubmit={(event) => {
@@ -149,21 +149,21 @@ export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
               }}
               maxLength={100}
             />
-            <Button type="submit">
+            <ShadcnButton type="submit" variant="outline">
               <Search size={15} aria-hidden="true" />
               ค้นหา
-            </Button>
+            </ShadcnButton>
           </form>
           {canWrite && (
             <div className="flex flex-wrap items-center gap-2">
-              <Button primary onClick={() => setDialog('create')}>
+              <ShadcnButton type="button" variant="default" onClick={() => setDialog('create')}>
                 <UserPlus size={15} aria-hidden="true" />
                 ลงทะเบียนนักกีฬา
-              </Button>
-              <Button onClick={() => setDialog('import')}>
+              </ShadcnButton>
+              <ShadcnButton type="button" variant="outline" onClick={() => setDialog('import')}>
                 <Upload size={15} aria-hidden="true" />
                 นำเข้าหลายคน
-              </Button>
+              </ShadcnButton>
             </div>
           )}
         </TableToolbar>
@@ -190,7 +190,7 @@ export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
                               ` · ${identifiers[athlete.identifierType as keyof typeof identifiers]}`}
                           </p>
                           {athlete.rejectionReason && (
-                            <p className="mt-1 text-xs font-medium text-[var(--color-status-danger-fg)]">
+                            <p className="mt-1 text-xs font-medium text-destructive-foreground">
                               หมายเหตุให้แก้ไข: {athlete.rejectionReason}
                             </p>
                           )}
@@ -217,20 +217,26 @@ export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
                           <StatusDotBadge status="live">มี E-ID</StatusDotBadge>
                         )}
                         {athlete.hasActiveEid && (
-                          <Button
+                          <ShadcnButton
+                            type="button"
+                            variant="outline"
+                            size="sm"
                             onClick={() => setSelected({ athlete, openEid: true })}
-                            className="min-h-[44px] px-3 text-xs"
+                            className="px-3 text-xs"
                           >
                             <QrCode size={15} aria-hidden="true" />
                             บัตร E-ID
-                          </Button>
+                          </ShadcnButton>
                         )}
-                        <Button
+                        <ShadcnButton
+                          type="button"
+                          variant="outline"
+                          size="sm"
                           onClick={() => setSelected({ athlete })}
-                          className="min-h-[44px] px-3.5 text-xs"
+                          className="px-3.5 text-xs"
                         >
                           รายละเอียด
-                        </Button>
+                        </ShadcnButton>
                       </div>
                     </li>
                   ))}
@@ -258,14 +264,22 @@ export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
                   action={
                     canWrite && !search ? (
                       <div className="flex flex-wrap justify-center gap-2">
-                        <Button primary onClick={() => setDialog('create')}>
+                        <ShadcnButton
+                          type="button"
+                          variant="default"
+                          onClick={() => setDialog('create')}
+                        >
                           <UserPlus size={15} aria-hidden="true" />
                           ลงทะเบียนนักกีฬา
-                        </Button>
-                        <Button onClick={() => setDialog('import')}>
+                        </ShadcnButton>
+                        <ShadcnButton
+                          type="button"
+                          variant="outline"
+                          onClick={() => setDialog('import')}
+                        >
                           <Upload size={15} aria-hidden="true" />
                           นำเข้าหลายคน
-                        </Button>
+                        </ShadcnButton>
                       </div>
                     ) : undefined
                   }
@@ -370,7 +384,14 @@ function AthleteDetail({
       ? query.data
       : undefined;
 
-  if (autoOpenEid && athlete?.hasActiveEid && !autoTriggered && !card && !eid.isPending && !eid.error) {
+  if (
+    autoOpenEid &&
+    athlete?.hasActiveEid &&
+    !autoTriggered &&
+    !card &&
+    !eid.isPending &&
+    !eid.error
+  ) {
     setAutoTriggered(true);
     eid.mutate();
   }
@@ -414,14 +435,12 @@ function AthleteDetail({
               height={264}
               className="max-w-full rounded-xl border border-border bg-white p-2"
             />
-            <a
-              className="vs-button inline-flex min-h-11 items-center gap-2"
-              href={card.qr}
-              download={`athlete-eid-${athleteId}.png`}
-            >
-              <Download size={16} aria-hidden="true" />
-              ดาวน์โหลด QR
-            </a>
+            <ShadcnButton asChild variant="outline">
+              <a href={card.qr} download={`athlete-eid-${athleteId}.png`}>
+                <Download size={16} aria-hidden="true" />
+                ดาวน์โหลด QR
+              </a>
+            </ShadcnButton>
           </Card>
         </div>
       </TeamDialog>
@@ -441,7 +460,8 @@ function AthleteDetail({
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">
-                    {identifiers[athlete.identifierType as keyof typeof identifiers] ?? 'รหัสประจำตัว'}
+                    {identifiers[athlete.identifierType as keyof typeof identifiers] ??
+                      'รหัสประจำตัว'}
                   </dt>
                   <dd className="font-medium text-foreground">{athlete.studentCode}</dd>
                 </div>
@@ -467,21 +487,28 @@ function AthleteDetail({
             </div>
 
             {athlete.rejectionReason && (
-              <Notice kind="warning">เหตุผลที่ต้องแก้ไข: {athlete.rejectionReason}</Notice>
+              <TeamAlert variant="warning">
+                เหตุผลที่ต้องแก้ไข: {athlete.rejectionReason}
+              </TeamAlert>
             )}
 
             <div className={formActions}>
               {athlete.hasActiveEid && (
-                <Button primary disabled={eid.isPending} onClick={() => eid.mutate()}>
+                <ShadcnButton
+                  type="button"
+                  variant="default"
+                  disabled={eid.isPending}
+                  onClick={() => eid.mutate()}
+                >
                   <IdCard size={16} aria-hidden="true" />
                   เปิดบัตร E-ID
-                </Button>
+                </ShadcnButton>
               )}
               {canWrite && !athlete.anonymizedAt && (
-                <Button onClick={() => setEdit(true)}>
+                <ShadcnButton type="button" variant="outline" onClick={() => setEdit(true)}>
                   <Pencil size={15} aria-hidden="true" />
                   แก้ไขข้อมูล
-                </Button>
+                </ShadcnButton>
               )}
             </div>
 
@@ -494,25 +521,30 @@ function AthleteDetail({
                   if (file instanceof File && file.size) photo.mutate(file);
                 }}
               >
-                <FormField label="อัปโหลดรูปนักกีฬา (JPG, PNG หรือ WebP)">
-                  <Input
+                <TeamField label="อัปโหลดรูปนักกีฬา (JPG, PNG หรือ WebP)">
+                  <ShadcnInput
                     type="file"
                     name="photo"
                     accept="image/jpeg,image/png,image/webp"
                     required
                   />
-                </FormField>
-                <Button className="justify-self-start" type="submit" disabled={photo.isPending}>
+                </TeamField>
+                <ShadcnButton
+                  type="submit"
+                  variant="outline"
+                  className="justify-self-start"
+                  disabled={photo.isPending}
+                >
                   <Upload size={15} aria-hidden="true" />
                   {photo.isPending ? 'กำลังบันทึก...' : 'บันทึกรูป'}
-                </Button>
+                </ShadcnButton>
               </form>
             )}
 
             {(photo.error || eid.error) && <TeamError error={(photo.error ?? eid.error)!} />}
           </div>
         ) : (
-          <Notice kind="error">ไม่สามารถเปิดข้อมูลนักกีฬาของทีมที่เลือกได้</Notice>
+          <TeamAlert variant="error">ไม่สามารถเปิดข้อมูลนักกีฬาของทีมที่เลือกได้</TeamAlert>
         )}
       </ReadState>
     </TeamDialog>
@@ -564,8 +596,8 @@ function AthleteForm({
       close={close}
     >
       <form className="grid gap-3.5" onSubmit={submit}>
-        <FormField label="ชื่อ-นามสกุล">
-          <Input
+        <TeamField label="ชื่อ-นามสกุล">
+          <ShadcnInput
             name="fullName"
             placeholder="เช่น สมชาย ใจดี"
             required
@@ -573,42 +605,52 @@ function AthleteForm({
             maxLength={255}
             defaultValue={athlete?.fullName}
           />
-        </FormField>
-        <FormField label="ประเภทเลขประจำตัว">
-          <Select name="identifierType" defaultValue={athlete?.identifierType ?? 'student_code'}>
+        </TeamField>
+        <TeamField label="ประเภทเลขประจำตัว">
+          <ShadcnSelect
+            name="identifierType"
+            defaultValue={athlete?.identifierType ?? 'student_code'}
+          >
             {Object.entries(identifiers).map(([id, label]) => (
               <option value={id} key={id}>
                 {label}
               </option>
             ))}
-          </Select>
-        </FormField>
-        <FormField label="รหัสประจำตัว">
-          <Input
+          </ShadcnSelect>
+        </TeamField>
+        <TeamField label="รหัสประจำตัว">
+          <ShadcnInput
             name="studentCode"
             placeholder="เช่น 654230001"
             required
             maxLength={64}
             defaultValue={athlete?.studentCode}
           />
-        </FormField>
+        </TeamField>
         {athlete?.isVerified && (
-          <Notice kind="warning">หากเปลี่ยนข้อมูลประจำตัว ผู้ดูแลงานจะต้องตรวจรับรองใหม่อีกครั้ง</Notice>
+          <TeamAlert variant="warning">
+            หากเปลี่ยนข้อมูลประจำตัว ผู้ดูแลงานจะต้องตรวจรับรองใหม่อีกครั้ง
+          </TeamAlert>
         )}
         {!athlete && (
           <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background/60 px-3 py-2 text-sm">
-            <Input type="checkbox" name="consent" required />
+            <input type="checkbox" name="consent" required className={checkboxClass} />
             <span>ยืนยันว่าได้รับความยินยอมจากนักกีฬาในการใช้ข้อมูลแล้ว</span>
           </label>
         )}
         {mutation.error && <TeamError error={mutation.error} />}
         <div className={formActions}>
-          <Button primary type="submit" disabled={mutation.isPending}>
+          <ShadcnButton type="submit" variant="default" disabled={mutation.isPending}>
             {mutation.isPending ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
-          </Button>
-          <Button disabled={mutation.isPending} onClick={close}>
+          </ShadcnButton>
+          <ShadcnButton
+            type="button"
+            variant="outline"
+            disabled={mutation.isPending}
+            onClick={close}
+          >
             ยกเลิก
-          </Button>
+          </ShadcnButton>
         </div>
       </form>
     </TeamDialog>
@@ -681,10 +723,11 @@ function BulkImport({
         }}
       >
         <p className="rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
-          คัดลอก 2 คอลัมน์จาก Excel หรือ Google Sheets (รหัสนักศึกษา [Tab] ชื่อ-นามสกุล) แล้ววางด้านล่าง รองรับสูงสุด 200 คนต่อครั้ง
+          คัดลอก 2 คอลัมน์จาก Excel หรือ Google Sheets (รหัสนักศึกษา [Tab] ชื่อ-นามสกุล) แล้ววางด้านล่าง
+          รองรับสูงสุด 200 คนต่อครั้ง
         </p>
-        <FormField label="รายชื่อนักกีฬา (รหัสนักศึกษาและชื่อ คั่นด้วย Tab)">
-          <Textarea
+        <TeamField label="รายชื่อนักกีฬา (รหัสนักศึกษาและชื่อ คั่นด้วย Tab)">
+          <ShadcnTextarea
             value={text}
             placeholder={'654230001\tสมชาย ใจดี\n654230002\tสมหญิง รักเรียน'}
             onChange={(event) => {
@@ -695,23 +738,23 @@ function BulkImport({
             required
             maxLength={66_000}
           />
-        </FormField>
-        <FormField label="เมื่อมีรายการผิดพลาด">
-          <Select name="mode">
+        </TeamField>
+        <TeamField label="เมื่อมีรายการผิดพลาด">
+          <ShadcnSelect name="mode">
             <option value="atomic">หยุดนำเข้าทั้งชุด (ปลอดภัยกว่า)</option>
             <option value="partial">นำเข้าเฉพาะรายการที่ผ่าน</option>
-          </Select>
-        </FormField>
+          </ShadcnSelect>
+        </TeamField>
         <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background/60 px-3 py-2 text-sm">
-          <Input type="checkbox" required />
+          <input type="checkbox" required className={checkboxClass} />
           <span>ยืนยันว่าได้รับความยินยอมจากนักกีฬาทุกรายแล้ว</span>
         </label>
-        {feedback && <Notice kind="error">{feedback}</Notice>}
+        {feedback && <TeamAlert variant="error">{feedback}</TeamAlert>}
         {summary && (
           <div className="grid gap-2">
-            <Notice kind="success">
+            <TeamAlert variant="success">
               นำเข้าสำเร็จ {summary.importedCount} คน · ข้าม {summary.skippedCount} คน
-            </Notice>
+            </TeamAlert>
             {summary.skipped.length > 0 && (
               <ul className="grid gap-1 rounded-xl border border-border bg-background p-3 text-xs text-muted-foreground">
                 {summary.skipped.map((row) => (
@@ -725,12 +768,21 @@ function BulkImport({
         )}
         {importMutation.error && <TeamError error={importMutation.error} />}
         <div className={formActions}>
-          <Button type="submit" primary disabled={importMutation.isPending || !!summary}>
+          <ShadcnButton
+            type="submit"
+            variant="default"
+            disabled={importMutation.isPending || !!summary}
+          >
             {importMutation.isPending ? 'กำลังนำเข้า...' : 'นำเข้ารายชื่อ'}
-          </Button>
-          <Button disabled={importMutation.isPending} onClick={close}>
+          </ShadcnButton>
+          <ShadcnButton
+            type="button"
+            variant="outline"
+            disabled={importMutation.isPending}
+            onClick={close}
+          >
             ปิด
-          </Button>
+          </ShadcnButton>
         </div>
       </form>
     </TeamDialog>

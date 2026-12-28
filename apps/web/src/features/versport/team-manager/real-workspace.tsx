@@ -1,14 +1,16 @@
 'use client';
 
 import { skipToken, useQuery } from '@tanstack/react-query';
+import { RefreshCw } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { ShadcnButton } from '@/components/ui/button';
 import { SessionGate } from '../auth/account';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import { AdapterError } from '../contracts';
-import { Button, Skeleton } from '../primitives';
 import { TeamWorkspace } from '../team-workspace';
 import { ThemeScope } from '../theme-scope';
-import { Action, ErrorNotice, Notice } from '../ui';
+import { TeamAlert, TeamError, TeamSkeleton } from './operation-ui';
 import { TeamOperations } from './operations';
 import { loadPublishedTeamCompetition, loadTeamContext } from './real-adapter';
 
@@ -47,10 +49,10 @@ export function RealTeamManagerWorkspace({
     return (
       <ThemeScope
         theme={{ preset: 'Athletic', mode: 'light' }}
-        className="vs-surface min-h-dvh bg-background text-foreground"
+        className="min-h-dvh bg-background font-sans text-foreground"
       >
-        <main id="main-content" className="vs-public">
-          <Skeleton />
+        <main id="main-content" className="mx-auto grid w-full max-w-4xl gap-4 px-4 py-8">
+          <TeamSkeleton label="กำลังโหลดพื้นที่ผู้จัดการทีม…" />
         </main>
       </ThemeScope>
     );
@@ -62,12 +64,20 @@ export function RealTeamManagerWorkspace({
     return (
       <ThemeScope
         theme={{ preset: 'Athletic', mode: 'light' }}
-        className="vs-surface min-h-dvh bg-background text-foreground"
+        className="min-h-dvh bg-background font-sans text-foreground"
       >
-        <main id="main-content" className="vs-public vs-stack">
-          <h1>พื้นที่ผู้จัดการทีม</h1>
-          <ErrorNotice error={context.error} />
-          <Button onClick={() => void context.refetch()}>ลองอีกครั้ง</Button>
+        <main id="main-content" className="mx-auto grid w-full max-w-4xl gap-4 px-4 py-8">
+          <h1 className="text-2xl font-bold">พื้นที่ผู้จัดการทีม</h1>
+          <TeamError error={context.error} />
+          <ShadcnButton
+            type="button"
+            variant="outline"
+            className="justify-self-start"
+            onClick={() => void context.refetch()}
+          >
+            <RefreshCw size={15} aria-hidden="true" />
+            ลองอีกครั้ง
+          </ShadcnButton>
         </main>
       </ThemeScope>
     );
@@ -76,12 +86,14 @@ export function RealTeamManagerWorkspace({
     return (
       <ThemeScope
         theme={{ preset: 'Athletic', mode: 'light' }}
-        className="vs-surface min-h-dvh bg-background text-foreground"
+        className="min-h-dvh bg-background font-sans text-foreground"
       >
-        <main id="main-content" className="vs-public vs-stack">
-          <h1>พื้นที่ผู้จัดการทีม</h1>
-          <Notice kind="error">คุณไม่ได้รับมอบหมายให้จัดการทีมนี้</Notice>
-          <Action href={pathname}>กลับพื้นที่ทีม</Action>
+        <main id="main-content" className="mx-auto grid w-full max-w-4xl gap-4 px-4 py-8">
+          <h1 className="text-2xl font-bold">พื้นที่ผู้จัดการทีม</h1>
+          <TeamAlert variant="error">คุณไม่ได้รับมอบหมายให้จัดการทีมนี้</TeamAlert>
+          <ShadcnButton asChild variant="outline" className="justify-self-start">
+            <Link href={pathname}>กลับพื้นที่ทีม</Link>
+          </ShadcnButton>
         </main>
       </ThemeScope>
     );
@@ -100,14 +112,22 @@ export function RealTeamManagerWorkspace({
   const competitionState =
     memberTeam &&
     (!isPublished ? (
-      <Notice>ข้อมูลการแข่งขันยังไม่เปิดเผยสำหรับงานนี้</Notice>
+      <TeamAlert>ข้อมูลการแข่งขันยังไม่เปิดเผยสำหรับงานนี้</TeamAlert>
     ) : competition.isError ? (
-      <div className="vs-stack">
-        <ErrorNotice error={competition.error} />
-        <Button onClick={() => void competition.refetch()}>ลองอีกครั้ง</Button>
+      <div className="grid gap-3">
+        <TeamError error={competition.error} />
+        <ShadcnButton
+          type="button"
+          variant="outline"
+          className="justify-self-start"
+          onClick={() => void competition.refetch()}
+        >
+          <RefreshCw size={15} aria-hidden="true" />
+          ลองอีกครั้ง
+        </ShadcnButton>
       </div>
     ) : competition.isPending ? (
-      <Skeleton />
+      <TeamSkeleton label="กำลังโหลดข้อมูลการแข่งขันของทีม…" />
     ) : undefined);
   const event = context.data.event;
   const now = Date.now();

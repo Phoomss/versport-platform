@@ -17,8 +17,11 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ShadcnButton } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
+import { ShadcnInput } from '@/components/ui/input';
+import { ShadcnSelect } from '@/components/ui/select';
+import { ShadcnTextarea } from '@/components/ui/textarea';
 import {
   type CertificateItemDto,
   type DisputeItemDto,
@@ -37,15 +40,16 @@ import {
 } from '../../../lib/api-event-admin-extended';
 import { EmptyPanel, StatusDotBadge, TableCard, TableFooter, TableToolbar } from '../control-ui';
 import type { TeamWorkspaceData } from '../contracts';
-import { Button, FormField, Input, Select } from '../primitives';
-import { Action, dateLabel, Notice } from '../ui';
+import { dateLabel } from '../ui';
 import { TeamAthletesPanel } from './athletes-panel';
 import {
   formActions,
   privateDownloadUrl,
   ReadState,
+  TeamAlert,
   TeamDialog,
   TeamError,
+  TeamField,
   type TeamOperationTab,
   type TeamScope,
 } from './operation-ui';
@@ -88,25 +92,23 @@ export function TeamOperations({
       <div
         role="group"
         aria-label="งานผู้จัดการทีม"
-        className="grid grid-cols-2 gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-[0_1px_2px_rgba(17,23,16,0.03)] sm:inline-flex sm:w-fit sm:flex-wrap"
+        className="grid grid-cols-2 gap-1.5 rounded-2xl border border-border bg-card p-1.5 shadow-xs sm:inline-flex sm:w-fit sm:flex-wrap"
       >
         {tabs.map(({ key, label, icon: Icon }) => {
           const active = tab === key;
           return (
-            <button
+            <ShadcnButton
               key={key}
               type="button"
+              size="sm"
+              variant={active ? 'default' : 'ghost'}
               aria-pressed={active}
               onClick={() => selectTab(key)}
-              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                active
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-              }`}
+              className={active ? undefined : 'text-muted-foreground hover:text-accent-foreground'}
             >
               <Icon size={16} aria-hidden="true" />
               <span>{label}</span>
-            </button>
+            </ShadcnButton>
           );
         })}
       </div>
@@ -253,8 +255,8 @@ function EntryRosters({
     <div className="grid min-w-0 gap-4">
       <Card>
         <CardContent className="grid gap-3 p-4 sm:p-5">
-          <FormField label="เลือกรายการสมัคร (กีฬา / รุ่น)">
-            <Select
+          <TeamField label="เลือกรายการสมัคร (กีฬา / รุ่น)">
+            <ShadcnSelect
               value={entryId}
               disabled={mutation.isPending}
               onChange={(event) => {
@@ -268,10 +270,12 @@ function EntryRosters({
                   {entryLabel(entry.divisionId, entry.id)}
                 </option>
               ))}
-            </Select>
-          </FormField>
+            </ShadcnSelect>
+          </TeamField>
           {scope.registrationClosed && !scope.readOnly && (
-            <Notice kind="warning">ช่วงลงทะเบียนปิดอยู่ ไม่สามารถเพิ่มหรือแก้ไขรายชื่อได้</Notice>
+            <TeamAlert variant="warning">
+              ช่วงลงทะเบียนปิดอยู่ ไม่สามารถเพิ่มหรือแก้ไขรายชื่อได้
+            </TeamAlert>
           )}
         </CardContent>
       </Card>
@@ -313,8 +317,8 @@ function EntryRosters({
                           mutation.mutate({ type: 'add', id: candidate });
                       }}
                     >
-                      <FormField label="เพิ่มนักกีฬาในรายการนี้">
-                        <Select
+                      <TeamField label="เพิ่มนักกีฬาในรายการนี้">
+                        <ShadcnSelect
                           value={candidate}
                           onChange={(event) => setCandidate(event.target.value)}
                           required
@@ -325,22 +329,26 @@ function EntryRosters({
                               {fullName} ({studentCode})
                             </option>
                           ))}
-                        </Select>
-                      </FormField>
-                      <Button primary type="submit" disabled={!candidate || mutation.isPending}>
+                        </ShadcnSelect>
+                      </TeamField>
+                      <ShadcnButton
+                        type="submit"
+                        variant="default"
+                        disabled={!candidate || mutation.isPending}
+                      >
                         <Plus size={16} aria-hidden="true" />
                         เพิ่มในรายการ
-                      </Button>
+                      </ShadcnButton>
                     </form>
                   ) : candidates.data?.length === 0 ? (
                     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                       <span className="text-muted-foreground">
                         ยังไม่มีรายชื่อนักกีฬาในทีม กรุณาลงทะเบียนนักกีฬาก่อน
                       </span>
-                      <Button primary onClick={onGoToAthletes}>
+                      <ShadcnButton type="button" variant="default" onClick={onGoToAthletes}>
                         <UserPlus size={15} aria-hidden="true" />
                         ไปลงทะเบียนนักกีฬา
-                      </Button>
+                      </ShadcnButton>
                     </div>
                   ) : (
                     <p className="text-xs text-muted-foreground">
@@ -353,7 +361,9 @@ function EntryRosters({
 
             {quotaReached && canWrite && (
               <div className="border-b border-border px-4 py-3 sm:px-5">
-                <Notice>จำนวนนักกีฬาครบโควตาสูงสุดของรุ่นนี้แล้ว ({roster.maxAthletesPerTeam} คน)</Notice>
+                <TeamAlert>
+                  จำนวนนักกีฬาครบโควตาสูงสุดของรุ่นนี้แล้ว ({roster.maxAthletesPerTeam} คน)
+                </TeamAlert>
               </div>
             )}
 
@@ -380,28 +390,34 @@ function EntryRosters({
                     </div>
                     {canWrite && (
                       <div className="flex flex-wrap items-center gap-2">
-                        <Button
+                        <ShadcnButton
+                          type="button"
+                          variant="outline"
+                          size="sm"
                           disabled={mutation.isPending}
                           onClick={() => {
                             mutation.reset();
                             setTarget({ athlete: row, remove: false });
                           }}
-                          className="min-h-[44px] px-3 text-xs"
+                          className="px-3 text-xs"
                         >
                           <Pencil size={14} aria-hidden="true" />
                           แก้ไขบทบาท / สถานะ
-                        </Button>
-                        <Button
+                        </ShadcnButton>
+                        <ShadcnButton
+                          type="button"
+                          variant="outline"
+                          size="sm"
                           disabled={mutation.isPending}
                           onClick={() => {
                             mutation.reset();
                             setTarget({ athlete: row, remove: true });
                           }}
-                          className="min-h-[44px] px-3 text-xs"
+                          className="px-3 text-xs"
                         >
                           <Trash2 size={14} aria-hidden="true" />
                           นำออก
-                        </Button>
+                        </ShadcnButton>
                       </div>
                     )}
                   </li>
@@ -428,7 +444,7 @@ function EntryRosters({
             )}
           </TableCard>
         ) : (
-          <Notice kind="error">ข้อมูลบัญชีรายชื่อไม่ตรงกับทีมที่เลือก</Notice>
+          <TeamAlert variant="error">ข้อมูลบัญชีรายชื่อไม่ตรงกับทีมที่เลือก</TeamAlert>
         )}
       </ReadState>
 
@@ -465,33 +481,38 @@ function EntryRosters({
               </p>
             ) : (
               <>
-                <FormField label="บทบาทในรายการ (ไม่บังคับ)">
-                  <Input
+                <TeamField label="บทบาทในรายการ (ไม่บังคับ)">
+                  <ShadcnInput
                     name="role"
                     placeholder="เช่น กัปตันทีม, ตัวจริง, ตัวสำรอง"
                     maxLength={64}
                     defaultValue={target.athlete.roleInEntry ?? ''}
                   />
-                </FormField>
-                <FormField label="สถานะ">
-                  <Select name="status" defaultValue={target.athlete.status}>
+                </TeamField>
+                <TeamField label="สถานะ">
+                  <ShadcnSelect name="status" defaultValue={target.athlete.status}>
                     {Object.entries(rosterLabels).map(([id, label]) => (
                       <option value={id} key={id}>
                         {label}
                       </option>
                     ))}
-                  </Select>
-                </FormField>
+                  </ShadcnSelect>
+                </TeamField>
               </>
             )}
             {mutation.error && <TeamError error={mutation.error} />}
             <div className={formActions}>
-              <Button primary type="submit" disabled={mutation.isPending}>
+              <ShadcnButton type="submit" variant="default" disabled={mutation.isPending}>
                 {target.remove ? 'ยืนยันนำออก' : 'บันทึก'}
-              </Button>
-              <Button onClick={() => setTarget(undefined)} disabled={mutation.isPending}>
+              </ShadcnButton>
+              <ShadcnButton
+                type="button"
+                variant="outline"
+                onClick={() => setTarget(undefined)}
+                disabled={mutation.isPending}
+              >
                 ยกเลิก
-              </Button>
+              </ShadcnButton>
             </div>
           </form>
         </TeamDialog>
@@ -581,17 +602,16 @@ function TeamDisputes({
   return (
     <div className="grid min-w-0 gap-4">
       <TableCard>
-        <TableToolbar
-          countText={data ? `ทั้งหมด ${data.pagination.total} คำร้อง` : undefined}
-        >
+        <TableToolbar countText={data ? `ทั้งหมด ${data.pagination.total} คำร้อง` : undefined}>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <p className="text-xs text-muted-foreground">
               ยื่นคำร้องได้ภายใน 30 นาทีหลังผลแมตช์ของทีมผ่านการตรวจรับรอง
             </p>
           </div>
           {!scope.readOnly && (
-            <Button
-              primary
+            <ShadcnButton
+              type="button"
+              variant="default"
               disabled={!matches.length}
               onClick={() => {
                 submit.reset();
@@ -601,7 +621,7 @@ function TeamDisputes({
             >
               <Scale size={15} aria-hidden="true" />
               ยื่นคำร้องคัดค้านผล
-            </Button>
+            </ShadcnButton>
           )}
         </TableToolbar>
 
@@ -627,12 +647,15 @@ function TeamDisputes({
                       </div>
                       <p className="mt-1.5 text-sm text-foreground">{item.reason}</p>
                     </div>
-                    <Button
+                    <ShadcnButton
+                      type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => setSelected(item.id)}
-                      className="min-h-[44px] shrink-0 px-3.5 text-xs"
+                      className="shrink-0 px-3.5 text-xs"
                     >
                       ดูคำร้อง
-                    </Button>
+                    </ShadcnButton>
                   </li>
                 ))}
               </ul>
@@ -679,11 +702,11 @@ function TeamDisputes({
                 submit.mutate({ matchId, reason });
             }}
           >
-            <Notice kind="warning">
+            <TeamAlert variant="warning">
               ยื่นคำร้องภายใน 30 นาทีหลังรับรองผล การส่งคำร้องจะเข้าสู่การพิจารณาของผู้ดูแลงาน
-            </Notice>
-            <FormField label="แมตช์ที่ต้องการคัดค้าน">
-              <Select name="match" required defaultValue={prefillMatchId}>
+            </TeamAlert>
+            <TeamField label="แมตช์ที่ต้องการคัดค้าน">
+              <ShadcnSelect name="match" required defaultValue={prefillMatchId}>
                 <option value="">เลือกแมตช์...</option>
                 {matches.map((match) => (
                   <option key={match.id} value={match.id}>
@@ -691,10 +714,10 @@ function TeamDisputes({
                     {match.matchNumber ?? match.round} · {dateLabel(match.startsAt)}
                   </option>
                 ))}
-              </Select>
-            </FormField>
-            <FormField label="เหตุผลที่คัดค้าน (อย่างน้อย 10 ตัวอักษร)">
-              <Textarea
+              </ShadcnSelect>
+            </TeamField>
+            <TeamField label="เหตุผลที่คัดค้าน (อย่างน้อย 10 ตัวอักษร)">
+              <ShadcnTextarea
                 name="reason"
                 placeholder="อธิบายรายละเอียดเหตุผลและข้อเท็จจริงที่ต้องการให้ตรวจสอบ..."
                 required
@@ -702,15 +725,20 @@ function TeamDisputes({
                 maxLength={2000}
                 rows={4}
               />
-            </FormField>
+            </TeamField>
             {submit.error && <TeamError error={submit.error} />}
             <div className={formActions}>
-              <Button primary type="submit" disabled={submit.isPending}>
+              <ShadcnButton type="submit" variant="default" disabled={submit.isPending}>
                 {submit.isPending ? 'กำลังส่งคำร้อง...' : 'ยืนยันยื่นคำร้อง'}
-              </Button>
-              <Button disabled={submit.isPending} onClick={() => setNewOpen(false)}>
+              </ShadcnButton>
+              <ShadcnButton
+                type="button"
+                variant="outline"
+                disabled={submit.isPending}
+                onClick={() => setNewOpen(false)}
+              >
                 ยกเลิก
-              </Button>
+              </ShadcnButton>
             </div>
           </form>
         </TeamDialog>
@@ -759,9 +787,9 @@ function DisputeDetail({ scope, id, close }: { scope: TeamScope; id: string; clo
               <p className="mt-1 text-sm text-foreground">{item.reason}</p>
             </Card>
             {item.decisionNote && (
-              <Notice kind={item.status === 'upheld' ? 'success' : 'warning'}>
+              <TeamAlert variant={item.status === 'upheld' ? 'success' : 'warning'}>
                 บันทึกผลการพิจารณา: {item.decisionNote}
-              </Notice>
+              </TeamAlert>
             )}
             {item.attachments.length > 0 && (
               <div className="grid gap-2">
@@ -772,10 +800,12 @@ function DisputeDetail({ scope, id, close }: { scope: TeamScope; id: string; clo
                       attachment.downloadSignedUrl &&
                       privateDownloadUrl(attachment.downloadSignedUrl);
                     return href ? (
-                      <Action key={attachment.id} href={href}>
-                        <Paperclip size={14} aria-hidden="true" />
-                        เปิดหลักฐาน {index + 1}
-                      </Action>
+                      <ShadcnButton key={attachment.id} asChild variant="outline" size="sm">
+                        <Link href={href} target="_blank" rel="noreferrer">
+                          <Paperclip size={14} aria-hidden="true" />
+                          เปิดหลักฐาน {index + 1}
+                        </Link>
+                      </ShadcnButton>
                     ) : null;
                   })}
                 </div>
@@ -790,24 +820,29 @@ function DisputeDetail({ scope, id, close }: { scope: TeamScope; id: string; clo
                   if (file instanceof File && file.size) upload.mutate(file);
                 }}
               >
-                <FormField label="แนบหลักฐานเพิ่มเติม (JPG, PNG, WebP หรือ PDF)">
-                  <Input
+                <TeamField label="แนบหลักฐานเพิ่มเติม (JPG, PNG, WebP หรือ PDF)">
+                  <ShadcnInput
                     type="file"
                     name="file"
                     required
                     accept="image/jpeg,image/png,image/webp,application/pdf"
                   />
-                </FormField>
-                <Button className="justify-self-start" type="submit" disabled={upload.isPending}>
+                </TeamField>
+                <ShadcnButton
+                  type="submit"
+                  variant="outline"
+                  className="justify-self-start"
+                  disabled={upload.isPending}
+                >
                   <Paperclip size={15} aria-hidden="true" />
                   {upload.isPending ? 'กำลังอัปโหลด...' : 'แนบไฟล์'}
-                </Button>
+                </ShadcnButton>
               </form>
             )}
             {upload.error && <TeamError error={upload.error} />}
           </div>
         ) : (
-          <Notice kind="error">คำร้องไม่อยู่ในทีมที่เลือก</Notice>
+          <TeamAlert variant="error">คำร้องไม่อยู่ในทีมที่เลือก</TeamAlert>
         )}
       </ReadState>
     </TeamDialog>
@@ -847,16 +882,19 @@ function TeamCertificates({ scope }: Pick<Props, 'scope'>) {
   return (
     <div className="grid min-w-0 gap-4">
       <TableCard>
-        <TableToolbar
-          countText={data ? `ทั้งหมด ${data.pagination.total} ฉบับ` : undefined}
-        >
+        <TableToolbar countText={data ? `ทั้งหมด ${data.pagination.total} ฉบับ` : undefined}>
           <p className="min-w-0 flex-1 text-xs text-muted-foreground">
             เมื่อผู้จัดงานออกเกียรติบัตรและสร้างไฟล์ PDF เสร็จสมบูรณ์ จะสามารถดาวน์โหลดได้ทันที
           </p>
-          <Button disabled={query.isFetching} onClick={() => void query.refetch()}>
+          <ShadcnButton
+            type="button"
+            variant="outline"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
             <RefreshCw size={15} aria-hidden="true" />
             อัปเดตสถานะเกียรติบัตร
-          </Button>
+          </ShadcnButton>
         </TableToolbar>
 
         <ReadState query={query}>
@@ -896,18 +934,20 @@ function TeamCertificates({ scope }: Pick<Props, 'scope'>) {
                       )}
                     </div>
                     {item.status === 'active' && item.pdfReady && (
-                      <Button
-                        primary
+                      <ShadcnButton
+                        type="button"
+                        variant="default"
+                        size="sm"
                         onClick={() => {
                           download.reset();
                           setCertificate(item);
                           download.mutate(item.id);
                         }}
-                        className="min-h-[44px] shrink-0 px-3.5 text-xs"
+                        className="shrink-0 px-3.5 text-xs"
                       >
                         <Download size={15} aria-hidden="true" />
                         ดาวน์โหลดเกียรติบัตร
-                      </Button>
+                      </ShadcnButton>
                     )}
                   </li>
                 ))}
@@ -944,20 +984,17 @@ function TeamCertificates({ scope }: Pick<Props, 'scope'>) {
           }}
         >
           <div className="grid gap-3">
-            {download.isPending && <Notice>กำลังขอลิงก์ดาวน์โหลด PDF…</Notice>}
+            {download.isPending && <TeamAlert>กำลังขอลิงก์ดาวน์โหลด PDF…</TeamAlert>}
             {download.error && <TeamError error={download.error} />}
             {link && download.data?.certificateId === certificate.id && (
               <div className="grid gap-3">
-                <Notice kind="success">ลิงก์ดาวน์โหลดพร้อมใช้งานแล้ว</Notice>
-                <Link
-                  className="vs-button vs-primary inline-flex min-h-11 items-center justify-center gap-2"
-                  href={link}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Download size={16} aria-hidden="true" />
-                  เปิดไฟล์ PDF
-                </Link>
+                <TeamAlert variant="success">ลิงก์ดาวน์โหลดพร้อมใช้งานแล้ว</TeamAlert>
+                <ShadcnButton asChild variant="default">
+                  <Link href={link} target="_blank" rel="noreferrer">
+                    <Download size={16} aria-hidden="true" />
+                    เปิดไฟล์ PDF
+                  </Link>
+                </ShadcnButton>
               </div>
             )}
           </div>

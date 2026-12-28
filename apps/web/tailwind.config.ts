@@ -50,6 +50,7 @@ const config: Config = {
       fontFamily: {
         sans: ['var(--versport-font, "Noto Sans Thai")', 'system-ui', 'sans-serif'],
         display: ['var(--versport-display, "Barlow Condensed")', 'sans-serif'],
+        numeric: ['var(--vs-font-numeric, "Inter")', 'system-ui', 'sans-serif'],
       },
     },
   },

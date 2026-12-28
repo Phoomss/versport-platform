@@ -21,6 +21,7 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -39,14 +40,13 @@ import {
 } from './control-layout';
 import { EmptyPanel, StatStrip, StatusDotBadge } from './control-ui';
 import type { TeamWorkspaceData } from './contracts';
-import { Button } from './primitives';
 import { MedalTable } from './public-competition/medals';
 import { eventPath } from './routes';
 import { TeamCrest } from './team-crest';
-import type { TeamOperationTab } from './team-manager/operation-ui';
+import { TeamAlert, type TeamOperationTab } from './team-manager/operation-ui';
 import { matchTeamIdentity, TeamMatchCard, teamMatchLabel } from './team-match';
 import { ThemeScope } from './theme-scope';
-import { Action, EventIdentity, Hero, MatchCard, Notice, matchStatusLabels } from './ui';
+import { EventIdentity, Hero, MatchCard, matchStatusLabels } from './ui';
 
 type View =
   | 'home'
@@ -121,7 +121,7 @@ const medals = [
   {
     type: 'gold',
     label: 'ทอง',
-    className: 'border-[#f5d080] bg-[#fef7e0] text-[#7c5308]',
+    className: 'border-amber-200 bg-amber-50 text-amber-900',
   },
   {
     type: 'silver',
@@ -131,7 +131,7 @@ const medals = [
   {
     type: 'bronze',
     label: 'ทองแดง',
-    className: 'border-[#e8c3ab] bg-[#fdf1e8] text-[#7c3f1d]',
+    className: 'border-orange-200 bg-orange-50 text-orange-900',
   },
 ] as const;
 
@@ -284,13 +284,13 @@ export function TeamWorkspace({
           onClick: () => openCenter('all'),
           badge:
             liveCount > 0 ? (
-              <span className="rounded-full bg-[#dcfce7] px-2 py-0.5 text-[0.7rem] font-bold text-[#166534]">
+              <Badge variant="live" className="px-2 py-0 text-[0.7rem]">
                 สด {liveCount}
-              </span>
+              </Badge>
             ) : upcoming.length > 0 ? (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[0.7rem] font-semibold text-muted-foreground tabular-nums">
+              <Badge variant="secondary" className="px-2 py-0 text-[0.7rem] tabular-nums">
                 {upcoming.length}
-              </span>
+              </Badge>
             ) : undefined,
         },
         {
@@ -529,7 +529,7 @@ export function TeamWorkspace({
                 >
                   <Medal size={18} aria-hidden="true" />
                   <span className="text-xs font-semibold [overflow-wrap:anywhere]">{label}</span>
-                  <strong className="font-[family-name:var(--vs-font-numeric)] text-2xl font-bold leading-none tabular-nums">
+                  <strong className="font-numeric text-2xl font-bold leading-none tabular-nums">
                     {medalRow[type]}
                   </strong>
                 </li>
@@ -671,28 +671,30 @@ export function TeamWorkspace({
     view === 'home' ? (
       <>
         {isPublic && (
-          <Action href={publicPath}>
-            <ExternalLink size={16} aria-hidden="true" />
-            ดูหน้าสาธารณะ
-          </Action>
+          <ShadcnButton asChild variant="outline">
+            <Link href={publicPath}>
+              <ExternalLink size={16} aria-hidden="true" />
+              ดูหน้าสาธารณะ
+            </Link>
+          </ShadcnButton>
         )}
         {hasOperations && team ? (
-          <Button primary onClick={() => openOperation('athletes')}>
+          <ShadcnButton type="button" variant="default" onClick={() => openOperation('athletes')}>
             <IdCard size={16} aria-hidden="true" />
             จัดการทีม
-          </Button>
+          </ShadcnButton>
         ) : (
-          <Button primary onClick={() => openCenter('all')}>
+          <ShadcnButton type="button" variant="default" onClick={() => openCenter('all')}>
             <CalendarDays size={16} aria-hidden="true" />
             ดูการแข่งขันของทีม
-          </Button>
+          </ShadcnButton>
         )}
       </>
     ) : view === 'match' ? (
-      <Button onClick={() => setView('matches')}>
+      <ShadcnButton type="button" variant="outline" onClick={() => setView('matches')}>
         <ArrowLeft size={16} aria-hidden="true" />
         กลับรายการแข่งขัน
-      </Button>
+      </ShadcnButton>
     ) : undefined;
 
   const headingMeta =
@@ -711,7 +713,7 @@ export function TeamWorkspace({
 
   return (
     <ThemeScope
-      className="vs-surface vs-ea-shell min-h-dvh bg-background text-foreground [overflow-wrap:anywhere]"
+      className="min-h-dvh bg-background font-sans text-foreground [overflow-wrap:anywhere]"
       theme={{ preset: 'Athletic', mode: 'light' }}
     >
       <ControlPanelFrame
@@ -756,14 +758,16 @@ export function TeamWorkspace({
         )}
       >
         {restricted && (
-          <Notice kind="warning">{restricted} · พื้นที่นี้เปิดให้อ่านอย่างเดียว</Notice>
+          <TeamAlert variant="warning">
+            {restricted} · พื้นที่นี้เปิดให้อ่านอย่างเดียว
+          </TeamAlert>
         )}
 
         {view === 'home' &&
           (team ? (
             <div className="grid min-w-0 gap-5">
               {/* Team Identity Card */}
-              <Card className="border-border bg-card shadow-[0_1px_2px_rgba(17,23,16,0.03)]">
+              <Card className="border-border bg-card shadow-xs">
                 <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
                   <div className="flex min-w-0 items-center gap-3.5">
                     <TeamCrest name={team.name} logoUrl={team.logoUrl} size="lg" highlighted />
@@ -791,11 +795,15 @@ export function TeamWorkspace({
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {hasOperations && (
-                      <Button primary onClick={() => openOperation('athletes')}>
+                      <ShadcnButton
+                        type="button"
+                        variant="default"
+                        onClick={() => openOperation('athletes')}
+                      >
                         จัดการทีม
-                      </Button>
+                      </ShadcnButton>
                     )}
-                    <ShadcnButton variant="outline" onClick={() => openCenter('all')}>
+                    <ShadcnButton type="button" variant="outline" onClick={() => openCenter('all')}>
                       ดูการแข่งขันของทีม
                       <ArrowRight size={16} aria-hidden="true" />
                     </ShadcnButton>
@@ -862,6 +870,7 @@ export function TeamWorkspace({
                             แมตช์ถัดไปและกำลังแข่งขัน
                           </h2>
                           <ShadcnButton
+                            type="button"
                             variant="ghost"
                             size="sm"
                             onClick={() => openCenter('upcoming')}
@@ -888,6 +897,7 @@ export function TeamWorkspace({
                                     .map((item) => (
                                       <li key={item.id} className="py-1.5">
                                         <ShadcnButton
+                                          type="button"
                                           variant="ghost"
                                           onClick={() => openMatch(item.id)}
                                           className="h-auto w-full justify-between gap-2 whitespace-normal px-1.5 py-2 text-left"
@@ -937,6 +947,7 @@ export function TeamWorkspace({
                             ผลการแข่งขันล่าสุด
                           </h2>
                           <ShadcnButton
+                            type="button"
                             variant="ghost"
                             size="sm"
                             onClick={() => openCenter('results')}
@@ -981,11 +992,12 @@ export function TeamWorkspace({
                         </CardHeader>
                         <CardContent className="grid gap-1.5 pt-0">
                           {quickShortcuts.map(({ key, label, hint, icon: Icon, onClick }) => (
-                            <button
+                            <ShadcnButton
                               key={key}
                               type="button"
+                              variant="ghost"
                               onClick={onClick}
-                              className="group flex min-h-[54px] w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className="group h-auto min-h-[54px] w-full justify-between gap-3 rounded-xl px-2.5 py-2 text-left font-normal hover:bg-muted/50"
                             >
                               <div className="flex min-w-0 items-center gap-3">
                                 <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-foreground/80 group-hover:bg-card group-hover:text-accent-foreground">
@@ -1005,7 +1017,7 @@ export function TeamWorkspace({
                                 aria-hidden="true"
                                 className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
                               />
-                            </button>
+                            </ShadcnButton>
                           ))}
                         </CardContent>
                       </Card>
@@ -1112,17 +1124,21 @@ export function TeamWorkspace({
                       {hasOperations &&
                         event.status === 'active' &&
                         match.resultStatus === 'verified' && (
-                          <Button
+                          <ShadcnButton
+                            type="button"
+                            variant="outline"
                             onClick={() => openOperation('disputes', match.id)}
                           >
                             <Scale size={15} aria-hidden="true" />
                             ยื่นคำร้องคัดค้านผล
-                          </Button>
+                          </ShadcnButton>
                         )}
                       {isPublic && (
-                        <Action href={`${publicPath}/matches/${encodeURIComponent(match.id)}`}>
-                          ดูผลสาธารณะ <ExternalLink size={15} aria-hidden="true" />
-                        </Action>
+                        <ShadcnButton asChild variant="outline">
+                          <Link href={`${publicPath}/matches/${encodeURIComponent(match.id)}`}>
+                            ดูผลสาธารณะ <ExternalLink size={15} aria-hidden="true" />
+                          </Link>
+                        </ShadcnButton>
                       )}
                     </div>
                   </Card>
@@ -1132,9 +1148,13 @@ export function TeamWorkspace({
                   icon={CalendarDays}
                   title="ไม่พบแมตช์ของทีม"
                   action={
-                    <Button onClick={() => setView('matches')}>
+                    <ShadcnButton
+                      type="button"
+                      variant="outline"
+                      onClick={() => setView('matches')}
+                    >
                       กลับรายการแข่งขันของทีม
-                    </Button>
+                    </ShadcnButton>
                   }
                 />
               ))}
@@ -1181,9 +1201,9 @@ export function TeamWorkspace({
                 <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
                   <Hero event={event} profile="preview" profileHeading="h2">
                     {isPublic && (
-                      <Action href={`${publicPath}/schedule`} primary>
-                        ดูตารางการแข่งขัน
-                      </Action>
+                      <ShadcnButton asChild variant="default">
+                        <Link href={`${publicPath}/schedule`}>ดูตารางการแข่งขัน</Link>
+                      </ShadcnButton>
                     )}
                   </Hero>
                   {sample && (
