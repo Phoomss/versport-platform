@@ -8,6 +8,7 @@ import { AdapterError } from '../contracts';
 import { Button, Skeleton } from '../primitives';
 import { TeamWorkspace } from '../team-workspace';
 import { Action, ErrorNotice, Notice } from '../ui';
+import { TeamOperations } from './operations';
 import { loadPublishedTeamCompetition, loadTeamContext } from './real-adapter';
 
 export function RealTeamManagerWorkspace({
@@ -92,9 +93,31 @@ export function RealTeamManagerWorkspace({
     ) : competition.isPending ? (
       <Skeleton />
     ) : undefined);
+  const event = context.data.event;
+  const now = Date.now();
+  const registrationClosed = Boolean(
+    (event.registrationOpenAt && Date.parse(event.registrationOpenAt) > now) ||
+    (event.registrationCloseAt && Date.parse(event.registrationCloseAt) < now),
+  );
   return (
     <TeamWorkspace
       key={teamId}
+      operations={
+        memberTeam && (
+          <TeamOperations
+            scope={{
+              slug,
+              request,
+              eventId: context.data.scope.id,
+              teamId: memberTeam.id,
+              key: [...key, 'operations', memberTeam.id],
+              readOnly: event.status !== 'active',
+              registrationClosed,
+            }}
+            competition={published}
+          />
+        )
+      }
       data={{
         event: context.data.event,
         teamOptions,

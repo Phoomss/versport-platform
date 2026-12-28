@@ -575,6 +575,221 @@ export async function tenantCreateTeamAthleteApi(
   );
 }
 
+type AthleteRegistration = Parameters<typeof tenantCreateTeamAthleteApi>[3];
+export type AthleteIdentity = Omit<AthleteRegistration, 'consentAccepted'>;
+
+const teamAthletesPath = (slug: string, teamId: string) =>
+  `${eventPrefix(slug)}/teams/${encodeURIComponent(teamId)}/athletes`;
+
+function teamJson<T>(
+  token: string,
+  url: string,
+  schema: z.ZodType<T>,
+  signal?: AbortSignal,
+  mutation?: { method: 'POST' | 'PATCH' | 'DELETE'; body?: object },
+) {
+  return sendApiRequest((init) => fetch(url, init), {
+    method: mutation?.method ?? 'GET',
+    credentials: 'omit',
+    headers: bearerHeaders(token),
+    signal,
+    decode: (payload) => schema.parse(payload),
+    ...(mutation?.body && { json: { value: mutation.body, encode: (body: object) => body } }),
+  });
+}
+
+export function tenantListTeamAthletesApi(
+  token: string,
+  slug: string,
+  teamId: string,
+  query: { search?: string; page?: number; limit?: number },
+  signal?: AbortSignal,
+) {
+  return teamJson(
+    token,
+    teamAthletesPath(slug, teamId) + buildQuery(query),
+    paginatedAthletesSchema,
+    signal,
+  );
+}
+
+export function tenantGetTeamAthleteApi(
+  token: string,
+  slug: string,
+  teamId: string,
+  id: string,
+  signal?: AbortSignal,
+) {
+  return teamJson(
+    token,
+    `${teamAthletesPath(slug, teamId)}/${encodeURIComponent(id)}`,
+    athleteItemSchema,
+    signal,
+  );
+}
+
+export function tenantUpdateTeamAthleteApi(
+  token: string,
+  slug: string,
+  teamId: string,
+  id: string,
+  body: Partial<AthleteIdentity>,
+) {
+  return teamJson(
+    token,
+    `${teamAthletesPath(slug, teamId)}/${encodeURIComponent(id)}`,
+    athleteItemSchema,
+    undefined,
+    { method: 'PATCH', body },
+  );
+}
+
+export function tenantGetTeamAthleteEidApi(
+  token: string,
+  slug: string,
+  teamId: string,
+  id: string,
+) {
+  return teamJson(
+    token,
+    `${teamAthletesPath(slug, teamId)}/${encodeURIComponent(id)}/e-id`,
+    athleteEidCardSchema,
+  );
+}
+
+export function tenantUploadTeamAthletePhotoApi(
+  token: string,
+  slug: string,
+  teamId: string,
+  id: string,
+  file: File,
+) {
+  const form = new FormData();
+  form.append('file', file);
+  return sendMultipartFormRequest(
+    `${teamAthletesPath(slug, teamId)}/${encodeURIComponent(id)}/photo`,
+    token,
+    form,
+    (payload) => athleteItemSchema.parse(payload),
+  );
+}
+
+const bulkImportAthleteSchema = z.object({
+  mode: z.enum(['atomic', 'partial']),
+  totalSubmitted: z.number(),
+  importedCount: z.number(),
+  skippedCount: z.number(),
+  imported: z.array(athleteItemSchema),
+  skipped: z.array(
+    z.object({
+      rowIndex: z.number(),
+      studentCode: z.string(),
+      code: z.string(),
+      reason: z.string(),
+    }),
+  ),
+});
+export function tenantImportTeamAthletesApi(
+  token: string,
+  slug: string,
+  teamId: string,
+  mode: 'atomic' | 'partial',
+  athletes: AthleteRegistration[],
+) {
+  return teamJson(
+    token,
+    `${teamAthletesPath(slug, teamId)}/bulk-import`,
+    bulkImportAthleteSchema,
+    undefined,
+    {
+      method: 'POST',
+      body: { mode, athletes },
+    },
+  );
+}
+
+const entryAthleteStatus = z.enum(['active', 'withdrawn', 'disqualified']);
+const entryAthleteDto = z.object({
+  id: uuidSchema,
+  eventId: uuidSchema,
+  entryId: uuidSchema,
+  athleteId: uuidSchema,
+  roleInEntry: z.string().nullable(),
+  status: entryAthleteStatus,
+  createdAt: z.string(),
+  athlete: athleteItemSchema.pick({
+    id: true,
+    teamId: true,
+    studentCode: true,
+    fullName: true,
+    isVerified: true,
+  }),
+});
+const entryRosterDto = z.object({
+  entryId: uuidSchema,
+  teamId: uuidSchema,
+  divisionId: uuidSchema,
+  minAthletesPerTeam: z.number().nullable(),
+  maxAthletesPerTeam: z.number().nullable(),
+  activeCount: z.number(),
+  athletes: z.array(entryAthleteDto),
+});
+export type EntryAthleteDto = z.infer<typeof entryAthleteDto>;
+const entryRosterPath = (slug: string, entryId: string) =>
+  `${eventPrefix(slug)}/entries/${encodeURIComponent(entryId)}/athletes`;
+
+export function tenantListEntryAthletesApi(
+  token: string,
+  slug: string,
+  entryId: string,
+  signal?: AbortSignal,
+) {
+  return teamJson(token, entryRosterPath(slug, entryId), entryRosterDto, signal);
+}
+
+export function tenantAddEntryAthleteApi(
+  token: string,
+  slug: string,
+  entryId: string,
+  athleteId: string,
+) {
+  return teamJson(token, entryRosterPath(slug, entryId), entryAthleteDto, undefined, {
+    method: 'POST',
+    body: { athleteId },
+  });
+}
+
+export function tenantUpdateEntryAthleteApi(
+  token: string,
+  slug: string,
+  entryId: string,
+  athleteId: string,
+  body: Pick<EntryAthleteDto, 'roleInEntry' | 'status'>,
+) {
+  return teamJson(
+    token,
+    `${entryRosterPath(slug, entryId)}/${encodeURIComponent(athleteId)}`,
+    entryAthleteDto,
+    undefined,
+    { method: 'PATCH', body },
+  );
+}
+
+export function tenantRemoveEntryAthleteApi(
+  token: string,
+  slug: string,
+  entryId: string,
+  athleteId: string,
+) {
+  return teamJson(
+    token,
+    `${entryRosterPath(slug, entryId)}/${encodeURIComponent(athleteId)}`,
+    z.object({ removed: z.literal(true), entryId: uuidSchema, athleteId: uuidSchema }),
+    undefined,
+    { method: 'DELETE' },
+  );
+}
+
 export async function tenantVerifyAthleteApi(
   accessToken: string,
   slug: string,
@@ -710,6 +925,21 @@ export async function tenantListDisputesApi(
       signal,
       decode: (payload) => paginatedDisputesSchema.parse(payload),
     },
+  );
+}
+
+export function tenantSubmitTeamDisputeApi(
+  token: string,
+  slug: string,
+  matchId: string,
+  input: { teamId: string; reason: string },
+) {
+  return teamJson(
+    token,
+    `${eventPrefix(slug)}/matches/${encodeURIComponent(matchId)}/disputes`,
+    disputeItemSchema,
+    undefined,
+    { method: 'POST', body: input },
   );
 }
 

@@ -124,6 +124,81 @@ test('seeded Team Manager workspace uses real competition data and enforces scop
   expect(otherTeam).toBeTruthy();
   const ownAthletes = await page.request.get(`${eventApi}/teams/${team.id}/athletes`, { headers });
   expect(ownAthletes.ok()).toBeTruthy();
+  await page.getByRole('button', { name: 'ภาพรวมทีม', exact: true }).click();
+  if (assignments.length > 1) {
+    await selector.selectOption(team.id);
+    await expect(page.getByRole('heading', { name: team.name, exact: true })).toBeVisible();
+  }
+  const athleteResponse = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === `${eventApi}/teams/${team.id}/athletes`,
+  );
+  await page.getByRole('button', { name: 'จัดการทีม', exact: true }).first().click();
+  expect((await athleteResponse).status()).toBe(200);
+  const operations = page.getByRole('region', { name: 'จัดการข้อมูลทีม' });
+  const tasks = operations.getByRole('group', { name: 'งานผู้จัดการทีม' });
+  const athletes = (await ownAthletes.json()).items;
+  if (athletes.length) {
+    await expect(operations.getByRole('list', { name: 'นักกีฬาของทีม' })).toContainText(
+      athletes[0].fullName,
+    );
+    await operations.getByRole('button', { name: 'รายละเอียด', exact: true }).first().click();
+    const detail = page.getByRole('dialog', { name: 'ข้อมูลนักกีฬา' });
+    await expect(detail).toContainText(athletes[0].fullName);
+    await detail.getByRole('button', { name: 'ปิด', exact: true }).click();
+
+    const activeCard = athletes.find((item: { hasActiveEid: boolean }) => item.hasActiveEid);
+    if (activeCard) {
+      await operations
+        .getByRole('searchbox', { name: 'ค้นหานักกีฬาของทีม' })
+        .fill(activeCard.studentCode);
+      await operations.getByRole('button', { name: 'ค้นหา', exact: true }).click();
+      const athleteRow = operations
+        .getByRole('listitem')
+        .filter({ hasText: activeCard.studentCode });
+      await athleteRow.getByRole('button', { name: 'รายละเอียด', exact: true }).click();
+      await detail.getByRole('button', { name: 'เปิดบัตร E-ID', exact: true }).click();
+      const card = page.getByRole('dialog', { name: 'บัตรนักกีฬาดิจิทัล (E-ID)' });
+      await expect(card.getByRole('img', { name: 'QR บัตรนักกีฬา' })).toBeVisible();
+      await card.getByRole('button', { name: 'ปิด', exact: true }).click();
+      await detail.getByRole('button', { name: 'ปิด', exact: true }).click();
+    }
+  }
+  const rosterResponse = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname.startsWith(`${eventApi}/entries/`) &&
+      new URL(response.url()).pathname.endsWith('/athletes'),
+  );
+  await tasks.getByRole('button', { name: 'รายชื่อตามรุ่น', exact: true }).click();
+  expect((await rosterResponse).status()).toBe(200);
+  await expect(operations.getByRole('heading', { name: 'บัญชีรายชื่อผู้ลงแข่งขัน' })).toBeVisible();
+  for (const [label, endpoint] of [
+    ['คำร้องคัดค้าน', 'disputes'],
+    ['เกียรติบัตร', 'certificates'],
+  ]) {
+    const listed = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === `${eventApi}/${endpoint}`,
+    );
+    await tasks.getByRole('button', { name: label, exact: true }).click();
+    const response = await listed;
+    expect(response.status()).toBe(200);
+    expect(new URL(response.url()).searchParams.get('teamId')).toBe(team.id);
+    const { items: records } = await response.json();
+    expect(records.every((item: { teamId: string }) => item.teamId === team.id)).toBe(true);
+    const otherTeamRecords = await page.request.get(
+      `${eventApi}/${endpoint}?teamId=${otherTeam.id}`,
+      { headers },
+    );
+    expect(otherTeamRecords.status()).toBe(403);
+    await expect(
+      operations.getByRole('button', { name: /^(รับรองนักกีฬา|ออกเกียรติบัตร|เพิกถอน)/ }),
+    ).toHaveCount(0);
+  }
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
   const otherAthletes = await page.request.get(`${eventApi}/teams/${otherTeam.id}/athletes`, {
     headers,
   });

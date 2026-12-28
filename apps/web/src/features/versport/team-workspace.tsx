@@ -25,7 +25,7 @@ import {
   Action, Brand, Empty, EventIdentity, Hero, MatchCard, Notice, matchStatusLabels,
 } from './ui';
 
-type View = 'home' | 'matches' | 'match' | 'more' | 'sports' | 'placements' | 'preview';
+type View = 'home' | 'matches' | 'match' | 'more' | 'sports' | 'placements' | 'operations' | 'preview';
 const titles: Record<View, string> = {
   home: 'พื้นที่ผู้จัดการทีม',
   matches: 'การแข่งขันของทีม',
@@ -33,6 +33,7 @@ const titles: Record<View, string> = {
   more: 'เพิ่มเติม',
   sports: 'ข้อมูลกีฬาของทีม',
   placements: 'อันดับและเหรียญของทีม',
+  operations: 'จัดการทีม',
   preview: 'ตัวอย่างธีมงาน',
 };
 const lifecycle = {
@@ -69,6 +70,7 @@ export function TeamWorkspace({
   data,
   standings = [],
   competitionState,
+  operations,
 }: {
   data: TeamWorkspaceData;
   standings?: {
@@ -80,6 +82,7 @@ export function TeamWorkspace({
     needsManualTieBreak: boolean;
   }[];
   competitionState?: ReactNode;
+  operations?: ReactNode;
 }) {
   const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -382,13 +385,18 @@ export function TeamWorkspace({
                     <p className="mt-3 text-sm text-muted-foreground [overflow-wrap:anywhere]">
                       {[team.abbreviation, team.description].filter(Boolean).join(' · ')}
                     </p>
-                    <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <LockKeyhole size={14} aria-hidden="true" /> เปิดให้อ่านอย่างเดียว
-                    </p>
+                    {!operations && (
+                      <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <LockKeyhole size={14} aria-hidden="true" /> เปิดให้อ่านอย่างเดียว
+                      </p>
+                    )}
                   </div>
-                  <ShadcnButton variant="default" onClick={() => openCenter()}>
-                    ดูการแข่งขันของทีม <ArrowRight size={17} aria-hidden="true" />
-                  </ShadcnButton>
+                  <div className="grid gap-2">
+                    {operations && <Button primary onClick={() => setView('operations')}>จัดการทีม</Button>}
+                    <ShadcnButton variant={operations ? 'outline' : 'default'} onClick={() => openCenter()}>
+                      ดูการแข่งขันของทีม <ArrowRight size={17} aria-hidden="true" />
+                    </ShadcnButton>
+                  </div>
                 </div>
               </section>
             </Card>
@@ -539,6 +547,7 @@ export function TeamWorkspace({
                 <h2 id="team-more-competition" className="font-bold">การแข่งขัน</h2>
                 {team && (
                   <>
+                    {operations && <Button className={moreAction} onClick={() => setView('operations')}><UserRound size={17} aria-hidden="true" /> จัดการทีม <ChevronRight size={16} aria-hidden="true" /></Button>}
                     <Button className={moreAction} onClick={() => setView('sports')}>
                       <Trophy size={17} aria-hidden="true" /> กีฬาและรุ่นที่เข้าร่วม
                       <ChevronRight size={16} aria-hidden="true" />
@@ -581,6 +590,14 @@ export function TeamWorkspace({
               </Action>
               <div className="[&>button]:w-full [&>button]:justify-start"><LogoutActions /></div>
             </section>
+          </div>
+        )}
+
+        {view === 'operations' && (
+          <div className="grid min-w-0 gap-4">
+            <Button className="justify-self-start" onClick={() => setView('home')}><ArrowLeft size={16} aria-hidden="true" /> กลับภาพรวมทีม</Button>
+            {team && <p className="font-semibold [overflow-wrap:anywhere]">{team.name}</p>}
+            {operations}
           </div>
         )}
 
