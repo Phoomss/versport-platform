@@ -3,13 +3,20 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Clock, Copy, ShieldCheck, ShieldOff, Smartphone, UserPen } from 'lucide-react';
+import { ShadcnButton } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { ShadcnInput } from '@/components/ui/input';
 import type { Session } from '../contracts';
-import { StatusDotBadge, TableCard } from '../control-ui';
-import { Button, Input } from '../primitives';
-import { Field, Notice } from '../ui';
+import { StatusDotBadge } from '../control-ui';
 import { AuthError, validTotp, type MfaSetup } from './contracts';
-import { AuthFeedback, AuthSpinner, PasswordField, useSubmission } from './forms';
-import styles from './platform-layout.module.css';
+import {
+  AuthAlert,
+  AuthFeedback,
+  AuthField,
+  AuthSpinner,
+  PasswordField,
+  useSubmission,
+} from './forms';
 import { useAuth } from './provider';
 
 export function ProfileNameEditor({ profile }: { profile: Session }) {
@@ -36,7 +43,9 @@ export function ProfileNameEditor({ profile }: { profile: Session }) {
           </div>
         </div>
         {!editing && (
-          <Button
+          <ShadcnButton
+            type="button"
+            variant="outline"
             onClick={() => {
               setSaved(false);
               submission.clearError();
@@ -44,20 +53,20 @@ export function ProfileNameEditor({ profile }: { profile: Session }) {
             }}
           >
             แก้ไขชื่อแสดงผล
-          </Button>
+          </ShadcnButton>
         )}
       </div>
 
       {saved && (
         <div className="mt-3">
-          <Notice kind="success">บันทึกชื่อแสดงผลเรียบร้อย</Notice>
+          <AuthAlert kind="success">บันทึกชื่อแสดงผลเรียบร้อย</AuthAlert>
         </div>
       )}
 
       {editing && (
         <form
           method="post"
-          className="vs-stack vs-auth-form [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none mt-3 rounded-xl border border-border bg-muted/20 p-4"
+          className="mt-3 grid content-start gap-3 rounded-xl border border-border bg-muted/20 p-4 [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none"
           onSubmit={(event) => {
             event.preventDefault();
             const fullName = nameRef.current?.value.trim() ?? '';
@@ -78,21 +87,23 @@ export function ProfileNameEditor({ profile }: { profile: Session }) {
             });
           }}
         >
-          <Field label="ชื่อ-นามสกุล">
-            <Input
+          <AuthField label="ชื่อ-นามสกุล">
+            <ShadcnInput
               ref={nameRef}
               defaultValue={profile.name}
               autoComplete="name"
               required
               maxLength={255}
             />
-          </Field>
+          </AuthField>
           <AuthFeedback error={submission.error} />
           <div className="flex flex-wrap items-center gap-2">
-            <Button primary type="submit" disabled={submission.pending}>
+            <ShadcnButton variant="default" type="submit" disabled={submission.pending}>
               {submission.pending ? <AuthSpinner label="กำลังบันทึก…" /> : 'บันทึกชื่อ'}
-            </Button>
-            <Button
+            </ShadcnButton>
+            <ShadcnButton
+              type="button"
+              variant="outline"
               disabled={submission.pending}
               onClick={() => {
                 submission.clearError();
@@ -100,7 +111,7 @@ export function ProfileNameEditor({ profile }: { profile: Session }) {
               }}
             >
               ยกเลิก
-            </Button>
+            </ShadcnButton>
           </div>
         </form>
       )}
@@ -151,13 +162,15 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
   }
 
   return (
-    <TableCard className={`${styles.surface} p-5`}>
-      <div className="vs-stack" aria-label="การยืนยันตัวตนสองชั้น">
+    <Card className="p-5">
+      <div className="grid content-start gap-3" aria-label="การยืนยันตัวตนสองชั้น">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-start gap-2.5">
             <span
               className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                enabled ? 'bg-emerald-100 text-emerald-700' : 'bg-accent text-accent-foreground'
+                enabled
+                  ? 'bg-[var(--success-surface)] text-[var(--success-text)]'
+                  : 'bg-accent text-accent-foreground'
               }`}
               aria-hidden="true"
             >
@@ -175,7 +188,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
           </StatusDotBadge>
         </div>
 
-        {notice && <Notice kind="success">{notice}</Notice>}
+        {notice && <AuthAlert kind="success">{notice}</AuthAlert>}
 
         {!enabled && !setup && (
           <div className="rounded-xl border border-border bg-muted/20 p-4">
@@ -191,8 +204,9 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
               </p>
             </div>
             <div className="mt-3">
-              <Button
-                primary
+              <ShadcnButton
+                type="button"
+                variant="default"
                 disabled={submission.pending}
                 onClick={() => {
                   setNotice(null);
@@ -207,7 +221,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
                 }}
               >
                 {submission.pending ? <AuthSpinner label="กำลังสร้างรหัส…" /> : 'ตั้งค่า MFA'}
-              </Button>
+              </ShadcnButton>
             </div>
           </div>
         )}
@@ -215,7 +229,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
         {!enabled && setup && (
           <form
             method="post"
-            className="vs-stack vs-auth-form [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none rounded-xl border border-[#c6f432] bg-accent/20 p-4"
+            className="grid content-start gap-3 rounded-xl border border-primary bg-accent/20 p-4 [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none"
             aria-busy={submission.pending || undefined}
             onSubmit={(event) => {
               event.preventDefault();
@@ -254,7 +268,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
             </ol>
 
             {qrDataUrl && (
-              <div className="vs-auth-qr flex justify-center rounded-xl border border-border bg-white p-3 mx-auto rounded-2xl shadow-xs">
+              <div className="mx-auto flex justify-center rounded-2xl border border-border bg-white p-3 shadow-xs">
                 <img src={qrDataUrl} alt="QR Code สำหรับตั้งค่า MFA" width={200} height={200} />
               </div>
             )}
@@ -267,14 +281,16 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
                 <code className="break-all font-mono text-xs font-bold text-foreground">
                   {setup.secret}
                 </code>
-                <Button
+                <ShadcnButton
+                  type="button"
+                  variant="outline"
                   onClick={() => {
                     if (typeof navigator !== 'undefined' && navigator.clipboard) {
                       void navigator.clipboard.writeText(setup.secret).then(() => setCopied(true));
                     }
                   }}
                 >
-                  <span className="vs-auth-spinner-wrap inline-flex items-center justify-center gap-2">
+                  <span className="inline-flex items-center justify-center gap-2">
                     {copied ? (
                       <Check size={15} aria-hidden="true" />
                     ) : (
@@ -282,14 +298,14 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
                     )}
                     <span>{copied ? 'คัดลอกรหัสลับแล้ว' : 'คัดลอกรหัสลับ'}</span>
                   </span>
-                </Button>
+                </ShadcnButton>
               </div>
             </div>
 
-            <Field label="รหัส TOTP 6 หลัก">
-              <Input
+            <AuthField label="รหัส TOTP 6 หลัก">
+              <ShadcnInput
                 ref={codeRef}
-                className="vs-auth-totp-input text-center text-xl font-semibold tabular-nums tracking-[0.35em]"
+                className="text-center font-mono text-xl font-semibold tabular-nums tracking-[0.35em]"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 placeholder="000000"
@@ -297,13 +313,15 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
                 maxLength={6}
                 required
               />
-            </Field>
+            </AuthField>
             <AuthFeedback error={submission.error} />
             <div className="flex flex-wrap items-center gap-2">
-              <Button primary type="submit" disabled={submission.pending}>
+              <ShadcnButton variant="default" type="submit" disabled={submission.pending}>
                 {submission.pending ? <AuthSpinner label="กำลังยืนยัน…" /> : 'ยืนยันเปิดใช้งาน MFA'}
-              </Button>
-              <Button
+              </ShadcnButton>
+              <ShadcnButton
+                type="button"
+                variant="outline"
                 disabled={submission.pending}
                 onClick={() => {
                   submission.clearError();
@@ -312,28 +330,30 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
                 }}
               >
                 ยกเลิก
-              </Button>
+              </ShadcnButton>
             </div>
           </form>
         )}
 
         {enabled && !disabling && (
-          <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-4">
-            <p className="text-xs text-emerald-950">
+          <div className="rounded-xl border border-[var(--success-text)]/25 bg-[var(--success-surface)]/50 p-4">
+            <p className="text-xs text-[var(--success-text)]">
               บัญชีของคุณได้รับการปกป้องด้วยการยืนยันตัวตนสองชั้น (TOTP) เรียบร้อยแล้ว
             </p>
             <div className="mt-3">
-              <Button
+              <ShadcnButton
+                type="button"
+                variant="outline"
                 onClick={() => {
                   setNotice(null);
                   submission.clearError();
                   setDisabling(true);
                 }}
-                className="border-red-200 text-red-800 hover:bg-red-50"
+                className="border-[var(--danger-text)]/40 text-[var(--danger-text)] hover:bg-[var(--danger-surface)]"
               >
                 <ShieldOff size={15} aria-hidden="true" />
                 ปิดใช้งาน MFA
-              </Button>
+              </ShadcnButton>
             </div>
           </div>
         )}
@@ -341,7 +361,7 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
         {enabled && disabling && (
           <form
             method="post"
-            className="vs-stack vs-auth-form [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none rounded-xl border border-red-200/80 bg-red-50/35 p-4"
+            className="grid content-start gap-3 rounded-xl border border-[var(--danger-text)]/30 bg-[var(--danger-surface)]/35 p-4 [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none"
             onSubmit={(event) => {
               event.preventDefault();
               const passwordInput = passwordRef.current;
@@ -366,18 +386,18 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
               });
             }}
           >
-            <Notice kind="warning">
+            <AuthAlert kind="warning">
               กรุณายืนยันรหัสผ่านปัจจุบันและรหัส TOTP 6 หลักเพื่อปิดการยืนยันตัวตนสองชั้น
-            </Notice>
+            </AuthAlert>
             <PasswordField
               label="รหัสผ่านปัจจุบัน"
               inputRef={passwordRef}
               autoComplete="current-password"
             />
-            <Field label="รหัส TOTP 6 หลัก">
-              <Input
+            <AuthField label="รหัส TOTP 6 หลัก">
+              <ShadcnInput
                 ref={codeRef}
-                className="vs-auth-totp-input text-center text-xl font-semibold tabular-nums tracking-[0.35em]"
+                className="text-center font-mono text-xl font-semibold tabular-nums tracking-[0.35em]"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 placeholder="000000"
@@ -385,13 +405,15 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
                 maxLength={6}
                 required
               />
-            </Field>
+            </AuthField>
             <AuthFeedback error={submission.error} />
             <div className="flex flex-wrap items-center gap-2">
-              <Button primary type="submit" disabled={submission.pending}>
+              <ShadcnButton variant="default" type="submit" disabled={submission.pending}>
                 {submission.pending ? <AuthSpinner label="กำลังดำเนินการ…" /> : 'ยืนยันปิดใช้งาน MFA'}
-              </Button>
-              <Button
+              </ShadcnButton>
+              <ShadcnButton
+                type="button"
+                variant="outline"
                 disabled={submission.pending}
                 onClick={() => {
                   submission.clearError();
@@ -399,13 +421,13 @@ export function MfaManagementSection({ profile }: { profile: Session }) {
                 }}
               >
                 ยกเลิก
-              </Button>
+              </ShadcnButton>
             </div>
           </form>
         )}
 
         {!setup && !disabling && <AuthFeedback error={submission.error} />}
       </div>
-    </TableCard>
+    </Card>
   );
 }

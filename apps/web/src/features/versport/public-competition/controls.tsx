@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Check, ChevronLeft, Copy, Download, Share2, Shield } from 'lucide-react';
 import QRCode from 'qrcode';
-import { useState, type ChangeEvent, type ReactNode } from 'react';
+import { useId, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ShadcnButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -16,6 +16,7 @@ import {
   ShadcnDialogTitle,
 } from '@/components/ui/dialog';
 import { ShadcnInput } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { ShadcnSelect } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import type { CompetitionData, CompetitionMatch } from './view-data';
@@ -203,8 +204,14 @@ export function PublicMatchCard({
   const sport = data.sports.find((row) => row.id === division?.sportId);
   const homeTeam = data.teams.find((row) => row.id === match.homeId);
   const awayTeam = data.teams.find((row) => row.id === match.awayId);
-  const homeName = homeTeam?.name ?? data.opponentNames?.[match.homeId] ?? 'รอคู่แข่งขัน';
-  const awayName = awayTeam?.name ?? data.opponentNames?.[match.awayId] ?? 'รอคู่แข่งขัน';
+  const homeName =
+    homeTeam?.name ??
+    data.opponentNames?.[match.homeId] ??
+    (data.published && !match.homeId && match.isBye ? 'บาย' : 'รอคู่แข่งขัน');
+  const awayName =
+    awayTeam?.name ??
+    data.opponentNames?.[match.awayId] ??
+    (data.published && !match.awayId && match.isBye ? 'บาย' : 'รอคู่แข่งขัน');
   const venueName = data.venues.find((row) => row.id === match.venueId)?.name ?? 'รอยืนยันสนาม';
 
   const isLive = match.matchStatus === 'live';
@@ -292,7 +299,7 @@ export function PublicMatchCard({
           <div className="min-w-0">
             <strong
               className={cn(
-                'block font-sans font-extrabold leading-tight tracking-tight tabular-nums text-foreground [overflow-wrap:anywhere]',
+                'block font-numeric font-extrabold leading-tight tracking-tight tabular-nums text-foreground [overflow-wrap:anywhere]',
                 large ? 'text-3xl sm:text-[2.75rem]' : 'text-2xl sm:text-[1.85rem]',
               )}
             >
@@ -366,6 +373,7 @@ export function PublicShareButton({
   primary?: boolean;
   className?: string;
 }) {
+  const shareInputId = useId();
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState('');
   const [qr, setQr] = useState('');
@@ -454,8 +462,11 @@ export function PublicShareButton({
             ) : null}
 
             <div className="grid gap-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">ลิงก์สำหรับแชร์</label>
+              <Label htmlFor={shareInputId} className="text-xs font-semibold text-muted-foreground">
+                ลิงก์สำหรับแชร์
+              </Label>
               <ShadcnInput
+                id={shareInputId}
                 readOnly
                 value={url}
                 onFocus={(event) => event.currentTarget.select()}

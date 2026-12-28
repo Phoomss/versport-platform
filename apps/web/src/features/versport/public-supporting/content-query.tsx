@@ -1,10 +1,11 @@
 'use client';
 
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { AlertTriangle, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ShadcnAlert } from '@/components/ui/alert';
+import { ShadcnButton } from '@/components/ui/button';
 import { ApiError } from '../../../lib/api-client';
-import { Button } from '../primitives';
-import { Notice } from '../ui';
 
 export function usePublicContent<T>(
   key: readonly (string | number)[],
@@ -34,7 +35,13 @@ export function ContentResult<T>({
   missing?: ReactNode;
   children: (data: T) => ReactNode;
 }) {
-  if (query.isPending || query.isFetching) return <Notice>กำลังโหลดข้อมูล</Notice>;
+  if (query.isPending || query.isFetching)
+    return (
+      <ShadcnAlert variant="neutral" role="status">
+        <Info className="h-[18px] w-[18px]" aria-hidden="true" />
+        <div className="min-w-0 flex-1">กำลังโหลดข้อมูล</div>
+      </ShadcnAlert>
+    );
   if (query.isError) {
     if (
       missing &&
@@ -44,14 +51,24 @@ export function ContentResult<T>({
       return missing;
     }
     return (
-      <>
-        <Notice kind="error">
-          {query.error instanceof ApiError && query.error.kind === 'invalid-response'
-            ? 'โหลดข้อมูลไม่สำเร็จ · ข้อมูลที่ได้รับไม่ถูกต้อง'
-            : 'โหลดข้อมูลไม่สำเร็จ'}
-        </Notice>
-        <Button onClick={() => void query.refetch()}>ลองอีกครั้ง</Button>
-      </>
+      <div className="grid gap-3">
+        <ShadcnAlert variant="error" role="alert">
+          <AlertTriangle className="h-[18px] w-[18px]" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            {query.error instanceof ApiError && query.error.kind === 'invalid-response'
+              ? 'โหลดข้อมูลไม่สำเร็จ · ข้อมูลที่ได้รับไม่ถูกต้อง'
+              : 'โหลดข้อมูลไม่สำเร็จ'}
+          </div>
+        </ShadcnAlert>
+        <ShadcnButton
+          type="button"
+          variant="outline"
+          className="justify-self-start rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
+          onClick={() => void query.refetch()}
+        >
+          ลองอีกครั้ง
+        </ShadcnButton>
+      </div>
     );
   }
   return children(query.data);

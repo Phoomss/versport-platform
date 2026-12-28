@@ -152,7 +152,7 @@ function CheckinWorkspace({
     (!status || (status === 'done' ? athlete.checkedIn : !athlete.checkedIn));
 
   return (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
           1. เลือกแมตช์ → 2. ตรวจบัตร E-ID หรือค้นหารายชื่อ → 3. ตรวจชื่อและยืนยันเช็กชื่อ
@@ -169,7 +169,7 @@ function CheckinWorkspace({
       {feedback && <Notice kind="success">{feedback}</Notice>}
 
       <TableCard className="p-5">
-        <div className="vs-stack">
+        <div className="grid content-start gap-3">
           <FormField label="เลือกแมตช์ที่ต้องการเช็กชื่อ">
             <Select
               value={matchId}
@@ -210,7 +210,7 @@ function CheckinWorkspace({
           )}
 
           {!readOnly && (
-            <form className="vs-stack border-t border-border pt-4" onSubmit={handleVerify}>
+            <form className="grid content-start gap-3 border-t border-border pt-4" onSubmit={handleVerify}>
               <h2 className="text-base font-bold text-foreground">
                 ตรวจสอบและเช็กชื่อด้วย Digital E-ID QR
               </h2>
@@ -307,7 +307,7 @@ function CheckinWorkspace({
         <div className="border-b border-border px-5 py-3.5">
           <h2 className="text-base font-bold text-foreground">รายชื่อผู้มีสิทธิ์ลงแข่งขัน (Match Roster)</h2>
         </div>
-        <div className="vs-stack p-5">
+        <div className="grid content-start gap-3 p-5">
           <div className="flex flex-wrap gap-3">
             <SearchField
               label="ค้นหานักกีฬาในแมตช์"

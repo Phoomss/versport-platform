@@ -74,7 +74,7 @@ export function ConfirmChange({
   }
   return (
     <Dialog title={title} onClose={onClose} closeDisabled={submission.pending}>
-      <form className="vs-stack" onSubmit={submit}>
+      <form className="grid content-start gap-3" onSubmit={submit}>
         {children}
         {reasonMax && (
           <FormField
@@ -85,7 +85,7 @@ export function ConfirmChange({
           </FormField>
         )}
         {submission.error && <ErrorNotice error={submission.error} />}
-        <div className="vs-actions">
+        <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
           <Button primary type="submit" disabled={submission.pending}>
             {submission.pending ? 'กำลังบันทึก…' : confirmLabel}
           </Button>
@@ -167,7 +167,7 @@ export function Pagination({
 }) {
   return (
     <nav
-      className="vs-sa-pagination flex flex-wrap items-center justify-between gap-2 text-sm min-[601px]:justify-end [&_span]:text-muted-foreground"
+      className="flex flex-wrap items-center justify-between gap-2 text-sm min-[601px]:justify-end [&_span]:text-muted-foreground"
       aria-label="หน้ารายการ"
     >
       <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>

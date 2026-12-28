@@ -2,17 +2,20 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, BarChart3, Building2, Calendar, ExternalLink, History, Plus, RefreshCw, ShieldCheck, Trophy, Users } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
+import { ShadcnButton } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { ShadcnSelect } from '@/components/ui/select';
 import { useAdminEventDirectory } from '../admin-events-context';
 import type { Session, Workspace } from '../contracts';
-import { EmptyPanel, SearchField, StatusDotBadge, TableCard, TableToolbar } from '../control-ui';
-import { Button, Select } from '../primitives';
+import { EmptyPanel, SearchField, StatusDotBadge, TableToolbar } from '../control-ui';
 import { eventPath } from '../routes';
-import { Action, dateLabel, Notice } from '../ui';
+import { dateLabel } from '../ui';
+import { AuthAlert } from './forms';
 import { ConfirmedLogoutActions } from './logout-actions';
 import { workspacePath } from './membership';
 import { PlatformLayout } from './platform-layout';
-import styles from './platform-layout.module.css';
 import { useAuth, useAuthMode } from './provider';
 import { eventStatusLabel, eventStatusTone, roleMeta, workspaceDisplayTitle } from './workspace-display';
 
@@ -36,7 +39,7 @@ type EventWorkspaces = {
 function EventWorkspaceCard({ event }: { event: EventWorkspaces }) {
   const eventDates = [event.startDate, event.endDate].flatMap((date) => date ? [dateLabel(date)] : []);
   return (
-    <TableCard className={`flex min-w-0 flex-col overflow-visible ${styles.surface} ${styles.eventCard}`}>
+    <Card className="flex min-w-0 flex-col overflow-visible transition-[border-color,box-shadow] duration-150 hover:border-accent-foreground hover:shadow-md focus-within:border-accent-foreground focus-within:shadow-md motion-reduce:transition-none">
       <div className="flex items-start gap-3 p-4 sm:p-5">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
           <Trophy size={21} aria-hidden="true" />
@@ -79,21 +82,25 @@ function EventWorkspaceCard({ event }: { event: EventWorkspaces }) {
                   <p className="text-xs text-muted-foreground">{membership?.assignedSports?.join(' · ')}</p>
                 )}
               </div>
-              <Action href={href} primary className="ml-auto">
-                {membership ? cta : 'เข้าจัดการงานกีฬา'} <ArrowRight size={16} aria-hidden="true" />
-              </Action>
+              <ShadcnButton asChild variant="default" className="ml-auto">
+                <Link href={href}>
+                  {membership ? cta : 'เข้าจัดการงานกีฬา'} <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </ShadcnButton>
             </li>
           );
         })}
       </ul>
       {event.publicLink && (
         <div className="border-t border-border px-4 py-2 sm:px-5">
-          <Action href={eventPath(event.slug)}>
-            <ExternalLink size={15} aria-hidden="true" /> หน้าสาธารณะ
-          </Action>
+          <ShadcnButton asChild variant="outline">
+            <Link href={eventPath(event.slug)}>
+              <ExternalLink size={15} aria-hidden="true" /> หน้าสาธารณะ
+            </Link>
+          </ShadcnButton>
         </div>
       )}
-    </TableCard>
+    </Card>
   );
 }
 
@@ -212,7 +219,7 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
       actions={<ConfirmedLogoutActions />}
     >
       {hasPlatformControl && (
-        <TableCard className={`${styles.surface} overflow-visible p-4 sm:p-5`}>
+        <Card className="overflow-visible p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
@@ -223,38 +230,48 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
                 <StatusDotBadge status="finished">Super Admin</StatusDotBadge>
               </div>
             </div>
-            <Action href="/super-admin/events" primary>
-              เปิดศูนย์ควบคุม <ArrowRight size={16} aria-hidden="true" />
-            </Action>
+            <ShadcnButton asChild variant="default">
+              <Link href="/super-admin/events">
+                เปิดศูนย์ควบคุม <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </ShadcnButton>
           </div>
           <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-3">
-            <Action href="/super-admin/events/new"><Plus size={16} aria-hidden="true" /> สร้างงานใหม่</Action>
-            <Action href="/super-admin/accounts"><Users size={16} aria-hidden="true" /> บัญชีผู้ใช้และสิทธิ์</Action>
+            <ShadcnButton asChild variant="outline">
+              <Link href="/super-admin/events/new"><Plus size={16} aria-hidden="true" /> สร้างงานใหม่</Link>
+            </ShadcnButton>
+            <ShadcnButton asChild variant="outline">
+              <Link href="/super-admin/accounts"><Users size={16} aria-hidden="true" /> บัญชีผู้ใช้และสิทธิ์</Link>
+            </ShadcnButton>
             {mode === 'real' && (
               <>
-                <Action href="/super-admin/reports"><BarChart3 size={16} aria-hidden="true" /> รายงานแพลตฟอร์ม</Action>
-                <Action href="/super-admin/audit-logs"><History size={16} aria-hidden="true" /> บันทึกเหตุการณ์</Action>
+                <ShadcnButton asChild variant="outline">
+                  <Link href="/super-admin/reports"><BarChart3 size={16} aria-hidden="true" /> รายงานแพลตฟอร์ม</Link>
+                </ShadcnButton>
+                <ShadcnButton asChild variant="outline">
+                  <Link href="/super-admin/audit-logs"><History size={16} aria-hidden="true" /> บันทึกเหตุการณ์</Link>
+                </ShadcnButton>
               </>
             )}
           </div>
-        </TableCard>
+        </Card>
       )}
 
       <section aria-labelledby="event-workspaces" className="grid min-w-0 gap-3 sm:gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="event-workspaces" className="font-bold">พื้นที่ทำงานตามงานกีฬา</h2>
           {canRefresh && (
-            <Button onClick={() => void refreshWorkspaces()} disabled={refreshing}>
+            <ShadcnButton type="button" variant="outline" onClick={() => void refreshWorkspaces()} disabled={refreshing}>
               <RefreshCw size={16} aria-hidden="true" className={refreshing ? 'motion-safe:animate-spin' : undefined} />
               {refreshing ? 'กำลังอัปเดต…' : 'รีเฟรชสิทธิ์'}
-            </Button>
+            </ShadcnButton>
           )}
         </div>
-        {refreshStatus === 'synced' && <Notice kind="success">อัปเดตสิทธิ์และพื้นที่ทำงานแล้ว</Notice>}
+        {refreshStatus === 'synced' && <AuthAlert kind="success">อัปเดตสิทธิ์และพื้นที่ทำงานแล้ว</AuthAlert>}
         {refreshStatus === 'error' ? (
-          <Notice kind="error">ไม่สามารถรีเฟรชสิทธิ์ได้ กรุณาลองอีกครั้ง</Notice>
+          <AuthAlert kind="error">ไม่สามารถรีเฟรชสิทธิ์ได้ กรุณาลองอีกครั้ง</AuthAlert>
         ) : directory.error && (
-          <Notice kind="error">โหลดรายการงานกีฬาของแพลตฟอร์มไม่สำเร็จ กรุณารีเฟรชสิทธิ์</Notice>
+          <AuthAlert kind="error">โหลดรายการงานกีฬาของแพลตฟอร์มไม่สำเร็จ กรุณารีเฟรชสิทธิ์</AuthAlert>
         )}
         {directory.loading && (
           <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
@@ -262,7 +279,7 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
           </p>
         )}
         {events.length > 0 && (
-          <TableCard className={`${styles.surface} overflow-visible`}>
+          <Card className="overflow-visible">
             <TableToolbar className="border-b-0" countText={`แสดง ${filteredEvents.length} จาก ${events.length} งาน`}>
               <SearchField
                 label="ค้นหาพื้นที่ทำงาน"
@@ -271,29 +288,39 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
                 onChange={setSearch}
               />
               {roles.length > 1 && (
-                <Select aria-label="กรองตามบทบาท" value={selectedRole} onChange={(event) => setRoleFilter(event.target.value)}>
+                <ShadcnSelect
+                  aria-label="กรองตามบทบาท"
+                  className="w-full sm:w-auto"
+                  value={selectedRole}
+                  onChange={(event) => setRoleFilter(event.target.value)}
+                >
                   <option value="all">ทุกบทบาท</option>
                   {roles.map((role) => <option key={role} value={role}>{roleMeta(role).label}</option>)}
-                </Select>
+                </ShadcnSelect>
               )}
               {statuses.length > 1 && (
-                <Select aria-label="กรองตามสถานะงานกีฬา" value={selectedStatus} onChange={(event) => setStatusFilter(event.target.value)}>
+                <ShadcnSelect
+                  aria-label="กรองตามสถานะงานกีฬา"
+                  className="w-full sm:w-auto"
+                  value={selectedStatus}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                >
                   <option value="all">ทุกสถานะ</option>
                   {statuses.map((status) => <option key={status} value={status}>{eventStatusLabel[status]}</option>)}
-                </Select>
+                </ShadcnSelect>
               )}
               {(query || selectedRole !== 'all' || selectedStatus !== 'all') && (
-                <Button onClick={resetFilters}>ล้างตัวกรอง</Button>
+                <ShadcnButton type="button" variant="outline" onClick={resetFilters}>ล้างตัวกรอง</ShadcnButton>
               )}
             </TableToolbar>
-          </TableCard>
+          </Card>
         )}
         {filteredEvents.length ? (
           <div className={`grid min-w-0 gap-3 sm:gap-4 ${events.length > 1 ? 'md:grid-cols-2' : ''}`}>
             {filteredEvents.map((event) => <EventWorkspaceCard key={event.slug} event={event} />)}
           </div>
         ) : (events.length > 0 || (!directory.loading && !directory.error)) && (
-          <TableCard className={`${styles.surface} p-4`}>
+          <Card className="p-4">
             <EmptyPanel
               icon={Trophy}
               title={events.length ? 'ไม่พบพื้นที่ทำงานตามเงื่อนไขที่เลือก' : 'ยังไม่มีพื้นที่ทำงานที่ได้รับมอบหมาย'}
@@ -302,9 +329,13 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
                 : hasPlatformControl
                   ? 'คุณสามารถสร้างงานกีฬาใหม่จากศูนย์ควบคุมแพลตฟอร์ม'
                   : 'ติดต่อผู้ดูแลเพื่อขอสิทธิ์เข้าร่วมงานกีฬา'}
-              action={events.length ? <Button onClick={resetFilters}>ล้างตัวกรองทั้งหมด</Button> : undefined}
+              action={events.length ? (
+                <ShadcnButton type="button" variant="outline" onClick={resetFilters}>
+                  ล้างตัวกรองทั้งหมด
+                </ShadcnButton>
+              ) : undefined}
             />
-          </TableCard>
+          </Card>
         )}
       </section>
     </PlatformLayout>

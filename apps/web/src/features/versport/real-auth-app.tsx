@@ -44,7 +44,10 @@ import { Action, Brand, ErrorNotice } from './ui';
 
 function Loading() {
   return (
-    <main id="main-content" className="vs-public">
+    <main
+      id="main-content"
+      className="mx-auto w-full max-w-[880px] px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4"
+    >
       <Skeleton />
     </main>
   );
@@ -66,7 +69,10 @@ export default function RealAuthApp({ route }: { route: ScreenRoute }) {
 
   return (
     <QueryClientProvider client={client}>
-      <a className="vs-skip" href="#main-content">
+      <a
+        className="fixed left-4 top-0 z-50 -translate-y-[120%] bg-popover p-3 text-foreground focus:translate-y-0"
+        href="#main-content"
+      >
         ข้ามไปยังเนื้อหา
       </a>
       <AuthProvider adapter={auth.adapter} session={auth.session} mode="real">
@@ -316,7 +322,10 @@ function RealThemeScreen({
   }
   if (result.isPending) return <Loading />;
   return (
-    <main id="main-content" className="vs-public vs-stack">
+    <main
+      id="main-content"
+      className="mx-auto grid w-full max-w-[880px] content-start gap-3 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4"
+    >
       <h1>{route.title}</h1>
       <ErrorNotice error={result.error} />
       <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
@@ -354,7 +363,10 @@ function RealNewsScreen({
     );
   if (result.isPending) return <Loading />;
   return (
-    <main id="main-content" className="vs-public vs-stack">
+    <main
+      id="main-content"
+      className="mx-auto grid w-full max-w-[880px] content-start gap-3 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4"
+    >
       <h1>{route.title}</h1>
       <ErrorNotice error={result.error} />
       <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
@@ -394,8 +406,11 @@ function RealManagementScreen({
   if (result.isPending) return <Loading />;
   if (result.isError) {
     return (
-      <main id="main-content" className="vs-public vs-stack">
-        <header className="vs-public-header mb-2 flex flex-wrap items-center justify-between gap-2.5">
+      <main
+      id="main-content"
+      className="mx-auto grid w-full max-w-[880px] content-start gap-3 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4"
+    >
+        <header className="mb-2 flex flex-wrap items-center justify-between gap-2.5">
           <Brand />
         </header>
         <h1>{route.title}</h1>

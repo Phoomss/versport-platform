@@ -509,10 +509,16 @@ export function EventList({
                     ล้างตัวกรองทั้งหมด
                   </Button>
                 ) : (
-                  <Action primary href={`${eventsPath}/new`} className="vs-btn-dark">
-                    <Plus size={16} aria-hidden="true" />
-                    สร้างงานใหม่
-                  </Action>
+                  <ShadcnButton
+                    asChild
+                    variant="default"
+                    className="border-[#111710] bg-[#111710] text-white hover:bg-[#232e21] hover:brightness-100"
+                  >
+                    <Link href={`${eventsPath}/new`}>
+                      <Plus size={16} aria-hidden="true" />
+                      สร้างงานใหม่
+                    </Link>
+                  </ShadcnButton>
                 )
               }
             />
@@ -639,15 +645,15 @@ export function EventForm({
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
-      <form className="vs-stack" onSubmit={submit} noValidate>
+      <form className="grid content-start gap-3" onSubmit={submit} noValidate>
         {submission.error && <ErrorNotice error={submission.error} />}
         <fieldset
-          className="vs-sa-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+          className="m-0 grid min-w-0 content-start gap-3 border-0 p-0"
           disabled={submission.pending}
         >
           {clone && (
             <TableCard className="p-5">
-              <div className="vs-stack">
+              <div className="grid content-start gap-3">
                 <div className="flex items-center gap-2.5">
                   <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
                     <Copy size={16} aria-hidden="true" />
@@ -692,7 +698,7 @@ export function EventForm({
                   </div>
                 )}
 
-                <fieldset className="vs-sa-fieldset m-0 min-w-0 border-0 p-0 space-y-2.5 pt-1">
+                <fieldset className="m-0 min-w-0 space-y-2.5 border-0 p-0 pt-1">
                   <legend className="text-xs font-semibold text-foreground">
                     โครงสร้างที่ต้องการคัดลอก
                   </legend>
@@ -734,7 +740,7 @@ export function EventForm({
           )}
 
           <TableCard className="p-5">
-            <div className="vs-stack">
+            <div className="grid content-start gap-3">
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
                   <Trophy size={16} aria-hidden="true" />
@@ -749,7 +755,7 @@ export function EventForm({
                 </div>
               </div>
 
-              <div className="vs-form-grid vs-sa-form-grid grid max-w-[690px] grid-cols-1 gap-4 min-[601px]:grid-cols-2">
+              <div className="grid max-w-[690px] grid-cols-1 items-start gap-4 min-[601px]:grid-cols-2">
                 {fields(
                   'name',
                   'ชื่องาน',
@@ -853,7 +859,7 @@ export function EventForm({
           </TableCard>
 
           <TableCard className="p-5">
-            <div className="vs-stack">
+            <div className="grid content-start gap-3">
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
                   <CalendarDays size={16} aria-hidden="true" />
@@ -868,7 +874,7 @@ export function EventForm({
                 </div>
               </div>
 
-              <div className="vs-form-grid vs-sa-form-grid grid max-w-[690px] grid-cols-1 gap-4 min-[601px]:grid-cols-2">
+              <div className="grid max-w-[690px] grid-cols-1 items-start gap-4 min-[601px]:grid-cols-2">
                 {fields(
                   'startDate',
                   'วันเริ่มต้น',
@@ -905,7 +911,7 @@ export function EventForm({
                 </div>
               )}
 
-              <div className="vs-form-grid vs-sa-form-grid grid max-w-[690px] grid-cols-1 gap-4 min-[601px]:grid-cols-2">
+              <div className="grid max-w-[690px] grid-cols-1 items-start gap-4 min-[601px]:grid-cols-2">
                 <div className="space-y-1.5">
                   <FormField label="การมองเห็น">
                     <Select
@@ -960,7 +966,11 @@ export function EventForm({
             ) : (
               <Action href={eventsPath}>ยกเลิก</Action>
             )}
-            <Button primary type="submit" className="vs-btn-dark">
+            <ShadcnButton
+              variant="default"
+              type="submit"
+              className="border-[#111710] bg-[#111710] text-white hover:bg-[#232e21] hover:brightness-100"
+            >
               {submission.pending
                 ? 'กำลังบันทึก…'
                 : mode === 'real'
@@ -970,7 +980,7 @@ export function EventForm({
                   : clone
                     ? 'โคลนงาน (จำลอง)'
                     : 'สร้างงาน (จำลอง)'}
-            </Button>
+            </ShadcnButton>
           </div>
         </fieldset>
       </form>
@@ -1312,7 +1322,7 @@ export function EventDetail({
   const admins = administrators(data, event.id);
 
   return (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       {created && event.status === 'draft' && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 text-emerald-950">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1398,7 +1408,7 @@ export function EventDetail({
       )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        <div className="vs-stack">
+        <div className="grid content-start gap-3">
           <TableCard className="p-5">
             <h2 className="mb-4 text-base font-bold text-foreground">ข้อมูลงานกีฬา</h2>
             <dl className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -1507,7 +1517,7 @@ export function EventDetail({
               className="overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-sm"
               aria-label="สรุปการโคลน"
             >
-              <div className="vs-stack">
+              <div className="grid content-start gap-3">
                 <h2 className="text-base font-bold text-foreground">สรุปการโคลน</h2>
                 <p className="text-sm text-foreground">
                   งานต้นแบบ{' '}
@@ -1536,7 +1546,7 @@ export function EventDetail({
           )}
         </div>
 
-        <div className="vs-stack">
+        <div className="grid content-start gap-3">
           {mode === 'real' && (
             <TableCard className="p-5">
               <h2 className="mb-3 text-base font-bold text-foreground">ทางลัดเข้าจัดการงาน</h2>

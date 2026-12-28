@@ -53,7 +53,7 @@ function PlacementsWorkspace({
   const division = divisions.find(({ id }) => id === divisionId) ?? divisions[0];
   const { event } = data;
   return (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       <p className="max-w-2xl text-sm text-muted-foreground">
         เลือกรุ่น → ตรวจว่าประกาศผลครบ → จัดอันดับและเหรียญ → ตรวจชุดอันดับก่อนยืนยัน
         ตารางเหรียญจะอัปเดตหลังบันทึกสำเร็จ
@@ -87,9 +87,9 @@ function PlacementsWorkspace({
         ]}
       />
       <TableCard className="p-5">
-        <div className="vs-stack" aria-label="เลือกรุ่นสำหรับจัดอันดับ">
+        <div className="grid content-start gap-3" aria-label="เลือกรุ่นสำหรับจัดอันดับ">
           {sport ? (
-            <div className="vs-form-grid vs-ea-form-grid grid !grid-cols-1 min-[601px]:!grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-3 min-[601px]:grid-cols-2">
               <FormField label="ชนิดกีฬา">
                 <Select
                   disabled={editing}
@@ -138,7 +138,7 @@ function PlacementsWorkspace({
         </div>
       </TableCard>
       <TableCard className="p-5">
-        <div className="vs-stack" aria-label="สรุปเหรียญรางวัล">
+        <div className="grid content-start gap-3" aria-label="สรุปเหรียญรางวัล">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-foreground">ตารางสรุปเหรียญรางวัล</h2>
             <div className="flex flex-wrap items-center gap-2">
@@ -285,14 +285,14 @@ function DivisionPlacements({
   }
 
   return (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
         <h2 className="text-base font-bold text-foreground">{division.name}</h2>
         <StatusDotBadge status={readiness.ready ? 'live' : 'warning'}>
           {readiness.ready ? 'พร้อมบันทึกอันดับ' : 'รอผลอย่างเป็นทางการ'}
         </StatusDotBadge>
       </div>
-      <p className="vs-muted">
+      <p className="text-sm text-muted-foreground">
         {division.thirdPlace === 'shared' ? 'อันดับ 3 ร่วมได้สูงสุด 2 รายการ' : 'อันดับ 3 ได้ 1 รายการ'}
         {' · '}
         {readiness.official}/{readiness.total} แมตช์มีผลอย่างเป็นทางการ
@@ -313,7 +313,7 @@ function DivisionPlacements({
       </div>
       {current.length ? (
         <ul
-          className="vs-ea-checklist flex list-none flex-wrap gap-x-5 gap-y-3 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-2.5 [&>li]:gap-y-1.5"
+          className="flex list-none flex-wrap gap-x-5 gap-y-3 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-2.5 [&>li]:gap-y-1.5"
           aria-label="อันดับที่บันทึกแล้ว"
         >
           {current.map((row) => (
@@ -333,14 +333,14 @@ function DivisionPlacements({
       {!entries.length && <EmptyPanel icon={Award} title="ยังไม่มีรายการสมัครในรุ่นนี้" />}
       {saved && <Notice kind="success">บันทึกอันดับและอัปเดตตารางเหรียญแล้ว</Notice>}
       {!original ? (
-        <div className="vs-actions">
+        <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
           <Button ref={editButton} primary disabled={!canEdit} onClick={openEditor}>
             บันทึกอันดับรางวัล
           </Button>
         </div>
       ) : (
         <form
-          className="vs-stack"
+          className="grid content-start gap-3"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -355,10 +355,10 @@ function DivisionPlacements({
           {validation && <ErrorNotice error={validation} />}
           <fieldset
             disabled={!canEdit || save.isPending}
-            className="vs-ea-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+            className="m-0 grid min-w-0 content-start gap-3 border-0 p-0"
           >
             <legend>รายการอันดับของรุ่น</legend>
-            <div className="vs-form-grid vs-ea-form-grid grid !grid-cols-1 min-[601px]:!grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-3 min-[601px]:grid-cols-2">
               {draft.map((row, index) => {
                 const fieldError = (field: string) =>
                   validation?.fields?.includes(`${index}.${field}`)
@@ -366,7 +366,7 @@ function DivisionPlacements({
                     : undefined;
                 return (
                   <fieldset
-                    className="vs-ea-fieldset m-0 min-w-0 border-0 p-0 vs-stack"
+                    className="m-0 grid min-w-0 content-start gap-3 border-0 p-0"
                     key={row.key}
                   >
                     <legend>รายการ {index + 1}</legend>
@@ -385,7 +385,7 @@ function DivisionPlacements({
                           ))}
                       </Select>
                     </FormField>
-                    <div className="vs-form-grid">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] items-start gap-3">
                       <FormField label="อันดับ" error={fieldError('rank')}>
                         <Input
                           type="number"
@@ -447,7 +447,7 @@ function DivisionPlacements({
               })}
             </div>
             <Notice kind="warning">ตรวจรายการสมัคร อันดับ และเหรียญตามกติกาของรุ่น</Notice>
-            <div className="vs-actions">
+            <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
               <Button
                 onClick={() => {
                   setDirty(true);
@@ -511,7 +511,7 @@ function DivisionPlacements({
           )}
           <p>ระบบจะใช้อันดับชุดนี้แทนชุดเดิมของรุ่นและอัปเดตตารางเหรียญ</p>
           {save.isError && <ErrorNotice error={save.error} />}
-          <div className="vs-actions">
+          <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
             <Button
               primary
               disabled={!canEdit || save.isPending}

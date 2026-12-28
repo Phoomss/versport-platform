@@ -4,13 +4,20 @@ import { ArrowLeft, ArrowRight, Lock, ShieldCheck, Sparkles, User } from 'lucide
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { ShadcnButton } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { ShadcnInput } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { AuthLayout } from '../layouts';
-import { Button, Input } from '../primitives';
-import { Action, Field, Notice } from '../ui';
 import { AuthError, validTotp, type SessionGrant } from './contracts';
-import { AuthFeedback, AuthSpinner, PasswordField, useSubmission } from './forms';
+import {
+  AuthAlert,
+  AuthFeedback,
+  AuthField,
+  AuthSpinner,
+  PasswordField,
+  useSubmission,
+} from './forms';
 import { safeReturnPath } from './membership';
 import { useAuth } from './provider';
 
@@ -43,17 +50,17 @@ export function Login() {
       headingRef={heading}
     >
       {params.get('changed') === '1' && (
-        <Notice kind="success">ตั้งรหัสผ่านเรียบร้อย กรุณาเข้าสู่ระบบใหม่</Notice>
+        <AuthAlert kind="success">ตั้งรหัสผ่านเรียบร้อย กรุณาเข้าสู่ระบบใหม่</AuthAlert>
       )}
       {params.get('logout') === 'unconfirmed' && (
-        <Notice kind="warning">ล้างเซสชันบนอุปกรณ์นี้แล้ว แต่ยังยืนยันผลการออกจากระบบกับเซิร์ฟเวอร์ไม่ได้</Notice>
+        <AuthAlert kind="warning">ล้างเซสชันบนอุปกรณ์นี้แล้ว แต่ยังยืนยันผลการออกจากระบบกับเซิร์ฟเวอร์ไม่ได้</AuthAlert>
       )}
       <noscript>เปิดใช้งาน JavaScript เพื่อเข้าสู่ระบบ</noscript>
-      <Card className="vs-auth-card rounded-2xl border border-border bg-card p-0 border-border/80 shadow-[0_14px_38px_rgba(17,23,16,0.08)]">
+      <Card className="rounded-2xl border-border/80 bg-card p-0 shadow-[0_14px_38px_rgba(17,23,16,0.08)]">
         <CardContent className="p-5 sm:p-6">
           <form
             method="post"
-            className="vs-stack vs-auth-form [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none gap-4"
+            className="grid content-start gap-4 [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none"
             key={mfa ? 'mfa' : 'login'}
             aria-busy={submission.pending || undefined}
             onSubmit={(event) => {
@@ -86,15 +93,15 @@ export function Login() {
           >
             {mfa ? (
               <>
-                <Field
+                <AuthField
                   label="รหัส TOTP"
                   labelIcon={
                     <ShieldCheck size={15} className="text-muted-foreground" aria-hidden="true" />
                   }
                 >
-                  <Input
+                  <ShadcnInput
                     ref={secret}
-                    className="vs-auth-totp-input text-center text-xl font-semibold tabular-nums tracking-[0.35em] font-mono"
+                    className="text-center font-mono text-xl font-semibold tabular-nums tracking-[0.35em]"
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     placeholder="000000"
@@ -103,19 +110,19 @@ export function Login() {
                     aria-invalid={submission.error ? true : undefined}
                     required
                   />
-                </Field>
+                </AuthField>
                 <p className="text-xs text-muted-foreground">กรอกตัวเลข 6 หลักจากแอป Authenticator</p>
               </>
             ) : (
               <>
                 <div className="grid gap-1.5">
-                  <Field
+                  <AuthField
                     label="บัญชีผู้ใช้"
                     labelIcon={
                       <User size={15} className="text-muted-foreground" aria-hidden="true" />
                     }
                   >
-                    <Input
+                    <ShadcnInput
                       ref={identifier}
                       autoComplete="username"
                       placeholder="ชื่อผู้ใช้ หรือ อีเมล เช่น superadmin"
@@ -123,7 +130,7 @@ export function Login() {
                       required
                       maxLength={255}
                     />
-                  </Field>
+                  </AuthField>
                   <p className="text-xs text-muted-foreground">ใช้ชื่อผู้ใช้หรืออีเมลที่ลงทะเบียนไว้</p>
                 </div>
                 <PasswordField
@@ -151,10 +158,10 @@ export function Login() {
               </>
             )}
             <AuthFeedback error={submission.error} />
-            <Button
-              primary
+            <ShadcnButton
+              variant="default"
               type="submit"
-              className="w-full"
+              className="min-h-12 w-full"
               disabled={!ready || submission.pending}
             >
               {submission.pending ? (
@@ -167,10 +174,12 @@ export function Login() {
                   <ArrowRight size={17} aria-hidden="true" />
                 </>
               )}
-            </Button>
+            </ShadcnButton>
             {mfa ? (
-              <Button
-                className="w-full"
+              <ShadcnButton
+                type="button"
+                variant="outline"
+                className="min-h-12 w-full"
                 disabled={submission.pending}
                 onClick={() => {
                   adapter.cancelMfa();
@@ -179,7 +188,7 @@ export function Login() {
                 }}
               >
                 กลับเข้าสู่ระบบ
-              </Button>
+              </ShadcnButton>
             ) : (
               <div className="grid gap-2.5 pt-1" aria-label="ตัวเลือกเพิ่มเติม">
                 <div
@@ -190,10 +199,12 @@ export function Login() {
                   <span>หรือ</span>
                   <Separator className="flex-1" />
                 </div>
-                <Action href="/activate" className="w-full">
-                  <Sparkles size={16} className="text-accent-foreground" aria-hidden="true" />
-                  เปิดใช้งานบัญชี
-                </Action>
+                <ShadcnButton asChild variant="outline" className="min-h-12 w-full">
+                  <Link href="/activate">
+                    <Sparkles size={16} className="text-accent-foreground" aria-hidden="true" />
+                    เปิดใช้งานบัญชี
+                  </Link>
+                </ShadcnButton>
                 <Link
                   href="/"
                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-foreground/85 transition-colors hover:bg-muted/70 hover:text-foreground"

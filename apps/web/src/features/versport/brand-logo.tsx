@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { cn } from '@/lib/utils';
 import manifest from '../../../public/brand/manifest.json';
 import { brandLogoSizes } from './brand-logo-sizes';
-import styles from './brand-logo.module.css';
 
 export type BrandPalette = keyof typeof manifest.palettes;
 type BrandVariant = keyof typeof manifest.palettes.athletic.variants;
@@ -21,7 +21,11 @@ interface BrandLogoProps {
 }
 
 export function BrandLogoFallback({ alt }: { alt: string }) {
-  return alt ? <span className={styles.fallback}>{alt}</span> : null;
+  return alt ? (
+    <span className="max-w-full whitespace-normal text-sm font-bold [overflow-wrap:anywhere]">
+      {alt}
+    </span>
+  ) : null;
 }
 
 function LogoImage({
@@ -57,7 +61,7 @@ function LogoImage({
       width={file.width}
       height={file.height}
       alt={alt}
-      className={styles.image}
+      className="size-full object-contain object-left"
       onError={() => markFailed(file.src)}
     />
   );
@@ -84,14 +88,21 @@ export function BrandLogo({
 
   return (
     <span
-      className={[styles.logo, className].filter(Boolean).join(' ')}
+      className={cn('inline-flex max-w-full align-middle', className)}
       style={{ inlineSize: width, blockSize: height }}
       data-brand-variant={variant}
       data-brand-appearance={appearance}
     >
       {surfaces.map((surface) => (
         <span
-          className={appearance === 'auto' ? styles[surface] : styles.surface}
+          className={cn(
+            'size-full items-center',
+            appearance === 'auto'
+              ? surface === 'light'
+                ? '[display:var(--brand-logo-light-display,flex)]'
+                : '[display:var(--brand-logo-dark-display,none)]'
+              : 'flex',
+          )}
           data-brand-surface={surface}
           key={surface}
         >

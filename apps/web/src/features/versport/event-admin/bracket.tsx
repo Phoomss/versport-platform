@@ -68,7 +68,7 @@ export function ManageBracket({
             {data.divisions.length} รุ่น
           </span>
         </div>
-        <div className="vs-stack">
+        <div className="grid content-start gap-3">
           <p className="text-sm text-muted-foreground">
             เลือกรุ่นเพื่อดูผังสายหรือรายการตามรอบ จากนั้นเปิดแมตช์เพื่อกำหนดคู่แข่งขันและทางไปของผู้ชนะ/ผู้แพ้
           </p>
@@ -170,7 +170,7 @@ function BracketEditor({
   };
 
   return (
-    <div className="vs-stack vs-bracket-editor">
+    <div className="grid content-start gap-3">
       {overCapacity && (
         <Notice kind="warning">
           มี {eligible.length} รายการสมัครที่ใช้งาน สายแข่งขันรองรับสูงสุด 32 รายการ
@@ -183,11 +183,11 @@ function BracketEditor({
         </Notice>
       )}
       <div hidden={Boolean(editing)}>
-        <div className="vs-stack">
+        <div className="grid content-start gap-3">
           <h2 ref={fallback} tabIndex={-1}>
             {division.name}
           </h2>
-          <p className="vs-muted">
+          <p className="text-sm text-muted-foreground">
             {data.sports.find(({ id }) => id === division.sportId)?.name} · {eligible.length}{' '}
             รายการสมัคร ·{' '}
             {data.bracket.filter(({ matchId }) => matches.some(({ id }) => id === matchId)).length}{' '}
@@ -222,7 +222,7 @@ function BracketEditor({
           <Notice>
             เริ่มสร้างแมตช์ปลายทางก่อน แล้วเชื่อมผู้ชนะหรือผู้แพ้เข้าช่อง A/B ระบบจะตรวจลิงก์วนและข้อมูลข้ามรุ่นเมื่อบันทึก
           </Notice>
-          <div className="vs-actions vs-bracket-actions [&>a]:flex-[1_1_9rem] [&>button]:flex-[1_1_9rem] min-[761px]:[&>a]:flex-[0_1_12rem] min-[761px]:[&>button]:flex-[0_1_12rem]">
+          <div className="flex flex-wrap items-end gap-2 [&>a]:flex-[1_1_9rem] [&>button]:flex-[1_1_9rem] min-[761px]:[&>a]:flex-[0_1_12rem] min-[761px]:[&>button]:flex-[0_1_12rem]">
             {!eventReadonly && (
               <Button primary onClick={(event) => open(undefined, event.currentTarget)}>
                 สร้างแมตช์ในสาย
@@ -255,16 +255,19 @@ function BracketEditor({
               />
             </TableCard>
           ) : list ? (
-            <div className="vs-stack" aria-label="รายการตามรอบ">
+            <div className="grid content-start gap-3" aria-label="รายการตามรอบ">
               {[...rounds]
                 .filter(([label]) => !visibleRound || label === visibleRound)
                 .map(([label, records]) => (
                   <Card asChild className="p-4 sm:p-6" key={label}>
-                    <section className="vs-card vs-stack">
+                    <section className="grid content-start gap-3 [overflow-wrap:anywhere]">
                       <h3>{label}</h3>
-                      <ul className="vs-bracket-records m-0 list-none p-0 [&_small]:block">
+                      <ul className="m-0 list-none p-0 [&_small]:block">
                         {records.map(({ slot, match }) => (
-                          <li className="vs-management-record" key={match.id}>
+                          <li
+                            className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border py-3 last:border-b-0 [&_small]:mt-0.5 [&_small]:block"
+                            key={match.id}
+                          >
                             <div>
                               <strong>
                                 {match.id} · แมตช์ {scheduleNumbers(match).matchNumber}
@@ -323,7 +326,7 @@ function BracketEditor({
           {!eventReadonly &&
             matches.some((match) => !match.bracketConfigured && !scheduleLocked(match)) && (
               <Card asChild className="p-4 sm:p-6">
-                <div className="vs-card vs-actions vs-bracket-actions [&>a]:flex-[1_1_9rem] [&>button]:flex-[1_1_9rem] min-[761px]:[&>a]:flex-[0_1_12rem] min-[761px]:[&>button]:flex-[0_1_12rem]">
+                <div className="flex flex-wrap items-end gap-2 [overflow-wrap:anywhere] [&>a]:flex-[1_1_9rem] [&>button]:flex-[1_1_9rem] min-[761px]:[&>a]:flex-[0_1_12rem] min-[761px]:[&>button]:flex-[0_1_12rem]">
                   <SelectField
                     label="เลือกแมตช์ที่จัดตารางไว้"
                     optional
@@ -485,7 +488,7 @@ function BracketMatchForm({
     <>
       <Card asChild className="p-4 sm:p-6">
         <form
-          className="vs-card vs-stack"
+          className="grid content-start gap-3 [overflow-wrap:anywhere]"
           onSubmit={submit}
           onChange={() => {
             if (!readOnly) setDirty(true);
@@ -502,7 +505,7 @@ function BracketMatchForm({
           </p>
           {save.isError && <ErrorNotice error={save.error} />}
           <fieldset
-            className="vs-ea-fieldset m-0 min-w-0 border-0 p-0 vs-form-grid vs-ea-form-grid grid !grid-cols-1 min-[601px]:!grid-cols-2"
+            className="m-0 grid min-w-0 grid-cols-1 items-start gap-3 border-0 p-0 min-[601px]:grid-cols-2"
             disabled={readOnly || save.isPending}
           >
             <Field label="รอบการแข่งขัน">
@@ -612,7 +615,7 @@ function BracketMatchForm({
               </>
             )}
           </fieldset>
-          <div className="vs-actions vs-bracket-actions [&>a]:flex-[1_1_9rem] [&>button]:flex-[1_1_9rem] min-[761px]:[&>a]:flex-[0_1_12rem] min-[761px]:[&>button]:flex-[0_1_12rem]">
+          <div className="flex flex-wrap items-end gap-2 [&>a]:flex-[1_1_9rem] [&>button]:flex-[1_1_9rem] min-[761px]:[&>a]:flex-[0_1_12rem] min-[761px]:[&>button]:flex-[0_1_12rem]">
             {!readOnly && (
               <Button primary type="submit" disabled={save.isPending}>
                 {save.isPending

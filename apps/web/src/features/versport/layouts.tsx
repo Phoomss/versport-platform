@@ -279,10 +279,8 @@ export function PublicLayout({
   return (
     <ThemeScope
       theme={theme}
-      className={cn(
-        'vs-event-home flex min-h-[100dvh] flex-col bg-background font-sans text-foreground',
-        published && 'vs-published-event',
-      )}
+      data-published-event={published || undefined}
+      className="flex min-h-[100dvh] flex-col bg-background font-sans text-foreground"
     >
       {/* Top Live Scoreboard Ribbon across all /e/[slug]/* pages */}
       {navigation && eventData && <PublicScoreStrip data={eventData} />}
@@ -508,7 +506,7 @@ export function PublicLayout({
       {navigation && (
         <nav
           aria-label="เมนูงานกีฬามือถือ"
-          className="vs-public-nav fixed inset-x-0 bottom-0 z-30 border-t border-border bg-popover/95 px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur-md md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-popover/95 px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur-md md:hidden"
         >
           <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
             {PUBLIC_NAV_ITEMS.map(({ key, label, tail, Icon }) => {
@@ -556,29 +554,29 @@ export function AuthLayout({
   return (
     <ThemeScope
       theme={{ preset: 'Athletic', mode: 'light' }}
-      className="vs-auth-shell min-h-dvh overflow-x-clip bg-background text-foreground [background-image:radial-gradient(circle_at_96%_8%,color-mix(in_srgb,var(--color-brand)_24%,transparent),transparent_40%),radial-gradient(circle_at_0%_100%,color-mix(in_srgb,var(--color-brand)_8%,transparent),transparent_44%)] [&_.vs-brand]:min-h-12 [&_.vs-brand]:text-[1.75rem] [&_.vs-brand]:leading-none [&_.vs-button]:min-h-12 [&_.vs-button]:rounded-xl [&_.vs-button]:font-semibold motion-reduce:[&_.vs-button]:transition-none"
+      className="min-h-dvh overflow-x-clip bg-background text-foreground [background-image:radial-gradient(circle_at_96%_8%,color-mix(in_srgb,var(--color-brand)_24%,transparent),transparent_40%),radial-gradient(circle_at_0%_100%,color-mix(in_srgb,var(--color-brand)_8%,transparent),transparent_44%)]"
     >
-      <div className="vs-auth-stage grid min-h-dvh grid-cols-1 lg:grid-cols-[minmax(24rem,42%)_minmax(0,1fr)]">
+      <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-[minmax(24rem,42%)_minmax(0,1fr)]">
         <aside
-          className="vs-auth-showcase relative hidden flex-col justify-center overflow-hidden bg-[var(--color-hero)] bg-cover bg-center p-[clamp(40px,5vw,64px)] text-white lg:flex [background-image:radial-gradient(circle_at_22%_14%,color-mix(in_srgb,var(--color-brand)_24%,transparent),transparent_46%),linear-gradient(180deg,rgba(12,18,13,0.72),rgba(12,18,13,0.56)_48%,rgba(12,18,13,0.82)),url(/images/auth-stadium.webp)]"
+          className="relative hidden flex-col justify-center overflow-hidden bg-[var(--color-hero)] bg-cover bg-center p-[clamp(40px,5vw,64px)] text-white lg:flex [background-image:radial-gradient(circle_at_22%_14%,color-mix(in_srgb,var(--color-brand)_24%,transparent),transparent_46%),linear-gradient(180deg,rgba(12,18,13,0.72),rgba(12,18,13,0.56)_48%,rgba(12,18,13,0.82)),url(/images/auth-stadium.webp)]"
           aria-hidden="true"
         >
-          <div className="vs-auth-showcase-inner relative z-10 mx-auto grid max-w-[27rem] gap-5">
-            <span className="vs-auth-showcase-badge inline-flex items-center justify-self-start gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] px-3.5 py-1.5 text-xs font-bold tracking-[0.08em] text-primary backdrop-blur-sm">
+          <div className="relative z-10 mx-auto grid max-w-[27rem] gap-5">
+            <span className="inline-flex items-center justify-self-start gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] px-3.5 py-1.5 text-xs font-bold tracking-[0.08em] text-primary backdrop-blur-sm">
               <Activity size={14} aria-hidden="true" />
               VERSPORT PLATFORM
             </span>
-            <p className="vs-auth-showcase-title m-0 text-[clamp(1.85rem,2.5vw,2.35rem)] font-bold leading-[1.24] text-white [text-shadow:0_2px_16px_rgb(0_0_0/0.35)]">
+            <p className="m-0 text-[clamp(1.85rem,2.5vw,2.35rem)] font-bold leading-[1.24] text-white [text-shadow:0_2px_16px_rgb(0_0_0/0.35)]">
               ระบบบริหารจัดการการ
               <br />
               แข่งขันกีฬาส่วนกลาง
             </p>
-            <p className="vs-auth-showcase-desc m-0 text-[0.98rem] leading-[1.65] text-white/85">
+            <p className="m-0 text-[0.98rem] leading-[1.65] text-white/85">
               เข้าถึงตารางแข่ง บันทึกผลคะแนน และจัดการสิทธิ์ทุกบทบาทได้อย่างปลอดภัยในที่เดียว
             </p>
-            <ul className="vs-auth-showcase-list m-0 mt-2 grid list-none gap-3 p-0 [&>li]:grid [&>li]:grid-cols-[42px_minmax(0,1fr)] [&>li]:items-center [&>li]:gap-3.5 [&>li]:rounded-2xl [&>li]:border [&>li]:border-white/10 [&>li]:bg-black/40 [&>li]:px-4 [&>li]:py-3.5 [&>li]:shadow-lg [&>li]:backdrop-blur-md [&_strong]:mb-0.5 [&_strong]:block [&_strong]:text-[0.95rem] [&_strong]:font-[650] [&_strong]:text-white [&_li>div>span]:block [&_li>div>span]:text-[0.83rem] [&_li>div>span]:leading-[1.48] [&_li>div>span]:text-white/85">
+            <ul className="m-0 mt-2 grid list-none gap-3 p-0 [&>li]:grid [&>li]:grid-cols-[42px_minmax(0,1fr)] [&>li]:items-center [&>li]:gap-3.5 [&>li]:rounded-2xl [&>li]:border [&>li]:border-white/10 [&>li]:bg-black/40 [&>li]:px-4 [&>li]:py-3.5 [&>li]:shadow-lg [&>li]:backdrop-blur-md [&_strong]:mb-0.5 [&_strong]:block [&_strong]:text-[0.95rem] [&_strong]:font-[650] [&_strong]:text-white [&_li>div>span]:block [&_li>div>span]:text-[0.83rem] [&_li>div>span]:leading-[1.48] [&_li>div>span]:text-white/85">
               <li>
-                <span className="vs-auth-showcase-icon inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
+                <span className="inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
                   <Shield size={19} />
                 </span>
                 <div>
@@ -587,7 +585,7 @@ export function AuthLayout({
                 </div>
               </li>
               <li>
-                <span className="vs-auth-showcase-icon inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
+                <span className="inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
                   <Trophy size={19} />
                 </span>
                 <div>
@@ -596,7 +594,7 @@ export function AuthLayout({
                 </div>
               </li>
               <li>
-                <span className="vs-auth-showcase-icon inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
+                <span className="inline-flex size-[42px] shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] text-primary">
                   <Smartphone size={19} />
                 </span>
                 <div>
@@ -608,21 +606,21 @@ export function AuthLayout({
           </div>
         </aside>
         <main
-          className="vs-auth m-0 flex min-h-dvh w-full max-w-none flex-col items-center px-[clamp(16px,5vw,32px)] pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(20px,env(safe-area-inset-top))] [overflow-wrap:anywhere] md:justify-center md:px-8 md:pb-7 md:pt-10 lg:px-[clamp(32px,5vw,64px)] lg:py-12"
+          className="m-0 flex min-h-dvh w-full max-w-none flex-col items-center px-[clamp(16px,5vw,32px)] pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(20px,env(safe-area-inset-top))] [overflow-wrap:anywhere] md:justify-center md:px-8 md:pb-7 md:pt-10 lg:px-[clamp(32px,5vw,64px)] lg:py-12"
           id="main-content"
         >
-          <div className="vs-auth-inner flex w-full max-w-md flex-[1_0_auto] flex-col gap-4 md:max-w-[30rem] md:flex-[0_1_auto] lg:max-w-[31rem]">
+          <div className="flex w-full max-w-md flex-[1_0_auto] flex-col gap-4 md:max-w-[30rem] md:flex-[0_1_auto] lg:max-w-[31rem]">
             <header className="mb-1 flex items-center">
               <Brand />
             </header>
-            <div className="vs-auth-heading grid gap-1 [&>h1]:text-[clamp(1.5rem,4vw,1.875rem)] [&>h1]:font-bold [&>h1]:leading-[1.3] [&>h1]:tracking-[-0.01em] [&>p]:text-muted-foreground">
+            <div className="grid gap-1 [&>h1]:text-[clamp(1.5rem,4vw,1.875rem)] [&>h1]:font-bold [&>h1]:leading-[1.3] [&>h1]:tracking-[-0.01em] [&>p]:text-muted-foreground">
               <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
                 {title}
               </h1>
               {subtitle && <p>{subtitle}</p>}
             </div>
-            <div className="vs-stack vs-auth-body grid content-start gap-4">{children}</div>
-            <footer className="vs-auth-footer mt-auto pt-4 text-center text-[var(--type-caption-size)] leading-[var(--type-caption-line)] text-muted-foreground md:mt-4">
+            <div className="grid content-start gap-4">{children}</div>
+            <footer className="mt-auto pt-4 text-center text-xs text-muted-foreground md:mt-4">
               {mode === 'real'
                 ? '© VERSPORT · ระบบบริหารจัดการแข่งขันกีฬามาตรฐานองค์กร'
                 : 'VERSPORT · โหมดตัวอย่าง'}
@@ -1142,7 +1140,7 @@ export function AccountControlLayout({
   return (
     <ThemeScope
       theme={{ preset: 'Athletic', mode: 'light' }}
-      className="vs-surface vs-sa-shell min-h-dvh bg-background text-foreground"
+      className="min-h-dvh bg-background font-sans text-foreground"
     >
       <ControlPanelFrame
         platform={!primaryManage}

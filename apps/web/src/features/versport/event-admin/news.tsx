@@ -81,7 +81,7 @@ export function NewsManagement(props: Props) {
     ) : (
       <EventAdminShell route={route} event={data.event}>
         <Empty>ไม่พบข่าวในงานนี้</Empty>
-        <div className="vs-actions vs-ea-actions [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
+        <div className="flex flex-wrap items-end gap-2 [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
           <Action href={base}>กลับรายการข่าว</Action>
         </div>
       </EventAdminShell>
@@ -137,7 +137,7 @@ function NewsList({ data, route, adapter, base }: Props & { base: string }) {
       heading="จัดการข่าวสาร"
       subtitle="ข่าวสารและประกาศประชาสัมพันธ์เฉพาะงานปัจจุบัน"
       headerActions={
-        <div className="vs-actions">
+        <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
           {publicEvent && (
             <Action href={eventPath(slug, '/news')}>
               <Eye size={16} aria-hidden="true" /> ดูข่าวสาธารณะ
@@ -163,7 +163,7 @@ function NewsList({ data, route, adapter, base }: Props & { base: string }) {
         </Notice>
       )}
       <div
-        className="vs-news-status-filters flex flex-wrap items-center gap-[0.45rem] [&>button[aria-pressed=true]]:border-foreground [&>button[aria-pressed=true]]:bg-foreground [&>button[aria-pressed=true]]:text-background [&_button_span]:rounded-full [&_button_span]:bg-current/10 [&_button_span]:px-[0.45rem] [&_button_span]:py-[0.1rem] [&_button_span]:tabular-nums"
+        className="flex flex-wrap items-center gap-[0.45rem] [&>button[aria-pressed=true]]:border-foreground [&>button[aria-pressed=true]]:bg-foreground [&>button[aria-pressed=true]]:text-background [&_button_span]:rounded-full [&_button_span]:bg-current/10 [&_button_span]:px-[0.45rem] [&_button_span]:py-[0.1rem] [&_button_span]:tabular-nums"
         role="group"
         aria-label="กรองตามสถานะ"
       >
@@ -257,8 +257,8 @@ function NewsList({ data, route, adapter, base }: Props & { base: string }) {
                   className="grid grid-cols-1 gap-3 px-4 py-3.5 transition-colors hover:bg-muted/25 md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_120px_110px] md:items-center md:gap-4 md:px-5"
                   key={item.id}
                 >
-                  <div className="vs-news-list-story grid min-w-0 grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-3 [overflow-wrap:anywhere]">
-                    <div className="vs-news-list-image grid h-[3.25rem] place-items-center overflow-hidden rounded-[0.65rem] bg-muted text-muted-foreground [&>img]:size-full [&>img]:object-cover">
+                  <div className="grid min-w-0 grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-3 [overflow-wrap:anywhere]">
+                    <div className="grid h-[3.25rem] place-items-center overflow-hidden rounded-[0.65rem] bg-muted text-muted-foreground [&>img]:size-full [&>img]:object-cover">
                       <PublicImage
                         key={item.coverUrl}
                         src={publicImageSource(item.coverUrl)}
@@ -278,7 +278,7 @@ function NewsList({ data, route, adapter, base }: Props & { base: string }) {
                     <span className="block font-medium text-foreground">
                       {item.category}
                       {item.pinned && (
-                        <span className="vs-news-pin ms-[0.35rem] inline-flex flex-wrap items-center gap-[0.45rem] text-muted-foreground">
+                        <span className="ms-[0.35rem] inline-flex flex-wrap items-center gap-[0.45rem] text-muted-foreground">
                           <Pin size={12} aria-hidden="true" /> ปักหมุด
                         </span>
                       )}
@@ -294,7 +294,7 @@ function NewsList({ data, route, adapter, base }: Props & { base: string }) {
                   </div>
                   <div className="flex md:justify-end">
                     <Link
-                      className="vs-ea-record-link inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50"
                       href={`${base}/${encodeURIComponent(item.id)}/edit`}
                       aria-label={`${readOnly ? 'ดู' : 'แก้ไข'} ${item.name}`}
                     >
@@ -317,7 +317,7 @@ function NewsList({ data, route, adapter, base }: Props & { base: string }) {
               }
             />
             {data.news.length === 0 && !readOnly && (
-              <div className="vs-news-empty-action mt-[0.85rem] flex justify-center">
+              <div className="mt-[0.85rem] flex justify-center">
                 <Action primary href={base + '/new'}>
                   สร้างข่าวแรก
                 </Action>
@@ -495,14 +495,14 @@ function Editor({
       }}
     >
       {readOnly && !article ? (
-        <div className="vs-actions vs-ea-actions [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
+        <div className="flex flex-wrap items-end gap-2 [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
           <Action href={base}>กลับรายการข่าว</Action>
         </div>
       ) : (
         <Card asChild>
           <form
             ref={form}
-            className="vs-stack vs-ea-news-editor min-w-0"
+            className="grid min-w-0 content-start gap-3"
             onChangeCapture={() => setDirty(true)}
             onSubmit={submit}
             noValidate
@@ -516,10 +516,10 @@ function Editor({
               className="grid min-w-0 content-start gap-3 border-0 p-0"
               disabled={readOnly || mutation.isPending}
             >
-              <div className="vs-news-compose grid items-start gap-4 min-[1050px]:grid-cols-[minmax(0,1.8fr)_minmax(265px,1fr)]">
+              <div className="grid items-start gap-4 min-[1050px]:grid-cols-[minmax(0,1.8fr)_minmax(265px,1fr)]">
                 <Card asChild>
                   <section
-                    className="vs-card vs-stack vs-news-editor-panel min-w-0 p-[clamp(1rem,2vw,1.5rem)] [&>h2]:text-[1.15rem] [&>h2]:font-bold [&_textarea]:min-h-60 [&_textarea]:resize-y"
+                    className="grid min-w-0 content-start gap-3 p-[clamp(1rem,2vw,1.5rem)] [overflow-wrap:anywhere] [&>h2]:text-[1.15rem] [&>h2]:font-bold [&_textarea]:min-h-60 [&_textarea]:resize-y"
                     aria-labelledby="news-content-title"
                   >
                     <h2 id="news-content-title">เขียนข่าว</h2>
@@ -553,12 +553,16 @@ function Editor({
                           spellCheck={false}
                         />
                       </FormField>
-                      <small className="vs-muted">
+                      <small className="text-sm text-muted-foreground">
                         เว้นว่างเพื่อสร้างลิงก์อัตโนมัติ หรือระบุด้วย a–z, 0–9 และขีดกลาง
                       </small>
                     </div>
-                    <div className="vs-ea-editor-body grid max-w-[690px] content-start gap-3">
-                      <div className="vs-actions" role="group" aria-label="เครื่องมือจัดรูปแบบ">
+                    <div className="grid max-w-[690px] content-start gap-3">
+                      <div
+                        className="flex flex-wrap items-end gap-2 [&>*]:flex-auto"
+                        role="group"
+                        aria-label="เครื่องมือจัดรูปแบบ"
+                      >
                         <Button onClick={() => format('**', '**')}>ตัวหนา</Button>
                         <Button onClick={() => format('*', '*')}>ตัวเอียง</Button>
                         <Button onClick={() => format('\n- ', '')}>รายการ</Button>
@@ -578,14 +582,14 @@ function Editor({
                     </div>
                   </section>
                 </Card>
-                <div className="vs-stack vs-news-publish-column">
+                <div className="grid content-start gap-3">
                   <Card asChild>
                     <section
-                      className="vs-card vs-stack vs-news-editor-panel min-w-0 p-[clamp(1rem,2vw,1.5rem)] [&>h2]:text-[1.15rem] [&>h2]:font-bold [&_textarea]:min-h-60 [&_textarea]:resize-y"
+                      className="grid min-w-0 content-start gap-3 p-[clamp(1rem,2vw,1.5rem)] [overflow-wrap:anywhere] [&>h2]:text-[1.15rem] [&>h2]:font-bold [&_textarea]:min-h-60 [&_textarea]:resize-y"
                       aria-labelledby="news-publish-title"
                     >
                       <h2 id="news-publish-title">การเผยแพร่</h2>
-                      <p className="vs-muted">
+                      <p className="text-sm text-muted-foreground">
                         {status === 'scheduled'
                           ? 'ข่าวจะแสดงเมื่อถึงเวลาที่กำหนด'
                           : status === 'published'
@@ -605,7 +609,7 @@ function Editor({
                         </Select>
                       </FormField>
                       {status === 'scheduled' && (
-                        <div className="vs-stack">
+                        <div className="grid content-start gap-3">
                           <FormField label="วันและเวลาเผยแพร่ (กรุงเทพฯ)" error={errors.publishedAt}>
                             <Input
                               type="datetime-local"
@@ -653,7 +657,7 @@ function Editor({
                   </Card>
                   <Card asChild>
                     <section
-                      className="vs-card vs-stack vs-news-editor-panel min-w-0 p-[clamp(1rem,2vw,1.5rem)] [&>h2]:text-[1.15rem] [&>h2]:font-bold [&_textarea]:min-h-60 [&_textarea]:resize-y"
+                      className="grid min-w-0 content-start gap-3 p-[clamp(1rem,2vw,1.5rem)] [overflow-wrap:anywhere] [&>h2]:text-[1.15rem] [&>h2]:font-bold [&_textarea]:min-h-60 [&_textarea]:resize-y"
                       aria-labelledby="news-cover-title"
                     >
                       <h2 id="news-cover-title">ภาพปก</h2>
@@ -669,12 +673,12 @@ function Editor({
                         }}
                         onReading={(count) => setFileReads((previous) => previous + count)}
                       />
-                      <small className="vs-muted">PNG, JPEG หรือ WebP สูงสุด 2 MB</small>
+                      <small className="text-sm text-muted-foreground">PNG, JPEG หรือ WebP สูงสุด 2 MB</small>
                     </section>
                   </Card>
                 </div>
               </div>
-              <div className="vs-actions vs-news-save-bar rounded-xl border border-border bg-card p-[0.8rem] min-[1050px]:[&>*]:flex-none">
+              <div className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-[0.8rem] [&>*]:flex-auto min-[1050px]:[&>*]:flex-none">
                 <Button primary type="submit" disabled={fileReads > 0}>
                   {mutation.isPending
                     ? 'กำลังบันทึก…'
@@ -698,7 +702,7 @@ function Editor({
               </div>
             </fieldset>
             {!mutation.isPending && (
-              <div className="vs-actions vs-ea-actions [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
+              <div className="flex flex-wrap items-end gap-2 [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
                 {readOnly && article && (
                   <Button
                     onClick={() => {
@@ -737,7 +741,7 @@ function Editor({
       {leaveHref && (
         <Modal title="ยังไม่ได้บันทึกข่าว" onClose={() => setLeaveHref(undefined)}>
           <p>หากออกจากหน้านี้ การแก้ไขที่ยังไม่บันทึกจะหายไป</p>
-          <div className="vs-actions">
+          <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
             <Button primary onClick={() => router.push(leaveHref)}>
               ออกจากหน้า
             </Button>
@@ -748,10 +752,13 @@ function Editor({
       {modal === 'preview' && preview && (
         <Modal title="ตัวอย่างข่าว" onClose={() => setModal(undefined)}>
           <StatusChip>{labels[preview.status]}</StatusChip>
-          <article className="vs-stack">
+          <article className="grid content-start gap-3">
             <h3>{preview.title || 'ยังไม่มีหัวข้อข่าว'}</h3>
             <PublicationTime value={preview.publishedAt} />
-            <PublicImage src={publicImageSource(cover?.src)} className="vs-cover" />
+            <PublicImage
+              src={publicImageSource(cover?.src)}
+              className="max-h-80 w-full rounded-xl object-cover"
+            />
             <NewsContent body={preview.content} serviceHtml={mode === 'real'} draft />
           </article>
         </Modal>
@@ -768,7 +775,7 @@ function Editor({
               form.current?.querySelector<HTMLInputElement>('input[name="title"]')?.value}
           </p>
           <Notice kind="warning">ข่าวจะหายจากรายการและหน้าสาธารณะ ระบบจะเก็บระเบียนไว้</Notice>
-          <div className="vs-actions">
+          <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
             <Button
               primary
               disabled={mutation.isPending}

@@ -1,9 +1,12 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { ArrowLeft, Copy, Plus, Settings } from 'lucide-react';
+import { ShadcnButton } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { useAuthMode } from '../auth/provider';
 import { Button, Skeleton } from '../primitives';
 import { eventPath as tenantEventPath, type ScreenRoute } from '../routes';
@@ -40,7 +43,10 @@ export function SuperAdminWorkspace({
   }
   if (result.isPending)
     return (
-      <main id="main-content" className="vs-public">
+      <main
+        id="main-content"
+        className="mx-auto w-full max-w-[880px] px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4"
+      >
         <Skeleton />
       </main>
     );
@@ -48,7 +54,7 @@ export function SuperAdminWorkspace({
     return (
       <PlatformLayout route={route}>
         <ErrorNotice error={result.error} />
-        <div className="vs-actions">
+        <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
           <Button onClick={() => void result.refetch()}>ลองอีกครั้ง</Button>
         </div>
       </PlatformLayout>
@@ -157,12 +163,12 @@ export function SuperAdminWorkspace({
             }}
           />
         ) : (
-          <div className="vs-card vs-stack">
+          <Card className="grid content-start gap-3 p-4 [overflow-wrap:anywhere]">
             <ErrorNotice error={new Error('งานกีฬานี้ไม่อยู่ในรายการ')} />
-            <div className="vs-actions">
+            <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
               <Action href="/super-admin/events">กลับรายการงาน</Action>
             </div>
-          </div>
+          </Card>
         )}
       </PlatformLayout>
     );
@@ -178,10 +184,16 @@ export function SuperAdminWorkspace({
             <Copy size={16} aria-hidden="true" />
             โคลนงานเดิม
           </Button>
-          <Action primary href="/super-admin/events/new" className="vs-btn-dark">
-            <Plus size={17} aria-hidden="true" />
-            สร้างงานใหม่
-          </Action>
+          <ShadcnButton
+            asChild
+            variant="default"
+            className="border-[#111710] bg-[#111710] text-white hover:bg-[#232e21] hover:brightness-100"
+          >
+            <Link href="/super-admin/events/new">
+              <Plus size={17} aria-hidden="true" />
+              สร้างงานใหม่
+            </Link>
+          </ShadcnButton>
         </>
       }
     >

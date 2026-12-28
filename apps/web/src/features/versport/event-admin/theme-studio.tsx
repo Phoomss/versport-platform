@@ -507,15 +507,15 @@ export function ThemeStudio({
         return false;
       }}
     >
-      <div className="vs-theme-studio vs-ea-studio grid grid-cols-1 items-stretch gap-[clamp(1rem,1.6vw,1.75rem)] min-[1001px]:grid-cols-[minmax(0,1.52fr)_minmax(300px,1fr)]">
+      <div className="grid grid-cols-1 items-stretch gap-[clamp(1rem,1.6vw,1.75rem)] min-[1001px]:grid-cols-[minmax(0,1.52fr)_minmax(300px,1fr)]">
         <Card asChild>
           <form
-            className="vs-theme-editor min-w-0 content-start rounded-[0.9rem] bg-card p-[clamp(1rem,1.65vw,1.85rem)] [&_.vs-field_input]:rounded-[0.55rem] [&_.vs-field_input]:border-border [&_.vs-field_select]:rounded-[0.55rem] [&_.vs-field_select]:border-border vs-card vs-stack"
+            className="grid min-w-0 content-start gap-3 rounded-[0.9rem] bg-card p-[clamp(1rem,1.65vw,1.85rem)] [overflow-wrap:anywhere] [&_input:not([type=checkbox]):not([type=color]):not([type=range])]:rounded-[0.55rem] [&_input:not([type=checkbox]):not([type=color]):not([type=range])]:border-border [&_select]:rounded-[0.55rem] [&_select]:border-border"
             onSubmit={submit}
             noValidate
           >
             <a
-              className="vs-theme-mobile-jump inline-flex min-h-11 items-center justify-self-start gap-[0.4rem] text-foreground underline min-[1001px]:hidden"
+              className="inline-flex min-h-11 items-center justify-self-start gap-[0.4rem] text-foreground underline min-[1001px]:hidden"
               href="#theme-preview"
             >
               <Smartphone size={17} aria-hidden="true" /> ดูตัวอย่างธีม
@@ -535,7 +535,7 @@ export function ThemeStudio({
               disabled={readOnly || save.isPending}
             >
               <section
-                className="vs-stack vs-theme-section min-w-0 gap-[0.85rem] [&+section]:border-t [&+section]:border-border [&+section]:pt-[1.15rem]"
+                className="grid min-w-0 content-start gap-[0.85rem] [&+section]:border-t [&+section]:border-border [&+section]:pt-[1.15rem]"
                 id="theme-identity"
               >
                 <h2 className="text-[clamp(1.125rem,1.35vw,1.45rem)] font-[750] leading-[1.35]">
@@ -550,7 +550,7 @@ export function ThemeStudio({
                       onChange={(ev) => update({ title: ev.target.value })}
                     />
                   </FormField>
-                  <div className="vs-theme-team-label grid content-start gap-1">
+                  <div className="grid content-start gap-1">
                     <FormField label="คำเรียกทีม">
                       <Input
                         required
@@ -560,7 +560,7 @@ export function ThemeStudio({
                         onChange={(ev) => update({ teamLabel: ev.target.value })}
                       />
                     </FormField>
-                    <small id="theme-team-label-hint" className="vs-muted">
+                    <small id="theme-team-label-hint" className="text-sm text-muted-foreground">
                       เช่น คณะสี, ทีม, สโมสร, โรงเรียน
                     </small>
                   </div>
@@ -589,7 +589,7 @@ export function ThemeStudio({
                   <summary className="min-h-11 cursor-pointer py-[0.6rem] text-[0.825rem] font-[650] text-muted-foreground">
                     รายละเอียดและช่วงเวลาของงาน
                   </summary>
-                  <div className="vs-stack">
+                  <div className="grid content-start gap-3">
                     <FormField label="รายละเอียดงาน">
                       <Textarea
                         rows={2}
@@ -653,20 +653,20 @@ export function ThemeStudio({
                 </details>
               </section>
               <section
-                className="vs-stack vs-theme-section min-w-0 gap-[0.85rem] [&+section]:border-t [&+section]:border-border [&+section]:pt-[1.15rem]"
+                className="grid min-w-0 content-start gap-[0.85rem] [&+section]:border-t [&+section]:border-border [&+section]:pt-[1.15rem]"
                 id="theme-design"
               >
                 <h2 className="text-[clamp(1.125rem,1.35vw,1.45rem)] font-[750] leading-[1.35]">
                   สไตล์และโทนสี
                 </h2>
                 <p
-                  className="vs-theme-field-label text-[0.9rem] font-[650]"
+                  className="text-[0.9rem] font-[650]"
                   id="theme-presets-label"
                 >
                   ธีมสไตล์
                 </p>
                 <div
-                  className="vs-theme-presets -mt-[0.45rem] grid grid-cols-[repeat(auto-fit,minmax(76px,1fr))] gap-[0.42rem] min-[1181px]:grid-cols-5 [&>button]:px-[0.45rem] [&>button]:text-[0.82rem] [&>button[aria-pressed=true]]:border-primary [&>button[aria-pressed=true]]:bg-[color-mix(in_srgb,var(--primary)_60%,var(--card))] [&>button[aria-pressed=true]]:text-primary-foreground"
+                  className="-mt-[0.45rem] grid grid-cols-[repeat(auto-fit,minmax(76px,1fr))] gap-[0.42rem] min-[1181px]:grid-cols-5 [&>button]:px-[0.45rem] [&>button]:text-[0.82rem] [&>button[aria-pressed=true]]:border-primary [&>button[aria-pressed=true]]:bg-[color-mix(in_srgb,var(--primary)_60%,var(--card))] [&>button[aria-pressed=true]]:text-primary-foreground"
                   role="group"
                   aria-labelledby="theme-presets-label"
                 >
@@ -684,7 +684,7 @@ export function ThemeStudio({
                   ))}
                 </div>
                 <div className="grid grid-cols-1 gap-x-[1.15rem] gap-y-[0.8rem] min-[601px]:grid-cols-2">
-                  <div className="vs-theme-color relative min-w-0 [&_input[type=text]]:pe-20">
+                  <div className="relative min-w-0 [&_input[type=text]]:pe-20">
                     <FormField
                       label="สีหลัก"
                       error={invalidBrand ? 'สีต้องอยู่ในรูปแบบ #RRGGBB' : undefined}
@@ -699,7 +699,7 @@ export function ThemeStudio({
                         onChange={(ev) => updateTheme({ brand: ev.target.value || undefined })}
                       />
                     </FormField>
-                    <div className="vs-theme-picker absolute end-[0.45rem] top-[1.62rem] flex h-11 items-center gap-[0.3rem] [&>input]:min-h-11 [&>input]:w-11 [&>input]:cursor-pointer [&>input]:border-0 [&>input]:bg-transparent [&>input]:p-[0.45rem] [&>input]:shadow-none [&>label]:grid [&>label]:min-h-11 [&>label]:min-w-6 [&>label]:cursor-pointer [&>label]:place-items-center">
+                    <div className="absolute end-[0.45rem] top-[1.62rem] flex h-11 items-center gap-[0.3rem] [&>input]:min-h-11 [&>input]:w-11 [&>input]:cursor-pointer [&>input]:border-0 [&>input]:bg-transparent [&>input]:p-[0.45rem] [&>input]:shadow-none [&>label]:grid [&>label]:min-h-11 [&>label]:min-w-6 [&>label]:cursor-pointer [&>label]:place-items-center">
                       <Input
                         type="color"
                         aria-label="จานสี"
@@ -712,15 +712,15 @@ export function ThemeStudio({
                       </label>
                     </div>
                   </div>
-                  <div className="vs-field vs-stack">
+                  <div className="grid min-w-0 content-start gap-3 text-sm font-[650]">
                     <p
-                      className="vs-theme-field-label text-[0.9rem] font-[650]"
+                      className="text-[0.9rem] font-[650]"
                       id="theme-mode-label"
                     >
                       โหมดสี
                     </p>
                     <div
-                      className="vs-theme-segment flex gap-[3px] rounded-[0.65rem] bg-muted p-[3px] [&>button]:flex-1 [&>button]:whitespace-nowrap [&>button]:break-normal [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-[0.65rem] [&>button]:text-[0.85rem] [&>button]:shadow-none [&>button[aria-pressed=true]]:bg-card [&>button[aria-pressed=true]]:shadow-sm"
+                      className="flex gap-[3px] rounded-[0.65rem] bg-muted p-[3px] [&>button]:flex-1 [&>button]:whitespace-nowrap [&>button]:break-normal [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-[0.65rem] [&>button]:text-[0.85rem] [&>button]:shadow-none [&>button[aria-pressed=true]]:bg-card [&>button[aria-pressed=true]]:shadow-sm"
                       role="group"
                       aria-labelledby="theme-mode-label"
                     >
@@ -740,14 +740,14 @@ export function ThemeStudio({
                   </div>
                 </div>
                 {!invalidBrand && (
-                  <p className="vs-theme-contrast inline-flex items-center justify-self-start gap-[0.4rem] rounded-[0.45rem] bg-[var(--success-surface)] px-[0.55rem] py-[0.28rem] text-[0.8rem] text-[var(--success-text)]">
+                  <p className="inline-flex items-center justify-self-start gap-[0.4rem] rounded-[0.45rem] bg-[var(--success-surface)] px-[0.55rem] py-[0.28rem] text-[0.8rem] text-[var(--success-text)]">
                     <Check size={16} aria-hidden="true" />
                     คอนทราสต์ข้อความบนปุ่มผ่าน WCAG AA · {onBrandContrast(effectiveColor).toFixed(2)}:1
                   </p>
                 )}
               </section>
               <section
-                className="vs-stack vs-theme-section min-w-0 gap-[0.85rem] [&+section]:border-t [&+section]:border-border [&+section]:pt-[1.15rem]"
+                className="grid min-w-0 content-start gap-[0.85rem] [&+section]:border-t [&+section]:border-border [&+section]:pt-[1.15rem]"
                 id="theme-assets"
               >
                 <h2 className="text-[clamp(1.125rem,1.35vw,1.45rem)] font-[750] leading-[1.35]">
@@ -767,14 +767,14 @@ export function ThemeStudio({
                     />
                   ))}
                 </div>
-                <p className="vs-muted">
+                <p className="text-sm text-muted-foreground">
                   {mode === 'real'
                     ? 'PNG, JPEG หรือ WebP สูงสุด 2 MB · อัปโหลดไปยังพื้นที่เก็บไฟล์ของระบบเมื่อบันทึก'
                     : 'PNG, JPEG หรือ WebP สูงสุด 2 MB · ดูภาพตัวอย่างในเครื่อง'}
                 </p>
               </section>
               <section
-                className="vs-stack vs-theme-section min-w-0 gap-[0.85rem] [&+section]:border-t [&+section]:border-border [&+section]:pt-[1.15rem]"
+                className="grid min-w-0 content-start gap-[0.85rem] [&+section]:border-t [&+section]:border-border [&+section]:pt-[1.15rem]"
                 id="theme-social-card"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -782,7 +782,7 @@ export function ThemeStudio({
                     <h2 className="text-[clamp(1.125rem,1.35vw,1.45rem)] font-[750] leading-[1.35]">
                       การ์ดแชร์ผลแข่งขัน (Social Card)
                     </h2>
-                    <p className="vs-muted text-[0.82rem]">
+                    <p className="text-[0.82rem] text-muted-foreground">
                       กำหนดโลโก้ พื้นหลัง โทนสี และข้อความเฉพาะของการ์ดแชร์ผลแข่งขัน 1080×1080
                     </p>
                   </div>
@@ -826,7 +826,7 @@ export function ThemeStudio({
                       effectiveColor={effectiveColor}
                       statusMode={socialPreviewStatus}
                     />
-                    <p className="vs-muted text-center text-[0.75rem]">
+                    <p className="text-center text-[0.75rem] text-muted-foreground">
                       ขนาดจริง 1080×1080 px · อัปเดตอัตโนมัติตามค่าที่ตั้ง
                     </p>
                   </div>
@@ -898,7 +898,7 @@ export function ThemeStudio({
                     </FormField>
                   </div>
 
-                  <div className="vs-theme-color relative min-w-0 [&_input[type=text]]:pe-20">
+                  <div className="relative min-w-0 [&_input[type=text]]:pe-20">
                     <FormField
                       label="สีเน้นบนการ์ด (เว้นว่างใช้สีหลักงาน)"
                       error={invalidSocialAccent ? 'สีต้องอยู่ในรูปแบบ #RRGGBB' : undefined}
@@ -915,7 +915,7 @@ export function ThemeStudio({
                         }
                       />
                     </FormField>
-                    <div className="vs-theme-picker absolute end-[0.45rem] top-[1.62rem] flex h-11 items-center gap-[0.3rem] [&>input]:min-h-11 [&>input]:w-11 [&>input]:cursor-pointer [&>input]:border-0 [&>input]:bg-transparent [&>input]:p-[0.45rem] [&>input]:shadow-none [&>label]:grid [&>label]:min-h-11 [&>label]:min-w-6 [&>label]:cursor-pointer [&>label]:place-items-center">
+                    <div className="absolute end-[0.45rem] top-[1.62rem] flex h-11 items-center gap-[0.3rem] [&>input]:min-h-11 [&>input]:w-11 [&>input]:cursor-pointer [&>input]:border-0 [&>input]:bg-transparent [&>input]:p-[0.45rem] [&>input]:shadow-none [&>label]:grid [&>label]:min-h-11 [&>label]:min-w-6 [&>label]:cursor-pointer [&>label]:place-items-center">
                       <Input
                         type="color"
                         aria-label="จานสีเน้นบนการ์ด"
@@ -933,7 +933,7 @@ export function ThemeStudio({
                     </div>
                   </div>
 
-                  <div className="vs-theme-color relative min-w-0 [&_input[type=text]]:pe-20">
+                  <div className="relative min-w-0 [&_input[type=text]]:pe-20">
                     <FormField
                       label="สีพื้นหลังหลัก (เว้นว่างใช้สีเข้มมาตรฐาน)"
                       error={invalidSocialBg ? 'สีต้องอยู่ในรูปแบบ #RRGGBB' : undefined}
@@ -950,7 +950,7 @@ export function ThemeStudio({
                         }
                       />
                     </FormField>
-                    <div className="vs-theme-picker absolute end-[0.45rem] top-[1.62rem] flex h-11 items-center gap-[0.3rem] [&>input]:min-h-11 [&>input]:w-11 [&>input]:cursor-pointer [&>input]:border-0 [&>input]:bg-transparent [&>input]:p-[0.45rem] [&>input]:shadow-none [&>label]:grid [&>label]:min-h-11 [&>label]:min-w-6 [&>label]:cursor-pointer [&>label]:place-items-center">
+                    <div className="absolute end-[0.45rem] top-[1.62rem] flex h-11 items-center gap-[0.3rem] [&>input]:min-h-11 [&>input]:w-11 [&>input]:cursor-pointer [&>input]:border-0 [&>input]:bg-transparent [&>input]:p-[0.45rem] [&>input]:shadow-none [&>label]:grid [&>label]:min-h-11 [&>label]:min-w-6 [&>label]:cursor-pointer [&>label]:place-items-center">
                       <Input
                         type="color"
                         aria-label="จานสีพื้นหลังการ์ด"
@@ -1007,7 +1007,7 @@ export function ThemeStudio({
                 </div>
 
                 <div className="grid grid-cols-1 gap-2 min-[521px]:grid-cols-2">
-                  <label className="vs-member-option flex min-h-[44px] cursor-pointer items-center gap-2 text-[0.9rem]">
+                  <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[0.9rem]">
                     <Input
                       type="checkbox"
                       checked={socialCard.showEventLogo}
@@ -1015,7 +1015,7 @@ export function ThemeStudio({
                     />
                     แสดงโลโก้งานบนการ์ด
                   </label>
-                  <label className="vs-member-option flex min-h-[44px] cursor-pointer items-center gap-2 text-[0.9rem]">
+                  <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[0.9rem]">
                     <Input
                       type="checkbox"
                       checked={socialCard.showTeamLogos}
@@ -1023,7 +1023,7 @@ export function ThemeStudio({
                     />
                     แสดงโลโก้ทีม
                   </label>
-                  <label className="vs-member-option flex min-h-[44px] cursor-pointer items-center gap-2 text-[0.9rem]">
+                  <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[0.9rem]">
                     <Input
                       type="checkbox"
                       checked={socialCard.showVenue}
@@ -1031,7 +1031,7 @@ export function ThemeStudio({
                     />
                     แสดงแถบข้อมูลรอบและสนาม
                   </label>
-                  <label className="vs-member-option flex min-h-[44px] cursor-pointer items-center gap-2 text-[0.9rem]">
+                  <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[0.9rem]">
                     <Input
                       type="checkbox"
                       checked={socialCard.showVersportBadge}
@@ -1042,11 +1042,12 @@ export function ThemeStudio({
                 </div>
               </section>
             </fieldset>
-            <div className="vs-theme-save flex flex-wrap items-center justify-between gap-[0.6rem] border-t border-border pt-[1.15rem] [&_.vs-primary]:border-foreground [&_.vs-primary]:bg-foreground [&_.vs-primary]:text-background">
-              <div className="vs-actions">
+            <div className="flex flex-wrap items-center justify-between gap-[0.6rem] border-t border-border pt-[1.15rem]">
+              <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
                 <Button
                   primary
                   type="submit"
+                  className="border-foreground bg-foreground text-background hover:bg-foreground/90"
                   disabled={readOnly || (!dirty && !partialSave) || fileReads > 0 || save.isPending}
                 >
                   {save.isPending
@@ -1062,13 +1063,13 @@ export function ThemeStudio({
                   ยกเลิกการแก้ไข
                 </Button>
                 <Action
-                  className="vs-theme-back border-transparent bg-transparent shadow-none"
+                  className="border-transparent bg-transparent shadow-none"
                   href={eventPath(event.slug, '/manage')}
                 >
                   <ArrowLeft size={16} aria-hidden="true" /> กลับสู่ภาพรวม
                 </Action>
               </div>
-              <span className="vs-muted" role="status">
+              <span className="text-sm text-muted-foreground" role="status">
                 {save.isPending
                   ? 'กำลังบันทึก…'
                   : fileReads
@@ -1082,7 +1083,7 @@ export function ThemeStudio({
         </Card>
         <Card asChild>
           <aside
-            className="vs-preview vs-theme-preview min-w-0 content-start gap-4 rounded-[0.9rem] bg-card p-[clamp(1rem,1.65vw,1.85rem)] min-[1001px]:sticky min-[1001px]:top-20 min-[1001px]:self-start vs-card vs-stack"
+            className="grid min-w-0 content-start gap-4 rounded-[0.9rem] bg-card p-[clamp(1rem,1.65vw,1.85rem)] [overflow-wrap:anywhere] max-md:max-w-[385px] min-[1001px]:sticky min-[1001px]:top-20 min-[1001px]:self-start"
             id="theme-preview"
             tabIndex={-1}
             aria-label="ตัวอย่างธีม"
@@ -1096,7 +1097,7 @@ export function ThemeStudio({
               (Live Preview)
             </h2>
             <div
-              className="vs-theme-segment flex flex-wrap gap-[3px] rounded-[0.65rem] bg-muted p-[3px] [&>button]:flex-1 [&>button]:whitespace-nowrap [&>button]:break-normal [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-[0.65rem] [&>button]:text-[0.85rem] [&>button]:shadow-none [&>button[aria-pressed=true]]:bg-card [&>button[aria-pressed=true]]:shadow-sm vs-theme-devices justify-self-center"
+              className="flex flex-wrap justify-self-center gap-[3px] rounded-[0.65rem] bg-muted p-[3px] [&>button]:flex-1 [&>button]:whitespace-nowrap [&>button]:break-normal [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-[0.65rem] [&>button]:text-[0.85rem] [&>button]:shadow-none [&>button[aria-pressed=true]]:bg-card [&>button[aria-pressed=true]]:shadow-sm"
               role="group"
               aria-label="ขนาดหน้าตัวอย่าง"
             >
@@ -1118,27 +1119,27 @@ export function ThemeStudio({
               />
             ) : (
               <div
-                className="group vs-theme-device min-w-0 w-full max-w-[310px] justify-self-center rounded-[2.55rem] border border-foreground/80 bg-foreground p-1.5 shadow-[0_0_0_2px_var(--border)] data-[device=web]:max-w-none data-[device=web]:rounded-xl data-[device=web]:border-border data-[device=web]:bg-muted data-[device=web]:p-0 data-[device=web]:shadow-none"
+                className="group min-w-0 w-full max-w-[310px] justify-self-center rounded-[2.55rem] border border-foreground/80 bg-foreground p-1.5 shadow-[0_0_0_2px_var(--border)] data-[device=web]:max-w-none data-[device=web]:rounded-xl data-[device=web]:border-border data-[device=web]:bg-muted data-[device=web]:p-0 data-[device=web]:shadow-none"
                 data-device={device}
               >
               <ThemeScope
                 className={
                   device === 'phone'
-                    ? 'vs-theme-device-screen vs-surface min-h-0 min-w-0 overflow-hidden rounded-[2.12rem] bg-background text-foreground'
-                    : 'vs-theme-device-screen vs-surface min-h-0 min-w-0 overflow-hidden rounded-[inherit] bg-background text-foreground'
+                    ? 'min-h-0 min-w-0 overflow-hidden rounded-[2.12rem] bg-background font-sans text-foreground'
+                    : 'min-h-0 min-w-0 overflow-hidden rounded-[inherit] bg-background font-sans text-foreground'
                 }
                 theme={previewTheme}
                 preview
               >
                 <div
-                  className="vs-theme-device-chrome flex min-h-[29px] items-center justify-center gap-[0.45rem] px-[0.7rem] py-[0.35rem] text-[0.72rem] text-muted-foreground group-data-[device=web]:justify-start group-data-[device=web]:bg-muted group-data-[device=web]:[overflow-wrap:anywhere]"
+                  className="flex min-h-[29px] items-center justify-center gap-[0.45rem] px-[0.7rem] py-[0.35rem] text-[0.72rem] text-muted-foreground group-data-[device=web]:justify-start group-data-[device=web]:bg-muted group-data-[device=web]:[overflow-wrap:anywhere]"
                   aria-hidden="true"
                 >
                   {device === 'phone' ? (
-                    <span className="vs-theme-phone-camera h-4 w-[28%] rounded-[18px] bg-black" />
+                    <span className="h-4 w-[28%] rounded-[18px] bg-black" />
                   ) : (
                     <>
-                      <span className="vs-theme-window-dots inline-flex gap-[3px] [&>i]:size-1.5 [&>i]:rounded-full [&>i]:bg-muted-foreground">
+                      <span className="inline-flex gap-[3px] [&>i]:size-1.5 [&>i]:rounded-full [&>i]:bg-muted-foreground">
                         <i />
                         <i />
                         <i />
@@ -1150,8 +1151,8 @@ export function ThemeStudio({
                     </>
                   )}
                 </div>
-                <div className="vs-public-header flex min-h-12 items-center gap-3 border-b border-border bg-card px-3 py-[0.45rem]">
-                  <h3 className="vs-theme-device-title flex min-w-0 items-center gap-3 text-base font-[750] leading-[1.4]">
+                <div className="flex min-h-12 items-center gap-3 border-b border-border bg-card px-3 py-[0.45rem]">
+                  <h3 className="flex min-w-0 items-center gap-3 text-base font-[750] leading-[1.4]">
                     <EventIdentity title={preview.title} theme={preview.theme} />
                   </h3>
                 </div>
@@ -1171,17 +1172,17 @@ export function ThemeStudio({
                     },
                   }}
                 />
-                <div className="vs-theme-preview-content grid gap-[0.7rem] p-[0.7rem] [&>.vs-button]:w-full [&>.vs-button]:whitespace-normal">
-                  <span className="vs-button vs-primary">
+                <div className="grid gap-[0.7rem] p-[0.7rem]">
+                  <span className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-normal rounded-xl border border-transparent bg-primary px-4 py-2 text-center text-[0.95rem] font-semibold text-primary-foreground shadow-sm">
                     ดูตารางการแข่งขัน <ArrowRight size={16} aria-hidden="true" />
                   </span>
-                  <div className="vs-theme-example-match grid gap-[0.55rem] rounded-[0.6rem] border border-border bg-card p-[0.65rem] text-[0.8rem] [&>div]:flex [&>div]:justify-between [&>div]:gap-[0.4rem] [&>div]:border-t [&>div]:border-border [&>div]:pt-2">
+                  <div className="grid gap-[0.55rem] rounded-[0.6rem] border border-border bg-card p-[0.65rem] text-[0.8rem] [&>div]:flex [&>div]:justify-between [&>div]:gap-[0.4rem] [&>div]:border-t [&>div]:border-border [&>div]:pt-2">
                     <strong>ตัวอย่างการแข่งขัน</strong>
                     <div>
                       <span>
                         {preview.teamLabel || 'ทีม'}แดง – {preview.teamLabel || 'ทีม'}เขียว
                       </span>
-                      <span className="vs-muted">14:00 น.</span>
+                      <span className="text-sm text-muted-foreground">14:00 น.</span>
                     </div>
                   </div>
                 </div>
@@ -1195,7 +1196,7 @@ export function ThemeStudio({
               </ThemeScope>
             </div>
             )}
-            <div className="vs-theme-preview-footer flex flex-wrap justify-center gap-2">
+            <div className="flex flex-wrap justify-center gap-2">
               <label>
                 <span className="sr-only">เวอร์ชันตัวอย่าง</span>
                 <Select
@@ -1217,7 +1218,7 @@ export function ThemeStudio({
           onClose={() => setConfirmation(undefined)}
         >
           <Notice kind="warning">การเปลี่ยนแปลงในฉบับร่างจะหายไป</Notice>
-          <div className="vs-actions">
+          <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
             <Button primary onClick={discard}>
               {confirmation.href ? 'ออกโดยไม่บันทึก' : 'ทิ้งฉบับร่าง'}
             </Button>

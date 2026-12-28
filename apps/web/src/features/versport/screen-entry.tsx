@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { notFound } from 'next/navigation';
+import { ShadcnAlert } from '@/components/ui/alert';
+import { ShadcnButton } from '@/components/ui/button';
 import { apiTransportMode } from '../../../transport-config.mjs';
 import { RealAuthScreen } from './real-auth-entry';
 import { RealPublicEvent } from './real-public-entry';
@@ -39,31 +41,39 @@ export function ScreenEntry({ parts }: { parts: string[] }) {
     return <RealAuthScreen route={route} />;
   }
   return (
-    <main id="main-content" className="vs-public vs-stack">
-      <header className="vs-public-header mb-2 flex flex-wrap items-center justify-between gap-2.5">
-        <Link href="/" className="vs-brand">
+    <main
+      id="main-content"
+      className="mx-auto grid w-full max-w-[880px] content-start gap-4 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-6"
+    >
+      <header className="mb-2 flex flex-wrap items-center justify-between gap-2.5">
+        <Link
+          href="/"
+          className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap font-numeric text-[1.625rem] font-bold italic leading-none text-foreground"
+        >
           <span aria-hidden="true">V</span> versport
         </Link>
       </header>
-      <h1>{route.title}</h1>
-      <div className="vs-notice" role="status">
+      <h1 className="text-2xl font-bold">{route.title}</h1>
+      <ShadcnAlert variant="neutral" role="status">
         ส่วนนี้ยังไม่เปิดใช้งาน
+      </ShadcnAlert>
+      <div className="flex flex-wrap gap-2">
+        {mode === 'real' && (
+          <ShadcnButton asChild variant="default">
+            <Link href="/login">เข้าสู่ระบบ</Link>
+          </ShadcnButton>
+        )}
+        {mode === 'real' && route.audience !== 'public' && (
+          <ShadcnButton asChild variant="outline">
+            <Link href="/me/workspaces">พื้นที่ทำงานของฉัน</Link>
+          </ShadcnButton>
+        )}
+        {route.section !== 'directory' && (
+          <ShadcnButton asChild variant="outline">
+            <Link href="/">กลับหน้าแรก</Link>
+          </ShadcnButton>
+        )}
       </div>
-      {mode === 'real' && (
-        <Link className="vs-button vs-primary" href="/login">
-          เข้าสู่ระบบ
-        </Link>
-      )}
-      {mode === 'real' && route.audience !== 'public' && (
-        <Link className="vs-button" href="/me/workspaces">
-          พื้นที่ทำงานของฉัน
-        </Link>
-      )}
-      {route.section !== 'directory' && (
-        <Link className="vs-button" href="/">
-          กลับหน้าแรก
-        </Link>
-      )}
     </main>
   );
 }

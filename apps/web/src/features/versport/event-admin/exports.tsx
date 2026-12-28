@@ -183,7 +183,7 @@ function ExportsWorkspace({
   });
 
   return (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
           เลือกรูปแบบและขอบเขต → สั่งสร้างรายงาน → รอไฟล์พร้อม → ดาวน์โหลด
@@ -192,7 +192,7 @@ function ExportsWorkspace({
       </div>
       {readOnly && <Notice kind="warning">งานนี้เปิดให้อ่านอย่างเดียว ไม่สามารถขอสร้างรายงานใหม่ได้</Notice>}
       <TableCard className="p-5">
-        <div className="vs-stack">
+        <div className="grid content-start gap-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-foreground">ส่งออกผลการแข่งขันและเหรียญ</h2>
@@ -209,7 +209,7 @@ function ExportsWorkspace({
             )}
           </div>
           {requestMutation.isError && <ErrorNotice error={requestMutation.error} />}
-          <div className="vs-form-grid vs-ea-form-grid grid !grid-cols-1 min-[601px]:!grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-3 min-[601px]:grid-cols-2">
             <FormField label="รูปแบบไฟล์">
               <Select
                 value={format}
@@ -240,7 +240,7 @@ function ExportsWorkspace({
             {sportId ? data.sports.find((s) => s.id === sportId)?.name : 'ทุกชนิดกีฬาในงาน'} ·{' '}
             {format === 'xlsx' ? 'Excel สำหรับนำข้อมูลไปใช้งานต่อ' : 'PDF สำหรับอ่านและพิมพ์เอกสาร'}
           </Notice>
-          <div className="vs-actions vs-ea-actions [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
+          <div className="flex flex-wrap items-end gap-2 [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
             <Button
               primary
               disabled={requestMutation.isPending || readOnly}

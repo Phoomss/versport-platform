@@ -96,12 +96,11 @@ export function NewsContent({
     setRich({ source: body, nodes: renderRichNodes(template.content.childNodes, httpsOnly) });
   }, [body, draft, serviceHtml, httpsOnly]);
 
+  const contentClass =
+    'space-y-3 [&_ul]:list-disc [&_ul]:ps-6 [&_ol]:list-decimal [&_ol]:ps-6 [&_a]:text-accent-foreground [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[0.9em]';
+
   if (serviceHtml && rich?.source === body)
-    return (
-      <div className="vs-news-content [&_ul]:list-disc [&_ul]:ps-6 [&_a]:text-accent-foreground [&_a]:underline">
-        {rich.nodes}
-      </div>
-    );
+    return <div className={contentClass}>{rich.nodes}</div>;
   const blocks: { list: boolean; lines: string[] }[] = [];
   for (const line of body.split(/\r?\n/)) {
     const list = line.startsWith('- ');
@@ -110,7 +109,7 @@ export function NewsContent({
     else blocks.push({ list, lines: [list ? line.slice(2) : line] });
   }
   return (
-    <div className="vs-news-content [&_ul]:list-disc [&_ul]:ps-6 [&_a]:text-accent-foreground [&_a]:underline">
+    <div className={contentClass}>
       {blocks.map(({ list, lines }, index) =>
         list ? (
           <ul key={index}>
@@ -119,7 +118,7 @@ export function NewsContent({
             ))}
           </ul>
         ) : (
-          <p key={index} className="vs-preserve vs-news-body">
+          <p key={index} className="whitespace-pre-wrap leading-[2.1]">
             {lines.map((line, i) => (
               <Fragment key={i}>
                 {i > 0 && '\n'}

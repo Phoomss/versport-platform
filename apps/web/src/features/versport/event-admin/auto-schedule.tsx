@@ -260,7 +260,7 @@ function AutoScheduleWorkspace({
   }
 
   return (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
           1. เลือกรุ่นและกำหนดเวลา → 2. ตรวจตารางตัวอย่าง → 3. ยืนยันสร้างแมตช์
@@ -323,7 +323,7 @@ function AutoScheduleWorkspace({
           <section className="grid min-w-0 gap-5">
             <h2>ตั้งค่าการจัดตารางและสายอัตโนมัติ</h2>
             {activeDivision && (
-              <p className="vs-muted">
+              <p className="text-sm text-muted-foreground">
                 รูปแบบรุ่น: <strong>{activeDivision.format}</strong> · รายการสมัครที่ใช้งาน:{' '}
                 <strong>
                   {
@@ -440,8 +440,8 @@ function AutoScheduleWorkspace({
                   </Button>
                 </div>
               </div>
-              <div className="vs-stack sm:col-span-2">
-                <label className="vs-member-option flex min-h-[44px] cursor-pointer items-center gap-2">
+              <div className="grid content-start gap-3 sm:col-span-2">
+                <label className="flex min-h-[44px] cursor-pointer items-center gap-2">
                   <Input
                     type="checkbox"
                     checked={doubleRoundRobin}
@@ -449,7 +449,7 @@ function AutoScheduleWorkspace({
                   />
                   พบกันหมด 2 รอบ (เหย้า-เยือน)
                 </label>
-                <label className="vs-member-option flex min-h-[44px] cursor-pointer items-center gap-2">
+                <label className="flex min-h-[44px] cursor-pointer items-center gap-2">
                   <Input
                     type="checkbox"
                     checked={replaceExisting}
@@ -479,7 +479,7 @@ function AutoScheduleWorkspace({
               <Notice kind="warning">ตั้งค่ามีการเปลี่ยนแปลง กรุณาดูตัวอย่างใหม่ก่อนยืนยัน</Notice>
             )}
 
-            <div className="vs-actions vs-ea-actions [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
+            <div className="flex flex-wrap items-end gap-2 [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
               <Button
                 disabled={readOnly || busy || !divisionId || !validNumbers || !validWindow}
                 onClick={() => {
@@ -504,14 +504,14 @@ function AutoScheduleWorkspace({
             </div>
 
             {currentPreview && (
-              <div className="vs-stack">
+              <div className="grid content-start gap-3">
                 <Notice kind="neutral">
                   ผลตัวอย่าง: ทั้งหมด {preview.totalMatches} แมตช์ (แข่งจริง {preview.playableMatches} ·
                   Bye {preview.byeMatches})
                 </Notice>
                 {preview.matches.length > 0 && (
-                  <div className="vs-table-wrap">
-                    <table className="vs-table">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm [&_td]:border-b [&_td]:border-border [&_td]:px-2 [&_td]:py-2.5 [&_th]:border-b [&_th]:border-border [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-left">
                       <thead>
                         <tr>
                           <th>รอบ / แมตช์</th>
@@ -558,11 +558,11 @@ function AutoScheduleWorkspace({
         </Card>
       ) : (
         <Card asChild className="p-4 sm:p-6">
-          <section className="vs-card vs-stack">
-            <div className="vs-section-head">
+          <section className="grid content-start gap-3 [overflow-wrap:anywhere]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <h2>ตารางคะแนนลีก / รอบแบ่งกลุ่ม</h2>
               {standingsQuery.data && (
-                <span className="vs-muted">
+                <span className="text-sm text-muted-foreground">
                   คำนวณล่าสุด {dateLabel(standingsQuery.data.calculatedAt)} ·{' '}
                   {timeLabel(standingsQuery.data.calculatedAt)} น.
                 </span>
@@ -578,15 +578,15 @@ function AutoScheduleWorkspace({
             {standingsQuery.data &&
               (standingsQuery.data.groups.length ? (
                 standingsQuery.data.groups.map((group) => (
-                  <div key={group.groupName ?? 'all'} className="vs-stack">
+                  <div key={group.groupName ?? 'all'} className="grid content-start gap-3">
                     {group.groupName && <h3>กลุ่ม {group.groupName}</h3>}
                     {group.hasManualTieBreak && (
                       <Notice kind="warning">
                         มีทีมคะแนนเท่ากันทุกเกณฑ์การตัดสิน (ต้องพิจารณา Manual Tie-Break)
                       </Notice>
                     )}
-                    <div className="vs-table-wrap">
-                      <table className="vs-table">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm [&_td]:border-b [&_td]:border-border [&_td]:px-2 [&_td]:py-2.5 [&_th]:border-b [&_th]:border-border [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-left">
                         <thead>
                           <tr>
                             <th>#</th>

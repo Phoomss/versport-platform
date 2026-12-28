@@ -26,12 +26,7 @@ import { ShadcnSkeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
 export function buttonClass(primary = false, className = '') {
-  return cn(
-    buttonVariants({ variant: primary ? 'default' : 'outline' }),
-    'vs-button',
-    primary && 'vs-primary',
-    className,
-  );
+  return cn(buttonVariants({ variant: primary ? 'default' : 'outline' }), className);
 }
 
 export const Button = forwardRef<
@@ -44,7 +39,7 @@ export const Button = forwardRef<
       ref={ref}
       type={type}
       variant={primary ? 'default' : 'outline'}
-      className={cn('vs-button', primary && 'vs-primary', className)}
+      className={className}
     />
   );
 });
@@ -61,7 +56,7 @@ export function IconButton({
       variant="outline"
       size="icon"
       aria-label={label}
-      className={cn('vs-icon-button', className)}
+      className={cn('min-h-11 min-w-11 p-2', className)}
     />
   );
 }
@@ -77,7 +72,7 @@ export const Input = forwardRef<HTMLInputElement, ComponentPropsWithoutRef<'inpu
         ref={ref}
         type={type}
         className={cn(
-          'h-5 w-5 shrink-0 cursor-pointer rounded border-input accent-accent-foreground',
+          'h-5 w-5 shrink-0 cursor-pointer rounded border border-input accent-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           className,
         )}
       />
@@ -107,8 +102,14 @@ export function FormField({
   const id = children.props.id ?? generated;
   const errorId = `${id}-error`;
   return (
-    <div className="vs-field grid min-w-0 content-start gap-1.5">
-      <Label htmlFor={id} className={labelIcon ? 'inline-flex items-center gap-1.5' : undefined}>
+    <div className="grid min-w-0 content-start gap-1.5 has-[input[type=checkbox]]:flex has-[input[type=checkbox]]:min-h-11 has-[input[type=checkbox]]:items-center has-[input[type=checkbox]]:gap-2.5">
+      <Label
+        htmlFor={id}
+        className={cn(
+          labelIcon && 'inline-flex items-center gap-1.5',
+          'cursor-pointer',
+        )}
+      >
         {labelIcon}
         {label}
       </Label>
@@ -125,10 +126,7 @@ export function FormField({
           : { id },
       )}
       {error && (
-        <small
-          id={errorId}
-          className="vs-field-error text-xs font-medium text-[var(--color-error)]"
-        >
+        <small id={errorId} className="text-xs font-medium text-[var(--color-error)]">
           {error}
         </small>
       )}
@@ -144,11 +142,7 @@ export function Alert({
   kind?: 'neutral' | 'error' | 'warning' | 'success';
 }) {
   return (
-    <ShadcnAlert
-      variant={kind}
-      className={cn('vs-notice', `vs-${kind}`)}
-      role={kind === 'error' ? 'alert' : 'status'}
-    >
+    <ShadcnAlert variant={kind} role={kind === 'error' ? 'alert' : 'status'}>
       {kind === 'error' ? (
         <AlertTriangle size={18} aria-hidden="true" />
       ) : kind === 'success' ? (
@@ -179,7 +173,7 @@ export function StatusChip({
     | 'verified';
 }) {
   return (
-    <Badge variant={status} className="vs-badge vs-status-chip" data-status={status}>
+    <Badge variant={status} data-status={status}>
       {children}
     </Badge>
   );
@@ -188,7 +182,7 @@ export function StatusChip({
 export function EmptyState({ children = 'ยังไม่มีข้อมูล' }: { children?: ReactNode }) {
   return (
     <div
-      className="vs-empty rounded-2xl border border-dashed border-border bg-muted/35 px-4 py-8 text-center text-sm text-muted-foreground"
+      className="rounded-2xl border border-dashed border-border bg-muted/35 px-4 py-8 text-center text-sm text-muted-foreground"
       role="status"
     >
       {children}
@@ -198,7 +192,7 @@ export function EmptyState({ children = 'ยังไม่มีข้อมู
 
 export function Skeleton({ label = 'กำลังโหลด…' }: { label?: string }) {
   return (
-    <div role="status" className="vs-stack vs-skeleton grid gap-3">
+    <div role="status" className="grid gap-3">
       <span className="sr-only">{label}</span>
       <ShadcnSkeleton className="h-36 w-full rounded-2xl" aria-hidden="true" />
       <ShadcnSkeleton className="h-24 w-full rounded-2xl" aria-hidden="true" />
@@ -252,7 +246,7 @@ export function Dialog({
         <ShadcnDialogHeader>
           <ShadcnDialogTitle>{title}</ShadcnDialogTitle>
         </ShadcnDialogHeader>
-        <div className="vs-stack">{children}</div>
+        <div className="grid gap-3">{children}</div>
       </ShadcnDialogContent>
     </ShadcnDialog>
   );

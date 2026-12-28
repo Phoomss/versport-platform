@@ -1,3 +1,4 @@
+import { Card } from '@/components/ui/card';
 import type { StandingRow } from '../contracts';
 
 export function StandingsTable({
@@ -10,35 +11,70 @@ export function StandingsTable({
   rows: StandingRow[];
 }) {
   return (
-    <div className="vs-card vs-competition-table">
-      <table className="vs-medal-table">
-        <caption>{caption}</caption>
-        <thead>
-          <tr>
-            {['อันดับ', teamLabel, 'แข่ง', 'ชนะ', 'เสมอ', 'แพ้', 'คะแนน'].map((field) => (
-              <th key={field} scope="col">
-                {field}
+    <Card className="overflow-hidden border-border bg-card">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[320px] border-collapse text-sm">
+          <caption className="border-b border-border px-4 py-3 text-left text-base font-semibold text-foreground">
+            {caption}
+          </caption>
+          <thead>
+            <tr className="border-b border-border bg-background/70 text-xs font-semibold text-muted-foreground">
+              <th scope="col" className="w-14 px-3 py-3 text-center">
+                อันดับ
               </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={index}>
-              <td>{row.rank}</td>
-              <th scope="row">
-                {row.teamName}
-                {row.needsManualTieBreak && ' · รอตัดสินอันดับ'}
+              <th scope="col" className="px-3 py-3 text-left">
+                {teamLabel}
               </th>
-              <td>{row.played}</td>
-              <td>{row.won}</td>
-              <td>{row.drawn}</td>
-              <td>{row.lost}</td>
-              <td>{row.points}</td>
+              <th scope="col" className="w-14 px-2 py-3 text-center">
+                แข่ง
+              </th>
+              <th scope="col" className="w-14 px-2 py-3 text-center">
+                ชนะ
+              </th>
+              <th scope="col" className="w-14 px-2 py-3 text-center">
+                เสมอ
+              </th>
+              <th scope="col" className="w-14 px-2 py-3 text-center">
+                แพ้
+              </th>
+              <th scope="col" className="w-16 px-3 py-3 text-center">
+                คะแนน
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {rows.map((row, index) => (
+              <tr key={index} className="transition-colors hover:bg-accent/40">
+                <td className="px-3 py-3 text-center font-numeric font-bold tabular-nums text-foreground">
+                  {row.rank}
+                </td>
+                <th
+                  scope="row"
+                  className="px-3 py-3 text-left text-sm font-semibold text-foreground [overflow-wrap:anywhere]"
+                >
+                  {row.teamName}
+                  {row.needsManualTieBreak && ' · รอตัดสินอันดับ'}
+                </th>
+                <td className="px-2 py-3 text-center font-numeric tabular-nums text-muted-foreground">
+                  {row.played}
+                </td>
+                <td className="px-2 py-3 text-center font-numeric tabular-nums text-foreground">
+                  {row.won}
+                </td>
+                <td className="px-2 py-3 text-center font-numeric tabular-nums text-muted-foreground">
+                  {row.drawn}
+                </td>
+                <td className="px-2 py-3 text-center font-numeric tabular-nums text-muted-foreground">
+                  {row.lost}
+                </td>
+                <td className="px-3 py-3 text-center font-numeric font-extrabold tabular-nums text-accent-foreground">
+                  {row.points}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }

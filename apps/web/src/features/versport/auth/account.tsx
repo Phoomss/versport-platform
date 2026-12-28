@@ -1,16 +1,16 @@
 'use client';
 
 import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, Clock, Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { ShadcnButton } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { Session } from '../contracts';
-import { TableCard } from '../control-ui';
 import { AuthLayout } from '../layouts';
-import { Button } from '../primitives';
-import { Action, Notice } from '../ui';
 import { AccountOverview } from './account-overview';
 import { AuthError, validPassword } from './contracts';
 import {
+  AuthAlert,
   AuthFeedback,
   AuthSpinner,
   NewPasswords,
@@ -20,7 +20,6 @@ import {
 } from './forms';
 import { LogoutActions } from './logout-actions';
 import { PlatformLayout } from './platform-layout';
-import styles from './platform-layout.module.css';
 import { useAuth } from './provider';
 
 export { LogoutActions } from './logout-actions';
@@ -41,7 +40,7 @@ export function SessionGate({ pathname, forbidden }: { pathname: string; forbidd
             : 'พื้นที่นี้สงวนสิทธิ์เฉพาะเจ้าหน้าที่และผู้จัดการแข่งขันที่เข้าสู่ระบบแล้ว'
       }
     >
-      <Card className="vs-auth-card rounded-2xl border border-border bg-card p-0 border-border/90 shadow-md">
+      <Card className="rounded-2xl border-border/90 bg-card p-0 shadow-md">
         <CardContent className="grid gap-4 p-5 sm:p-6">
           <div className="flex items-center gap-3">
             <span
@@ -65,26 +64,32 @@ export function SessionGate({ pathname, forbidden }: { pathname: string; forbidd
               </span>
             </div>
           </div>
-          <Notice kind="error">
+          <AuthAlert kind="error">
             {forbidden
               ? 'คุณไม่มีสิทธิ์เปิดพื้นที่นี้'
               : expired
                 ? 'กรุณาเข้าสู่ระบบใหม่เพื่อดำเนินการต่อ'
                 : 'กรุณาเข้าสู่ระบบก่อนเปิดพื้นที่นี้'}
-          </Notice>
+          </AuthAlert>
           <div className="grid gap-2.5">
             {forbidden ? (
-              <Action href="/me/workspaces" primary>
-                <ArrowLeftRight size={15} aria-hidden="true" />
-                พื้นที่ทำงานของฉัน
-              </Action>
+              <ShadcnButton asChild variant="default" className="min-h-12">
+                <Link href="/me/workspaces">
+                  <ArrowLeftRight size={15} aria-hidden="true" />
+                  พื้นที่ทำงานของฉัน
+                </Link>
+              </ShadcnButton>
             ) : (
-              <Action href={`/login?${new URLSearchParams({ returnTo: pathname })}`} primary>
-                เข้าสู่ระบบ
-                <ArrowRight size={15} aria-hidden="true" />
-              </Action>
+              <ShadcnButton asChild variant="default" className="min-h-12">
+                <Link href={`/login?${new URLSearchParams({ returnTo: pathname })}`}>
+                  เข้าสู่ระบบ
+                  <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+              </ShadcnButton>
             )}
-            <Action href="/">กลับหน้าสาธารณะ</Action>
+            <ShadcnButton asChild variant="outline" className="min-h-12">
+              <Link href="/">กลับหน้าสาธารณะ</Link>
+            </ShadcnButton>
           </div>
         </CardContent>
       </Card>
@@ -102,10 +107,10 @@ export function Account({ profile }: { profile: Session }) {
   if (!change) return <AccountOverview profile={profile} />;
 
   const passwordForm = (
-    <TableCard className={`${profile.mustChangePassword ? '' : styles.surface} p-5 sm:p-6`}>
+    <Card className="p-5 sm:p-6">
       <form
         method="post"
-        className="vs-stack vs-auth-form [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none gap-4"
+        className="grid content-start gap-4 [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:border-input [&_input]:bg-card [&_input]:px-3.5 [&_input:disabled]:cursor-wait [&_input:disabled]:opacity-[0.65] motion-reduce:[&_input]:transition-none"
         aria-busy={submission.pending || undefined}
         onSubmit={(event) => {
           event.preventDefault();
@@ -140,19 +145,23 @@ export function Account({ profile }: { profile: Session }) {
         <NewPasswords disabled={submission.pending} />
         <AuthFeedback error={submission.error} />
         <div className="flex flex-wrap items-center gap-2.5 border-t border-border pt-4">
-          <Button primary type="submit" disabled={submission.pending}>
+          <ShadcnButton variant="default" type="submit" disabled={submission.pending}>
             {submission.pending ? <AuthSpinner label="กำลังบันทึก…" /> : 'บันทึก'}
-          </Button>
-          {!profile.mustChangePassword && <Action href="/me/account">ยกเลิก</Action>}
+          </ShadcnButton>
+          {!profile.mustChangePassword && (
+            <ShadcnButton asChild variant="outline">
+              <Link href="/me/account">ยกเลิก</Link>
+            </ShadcnButton>
+          )}
         </div>
       </form>
-    </TableCard>
+    </Card>
   );
 
   if (profile.mustChangePassword) {
     return (
       <AuthLayout title="เปลี่ยนรหัสผ่าน" subtitle="หลังเปลี่ยนรหัสผ่าน กรุณาเข้าสู่ระบบอีกครั้ง">
-        <Notice kind="warning">เปลี่ยนรหัสผ่านก่อนเปิดพื้นที่ทำงาน</Notice>
+        <AuthAlert kind="warning">เปลี่ยนรหัสผ่านก่อนเปิดพื้นที่ทำงาน</AuthAlert>
         {passwordForm}
         <LogoutActions />
       </AuthLayout>
@@ -164,15 +173,17 @@ export function Account({ profile }: { profile: Session }) {
       heading="เปลี่ยนรหัสผ่าน"
       subtitle="หลังเปลี่ยนรหัสผ่าน ระบบจะออกจากระบบทุกอุปกรณ์เพื่อให้คุณเข้าสู่ระบบใหม่"
       actions={
-        <Action href="/me/account">
-          <ArrowLeft size={15} aria-hidden="true" />
-          กลับบัญชีของฉัน
-        </Action>
+        <ShadcnButton asChild variant="outline">
+          <Link href="/me/account">
+            <ArrowLeft size={15} aria-hidden="true" />
+            กลับบัญชีของฉัน
+          </Link>
+        </ShadcnButton>
       }
     >
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.3fr)_320px]">
         {passwordForm}
-        <TableCard className={`${styles.surface} p-5`}>
+        <Card className="p-5">
           <div className="mb-3 flex items-center gap-2">
             <ShieldCheck size={15} className="text-accent-foreground" aria-hidden="true" />
             <h2 className="text-sm font-bold text-foreground">ข้อกำหนดความปลอดภัย</h2>
@@ -191,7 +202,7 @@ export function Account({ profile }: { profile: Session }) {
               <span>เมื่อบันทึกสำเร็จ เซสชันในทุกอุปกรณ์จะถูกเพิกถอนทันทีเพื่อความปลอดภัยสูงสุด</span>
             </li>
           </ul>
-        </TableCard>
+        </Card>
       </div>
     </PlatformLayout>
   );

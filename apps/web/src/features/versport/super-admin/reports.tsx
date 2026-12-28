@@ -32,7 +32,7 @@ import {
 } from '../control-ui';
 import { Button, Input, Select } from '../primitives';
 import { eventPath as tenantEventPath, type ScreenRoute } from '../routes';
-import { Action, dateLabel, ErrorNotice, Notice, timeLabel } from '../ui';
+import { dateLabel, ErrorNotice, Notice, timeLabel } from '../ui';
 import type { EventStatus, SuperAdminAdapter } from './contracts';
 import { PlatformLayout } from './shell';
 
@@ -236,9 +236,10 @@ export function PlatformReportsWorkspace({
             <FileText size={15} aria-hidden="true" />
             ส่งออก JSON
           </Button>
-          <Button
-            primary
-            className="vs-btn-dark"
+          <ShadcnButton
+            type="button"
+            variant="default"
+            className="border-[#111710] bg-[#111710] text-white hover:bg-[#232e21] hover:brightness-100"
             disabled={exportMutation.isPending || reportQuery.isPending}
             onClick={() => {
               setNotice('');
@@ -247,7 +248,7 @@ export function PlatformReportsWorkspace({
           >
             <FileSpreadsheet size={15} aria-hidden="true" />
             {exportMutation.isPending ? 'กำลังส่งออก…' : 'ส่งออก CSV'}
-          </Button>
+          </ShadcnButton>
         </>
       }
     >
@@ -675,10 +676,16 @@ export function PlatformReportsWorkspace({
                     hasFilters ? (
                       <Button onClick={resetFilters}>ล้างตัวกรองทั้งหมด</Button>
                     ) : (
-                      <Action primary href="/super-admin/events/new" className="vs-btn-dark">
-                        <Plus size={16} aria-hidden="true" />
-                        สร้างงานใหม่
-                      </Action>
+                      <ShadcnButton
+                        asChild
+                        variant="default"
+                        className="border-[#111710] bg-[#111710] text-white hover:bg-[#232e21] hover:brightness-100"
+                      >
+                        <Link href="/super-admin/events/new">
+                          <Plus size={16} aria-hidden="true" />
+                          สร้างงานใหม่
+                        </Link>
+                      </ShadcnButton>
                     )
                   }
                 />

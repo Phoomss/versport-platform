@@ -1,11 +1,11 @@
 'use client';
 
 import { Card } from '@/components/ui/card';
+import { ShadcnSkeleton } from '@/components/ui/skeleton';
 import { useSearchParams } from 'next/navigation';
 import type { ScreenRoute } from '../routes';
 import { personalPaths } from '../routes';
 import { AuthLayout } from '../layouts';
-import { Skeleton } from '../primitives';
 import { Account, SessionGate } from './account';
 import { AuthSpinner } from './forms';
 import { Login } from './login';
@@ -18,16 +18,22 @@ export function AuthLoading() {
   return (
     <AuthLayout title="กำลังตรวจสอบเซสชัน" subtitle="กรุณารอสักครู่ ระบบกำลังเตรียมพื้นที่ทำงานของคุณ">
       <Card
-        className="vs-stack vs-auth-loading rounded-2xl p-[clamp(20px,4vw,28px)]"
+        className="grid content-start gap-3 rounded-2xl p-[clamp(20px,4vw,28px)]"
         role="status"
         aria-live="polite"
         aria-busy="true"
       >
-        <div className="vs-auth-loading-row flex items-center font-medium text-foreground">
+        <div className="flex items-center font-medium text-foreground">
           <AuthSpinner label="กำลังยืนยันสิทธิ์การเข้าใช้งาน…" />
         </div>
-        <Skeleton />
-        <Skeleton />
+        <div className="grid gap-3">
+          <ShadcnSkeleton className="h-36 w-full rounded-2xl" aria-hidden="true" />
+          <ShadcnSkeleton className="h-24 w-full rounded-2xl" aria-hidden="true" />
+        </div>
+        <div className="grid gap-3">
+          <ShadcnSkeleton className="h-36 w-full rounded-2xl" aria-hidden="true" />
+          <ShadcnSkeleton className="h-24 w-full rounded-2xl" aria-hidden="true" />
+        </div>
       </Card>
     </AuthLayout>
   );
@@ -41,10 +47,13 @@ export function AuthScreen({ route }: { route: ScreenRoute }) {
     if (state.status === 'recovering') {
       return (
         <PlatformLayout heading="กำลังตรวจสอบเซสชัน">
-          <div role="status" className="grid gap-4 rounded-2xl border border-border bg-card p-5">
+          <Card role="status" className="grid gap-4 rounded-2xl p-5">
             <AuthSpinner label="กำลังยืนยันสิทธิ์การเข้าใช้งาน…" />
-            <Skeleton />
-          </div>
+            <div className="grid gap-3">
+              <ShadcnSkeleton className="h-36 w-full rounded-2xl" aria-hidden="true" />
+              <ShadcnSkeleton className="h-24 w-full rounded-2xl" aria-hidden="true" />
+            </div>
+          </Card>
         </PlatformLayout>
       );
     }

@@ -211,7 +211,7 @@ function RulebookField({
   const [metadata, setMetadata] = useState(saved);
   const [error, setError] = useState('');
   return (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       <Field label={field.label} error={error || undefined}>
         <Input
           name={field.name}
@@ -258,7 +258,7 @@ function VenueMapField({
   );
   const [url, setUrl] = useState(asset ? '' : value);
   return (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       <p className="text-sm text-muted-foreground">
         อัปโหลดภาพ PNG, JPEG หรือ WebP ไม่เกิน 2 MB หรือใส่ลิงก์ภาพโดยตรง
       </p>
@@ -439,15 +439,15 @@ function RecordEditor<K extends SetupKind>({
     <section
       className={
         ['sports', 'divisions'].includes(spec.kind)
-          ? 'vs-stack vs-sports-workspace [&>form]:max-w-[960px] [&>form]:p-[clamp(1rem,2vw,1.75rem)] [&>form_.vs-form-grid]:items-start [&>form_.vs-form-grid]:gap-[1.1rem] [&_.vs-management-record>.grid]:flex-[1_1_220px]'
-          : 'vs-stack'
+          ? 'grid content-start gap-3 [&>form]:max-w-[960px] [&>form]:p-[clamp(1rem,2vw,1.75rem)]'
+          : 'grid content-start gap-3'
       }
     >
       {feedback && <Notice kind="success">{feedback}</Notice>}
       {editing ? (
         <Card asChild>
           <form
-            className="vs-card vs-stack"
+            className="grid max-w-[1060px] content-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-xs [overflow-wrap:anywhere] sm:p-6"
             onChangeCapture={() => {
               if (['divisions', 'teams', 'entries', 'venues'].includes(spec.kind))
                 setDivisionDirty(true);
@@ -464,12 +464,12 @@ function RecordEditor<K extends SetupKind>({
               {spec.caption}
             </h2>
             {spec.kind === 'divisions' && (
-              <p className="vs-muted">
+              <p className="text-sm text-muted-foreground">
                 เลือกรูปแบบและประเภทคะแนนเพื่อแสดงกติกาที่เกี่ยวข้อง ช่องกติกาที่เว้นว่างใช้ค่าเริ่มต้นของระบบ
               </p>
             )}
             {spec.kind === 'sports' && (
-              <p className="vs-muted">กำหนดข้อมูลกีฬาและสนามหลัก จากนั้นเพิ่มรุ่นการแข่งขันจากรายการกีฬา</p>
+              <p className="text-sm text-muted-foreground">กำหนดข้อมูลกีฬาและสนามหลัก จากนั้นเพิ่มรุ่นการแข่งขันจากรายการกีฬา</p>
             )}
             {spec.kind === 'teams' && (
               <p className="text-sm text-muted-foreground">
@@ -532,7 +532,7 @@ function RecordEditor<K extends SetupKind>({
                 const value = String(raw ?? '');
                 if (field.type === 'multi')
                   return (
-                    <fieldset key={field.name} className="vs-stack">
+                    <fieldset key={field.name} className="grid content-start gap-3">
                       <legend>{field.label}</legend>
                       {field.options?.map(([id, title]) => (
                         <Field key={id} label={title}>
@@ -551,7 +551,7 @@ function RecordEditor<K extends SetupKind>({
                     key={field.name}
                     className={
                       sectionTitle
-                        ? 'vs-division-field-section col-span-full grid gap-[0.85rem] border-t border-border pt-[0.65rem] [&>h3]:text-[0.95rem] [&>h3]:font-[650]'
+                        ? 'col-span-full grid gap-[0.85rem] border-t border-border pt-[0.65rem] [&>h3]:text-[0.95rem] [&>h3]:font-[650]'
                         : undefined
                     }
                   >
@@ -637,7 +637,7 @@ function RecordEditor<K extends SetupKind>({
             </fieldset>
             {spec.formContent?.(values)}
             {save.isError && <ErrorNotice error={save.error} />}
-            <div className="vs-actions">
+            <div className="flex flex-wrap items-end gap-2">
               {!readOnly && (
                 <Button primary type="submit" disabled={save.isPending || readingAsset}>
                   {save.isPending ? 'กำลังบันทึก…' : mode === 'real' ? 'บันทึก' : 'บันทึก (จำลอง)'}
@@ -648,7 +648,6 @@ function RecordEditor<K extends SetupKind>({
               ) : (
                 <Button
                   type="button"
-                  className="vs-button"
                   disabled={save.isPending}
                   onClick={() =>
                     divisionDirty ? setDiscardDivision(true) : selectRecord(undefined)
@@ -665,7 +664,7 @@ function RecordEditor<K extends SetupKind>({
           <TableCard>
             {spec.kind === 'sports' && (
               <div
-                className="vs-sports-filters flex flex-wrap gap-2 border-b border-border p-4 [&>button[aria-pressed=true]]:bg-foreground [&>button[aria-pressed=true]]:text-background"
+                className="flex flex-wrap gap-2 border-b border-border p-4 [&>button[aria-pressed=true]]:bg-foreground [&>button[aria-pressed=true]]:text-background"
                 role="group"
                 aria-label="กรองชนิดกีฬา"
               >
@@ -680,7 +679,6 @@ function RecordEditor<K extends SetupKind>({
                 ].map(([value, title]) => (
                   <Button
                     type="button"
-                    className="vs-button"
                     key={value}
                     aria-pressed={sportFilter === value}
                     onClick={() => setSportFilter(value ?? '')}
@@ -718,8 +716,8 @@ function RecordEditor<K extends SetupKind>({
                 ) : (
                   <Button
                     ref={createButton}
+                    primary
                     type="button"
-                    className="vs-button vs-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:brightness-95"
                     onClick={() => selectRecord('new')}
                   >
                     <Plus size={16} aria-hidden="true" />
@@ -763,7 +761,7 @@ function RecordEditor<K extends SetupKind>({
                   {visibleRows.map((record) => (
                     <div
                       key={record.id}
-                      className="vs-management-record flex flex-wrap items-center justify-between gap-3 rounded-none border-0 bg-transparent px-5 py-4 transition-colors hover:bg-muted/20"
+                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-muted/20"
                     >
                       {openHref ? (
                         <RecordLink
@@ -789,7 +787,7 @@ function RecordEditor<K extends SetupKind>({
                         {spec.kind === 'sports' && (
                           <Trophy
                             size={22}
-                            className="vs-sport-row-icon text-muted-foreground"
+                            className="text-muted-foreground"
                             aria-hidden="true"
                           />
                         )}
@@ -834,12 +832,12 @@ function RecordEditor<K extends SetupKind>({
       {discardDivision && (
         <Modal title={`ยังไม่ได้บันทึก${spec.caption}`} onClose={() => setDiscardDivision(false)}>
           <p>การแก้ไขที่ยังไม่บันทึกจะหายไปเมื่อกลับรายการ</p>
-          <div className="vs-actions">
-            <Button className="vs-button" onClick={() => setDiscardDivision(false)}>
+          <div className="flex flex-wrap items-end gap-2">
+            <Button onClick={() => setDiscardDivision(false)}>
               แก้ไขต่อ
             </Button>
             <Button
-              className="vs-button vs-primary"
+              primary
               onClick={() => {
                 setDiscardDivision(false);
                 selectRecord(undefined);
@@ -868,7 +866,7 @@ function RecordEditor<K extends SetupKind>({
           )}
           {remove.isError && <ErrorNotice error={remove.error} />}
           <Button
-            className="vs-button vs-primary"
+            primary
             disabled={remove.isPending}
             onClick={() => {
               if (!remove.isPending) remove.mutate(confirm);
@@ -888,11 +886,11 @@ function DivisionDirectory({ data, manage }: { data: ManagementData; manage: str
     sport.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
-    <section className="vs-stack vs-division-directory">
-      <div className="vs-division-intro flex flex-wrap items-center justify-between gap-4 [&_h2]:text-[1.1rem] [&_h2]:font-bold">
+    <section className="grid content-start gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4 [&_h2]:text-[1.1rem] [&_h2]:font-bold">
         <div>
           <h2>รุ่นการแข่งขันแยกตามรายการ</h2>
-          <p className="vs-muted">
+          <p className="text-sm text-muted-foreground">
             เลือกรายการกีฬาและทักษะวิชาการเพื่อเพิ่มรุ่น กำหนดรูปแบบการแข่งขัน และตั้งกติกาคะแนน
           </p>
         </div>
@@ -903,29 +901,29 @@ function DivisionDirectory({ data, manage }: { data: ManagementData; manage: str
           <SearchField label="ค้นหากีฬา" placeholder="ค้นหาชื่อกีฬา" value={query} onChange={setQuery} />
         </TableToolbar>
         {sports.length ? (
-          <div className="vs-division-sports-grid grid grid-cols-[repeat(auto-fit,minmax(min(100%,270px),1fr))] gap-4 p-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,270px),1fr))] gap-4 p-4">
             {sports.map((sport) => {
               const divisions = data.divisions.filter((item) => item.sportId === sport.id);
               return (
                 <article
-                  className="vs-division-sport-card grid gap-3 rounded-[0.8rem] border border-border p-[1.15rem] [overflow-wrap:anywhere] [&_h3]:text-[1.1rem] [&_h3]:font-bold [&>.vs-button]:self-end"
+                  className="grid gap-3 rounded-xl border border-border p-[1.15rem] [overflow-wrap:anywhere] [&_h3]:text-[1.1rem] [&_h3]:font-bold"
                   key={sport.id}
                 >
                   <div>
                     <h3>{sport.name}</h3>
-                    <small className="vs-muted">
+                    <small className="text-sm text-muted-foreground">
                       {sport.competitionTrack === 'academic' ? 'ทักษะวิชาการ' : 'กีฬา'} ·{' '}
                       {sport.sportCategory === 'individual' ? 'ประเภทบุคคล' : 'ประเภททีม'} ·{' '}
                       {sport.active ? 'เปิดแสดงผล' : 'ซ่อนจากเว็บ'}
                     </small>
                   </div>
                   <strong>{divisions.length} รุ่นการแข่งขัน</strong>
-                  <p className="vs-muted">
+                  <p className="text-sm text-muted-foreground">
                     {divisions.length
                       ? divisions.map((item) => item.name).join(' · ')
                       : 'เริ่มจากเพิ่มรุ่นแรกของกีฬานี้'}
                   </p>
-                  <Action primary href={`${manage}/sports/${sport.id}/divisions`}>
+                  <Action primary href={`${manage}/sports/${sport.id}/divisions`} className="self-end">
                     จัดการรุ่น {sport.name}
                   </Action>
                 </article>
@@ -975,7 +973,7 @@ function EntryParticipantField({
           ))}
         </Select>
       </Field>
-      {!teamId && <p className="vs-muted">เลือกทีมก่อนเพื่อดูรายชื่อผู้เข้าแข่งขัน</p>}
+      {!teamId && <p className="text-sm text-muted-foreground">เลือกทีมก่อนเพื่อดูรายชื่อผู้เข้าแข่งขัน</p>}
       {teamId && participants.isPending && <p role="status">กำลังโหลดรายชื่อผู้เข้าแข่งขัน</p>}
       {participants.isError && (
         <>
@@ -1139,16 +1137,16 @@ export function SetupScreen({
         max?: number,
       ) => label(key, title, { type: 'number', optional: true, min, max, visibleWhen });
       return (
-        <div className="vs-stack vs-division-setup">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="vs-stack">
+        <div className="grid content-start gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="grid content-start gap-1">
               <strong>{sport.name}</strong>
-              <small className="vs-muted">
+              <small className="text-sm text-muted-foreground">
                 {data.divisions.filter((item) => item.sportId === sport.id).length} รุ่นการแข่งขัน ·
                 ตั้งค่ารูปแบบและกติกาของแต่ละรุ่น
               </small>
             </div>
-            <div className="vs-actions">
+            <div className="flex flex-wrap items-end gap-2">
               <Action href={`${manage}/divisions`}>เลือกกีฬาอื่น</Action>
               <Action href={`${manage}/sports`}>กลับชนิดกีฬา</Action>
             </div>
@@ -1173,15 +1171,15 @@ export function SetupScreen({
                 criteria: row.tieBreakerRules?.criteria.join(', '),
               }),
               formContent: () => (
-                <div className="vs-division-help rounded-[0.7rem] border border-border bg-muted p-4 [overflow-wrap:anywhere] vs-stack">
+                <div className="grid content-start gap-2 rounded-xl border border-border bg-muted p-4 [overflow-wrap:anywhere]">
                   <p>เกณฑ์เสมอเรียงจากซ้ายไปขวา เช่น points, head_to_head, goal_difference</p>
-                  <small className="vs-muted">
+                  <small className="text-xs text-muted-foreground">
                     points = คะแนนรวม · head_to_head = ผลพบกัน · goal_difference = ผลต่างประตู ·
                     goals_for = ประตูได้ · set_ratio = อัตราส่วนเซต · point_ratio = อัตราส่วนแต้ม ·
                     fair_play = แฟร์เพลย์ · coin_toss = จับสลาก
                   </small>
                   {mode === 'real' && (
-                    <small className="vs-muted">
+                    <small className="text-xs text-muted-foreground">
                       เมื่อแก้รุ่นเดิม ช่องกติกาที่ล้างจนว่างอาจยังใช้ค่าที่บันทึกไว้ ระบุค่าที่ต้องการก่อนบันทึก
                     </small>
                   )}
@@ -1447,7 +1445,7 @@ export function SetupScreen({
                             listParticipants={listParticipants}
                           />
                         ))}
-                      <p className="vs-muted" role="status">
+                      <p className="text-sm text-muted-foreground" role="status">
                         รายการสมัครที่ใช้งาน{' '}
                         {
                           data.entries.filter(
@@ -1510,7 +1508,7 @@ export function SetupScreen({
                 ],
                 summarize: (v) => v.notes,
                 formContent: () => (
-                  <p className="vs-muted">
+                  <p className="text-sm text-muted-foreground">
                     {mode === 'real'
                       ? 'อัปโหลดภาพแผนที่สนาม (PNG/JPEG/WebP) หรือระบุ URL ส่วน QR ใช้แชร์ลิงก์หน้าสนามสาธารณะ'
                       : 'ภาพแผนที่เป็นตัวอย่างในโหมดจำลอง ส่วน QR ใช้แชร์ลิงก์หน้าสนามสาธารณะ'}

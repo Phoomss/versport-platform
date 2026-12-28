@@ -55,7 +55,7 @@ export function ControlPanelNavigation({
   ariaLabel?: string;
 }) {
   return (
-    <nav className="vs-management-nav flex flex-1 flex-col gap-3" aria-label={ariaLabel}>
+    <nav className="flex flex-1 flex-col gap-3" aria-label={ariaLabel}>
       {switcher}
       {groups.map((group) => {
         const items = (
@@ -77,7 +77,7 @@ export function ControlPanelNavigation({
                       }}
                       aria-current={key === selected ? 'page' : undefined}
                     >
-                      <Icon size={18} aria-hidden="true" className="vs-nav-icon shrink-0" />
+                      <Icon size={18} aria-hidden="true" className="shrink-0" />
                       <span className="min-w-0 flex-1 whitespace-normal">{label}</span>
                       {badge}
                     </Link>
@@ -94,7 +94,7 @@ export function ControlPanelNavigation({
                     }}
                     className="min-h-11 w-full justify-start gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold aria-[current=page]:bg-accent aria-[current=page]:font-bold aria-[current=page]:text-accent-foreground aria-[current=page]:shadow-[inset_3px_0_0_var(--accent-foreground)]"
                   >
-                    <Icon size={18} aria-hidden="true" className="vs-nav-icon shrink-0" />
+                    <Icon size={18} aria-hidden="true" className="shrink-0" />
                     <span className="min-w-0 flex-1 whitespace-normal">{label}</span>
                     {badge}
                   </ShadcnButton>
@@ -124,9 +124,9 @@ export function ControlPanelNavigation({
           );
         }
         return (
-          <div className="vs-nav-group grid gap-0.5" key={key}>
+          <div className="grid gap-0.5" key={key}>
             {group.title && (
-              <span className="vs-nav-group-label px-3 py-1 text-xs font-bold text-muted-foreground">
+              <span className="px-3 py-1 text-xs font-bold text-muted-foreground">
                 {group.title}
               </span>
             )}
@@ -134,14 +134,14 @@ export function ControlPanelNavigation({
           </div>
         );
       })}
-      <div className="vs-nav-footer mt-auto border-t border-border pt-3">{footer}</div>
+      <div className="mt-auto border-t border-border pt-3">{footer}</div>
     </nav>
   );
 }
 
 export function SidebarLogout({ children }: { children: ReactNode }) {
   return (
-    <div className="vs-nav-logout-wrap flex min-h-11 items-center gap-2 rounded-xl px-2.5 hover:bg-accent [&_button]:min-h-11 [&_button]:flex-1 [&_button]:justify-start [&_button]:border-0 [&_button]:bg-transparent [&_button]:px-0 [&_button]:text-sm">
+    <div className="flex min-h-11 items-center gap-2 rounded-xl px-2.5 hover:bg-accent [&_button]:min-h-11 [&_button]:flex-1 [&_button]:justify-start [&_button]:border-0 [&_button]:bg-transparent [&_button]:px-0 [&_button]:text-sm">
       {children}
     </div>
   );
@@ -199,32 +199,29 @@ export function ControlPanelFrame({
   const sectionInDrawer = !quickNavItems.some((item) => item.key === selected);
   return (
     <div
-      className={cn(
-        'vs-management grid min-h-dvh grid-cols-[248px_minmax(0,1fr)] max-[900px]:block',
-        platform ? 'vs-management-platform' : 'vs-management-event',
-      )}
+      className="grid min-h-dvh grid-cols-[248px_minmax(0,1fr)] max-[900px]:block"
       onClickCapture={onClickCapture}
     >
       <aside
         className={cn(
-          'vs-sidebar sticky top-0 flex h-dvh flex-col gap-4 overflow-y-auto border-r border-border bg-card p-5 max-[900px]:hidden',
+          'sticky top-0 flex h-dvh flex-col gap-4 overflow-y-auto border-r border-border bg-card p-5 max-[900px]:hidden',
           platform && 'py-6',
         )}
       >
-        <div className="vs-sidebar-brand grid gap-1.5 border-b border-border pb-3">
+        <div className="grid gap-1.5 border-b border-border pb-3">
           <Brand />
-          <div className="vs-sidebar-context [&_p]:m-0 [&_p]:text-sm [&_p]:font-bold [&_p]:leading-snug [&_p]:[overflow-wrap:anywhere] [&_small]:mt-0.5 [&_small]:block [&_small]:text-xs [&_small]:text-muted-foreground">
+          <div className="[&_p]:m-0 [&_p]:text-sm [&_p]:font-bold [&_p]:leading-snug [&_p]:[overflow-wrap:anywhere] [&_small]:mt-0.5 [&_small]:block [&_small]:text-xs [&_small]:text-muted-foreground">
             {context}
           </div>
         </div>
         {navigation()}
       </aside>
-      <header className="vs-management-mobile sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-[var(--versport-nav-solid)] px-[clamp(1rem,4vw,1.5rem)] pb-2.5 pt-[max(0.65rem,env(safe-area-inset-top))] min-[901px]:hidden">
-        <div className="vs-management-mobile-left flex min-w-0 items-center gap-2.5">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-[var(--versport-nav-solid)] px-[clamp(1rem,4vw,1.5rem)] pb-2.5 pt-[max(0.65rem,env(safe-area-inset-top))] min-[901px]:hidden">
+        <div className="flex min-w-0 items-center gap-2.5">
           <Brand />
           <Badge
             variant="secondary"
-            className="vs-management-mobile-pill max-w-[11rem] truncate text-xs font-semibold"
+            className="max-w-[11rem] truncate text-xs font-semibold"
           >
             {mobileLabel}
           </Badge>
@@ -263,34 +260,32 @@ export function ControlPanelFrame({
             <SheetTitle>{drawerTitle}</SheetTitle>
             <SheetDescription>{drawerDescription}</SheetDescription>
           </SheetHeader>
-          <div className="vs-management-drawer flex flex-1 flex-col overflow-y-auto px-4 pb-6">
+          <div className="flex flex-1 flex-col overflow-y-auto px-4 pb-6">
             {navigation(() => onDrawerChange(false))}
           </div>
         </SheetContent>
       </Sheet>
-      <div className="vs-management-column flex min-h-dvh min-w-0 flex-col">
+      <div className="flex min-h-dvh min-w-0 flex-col">
         <div
-          className="vs-topbar sticky top-0 z-[15] flex min-h-14 items-center justify-between gap-3 border-b border-border bg-card/95 px-[clamp(1rem,3vw,2.25rem)] py-2.5 backdrop-blur-md max-[900px]:hidden"
+          className="sticky top-0 z-[15] flex min-h-14 items-center justify-between gap-3 border-b border-border bg-card/95 px-[clamp(1rem,3vw,2.25rem)] py-2.5 backdrop-blur-md max-[900px]:hidden"
           role="banner"
         >
-          <p className="vs-topbar-crumb text-sm font-semibold [overflow-wrap:anywhere]">
+          <p className="text-sm font-semibold [overflow-wrap:anywhere]">
             {topbarTitle}
           </p>
-          <span className="vs-topbar-pill inline-flex max-w-[50%] items-center rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]">
+          <span className="inline-flex max-w-[50%] items-center rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]">
             {scopeLabel}
           </span>
         </div>
         <main
           id="main-content"
           className={cn(
-            'vs-management-main mx-auto grid w-full min-w-0 content-start gap-4 px-[clamp(1rem,2.25vw,2rem)] pb-12 pt-6 [overflow-wrap:anywhere] max-[900px]:px-[clamp(1rem,7vw,2rem)] max-[900px]:pb-[calc(5.75rem+env(safe-area-inset-bottom))]',
-            platform
-              ? 'max-w-[1220px] gap-5'
-              : 'max-w-none [&>.vs-card]:max-w-[1060px] [&>.vs-card]:p-4 min-[601px]:[&>.vs-card]:p-6',
+            'mx-auto grid w-full min-w-0 content-start gap-4 px-[clamp(1rem,2.25vw,2rem)] pb-12 pt-6 [overflow-wrap:anywhere] max-[900px]:px-[clamp(1rem,7vw,2rem)] max-[900px]:pb-[calc(5.75rem+env(safe-area-inset-bottom))]',
+            platform ? 'max-w-[1220px] gap-5' : 'max-w-none',
           )}
         >
           {breadcrumbs.length > 0 && (
-            <nav className="vs-breadcrumb" aria-label="เส้นทางหน้าปัจจุบัน">
+            <nav aria-label="เส้นทางหน้าปัจจุบัน">
               <ol className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0 text-sm text-muted-foreground">
                 {breadcrumbs.map((crumb, index) => (
                   <li
@@ -323,13 +318,11 @@ export function ControlPanelFrame({
               </ol>
             </nav>
           )}
-          <div className="vs-page-header mb-1 flex flex-wrap items-start justify-between gap-4">
+          <div className="mb-1 flex flex-wrap items-start justify-between gap-4">
             <div
               className={cn(
                 'grid min-w-0 gap-1 [&>h1]:text-[1.7rem] [&>h1]:font-semibold',
-                platform
-                  ? 'vs-sa-heading min-[901px]:[&>h1]:text-[2rem]'
-                  : 'vs-ea-heading min-[601px]:[&>h1]:text-[2rem]',
+                platform ? 'min-[901px]:[&>h1]:text-[2rem]' : 'min-[601px]:[&>h1]:text-[2rem]',
               )}
             >
               <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
@@ -343,7 +336,7 @@ export function ControlPanelFrame({
               )}
             </div>
             {headerActions && (
-              <div className="vs-page-header-actions flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {headerActions}
               </div>
             )}
@@ -353,7 +346,7 @@ export function ControlPanelFrame({
       </div>
       <nav
         data-menu-open={drawer}
-        className="vs-management-bottom-nav fixed inset-x-0 bottom-0 z-[25] grid auto-cols-fr grid-flow-col gap-0.5 border-t border-border bg-[var(--versport-nav-solid)] px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-1.5 shadow-lg data-[menu-open=true]:hidden min-[901px]:hidden"
+        className="fixed inset-x-0 bottom-0 z-[25] grid auto-cols-fr grid-flow-col gap-0.5 border-t border-border bg-[var(--versport-nav-solid)] px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-1.5 shadow-lg data-[menu-open=true]:hidden min-[901px]:hidden"
         aria-label={quickNavLabel}
       >
         {quickNavItems.map(({ key, href, onClick, label, ariaLabel, icon: Icon }) =>

@@ -272,7 +272,7 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
   const busy = uploadMutation.isPending || deleteMutation.isPending || categoryMutation.isPending;
 
   return (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
           จัดหมวดภาพเพื่อง่ายต่อการค้นหา เช่น พิธีเปิด ฟุตบอล หรือทักษะวิชาการ
@@ -285,7 +285,7 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
 
       {!readOnly && (
         <TableCard className="p-5">
-          <form className="vs-stack" onSubmit={handleUpload}>
+          <form className="grid content-start gap-3" onSubmit={handleUpload}>
             <div>
               <h2 className="text-base font-bold text-foreground">
                 อัปโหลดภาพเข้าคลังสื่อ (Media Gallery)
@@ -362,7 +362,7 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
                 )}
               </div>
             )}
-            <div className="vs-actions vs-ea-actions [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
+            <div className="flex flex-wrap items-end gap-2 [&>*]:flex-[1_1_100%] min-[601px]:[&>*]:flex-[0_1_auto]">
               <Button
                 primary
                 type="submit"
@@ -490,10 +490,10 @@ function MediaWorkspace({ data, request }: { data: ManagementData; request: Auth
                 {result.items.map((item) => (
                   <figure
                     key={item.id}
-                    className="vs-media-card overflow-hidden rounded-xl border border-border bg-card"
+                    className="m-0 grid content-start overflow-hidden rounded-xl border border-border bg-card"
                   >
                     <MediaImage key={item.fileUrl} src={item.fileUrl} caption={item.caption} />
-                    <figcaption className="vs-stack p-3">
+                    <figcaption className="grid content-start gap-3 p-3">
                       <strong className="text-sm font-semibold text-foreground [overflow-wrap:anywhere]">
                         {item.caption || 'ไม่มีคำบรรยาย'}
                       </strong>

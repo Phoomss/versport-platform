@@ -1,5 +1,6 @@
 'use client';
 
+import { buttonVariants } from '@/components/ui/button';
 import { Input } from '../primitives';
 import { ShadcnTextarea as Textarea } from '@/components/ui/textarea';
 
@@ -165,7 +166,7 @@ function DisputesWorkspace({
   };
 
   return (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
           เลือกคำร้อง → ตรวจแมตช์และหลักฐาน → บันทึกการพิจารณา คำร้องที่ปิดแล้วจะเปิดให้อ่านอย่างเดียว
@@ -330,8 +331,8 @@ function DisputesWorkspace({
             <Button onClick={() => void detailQuery.refetch()}>โหลดรายละเอียดอีกครั้ง</Button>
           )}
           {detail && !detailQuery.isError && (
-            <div className="vs-stack">
-              <div className="vs-audit-title">
+            <div className="grid content-start gap-3">
+              <div className="flex flex-wrap items-center gap-2">
                 <StatusChip status={disputeStatusTones[detail.status]}>
                   {disputeStatusLabels[detail.status]}
                 </StatusChip>
@@ -341,7 +342,7 @@ function DisputesWorkspace({
                     detail.teamId}
                 </strong>
               </div>
-              <p className="vs-muted">แมตช์: {detail.matchId}</p>
+              <p className="text-sm text-muted-foreground">แมตช์: {detail.matchId}</p>
               <Action
                 href={eventPath(slug, `/manage/results/${encodeURIComponent(detail.matchId)}`)}
               >
@@ -362,12 +363,12 @@ function DisputesWorkspace({
                 </p>
               )}
               {detail.attachments.length ? (
-                <ul className="vs-stack">
+                <ul className="grid content-start gap-3">
                   {detail.attachments.map((att) => (
-                    <li key={att.id} className="vs-actions">
+                    <li key={att.id} className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
                       {att.downloadSignedUrl ? (
                         <a
-                          className="vs-button"
+                          className={buttonVariants({ variant: 'outline' })}
                           href={att.downloadSignedUrl}
                           target="_blank"
                           rel="noreferrer"
@@ -376,13 +377,15 @@ function DisputesWorkspace({
                           {att.mimeType} ({Math.ceil(att.fileSizeBytes / 1024)} KB)
                         </a>
                       ) : (
-                        <span className="vs-muted">ยังเปิดหลักฐานไม่ได้ กรุณาโหลดรายละเอียดอีกครั้ง</span>
+                        <span className="text-sm text-muted-foreground">
+                          ยังเปิดหลักฐานไม่ได้ กรุณาโหลดรายละเอียดอีกครั้ง
+                        </span>
                       )}
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="vs-muted">ยังไม่มีไฟล์หลักฐานแนบ</p>
+                <p className="text-sm text-muted-foreground">ยังไม่มีไฟล์หลักฐานแนบ</p>
               )}
 
               {!readOnly && (detail.status === 'open' || detail.status === 'under_review') && (
@@ -413,7 +416,7 @@ function DisputesWorkspace({
                   )}
 
                   <form
-                    className="vs-stack"
+                    className="grid content-start gap-3"
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (needsNote && decisionNote.trim().length < 5) return;
@@ -454,7 +457,7 @@ function DisputesWorkspace({
                         onChange={(e) => setDecisionNote(e.target.value)}
                       />
                     </FormField>
-                    <div className="vs-actions">
+                    <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
                       <Button
                         primary
                         type="submit"

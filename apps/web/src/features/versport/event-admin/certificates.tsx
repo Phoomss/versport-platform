@@ -138,7 +138,7 @@ function CertificatesWorkspace({
   const activeDivision = data.divisions.find((div) => div.id === issueDivisionId);
 
   return (
-    <div className="vs-stack">
+    <div className="grid content-start gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
           เลือกรุ่น → ตรวจเงื่อนไข → ยืนยันออกเกียรติบัตร → รอ PDF พร้อม แล้วดาวน์โหลดเอกสาร
@@ -155,13 +155,13 @@ function CertificatesWorkspace({
 
       {!readOnly && (
         <Card asChild className="p-4 sm:p-6">
-          <section className="vs-card vs-stack">
+          <section className="grid content-start gap-3 [overflow-wrap:anywhere]">
             <h2>ออกเกียรติบัตรอิเล็กทรอนิกส์ (E-Certificate)</h2>
-            <p className="vs-muted">
+            <p className="text-sm text-muted-foreground">
               ต้องบันทึกอันดับรางวัล มีผลทางการครบ ไม่มีข้อพิพาทที่ยังเปิด และมีนักกีฬาในรายการสมัครที่ได้รับรางวัล
               ระบบจะตรวจข้อมูลล่าสุดก่อนออกเอกสารและข้ามฉบับที่ยังใช้งานอยู่
             </p>
-            <div className="vs-sa-filters">
+            <div className="flex flex-wrap items-end gap-3">
               <FormField label="เลือกรุ่นการแข่งขัน">
                 <Select
                   value={issueDivisionId}
@@ -370,7 +370,7 @@ function CertificatesWorkspace({
           onClose={() => setRevokeTarget(null)}
         >
           <form
-            className="vs-stack"
+            className="grid content-start gap-3"
             onSubmit={(e) => {
               e.preventDefault();
               if (readOnly || writeLock.current || busy || revokeReason.trim().length < 5) return;
@@ -397,7 +397,7 @@ function CertificatesWorkspace({
                 onChange={(e) => setRevokeReason(e.target.value)}
               />
             </FormField>
-            <div className="vs-actions">
+            <div className="flex flex-wrap items-end gap-2 [&>*]:flex-auto">
               <Button
                 primary
                 type="submit"

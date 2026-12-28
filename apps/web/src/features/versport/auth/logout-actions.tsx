@@ -3,6 +3,7 @@
 import { LogOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { ShadcnButton } from '@/components/ui/button';
 import {
   ShadcnDialog,
   ShadcnDialogClose,
@@ -10,10 +11,8 @@ import {
   ShadcnDialogDescription,
   ShadcnDialogTitle,
 } from '@/components/ui/dialog';
-import { Button } from '../primitives';
 import { AuthSpinner } from './forms';
 import { usePlatformAppearance } from './platform-layout';
-import styles from './platform-layout.module.css';
 import { useAuth } from './provider';
 
 export function LogoutActions({
@@ -42,18 +41,25 @@ export function LogoutActions({
 
   return (
     <>
-      <Button disabled={pending !== null} onClick={(event) => end(false, event.currentTarget)}>
+      <ShadcnButton
+        type="button"
+        variant="outline"
+        disabled={pending !== null}
+        onClick={(event) => end(false, event.currentTarget)}
+      >
         <LogOut size={15} aria-hidden="true" />
         {pending === 'current' ? <AuthSpinner label="กำลังออกจากระบบ…" /> : 'ออกจากระบบ'}
-      </Button>
+      </ShadcnButton>
       {allDevices && (
-        <Button
+        <ShadcnButton
+          type="button"
+          variant="outline"
           disabled={pending !== null}
           onClick={(event) => end(true, event.currentTarget)}
           className="border-[var(--danger-text)] text-[var(--danger-text)] hover:bg-[var(--danger-surface)]"
         >
           {pending === 'all' ? <AuthSpinner label="กำลังออกจากระบบทุกอุปกรณ์…" /> : 'ออกจากระบบทุกอุปกรณ์'}
-        </Button>
+        </ShadcnButton>
       )}
     </>
   );
@@ -79,7 +85,7 @@ export function ConfirmedLogoutActions({ allDevices }: { allDevices?: boolean })
         <ShadcnDialogContent
           data-versport-theme={appearance === 'dark' ? 'Athletic / Dark' : 'Athletic / Light'}
           data-platform-appearance={appearance}
-          className={`${styles.palette} bg-popover motion-reduce:animate-none`}
+          className="bg-popover motion-reduce:animate-none"
           hideClose
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -95,13 +101,19 @@ export function ConfirmedLogoutActions({ allDevices }: { allDevices?: boolean })
               : 'คุณจะต้องเข้าสู่ระบบอีกครั้งเพื่อเปิดพื้นที่ทำงานบนอุปกรณ์นี้'}
           </ShadcnDialogDescription>
           <div className="flex flex-wrap justify-end gap-2">
-            <ShadcnDialogClose asChild><Button>ยกเลิก</Button></ShadcnDialogClose>
-            <Button primary onClick={() => {
-              confirmation?.proceed();
-              setConfirmation(undefined);
-            }}>
+            <ShadcnDialogClose asChild>
+              <ShadcnButton type="button" variant="outline">ยกเลิก</ShadcnButton>
+            </ShadcnDialogClose>
+            <ShadcnButton
+              type="button"
+              variant="default"
+              onClick={() => {
+                confirmation?.proceed();
+                setConfirmation(undefined);
+              }}
+            >
               ยืนยันการออกจากระบบ
-            </Button>
+            </ShadcnButton>
           </div>
         </ShadcnDialogContent>
       </ShadcnDialog>
