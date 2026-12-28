@@ -91,10 +91,16 @@ export function resolveScreen(parts: readonly string[]): ScreenRoute | undefined
   }
   if (!parts.length) return make(shared.directory, 'public');
   if (base === 'me' && parts.length === 2) {
-    if (slug === 'workspaces') return make(authSections.workspace, 'auth', { section: 'workspace' });
+    if (slug === 'workspaces')
+      return make(authSections.workspace, 'auth', { section: 'workspace' });
     if (slug === 'account') return make(authSections.account, 'auth', { section: 'account' });
   }
-  if (parts.length === 1 && base !== 'workspace' && base !== 'account' && hasKey(authSections, base))
+  if (
+    parts.length === 1 &&
+    base !== 'workspace' &&
+    base !== 'account' &&
+    hasKey(authSections, base)
+  )
     return make(authSections[base], 'auth');
   if (base === 'super-admin') {
     if (slug === 'accounts' && !section)

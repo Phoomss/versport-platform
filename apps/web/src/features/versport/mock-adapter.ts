@@ -689,11 +689,16 @@ export const mockAuth = createMockAuth(allowed, (username, baseline) => {
     const source = fixtures.get(workspace.slug);
     if (!source) return workspace;
     const { event, records } = source;
-    const teamIds = new Set(workspace.audience === 'team-manager'
-      ? records.members.filter((member) =>
-          member.username === username && member.active && member.role === 'team_manager',
-        ).map(({ teamId }) => teamId)
-      : []);
+    const teamIds = new Set(
+      workspace.audience === 'team-manager'
+        ? records.members
+            .filter(
+              (member) =>
+                member.username === username && member.active && member.role === 'team_manager',
+            )
+            .map(({ teamId }) => teamId)
+        : [],
+    );
     const teamNames = records.teams.filter(({ id }) => teamIds.has(id)).map(({ name }) => name);
     return {
       ...workspace,

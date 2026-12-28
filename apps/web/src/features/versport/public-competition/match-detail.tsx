@@ -67,7 +67,9 @@ export function MatchDetail({
   const venue = data.venues.find((item) => item.id === match.venueId);
   const hasBracket =
     data.bracket.some((row) => row.matchId === match.id) ||
-    (data.published && division && ['knockout', 'round_robin', 'group_knockout'].includes(division.format));
+    (data.published &&
+      division &&
+      ['knockout', 'round_robin', 'group_knockout'].includes(division.format));
   const homeName =
     data.teams.find((t) => t.id === match.homeId)?.name ??
     data.opponentNames?.[match.homeId] ??
@@ -270,7 +272,8 @@ export function MatchDetail({
         (match.scoreDisplay !== null ||
           match.matchStatus === 'finished' ||
           match.matchStatus === 'live') &&
-        !cardPreviewFailed && (() => {
+        !cardPreviewFailed &&
+        (() => {
           const socialCardUrl = `/api/v1/public/e/${encodeURIComponent(data.event.slug)}/matches/${encodeURIComponent(match.id)}/social-card.png`;
           return (
             <Card className="border-border bg-card p-5 sm:p-6">
@@ -304,7 +307,10 @@ export function MatchDetail({
                       className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
                     >
                       <a href={socialCardUrl} target="_blank" rel="noopener noreferrer">
-                        <ExternalLink className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
+                        <ExternalLink
+                          className="h-4 w-4 text-accent-foreground"
+                          aria-hidden="true"
+                        />
                         <span>เปิดภาพขนาดเต็ม</span>
                       </a>
                     </ShadcnButton>

@@ -15,12 +15,7 @@ import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import { AdapterError } from '../contracts';
 import { TeamWorkspace } from '../team-workspace';
 import { ThemeScope } from '../theme-scope';
-import {
-  TeamAlert,
-  TeamError,
-  TeamSkeleton,
-  type TeamOperationalSummary,
-} from './operation-ui';
+import { TeamAlert, TeamError, TeamSkeleton, type TeamOperationalSummary } from './operation-ui';
 import { TeamOperations } from './operations';
 import { loadPublishedTeamCompetition, loadTeamContext } from './real-adapter';
 
@@ -199,7 +194,7 @@ export function RealTeamManagerWorkspace({
   const now = Date.now();
   const registrationClosed = Boolean(
     (event.registrationOpenAt && Date.parse(event.registrationOpenAt) > now) ||
-      (event.registrationCloseAt && Date.parse(event.registrationCloseAt) < now),
+    (event.registrationCloseAt && Date.parse(event.registrationCloseAt) < now),
   );
   const teamScope = memberTeam && {
     slug,
@@ -237,8 +232,7 @@ export function RealTeamManagerWorkspace({
         disputesTotal: disputesSummary.data?.pagination.total ?? scopedDisputes.length,
         certificatesReady: scopedCerts.filter((c) => c.status === 'active' && c.pdfReady).length,
         certificatesTotal: certsSummary.data?.pagination.total ?? scopedCerts.length,
-        loading:
-          athletesSummary.isPending || disputesSummary.isPending || certsSummary.isPending,
+        loading: athletesSummary.isPending || disputesSummary.isPending || certsSummary.isPending,
       }
     : undefined;
 

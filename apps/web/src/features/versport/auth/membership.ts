@@ -9,7 +9,8 @@ export function workspacePath(workspace: Workspace) {
 
 export function safeReturnPath(raw: string | null, session: Session) {
   const changePassword = `${personalPaths.account}?change=1`;
-  if (session.mustChangePassword || raw === changePassword || raw === '/account?change=1') return changePassword;
+  if (session.mustChangePassword || raw === changePassword || raw === '/account?change=1')
+    return changePassword;
   if (raw === '/workspace' || raw === personalPaths.workspace) return personalPaths.workspace;
   if (raw === '/account' || raw === personalPaths.account) return personalPaths.account;
   // Allow canonical app paths only, without URL authority, escapes, query or fragment.

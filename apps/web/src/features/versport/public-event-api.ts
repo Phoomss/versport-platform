@@ -185,14 +185,25 @@ export function getPublicTeams(slug: string, eventId: string, signal?: AbortSign
   });
 }
 
-export function getPublicMatches(slug: string, eventId: string, signal?: AbortSignal, teamId?: string) {
+export function getPublicMatches(
+  slug: string,
+  eventId: string,
+  signal?: AbortSignal,
+  teamId?: string,
+) {
   const query = teamId ? `?${new URLSearchParams({ teamId })}` : '';
   return apiFetch(`/public/e/${slug}/matches${query}`, {
     signal,
     decode: (value) =>
-      z.array(matchItemSchema.refine((match) =>
-        match.eventId === eventId && (!teamId || match.entries.some((entry) => entry.teamId === teamId)),
-      )).parse(value),
+      z
+        .array(
+          matchItemSchema.refine(
+            (match) =>
+              match.eventId === eventId &&
+              (!teamId || match.entries.some((entry) => entry.teamId === teamId)),
+          ),
+        )
+        .parse(value),
   });
 }
 

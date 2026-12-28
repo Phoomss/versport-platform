@@ -238,7 +238,9 @@ function SocialCardLivePreview({
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -top-3 h-20 w-20 rounded-full blur-xl"
-              style={{ background: 'radial-gradient(circle, rgba(219,39,119,0.58) 0%, transparent 72%)' }}
+              style={{
+                background: 'radial-gradient(circle, rgba(219,39,119,0.58) 0%, transparent 72%)',
+              }}
             />
             {sc.showTeamLogos ? (
               <div className="relative grid h-12 w-12 place-items-center rounded-full border-2 border-pink-500 bg-white/95 text-[10px] font-black text-slate-900">
@@ -264,7 +266,9 @@ function SocialCardLivePreview({
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -top-3 h-20 w-20 rounded-full blur-xl"
-              style={{ background: 'radial-gradient(circle, rgba(217,119,6,0.58) 0%, transparent 72%)' }}
+              style={{
+                background: 'radial-gradient(circle, rgba(217,119,6,0.58) 0%, transparent 72%)',
+              }}
             />
             {sc.showTeamLogos ? (
               <div className="relative grid h-12 w-12 place-items-center rounded-full border-2 border-amber-500 bg-white/95 text-[10px] font-black text-slate-900">
@@ -659,10 +663,7 @@ export function ThemeStudio({
                 <h2 className="text-[clamp(1.125rem,1.35vw,1.45rem)] font-[750] leading-[1.35]">
                   สไตล์และโทนสี
                 </h2>
-                <p
-                  className="text-[0.9rem] font-[650]"
-                  id="theme-presets-label"
-                >
+                <p className="text-[0.9rem] font-[650]" id="theme-presets-label">
                   ธีมสไตล์
                 </p>
                 <div
@@ -713,10 +714,7 @@ export function ThemeStudio({
                     </div>
                   </div>
                   <div className="grid min-w-0 content-start gap-3 text-sm font-[650]">
-                    <p
-                      className="text-[0.9rem] font-[650]"
-                      id="theme-mode-label"
-                    >
+                    <p className="text-[0.9rem] font-[650]" id="theme-mode-label">
                       โหมดสี
                     </p>
                     <div
@@ -1122,79 +1120,84 @@ export function ThemeStudio({
                 className="group min-w-0 w-full max-w-[310px] justify-self-center rounded-[2.55rem] border border-foreground/80 bg-foreground p-1.5 shadow-[0_0_0_2px_var(--border)] data-[device=web]:max-w-none data-[device=web]:rounded-xl data-[device=web]:border-border data-[device=web]:bg-muted data-[device=web]:p-0 data-[device=web]:shadow-none"
                 data-device={device}
               >
-              <ThemeScope
-                className={
-                  device === 'phone'
-                    ? 'min-h-0 min-w-0 overflow-hidden rounded-[2.12rem] bg-background font-sans text-foreground'
-                    : 'min-h-0 min-w-0 overflow-hidden rounded-[inherit] bg-background font-sans text-foreground'
-                }
-                theme={previewTheme}
-                preview
-              >
-                <div
-                  className="flex min-h-[29px] items-center justify-center gap-[0.45rem] px-[0.7rem] py-[0.35rem] text-[0.72rem] text-muted-foreground group-data-[device=web]:justify-start group-data-[device=web]:bg-muted group-data-[device=web]:[overflow-wrap:anywhere]"
-                  aria-hidden="true"
+                <ThemeScope
+                  className={
+                    device === 'phone'
+                      ? 'min-h-0 min-w-0 overflow-hidden rounded-[2.12rem] bg-background font-sans text-foreground'
+                      : 'min-h-0 min-w-0 overflow-hidden rounded-[inherit] bg-background font-sans text-foreground'
+                  }
+                  theme={previewTheme}
+                  preview
                 >
-                  {device === 'phone' ? (
-                    <span className="h-4 w-[28%] rounded-[18px] bg-black" />
-                  ) : (
-                    <>
-                      <span className="inline-flex gap-[3px] [&>i]:size-1.5 [&>i]:rounded-full [&>i]:bg-muted-foreground">
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                      {preview.theme.assets?.favicon && (
-                        <img src={preview.theme.assets.favicon.src} alt="" width={14} height={14} />
-                      )}
-                      <span>{eventPath(event.slug)}</span>
-                    </>
-                  )}
-                </div>
-                <div className="flex min-h-12 items-center gap-3 border-b border-border bg-card px-3 py-[0.45rem]">
-                  <h3 className="flex min-w-0 items-center gap-3 text-base font-[750] leading-[1.4]">
-                    <EventIdentity title={preview.title} theme={preview.theme} />
-                  </h3>
-                </div>
-                <Hero
-                  compact
-                  event={{
-                    ...preview,
-                    theme: {
-                      ...preview.theme,
-                      assets: {
-                        ...preview.theme.assets,
-                        banner: preview.theme.assets?.banner ?? {
-                          name: 'ภาพสนามตัวอย่าง',
-                          src: '/images/auth-stadium.webp',
+                  <div
+                    className="flex min-h-[29px] items-center justify-center gap-[0.45rem] px-[0.7rem] py-[0.35rem] text-[0.72rem] text-muted-foreground group-data-[device=web]:justify-start group-data-[device=web]:bg-muted group-data-[device=web]:[overflow-wrap:anywhere]"
+                    aria-hidden="true"
+                  >
+                    {device === 'phone' ? (
+                      <span className="h-4 w-[28%] rounded-[18px] bg-black" />
+                    ) : (
+                      <>
+                        <span className="inline-flex gap-[3px] [&>i]:size-1.5 [&>i]:rounded-full [&>i]:bg-muted-foreground">
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                        {preview.theme.assets?.favicon && (
+                          <img
+                            src={preview.theme.assets.favicon.src}
+                            alt=""
+                            width={14}
+                            height={14}
+                          />
+                        )}
+                        <span>{eventPath(event.slug)}</span>
+                      </>
+                    )}
+                  </div>
+                  <div className="flex min-h-12 items-center gap-3 border-b border-border bg-card px-3 py-[0.45rem]">
+                    <h3 className="flex min-w-0 items-center gap-3 text-base font-[750] leading-[1.4]">
+                      <EventIdentity title={preview.title} theme={preview.theme} />
+                    </h3>
+                  </div>
+                  <Hero
+                    compact
+                    event={{
+                      ...preview,
+                      theme: {
+                        ...preview.theme,
+                        assets: {
+                          ...preview.theme.assets,
+                          banner: preview.theme.assets?.banner ?? {
+                            name: 'ภาพสนามตัวอย่าง',
+                            src: '/images/auth-stadium.webp',
+                          },
                         },
                       },
-                    },
-                  }}
-                />
-                <div className="grid gap-[0.7rem] p-[0.7rem]">
-                  <span className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-normal rounded-xl border border-transparent bg-primary px-4 py-2 text-center text-[0.95rem] font-semibold text-primary-foreground shadow-sm">
-                    ดูตารางการแข่งขัน <ArrowRight size={16} aria-hidden="true" />
-                  </span>
-                  <div className="grid gap-[0.55rem] rounded-[0.6rem] border border-border bg-card p-[0.65rem] text-[0.8rem] [&>div]:flex [&>div]:justify-between [&>div]:gap-[0.4rem] [&>div]:border-t [&>div]:border-border [&>div]:pt-2">
-                    <strong>ตัวอย่างการแข่งขัน</strong>
-                    <div>
-                      <span>
-                        {preview.teamLabel || 'ทีม'}แดง – {preview.teamLabel || 'ทีม'}เขียว
-                      </span>
-                      <span className="text-sm text-muted-foreground">14:00 น.</span>
+                    }}
+                  />
+                  <div className="grid gap-[0.7rem] p-[0.7rem]">
+                    <span className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-normal rounded-xl border border-transparent bg-primary px-4 py-2 text-center text-[0.95rem] font-semibold text-primary-foreground shadow-sm">
+                      ดูตารางการแข่งขัน <ArrowRight size={16} aria-hidden="true" />
+                    </span>
+                    <div className="grid gap-[0.55rem] rounded-[0.6rem] border border-border bg-card p-[0.65rem] text-[0.8rem] [&>div]:flex [&>div]:justify-between [&>div]:gap-[0.4rem] [&>div]:border-t [&>div]:border-border [&>div]:pt-2">
+                      <strong>ตัวอย่างการแข่งขัน</strong>
+                      <div>
+                        <span>
+                          {preview.teamLabel || 'ทีม'}แดง – {preview.teamLabel || 'ทีม'}เขียว
+                        </span>
+                        <span className="text-sm text-muted-foreground">14:00 น.</span>
+                      </div>
                     </div>
                   </div>
-                </div>
-                <PublicNav slug={event.slug} selected="schedule" preview />
-                {device === 'phone' && (
-                  <div
-                    aria-hidden="true"
-                    className="mx-auto mb-[0.4rem] mt-1 h-1 w-[32%] rounded bg-foreground"
-                  />
-                )}
-              </ThemeScope>
-            </div>
+                  <PublicNav slug={event.slug} selected="schedule" preview />
+                  {device === 'phone' && (
+                    <div
+                      aria-hidden="true"
+                      className="mx-auto mb-[0.4rem] mt-1 h-1 w-[32%] rounded bg-foreground"
+                    />
+                  )}
+                </ThemeScope>
+              </div>
             )}
             <div className="flex flex-wrap justify-center gap-2">
               <label>

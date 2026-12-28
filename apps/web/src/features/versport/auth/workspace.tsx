@@ -149,7 +149,12 @@ function EventWorkspaceCard({ event }: { event: EventWorkspaces }) {
           เส้นทางงาน: /e/{event.slug}
         </span>
         {event.publicLink && (
-          <ShadcnButton asChild variant="ghost" size="sm" className="h-auto min-h-11 px-2.5 text-xs text-accent-foreground">
+          <ShadcnButton
+            asChild
+            variant="ghost"
+            size="sm"
+            className="h-auto min-h-11 px-2.5 text-xs text-accent-foreground"
+          >
             <Link href={eventPath(event.slug)}>
               <ExternalLink size={14} aria-hidden="true" />
               ดูหน้าสาธารณะ
@@ -213,8 +218,7 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
         startDate: item.startDate,
         endDate: item.endDate,
         publicLink:
-          item.visibility === 'public' &&
-          (item.status === 'active' || item.status === 'archived'),
+          item.visibility === 'public' && (item.status === 'active' || item.status === 'archived'),
         access: [],
       };
       const href = eventPath(item.slug, '/manage');
@@ -452,8 +456,7 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
             icon: Calendar,
             tone: activeCount > 0 ? 'live' : 'default',
             active: selectedStatus === 'active',
-            onClick: () =>
-              setStatusFilter((current) => (current === 'active' ? 'all' : 'active')),
+            onClick: () => setStatusFilter((current) => (current === 'active' ? 'all' : 'active')),
           },
           {
             key: 'roles',
@@ -563,9 +566,7 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
           <AuthAlert kind="error">ไม่สามารถรีเฟรชสิทธิ์ได้ กรุณาลองอีกครั้ง</AuthAlert>
         ) : (
           directory.error && (
-            <AuthAlert kind="error">
-              โหลดรายการงานกีฬาของแพลตฟอร์มไม่สำเร็จ กรุณากดรีเฟรชสิทธิ์
-            </AuthAlert>
+            <AuthAlert kind="error">โหลดรายการงานกีฬาของแพลตฟอร์มไม่สำเร็จ กรุณากดรีเฟรชสิทธิ์</AuthAlert>
           )
         )}
         {directory.loading && (
@@ -663,11 +664,7 @@ export function WorkspaceScreen({ profile }: { profile: Session }) {
             <Card className="p-4 sm:p-6">
               <EmptyPanel
                 icon={Trophy}
-                title={
-                  events.length
-                    ? 'ไม่พบพื้นที่ทำงานตามเงื่อนไขที่เลือก'
-                    : 'ยังไม่มีพื้นที่ทำงานที่ได้รับมอบหมาย'
-                }
+                title={events.length ? 'ไม่พบพื้นที่ทำงานตามเงื่อนไขที่เลือก' : 'ยังไม่มีพื้นที่ทำงานที่ได้รับมอบหมาย'}
                 description={
                   events.length
                     ? 'ลองเปลี่ยนคำค้นหาหรือล้างตัวกรองเพื่อดูงานกีฬาทั้งหมด'

@@ -170,7 +170,8 @@ export function toVenueRecord(
   dto: Pick<
     TenantVenueItemDto,
     'id' | 'name' | 'locationNote' | 'mapLat' | 'mapLng' | 'mapImageUrl' | 'googleMapsUrl'
-  > & Partial<Pick<TenantVenueItemDto, 'qrCodeToken'>>,
+  > &
+    Partial<Pick<TenantVenueItemDto, 'qrCodeToken'>>,
 ): SetupRecords['venues'] {
   return {
     id: dto.id,

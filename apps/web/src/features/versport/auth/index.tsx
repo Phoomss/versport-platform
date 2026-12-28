@@ -59,8 +59,15 @@ export function AuthScreen({ route }: { route: ScreenRoute }) {
     }
     if (!profile) {
       const pathname = personalPaths[route.section];
-      return <SessionGate pathname={route.section === 'account' && params.get('change') === '1'
-        ? `${pathname}?change=1` : pathname} />;
+      return (
+        <SessionGate
+          pathname={
+            route.section === 'account' && params.get('change') === '1'
+              ? `${pathname}?change=1`
+              : pathname
+          }
+        />
+      );
     }
     return route.section === 'account' || profile.mustChangePassword ? (
       <Account profile={profile} />

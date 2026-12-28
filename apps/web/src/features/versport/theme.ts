@@ -50,8 +50,7 @@ export function eventThemeFromDto(dto: EventThemeDto): EventTheme {
 
   const sc = config?.social_card;
   if (sc?.logo_url) assets.socialCardLogo = { name: 'โลโก้การ์ดปัจจุบัน', src: sc.logo_url };
-  if (sc?.background_url)
-    assets.socialCardBg = { name: 'พื้นหลังการ์ดปัจจุบัน', src: sc.background_url };
+  if (sc?.background_url) assets.socialCardBg = { name: 'พื้นหลังการ์ดปัจจุบัน', src: sc.background_url };
 
   const socialCard: EventSocialCardSettings | undefined = sc
     ? {

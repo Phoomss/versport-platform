@@ -105,10 +105,7 @@ export function FormField({
     <div className="grid min-w-0 content-start gap-1.5 has-[input[type=checkbox]]:flex has-[input[type=checkbox]]:min-h-11 has-[input[type=checkbox]]:items-center has-[input[type=checkbox]]:gap-2.5">
       <Label
         htmlFor={id}
-        className={cn(
-          labelIcon && 'inline-flex items-center gap-1.5',
-          'cursor-pointer',
-        )}
+        className={cn(labelIcon && 'inline-flex items-center gap-1.5', 'cursor-pointer')}
       >
         {labelIcon}
         {label}

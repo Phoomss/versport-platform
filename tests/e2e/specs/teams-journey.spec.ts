@@ -86,7 +86,9 @@ test('Team logo validation accepts the service 2 MiB boundary and rejects larger
   const facultyLogo = '/logoBranchFaculty/Science%20and%20Technology.jpg';
   expect(validateTeam({ ...input, logoUrl: facultyLogo }, 'mock').logoUrl).toBe(facultyLogo);
   expect(() => validateTeam({ ...input, logoUrl: facultyLogo }, 'real')).toThrow();
-  expect(() => validateTeam({ ...input, logoUrl: '/logoBranchFaculty/../image.png' }, 'mock')).toThrow();
+  expect(() =>
+    validateTeam({ ...input, logoUrl: '/logoBranchFaculty/../image.png' }, 'mock'),
+  ).toThrow();
   await expect(
     validateDemoFile(
       new File([bytes, new Uint8Array([0])], 'large.png', { type: 'image/png' }),

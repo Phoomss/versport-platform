@@ -30,11 +30,7 @@ export interface EventSettingsPatch {
   themeConfig?: ThemeConfigV1;
 }
 export type EventAssetType =
-  | 'logo'
-  | 'hero_banner'
-  | 'favicon'
-  | 'social_card_logo'
-  | 'social_card_bg';
+  'logo' | 'hero_banner' | 'favicon' | 'social_card_logo' | 'social_card_bg';
 
 export function invalidThemeDates(draft: ThemeDraft) {
   const { startsAt, endsAt, registrationOpenAt, registrationCloseAt } = draft;

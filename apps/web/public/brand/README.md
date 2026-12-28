@@ -13,14 +13,14 @@ family uses black on light and white on dark. The wordmark is cropped from the
 original horizontal PNG, across the transparent gap between the emblem and text.
 `manifest.json` records file paths, intrinsic dimensions, and accent colors.
 
-| Palette | Accent on light | Accent on dark |
-| --- | --- | --- |
-| Athletic | `#C6F432` | `#C6F432` |
-| Sport Tech | `#2563EB` | `#93C5FD` |
-| Future | `#7C3AED` | `#C4B5FD` |
-| Energy | `#EA580C` | `#FDBA74` |
-| Universal | `#059669` | `#6EE7B7` |
-| Monochrome | `#000000` | `#FFFFFF` |
+| Palette    | Accent on light | Accent on dark |
+| ---------- | --------------- | -------------- |
+| Athletic   | `#C6F432`       | `#C6F432`      |
+| Sport Tech | `#2563EB`       | `#93C5FD`      |
+| Future     | `#7C3AED`       | `#C4B5FD`      |
+| Energy     | `#EA580C`       | `#FDBA74`      |
+| Universal  | `#059669`       | `#6EE7B7`      |
+| Monochrome | `#000000`       | `#FFFFFF`      |
 
 ## Use in the web app
 

@@ -53,7 +53,9 @@ export function Login() {
         <AuthAlert kind="success">ตั้งรหัสผ่านเรียบร้อย กรุณาเข้าสู่ระบบใหม่</AuthAlert>
       )}
       {params.get('logout') === 'unconfirmed' && (
-        <AuthAlert kind="warning">ล้างเซสชันบนอุปกรณ์นี้แล้ว แต่ยังยืนยันผลการออกจากระบบกับเซิร์ฟเวอร์ไม่ได้</AuthAlert>
+        <AuthAlert kind="warning">
+          ล้างเซสชันบนอุปกรณ์นี้แล้ว แต่ยังยืนยันผลการออกจากระบบกับเซิร์ฟเวอร์ไม่ได้
+        </AuthAlert>
       )}
       {profile && !mfa && (
         <AuthAlert kind="success">

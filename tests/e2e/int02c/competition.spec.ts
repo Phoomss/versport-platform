@@ -310,10 +310,15 @@ test('a late bracket response cannot replace the selected division', async ({ pa
   await expect(page.getByRole('link', { name: /ผู้ชนะ/ })).toHaveCount(0);
 });
 
-test('team competition preview dispatches only the matching event and team query', async ({ page }) => {
+test('team competition preview dispatches only the matching event and team query', async ({
+  page,
+}) => {
   await page.route(`**${api}/matches?teamId=${team}`, async (route) => {
-    expect(Object.keys(await route.request().allHeaders()).filter((key) =>
-      /cookie|authorization|csrf|xsrf|x-api-key/i.test(key))).toEqual([]);
+    expect(
+      Object.keys(await route.request().allHeaders()).filter((key) =>
+        /cookie|authorization|csrf|xsrf|x-api-key/i.test(key),
+      ),
+    ).toEqual([]);
     await route.fulfill({ json: [match, final] });
   });
   await page.goto(`${event}/teams/${team}`);

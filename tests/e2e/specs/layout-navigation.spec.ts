@@ -33,7 +33,9 @@ for (const [persona, path, platform] of [
         await expect(navigation.locator('[aria-current="page"]')).toHaveCount(1);
         await expect(navigation).toHaveCSS('position', width < 1280 ? 'fixed' : 'static');
         await expect(navigation).toHaveCSS('backdrop-filter', width < 1280 ? 'blur(12px)' : 'none');
-        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await expect
+          .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+          .toBeLessThanOrEqual(width);
         for (const link of await navigation.getByRole('link').all()) {
           const bounds = await link.boundingBox();
           expect(bounds?.width).toBeGreaterThanOrEqual(44);
@@ -58,19 +60,25 @@ for (const [persona, path, platform] of [
       await expect(page).toHaveURL('/me/account');
       await expect(account).toHaveAttribute('aria-current', 'page');
       await expect(navigation).toHaveCSS('bottom', '36px');
-      await expect.poll(() => navigation.evaluate((element) =>
-        getComputedStyle(element, '::before').animationName,
-      )).toContain('select-account');
+      await expect
+        .poll(() =>
+          navigation.evaluate((element) => getComputedStyle(element, '::before').animationName),
+        )
+        .toContain('select-account');
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await expect.poll(() => navigation.evaluate((element) =>
-        getComputedStyle(element, '::before').animationName,
-      )).toBe('none');
+      await expect
+        .poll(() =>
+          navigation.evaluate((element) => getComputedStyle(element, '::before').animationName),
+        )
+        .toBe('none');
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await expect.poll(async () => {
-        const content = await page.locator('main > :last-child').boundingBox();
-        const nav = await navigation.boundingBox();
-        return Boolean(content && nav && content.y + content.height < nav.y);
-      }).toBe(true);
+      await expect
+        .poll(async () => {
+          const content = await page.locator('main > :last-child').boundingBox();
+          const nav = await navigation.boundingBox();
+          return Boolean(content && nav && content.y + content.height < nav.y);
+        })
+        .toBe(true);
       await page.goBack();
       await expect(workspace).toHaveAttribute('aria-current', 'page');
       await page.goForward();

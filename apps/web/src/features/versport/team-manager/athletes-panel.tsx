@@ -134,16 +134,14 @@ export function TeamAthletesPanel({
   });
 
   const totalCount = summary?.athletesTotal ?? data?.pagination.total ?? scopedItems.length;
-  const verifiedCount =
-    summary?.athletesVerified ?? scopedItems.filter((a) => a.isVerified).length;
+  const verifiedCount = summary?.athletesVerified ?? scopedItems.filter((a) => a.isVerified).length;
   const needsFixCount =
     summary?.athletesNeedsFix ??
     scopedItems.filter((a) => !a.isVerified && Boolean(a.rejectionReason)).length;
   const pendingCount =
     summary?.athletesPending ??
     scopedItems.filter((a) => !a.isVerified && !a.rejectionReason).length;
-  const eidCount =
-    summary?.athletesActiveEid ?? scopedItems.filter((a) => a.hasActiveEid).length;
+  const eidCount = summary?.athletesActiveEid ?? scopedItems.filter((a) => a.hasActiveEid).length;
 
   function refresh(text: string) {
     setMessage(text);
@@ -188,14 +186,10 @@ export function TeamAthletesPanel({
             key: 'pending',
             label: needsFixCount > 0 ? 'ต้องแก้ไขข้อมูล' : 'รอผู้จัดรับรอง',
             value: needsFixCount > 0 ? needsFixCount : pendingCount,
-            caption:
-              needsFixCount > 0
-                ? `และรอรับรองอีก ${pendingCount} คน`
-                : 'อยู่ระหว่างตรวจรับรอง',
+            caption: needsFixCount > 0 ? `และรอรับรองอีก ${pendingCount} คน` : 'อยู่ระหว่างตรวจรับรอง',
             icon: AlertCircle,
             tone: needsFixCount > 0 ? 'danger' : pendingCount > 0 ? 'warning' : 'default',
-            active:
-              needsFixCount > 0 ? statusFilter === 'rejected' : statusFilter === 'pending',
+            active: needsFixCount > 0 ? statusFilter === 'rejected' : statusFilter === 'pending',
             onClick: () =>
               setStatusFilter((current) => {
                 const target: StatusFilter = needsFixCount > 0 ? 'rejected' : 'pending';
@@ -649,9 +643,7 @@ function AthleteDetail({
             </div>
 
             {athlete.rejectionReason && (
-              <TeamAlert variant="warning">
-                เหตุผลที่ต้องแก้ไข: {athlete.rejectionReason}
-              </TeamAlert>
+              <TeamAlert variant="warning">เหตุผลที่ต้องแก้ไข: {athlete.rejectionReason}</TeamAlert>
             )}
 
             <div className={formActions}>
@@ -796,9 +788,7 @@ function AthleteForm({
           />
         </TeamField>
         {athlete?.isVerified && (
-          <TeamAlert variant="warning">
-            หากเปลี่ยนข้อมูลประจำตัว ผู้ดูแลงานจะต้องตรวจรับรองใหม่อีกครั้ง
-          </TeamAlert>
+          <TeamAlert variant="warning">หากเปลี่ยนข้อมูลประจำตัว ผู้ดูแลงานจะต้องตรวจรับรองใหม่อีกครั้ง</TeamAlert>
         )}
         {!athlete && (
           <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background/60 px-3 py-2 text-sm">
@@ -902,9 +892,7 @@ function BulkImport({
         }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
-          <span>
-            วาง 2 คอลัมน์จาก Excel / Google Sheets (คั่นด้วย Tab หรือจุลภาค) ได้สูงสุด 200 คนต่อครั้ง
-          </span>
+          <span>วาง 2 คอลัมน์จาก Excel / Google Sheets (คั่นด้วย Tab หรือจุลภาค) ได้สูงสุด 200 คนต่อครั้ง</span>
           {!text.trim() && (
             <ShadcnButton
               type="button"

@@ -216,7 +216,10 @@ test('UX-AUT-02 indistinguishable forgot response, activation/reset validation a
   await expect(page.locator('main').getByRole('alert')).toContainText('ลิงก์หมดอายุหรือถูกใช้งานแล้ว');
 });
 
-test('UX-AUT-03 personal route aliases preserve query strings and signed-out access', async ({ page, request }) => {
+test('UX-AUT-03 personal route aliases preserve query strings and signed-out access', async ({
+  page,
+  request,
+}) => {
   for (const [legacy, canonical] of [
     ['/workspace?source=bookmark', '/me/workspaces?source=bookmark'],
     ['/account?change=1&source=bookmark', '/me/account?change=1&source=bookmark'],
@@ -227,15 +230,19 @@ test('UX-AUT-03 personal route aliases preserve query strings and signed-out acc
     await page.goto(canonical);
     await expect(page.getByRole('heading', { name: 'กรุณาเข้าสู่ระบบ' })).toBeVisible();
   }
-  await expect(page.getByRole('link', { name: 'เข้าสู่ระบบ', exact: true }))
-    .toHaveAttribute('href', '/login?returnTo=%2Fme%2Faccount%3Fchange%3D1');
+  await expect(page.getByRole('link', { name: 'เข้าสู่ระบบ', exact: true })).toHaveAttribute(
+    'href',
+    '/login?returnTo=%2Fme%2Faccount%3Fchange%3D1',
+  );
 
   await page.goto('/login?returnTo=%2Faccount%3Fchange%3D1');
   await submitLogin(page, 'limited');
   await expect(page).toHaveURL('/me/account?change=1');
   await expect(page.getByRole('heading', { name: 'เปลี่ยนรหัสผ่าน', level: 1 })).toBeVisible();
-  await page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' })
-    .getByRole('link', { name: 'พื้นที่ทำงานของฉัน' }).click();
+  await page
+    .getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' })
+    .getByRole('link', { name: 'พื้นที่ทำงานของฉัน' })
+    .click();
   await expect(page).toHaveURL('/me/workspaces');
   await expect(page.locator('main a[href$="/manage"]')).toHaveCount(0);
 });
@@ -378,7 +385,9 @@ test('FE-04 B6 primary authentication states, responsive and axe', async ({ page
   async function capture(name: string, heading: string) {
     const isPlatformOverview = /^AUT-03-(workspace|account)(-dark)?$/.test(name);
     await expect(page.getByRole('heading', { name: heading, exact: true, level: 1 })).toBeVisible();
-    await expect(page.locator('.vs-auth-shell').or(page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' }))).toBeVisible();
+    await expect(
+      page.locator('.vs-auth-shell').or(page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' })),
+    ).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => window.scrollTo(0, 0));
     if (!isPlatformOverview) {
@@ -400,11 +409,14 @@ test('FE-04 B6 primary authentication states, responsive and axe', async ({ page
       await page.setViewportSize({ width, height: 844 });
       if (isPlatformOverview) {
         const navigation = page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' });
-        await expect(navigation.getByRole('link', { name: heading, exact: true }))
-          .toHaveAttribute('aria-current', 'page');
+        await expect(navigation.getByRole('link', { name: heading, exact: true })).toHaveAttribute(
+          'aria-current',
+          'page',
+        );
         await expect(navigation).toHaveCSS('position', width < 1280 ? 'fixed' : 'static');
         await expect(page.locator('main').locator('..')).toHaveCSS(
-          'background-color', name.endsWith('-dark') ? 'rgb(8, 8, 8)' : 'rgb(255, 255, 255)',
+          'background-color',
+          name.endsWith('-dark') ? 'rgb(8, 8, 8)' : 'rgb(255, 255, 255)',
         );
         if ([390, 768, 1440].includes(width)) {
           await page.evaluate(() => window.scrollTo(0, 0));
@@ -440,7 +452,10 @@ test('FE-04 B6 primary authentication states, responsive and axe', async ({ page
   await page.getByRole('link', { name: 'บัญชีของฉัน' }).click();
   await capture('AUT-03-account', 'บัญชีของฉัน');
   await page.getByRole('button', { name: 'มืด', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'มืด', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'มืด', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await capture('AUT-03-account-dark', 'บัญชีของฉัน');
   await page.getByRole('link', { name: 'พื้นที่ทำงานของฉัน', exact: true }).click();
   await expect(page.locator('[data-versport-theme="Athletic / Dark"]')).toBeVisible();

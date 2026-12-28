@@ -501,10 +501,7 @@ export function PublicLayout({
                       </Link>
                     </li>
                     <li>
-                      <Link
-                        href={staffReturnHref ?? '/login'}
-                        className="hover:text-foreground"
-                      >
+                      <Link href={staffReturnHref ?? '/login'} className="hover:text-foreground">
                         {staffReturnHref ? 'กลับพื้นที่ทำงานเจ้าหน้าที่' : 'เข้าสู่ระบบสำหรับเจ้าหน้าที่'}
                       </Link>
                     </li>
@@ -739,10 +736,7 @@ export function ScorekeeperLayout({
         { label: 'พื้นที่ผู้บันทึกคะแนน', href: scorekeeperHome },
         { label: title },
       ]
-    : [
-        { label: 'ศูนย์รวมพื้นที่ทำงาน', href: '/me/workspaces' },
-        { label: 'พื้นที่ผู้บันทึกคะแนน' },
-      ];
+    : [{ label: 'ศูนย์รวมพื้นที่ทำงาน', href: '/me/workspaces' }, { label: 'พื้นที่ผู้บันทึกคะแนน' }];
 
   return (
     <ThemeScope
@@ -792,11 +786,7 @@ export function ScorekeeperLayout({
             footer={
               scorekeeperActions && (
                 <SidebarLogout>
-                  <LogOut
-                    size={15}
-                    aria-hidden="true"
-                    className="shrink-0 text-muted-foreground"
-                  />
+                  <LogOut size={15} aria-hidden="true" className="shrink-0 text-muted-foreground" />
                   {scorekeeperActions}
                 </SidebarLogout>
               )
@@ -804,7 +794,11 @@ export function ScorekeeperLayout({
           />
         )}
       >
-        <div className={scoreEntry ? 'mx-auto grid w-full max-w-5xl min-w-0 gap-4' : 'grid min-w-0 gap-4'}>
+        <div
+          className={
+            scoreEntry ? 'mx-auto grid w-full max-w-5xl min-w-0 gap-4' : 'grid min-w-0 gap-4'
+          }
+        >
           {children}
         </div>
       </ControlPanelFrame>
@@ -1152,7 +1146,9 @@ export function ManagementLayout({
       context={
         <>
           <p>{platform ? 'ศูนย์ควบคุมแพลตฟอร์ม' : title}</p>
-          <small>{platform ? 'Super Admin · จัดการแพลตฟอร์ม' : `ศูนย์จัดการงานกีฬา · ${roleLabel}`}</small>
+          <small>
+            {platform ? 'Super Admin · จัดการแพลตฟอร์ม' : `ศูนย์จัดการงานกีฬา · ${roleLabel}`}
+          </small>
         </>
       }
       mobileLabel={platform ? 'ศูนย์ควบคุมแพลตฟอร์ม' : title}
@@ -1282,7 +1278,11 @@ export function AccountControlLayout({
           )
         }
         mobileLabel={
-          isPlatformAdmin ? 'ศูนย์ควบคุมแพลตฟอร์ม' : primaryManage ? primaryManageTitle : 'ศูนย์รวมพื้นที่ทำงาน'
+          isPlatformAdmin
+            ? 'ศูนย์ควบคุมแพลตฟอร์ม'
+            : primaryManage
+              ? primaryManageTitle
+              : 'ศูนย์รวมพื้นที่ทำงาน'
         }
         drawerDescription={
           isPlatformAdmin

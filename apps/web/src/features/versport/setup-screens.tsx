@@ -469,7 +469,9 @@ function RecordEditor<K extends SetupKind>({
               </p>
             )}
             {spec.kind === 'sports' && (
-              <p className="text-sm text-muted-foreground">กำหนดข้อมูลกีฬาและสนามหลัก จากนั้นเพิ่มรุ่นการแข่งขันจากรายการกีฬา</p>
+              <p className="text-sm text-muted-foreground">
+                กำหนดข้อมูลกีฬาและสนามหลัก จากนั้นเพิ่มรุ่นการแข่งขันจากรายการกีฬา
+              </p>
             )}
             {spec.kind === 'teams' && (
               <p className="text-sm text-muted-foreground">
@@ -785,11 +787,7 @@ function RecordEditor<K extends SetupKind>({
                       )}
                       <div className="flex flex-wrap items-center gap-2">
                         {spec.kind === 'sports' && (
-                          <Trophy
-                            size={22}
-                            className="text-muted-foreground"
-                            aria-hidden="true"
-                          />
+                          <Trophy size={22} className="text-muted-foreground" aria-hidden="true" />
                         )}
                         {!openHref && (
                           <Button
@@ -833,9 +831,7 @@ function RecordEditor<K extends SetupKind>({
         <Modal title={`ยังไม่ได้บันทึก${spec.caption}`} onClose={() => setDiscardDivision(false)}>
           <p>การแก้ไขที่ยังไม่บันทึกจะหายไปเมื่อกลับรายการ</p>
           <div className="flex flex-wrap items-end gap-2">
-            <Button onClick={() => setDiscardDivision(false)}>
-              แก้ไขต่อ
-            </Button>
+            <Button onClick={() => setDiscardDivision(false)}>แก้ไขต่อ</Button>
             <Button
               primary
               onClick={() => {
@@ -923,7 +919,11 @@ function DivisionDirectory({ data, manage }: { data: ManagementData; manage: str
                       ? divisions.map((item) => item.name).join(' · ')
                       : 'เริ่มจากเพิ่มรุ่นแรกของกีฬานี้'}
                   </p>
-                  <Action primary href={`${manage}/sports/${sport.id}/divisions`} className="self-end">
+                  <Action
+                    primary
+                    href={`${manage}/sports/${sport.id}/divisions`}
+                    className="self-end"
+                  >
                     จัดการรุ่น {sport.name}
                   </Action>
                 </article>

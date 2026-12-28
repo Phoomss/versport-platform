@@ -311,7 +311,11 @@ export function TeamThemePreviewPanel({
             <div className="flex flex-wrap items-center gap-2">
               {isPublic && (
                 <>
-                  <ShadcnButton type="button" variant="default" onClick={() => void copyPublicLink()}>
+                  <ShadcnButton
+                    type="button"
+                    variant="default"
+                    onClick={() => void copyPublicLink()}
+                  >
                     {copied ? (
                       <Check size={15} aria-hidden="true" />
                     ) : (

@@ -109,9 +109,7 @@ export function TeamError({ error }: { error: unknown }) {
     const code = error.failure.backend?.code;
     if (code === 'DISPUTE_WINDOW_EXPIRED') {
       return (
-        <TeamAlert variant="error">
-          หมดเวลายื่นคัดค้านผลแล้ว (ต้องยื่นภายใน 30 นาทีหลังรับรองผล)
-        </TeamAlert>
+        <TeamAlert variant="error">หมดเวลายื่นคัดค้านผลแล้ว (ต้องยื่นภายใน 30 นาทีหลังรับรองผล)</TeamAlert>
       );
     }
     if (error.status === 403 && error.failure.backend) {

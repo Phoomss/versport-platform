@@ -10,8 +10,7 @@ const socialCardAssetUrlSchema = z
   .trim()
   .max(512)
   .refine(
-    (value) =>
-      value.startsWith('http://') || value.startsWith('https://') || value.startsWith('/'),
+    (value) => value.startsWith('http://') || value.startsWith('https://') || value.startsWith('/'),
     'Asset URL must be a valid HTTP(S) URL or root-relative path',
   )
   .nullable();

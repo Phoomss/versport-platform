@@ -292,8 +292,7 @@ function BracketDetail({
         const matches = checkedMatches(rows, data);
         const byId = new Map(rows.map((row) => [row.id, row]));
         const available = new Set(matches.map((row) => row.id));
-        const team = (id: string) =>
-          data.teams.find((item) => item.id === id)?.name ?? 'รอคู่แข่งขัน';
+        const team = (id: string) => data.teams.find((item) => item.id === id)?.name ?? 'รอคู่แข่งขัน';
         const bracket = matches.flatMap((match): BracketSlot[] => {
           const row = byId.get(match.id);
           if (!row) return [];
@@ -531,9 +530,7 @@ export function PublishedMatchPreview({
                   ))}
                 </div>
               ) : (
-                <EmptyNotice>
-                  {filter ? 'ยังไม่มีรายการแข่งขัน' : 'ยังไม่มีรายการแข่งขันถัดไป'}
-                </EmptyNotice>
+                <EmptyNotice>{filter ? 'ยังไม่มีรายการแข่งขัน' : 'ยังไม่มีรายการแข่งขันถัดไป'}</EmptyNotice>
               );
             }}
           </ContentResult>

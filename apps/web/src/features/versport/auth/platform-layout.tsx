@@ -111,8 +111,7 @@ export function PlatformLayout({
   const isAccount = pathname.startsWith('/me/account');
   const selected = isAccount ? 'account' : 'workspaces';
   const hasSuperAdmin = Boolean(
-    profile?.isSuperAdmin ||
-      profile?.workspaces.some((item) => item.audience === 'super-admin'),
+    profile?.isSuperAdmin || profile?.workspaces.some((item) => item.audience === 'super-admin'),
   );
 
   const currentRootName = 'ศูนย์รวมพื้นที่ทำงาน';
@@ -120,14 +119,8 @@ export function PlatformLayout({
   const resolvedBreadcrumbs: BreadcrumbItem[] =
     breadcrumbs ??
     (isAccount
-      ? [
-          { label: currentRootName, href: '/me/workspaces' },
-          { label: currentSection },
-        ]
-      : [
-          { label: 'หน้าหลักผู้ใช้งาน' },
-          { label: currentRootName },
-        ]);
+      ? [{ label: currentRootName, href: '/me/workspaces' }, { label: currentSection }]
+      : [{ label: 'หน้าหลักผู้ใช้งาน' }, { label: currentRootName }]);
 
   const navGroups: NavGroup[] = [
     {

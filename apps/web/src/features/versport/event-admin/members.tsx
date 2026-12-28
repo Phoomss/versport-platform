@@ -550,17 +550,18 @@ function MemberDialog({
               {!data.sports.some(
                 ({ id }) => assignmentMode === 'replace' || !panel.member.sportIds.includes(id),
               ) && <Notice>ไม่มีกีฬาเพิ่มเติมให้เลือก</Notice>}
-              <fieldset key={assignmentMode} className="grid content-start gap-3" disabled={pending}>
+              <fieldset
+                key={assignmentMode}
+                className="grid content-start gap-3"
+                disabled={pending}
+              >
                 <legend>เลือกชนิดกีฬา</legend>
                 {data.sports
                   .filter(
                     ({ id }) => assignmentMode === 'replace' || !panel.member.sportIds.includes(id),
                   )
                   .map(({ id, name }) => (
-                    <label
-                      key={id}
-                      className="flex min-h-[44px] cursor-pointer items-center gap-2"
-                    >
+                    <label key={id} className="flex min-h-[44px] cursor-pointer items-center gap-2">
                       <Input
                         type="checkbox"
                         name="sports"

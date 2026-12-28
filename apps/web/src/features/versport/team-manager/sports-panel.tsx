@@ -89,9 +89,7 @@ export function TeamSportsPanel({
     .map((sport) => {
       const sportDivisions = divisions.filter((d) => d.sportId === sport.id);
       const sportVenue = sport.venueId ? venueById.get(sport.venueId) : undefined;
-      const sportMatches = matches.filter((m) =>
-        sportDivisions.some((d) => d.id === m.divisionId),
-      );
+      const sportMatches = matches.filter((m) => sportDivisions.some((d) => d.id === m.divisionId));
       const sportUpcoming = sportMatches.filter((m) =>
         ['scheduled', 'live', 'postponed'].includes(m.matchStatus),
       );
@@ -437,9 +435,7 @@ export function TeamSportsPanel({
                                             standing.needsManualTieBreak ? 'warning' : 'finished'
                                           }
                                         >
-                                          {standing.groupName
-                                            ? `กลุ่ม ${standing.groupName} · `
-                                            : ''}
+                                          {standing.groupName ? `กลุ่ม ${standing.groupName} · ` : ''}
                                           อันดับ {standing.rank} ({standing.points} คะแนน)
                                         </StatusDotBadge>
                                       )}
@@ -448,8 +444,10 @@ export function TeamSportsPanel({
                                       {[
                                         formatLabel && `รูปแบบ: ${formatLabel}`,
                                         scoreLabel && `คะแนน: ${scoreLabel}`,
-                                        divUpcoming.length > 0 && `รอแข่ง ${divUpcoming.length} แมตช์`,
-                                        divFinished.length > 0 && `จบแล้ว ${divFinished.length} แมตช์`,
+                                        divUpcoming.length > 0 &&
+                                          `รอแข่ง ${divUpcoming.length} แมตช์`,
+                                        divFinished.length > 0 &&
+                                          `จบแล้ว ${divFinished.length} แมตช์`,
                                         divMatches.length === 0 && 'ยังไม่มีโปรแกรมแข่งขัน',
                                       ]
                                         .filter(Boolean)
@@ -513,7 +511,8 @@ export function TeamSportsPanel({
                                       </strong>
                                       <span className="text-muted-foreground">
                                         {dateLabel(nextMatch.startsAt)}
-                                        {nextMatch.startsAt && ` · ${timeLabel(nextMatch.startsAt)}`}
+                                        {nextMatch.startsAt &&
+                                          ` · ${timeLabel(nextMatch.startsAt)}`}
                                         {nextMatch.venueId && venueById.get(nextMatch.venueId)
                                           ? ` · ${venueById.get(nextMatch.venueId)}`
                                           : ''}
@@ -545,11 +544,7 @@ export function TeamSportsPanel({
         <Card className="p-4 sm:p-6">
           <EmptyPanel
             icon={Trophy}
-            title={
-              sports.length > 0
-                ? 'ไม่พบกีฬาหรือรุ่นตามเงื่อนไขที่เลือก'
-                : 'ยังไม่มีกีฬาของทีม'
-            }
+            title={sports.length > 0 ? 'ไม่พบกีฬาหรือรุ่นตามเงื่อนไขที่เลือก' : 'ยังไม่มีกีฬาของทีม'}
             description={
               sports.length > 0
                 ? 'ลองเปลี่ยนคำค้นหาหรือล้างตัวกรองเพื่อดูกีฬาทั้งหมดที่ทีมเข้าร่วม'

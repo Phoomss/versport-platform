@@ -79,9 +79,12 @@ export function ConfirmedLogoutActions({ allDevices }: { allDevices?: boolean })
           setConfirmation({ proceed, all });
         }}
       />
-      <ShadcnDialog open={Boolean(confirmation)} onOpenChange={(open) => {
-        if (!open) setConfirmation(undefined);
-      }}>
+      <ShadcnDialog
+        open={Boolean(confirmation)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmation(undefined);
+        }}
+      >
         <ShadcnDialogContent
           data-versport-theme={appearance === 'dark' ? 'Athletic / Dark' : 'Athletic / Light'}
           data-platform-appearance={appearance}
@@ -102,7 +105,9 @@ export function ConfirmedLogoutActions({ allDevices }: { allDevices?: boolean })
           </ShadcnDialogDescription>
           <div className="flex flex-wrap justify-end gap-2">
             <ShadcnDialogClose asChild>
-              <ShadcnButton type="button" variant="outline">ยกเลิก</ShadcnButton>
+              <ShadcnButton type="button" variant="outline">
+                ยกเลิก
+              </ShadcnButton>
             </ShadcnDialogClose>
             <ShadcnButton
               type="button"

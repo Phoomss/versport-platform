@@ -673,7 +673,9 @@ function Editor({
                         }}
                         onReading={(count) => setFileReads((previous) => previous + count)}
                       />
-                      <small className="text-sm text-muted-foreground">PNG, JPEG หรือ WebP สูงสุด 2 MB</small>
+                      <small className="text-sm text-muted-foreground">
+                        PNG, JPEG หรือ WebP สูงสุด 2 MB
+                      </small>
                     </section>
                   </Card>
                 </div>

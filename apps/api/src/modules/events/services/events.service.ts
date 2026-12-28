@@ -605,7 +605,10 @@ export class EventsService {
             });
           });
         } else {
-          const columnMap: Record<'logo' | 'hero_banner' | 'favicon', 'logoUrl' | 'heroBannerUrl' | 'faviconUrl'> = {
+          const columnMap: Record<
+            'logo' | 'hero_banner' | 'favicon',
+            'logoUrl' | 'heroBannerUrl' | 'faviconUrl'
+          > = {
             logo: 'logoUrl',
             hero_banner: 'heroBannerUrl',
             favicon: 'faviconUrl',

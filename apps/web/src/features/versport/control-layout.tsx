@@ -60,47 +60,49 @@ export function ControlPanelNavigation({
       {groups.map((group) => {
         const items = (
           <ul className="m-0 grid list-none gap-0.5 p-0">
-            {group.items.map(({ key, href, onClick, label, ariaLabel: itemAriaLabel, icon: Icon, badge }) => (
-              <li key={key}>
-                {href ? (
-                  <ShadcnButton
-                    asChild
-                    variant="ghost"
-                    className="min-h-11 w-full justify-start gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold aria-[current=page]:bg-accent aria-[current=page]:font-bold aria-[current=page]:text-accent-foreground aria-[current=page]:shadow-[inset_3px_0_0_var(--accent-foreground)]"
-                  >
-                    <Link
-                      href={href}
+            {group.items.map(
+              ({ key, href, onClick, label, ariaLabel: itemAriaLabel, icon: Icon, badge }) => (
+                <li key={key}>
+                  {href ? (
+                    <ShadcnButton
+                      asChild
+                      variant="ghost"
+                      className="min-h-11 w-full justify-start gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold aria-[current=page]:bg-accent aria-[current=page]:font-bold aria-[current=page]:text-accent-foreground aria-[current=page]:shadow-[inset_3px_0_0_var(--accent-foreground)]"
+                    >
+                      <Link
+                        href={href}
+                        aria-label={itemAriaLabel}
+                        onClick={() => {
+                          onClick?.();
+                          onSelect?.();
+                        }}
+                        aria-current={key === selected ? 'page' : undefined}
+                      >
+                        <Icon size={18} aria-hidden="true" className="shrink-0" />
+                        <span className="min-w-0 flex-1 whitespace-normal">{label}</span>
+                        {badge}
+                      </Link>
+                    </ShadcnButton>
+                  ) : (
+                    <ShadcnButton
+                      type="button"
+                      variant="ghost"
                       aria-label={itemAriaLabel}
+                      aria-current={key === selected ? 'page' : undefined}
                       onClick={() => {
                         onClick?.();
                         onSelect?.();
                       }}
-                      aria-current={key === selected ? 'page' : undefined}
+                      className="min-h-11 w-full justify-start gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold aria-[current=page]:bg-accent aria-[current=page]:font-bold aria-[current=page]:text-accent-foreground aria-[current=page]:shadow-[inset_3px_0_0_var(--accent-foreground)]"
                     >
                       <Icon size={18} aria-hidden="true" className="shrink-0" />
                       <span className="min-w-0 flex-1 whitespace-normal">{label}</span>
                       {badge}
-                    </Link>
-                  </ShadcnButton>
-                ) : (
-                  <ShadcnButton
-                    type="button"
-                    variant="ghost"
-                    aria-label={itemAriaLabel}
-                    aria-current={key === selected ? 'page' : undefined}
-                    onClick={() => {
-                      onClick?.();
-                      onSelect?.();
-                    }}
-                    className="min-h-11 w-full justify-start gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold aria-[current=page]:bg-accent aria-[current=page]:font-bold aria-[current=page]:text-accent-foreground aria-[current=page]:shadow-[inset_3px_0_0_var(--accent-foreground)]"
-                  >
-                    <Icon size={18} aria-hidden="true" className="shrink-0" />
-                    <span className="min-w-0 flex-1 whitespace-normal">{label}</span>
-                    {badge}
-                  </ShadcnButton>
-                )}
-              </li>
-            ))}
+                    </ShadcnButton>
+                  )}
+                </li>
+              ),
+            )}
           </ul>
         );
         const key = group.title ?? group.items[0]?.key;
@@ -219,10 +221,7 @@ export function ControlPanelFrame({
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-[var(--versport-nav-solid)] px-[clamp(1rem,4vw,1.5rem)] pb-2.5 pt-[max(0.65rem,env(safe-area-inset-top))] min-[901px]:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
           <Brand />
-          <Badge
-            variant="secondary"
-            className="max-w-[11rem] truncate text-xs font-semibold"
-          >
+          <Badge variant="secondary" className="max-w-[11rem] truncate text-xs font-semibold">
             {mobileLabel}
           </Badge>
         </div>
@@ -270,9 +269,7 @@ export function ControlPanelFrame({
           className="sticky top-0 z-[15] flex min-h-14 items-center justify-between gap-3 border-b border-border bg-card/95 px-[clamp(1rem,3vw,2.25rem)] py-2.5 backdrop-blur-md max-[900px]:hidden"
           role="banner"
         >
-          <p className="text-sm font-semibold [overflow-wrap:anywhere]">
-            {topbarTitle}
-          </p>
+          <p className="text-sm font-semibold [overflow-wrap:anywhere]">{topbarTitle}</p>
           <span className="inline-flex max-w-[50%] items-center rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]">
             {scopeLabel}
           </span>
@@ -336,9 +333,7 @@ export function ControlPanelFrame({
               )}
             </div>
             {headerActions && (
-              <div className="flex flex-wrap items-center gap-2.5">
-                {headerActions}
-              </div>
+              <div className="flex flex-wrap items-center gap-2.5">{headerActions}</div>
             )}
           </div>
           {children}

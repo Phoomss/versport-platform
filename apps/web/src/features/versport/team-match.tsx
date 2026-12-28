@@ -68,9 +68,7 @@ export function TeamMatchCard({
         featured && 'border-accent-foreground/25 bg-gradient-to-br from-card via-card to-accent/60',
       )}
     >
-      <article
-        className={cn('grid min-w-0', emphasis ? 'gap-5 p-4 sm:p-6' : 'gap-4 p-4 sm:p-5')}
-      >
+      <article className={cn('grid min-w-0', emphasis ? 'gap-5 p-4 sm:p-6' : 'gap-4 p-4 sm:p-5')}>
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 [overflow-wrap:anywhere]">
             {detail ? (
@@ -151,9 +149,7 @@ export function TeamMatchCard({
             <div
               className={cn(
                 'col-start-2 row-start-1 max-w-[32vw] rounded-xl border px-3 py-2 text-foreground sm:max-w-[14rem] sm:px-4',
-                emphasis
-                  ? 'border-border bg-card shadow-xs'
-                  : 'border-border/60 bg-muted/60',
+                emphasis ? 'border-border bg-card shadow-xs' : 'border-border/60 bg-muted/60',
               )}
             >
               <strong
@@ -174,7 +170,11 @@ export function TeamMatchCard({
 
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
           <span className="inline-flex min-w-0 items-center gap-1.5">
-            <CalendarDays size={14} className="shrink-0 text-accent-foreground" aria-hidden="true" />
+            <CalendarDays
+              size={14}
+              className="shrink-0 text-accent-foreground"
+              aria-hidden="true"
+            />
             <span>
               {dateLabel(match.startsAt)}
               {match.startsAt && ` · ${timeLabel(match.startsAt)}`}

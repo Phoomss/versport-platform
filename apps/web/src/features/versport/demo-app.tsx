@@ -55,7 +55,10 @@ async function loadScreen(route: CompetitionRoute, transport: VersportAdapter, t
 
 function Loading() {
   return (
-    <main id="main-content" className="mx-auto w-full max-w-[880px] px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4">
+    <main
+      id="main-content"
+      className="mx-auto w-full max-w-[880px] px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4"
+    >
       <Skeleton />
     </main>
   );

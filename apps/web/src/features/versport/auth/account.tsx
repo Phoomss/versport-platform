@@ -1,6 +1,15 @@
 'use client';
 
-import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, Clock, Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowLeftRight,
+  ArrowRight,
+  Check,
+  Clock,
+  Lock,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ShadcnButton } from '@/components/ui/button';
@@ -196,15 +205,27 @@ export function Account({ profile }: { profile: Session }) {
           </div>
           <ul className="space-y-2.5 text-xs text-muted-foreground">
             <li className="flex items-start gap-2">
-              <Check size={14} className="mt-0.5 shrink-0 text-accent-foreground" aria-hidden="true" />
+              <Check
+                size={14}
+                className="mt-0.5 shrink-0 text-accent-foreground"
+                aria-hidden="true"
+              />
               <span>ความยาวอย่างน้อย 10–128 ตัวอักษร (ไม่นับช่องว่างหัวท้าย)</span>
             </li>
             <li className="flex items-start gap-2">
-              <Check size={14} className="mt-0.5 shrink-0 text-accent-foreground" aria-hidden="true" />
+              <Check
+                size={14}
+                className="mt-0.5 shrink-0 text-accent-foreground"
+                aria-hidden="true"
+              />
               <span>ต้องไม่ซ้ำกับรหัสผ่านปัจจุบันที่ใช้งานอยู่</span>
             </li>
             <li className="flex items-start gap-2">
-              <Check size={14} className="mt-0.5 shrink-0 text-accent-foreground" aria-hidden="true" />
+              <Check
+                size={14}
+                className="mt-0.5 shrink-0 text-accent-foreground"
+                aria-hidden="true"
+              />
               <span>เมื่อบันทึกสำเร็จ เซสชันในทุกอุปกรณ์จะถูกเพิกถอนทันทีเพื่อความปลอดภัยสูงสุด</span>
             </li>
           </ul>

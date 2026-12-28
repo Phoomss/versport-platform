@@ -128,9 +128,7 @@ function Division({
           size="sm"
           className="rounded-xl border-border bg-card text-xs font-semibold text-foreground shadow-none hover:bg-accent"
         >
-          <Link href={eventPath(event.slug, `/schedule?division=${id}`)}>
-            ตารางการแข่งขัน {name}
-          </Link>
+          <Link href={eventPath(event.slug, `/schedule?division=${id}`)}>ตารางการแข่งขัน {name}</Link>
         </ShadcnButton>
         <ShadcnButton
           asChild
@@ -306,9 +304,7 @@ function TeamIcon({
       className="h-6 w-6 shrink-0 object-contain"
       fallback={
         <Users
-          className={
-            detail ? 'h-6 w-6 shrink-0 text-accent-foreground' : 'h-5 w-5 shrink-0'
-          }
+          className={detail ? 'h-6 w-6 shrink-0 text-accent-foreground' : 'h-5 w-5 shrink-0'}
           strokeWidth={1.8}
           aria-hidden="true"
         />

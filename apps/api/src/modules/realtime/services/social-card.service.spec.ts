@@ -47,12 +47,22 @@ const match: LiveMatchStatePayload = {
 
 it('renders distinct Thai team names, preserves zero scores, and overlays team and event branding in 1080x1080 PNG', async () => {
   const logoPng = await sharp({
-    create: { width: 120, height: 120, channels: 4, background: { r: 22, g: 163, b: 74, alpha: 1 } },
+    create: {
+      width: 120,
+      height: 120,
+      channels: 4,
+      background: { r: 22, g: 163, b: 74, alpha: 1 },
+    },
   })
     .png()
     .toBuffer();
   const eventLogoPng = await sharp({
-    create: { width: 180, height: 64, channels: 4, background: { r: 244, g: 52, b: 154, alpha: 1 } },
+    create: {
+      width: 180,
+      height: 64,
+      channels: 4,
+      background: { r: 244, g: 52, b: 154, alpha: 1 },
+    },
   })
     .png()
     .toBuffer();

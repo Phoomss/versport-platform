@@ -1,9 +1,5 @@
 import { notFound } from 'next/navigation';
-import {
-  BrandLogo,
-  BrandLogoFallback,
-  type BrandPalette,
-} from '@/features/versport/brand-logo';
+import { BrandLogo, BrandLogoFallback, type BrandPalette } from '@/features/versport/brand-logo';
 import { brandLogoSizes } from '@/features/versport/brand-logo-sizes';
 import { ThemeScope } from '@/features/versport/theme-scope';
 

@@ -57,7 +57,13 @@ export interface AuthAdapter {
   refreshWorkspaces?(): Promise<
     Pick<
       Session,
-      'name' | 'isActive' | 'isSuperAdmin' | 'mfaEnabled' | 'lastLoginAt' | 'passwordChangedAt' | 'workspaces'
+      | 'name'
+      | 'isActive'
+      | 'isSuperAdmin'
+      | 'mfaEnabled'
+      | 'lastLoginAt'
+      | 'passwordChangedAt'
+      | 'workspaces'
     >
   >;
   setupMfa?(): Promise<MfaSetup>;

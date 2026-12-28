@@ -58,10 +58,7 @@ type MatchWithOverlayRelations = {
 export class LiveStateService {
   constructor(private readonly prisma: TenantPrismaService) {}
 
-  async resolvePublicEvent(input: {
-    slug?: string;
-    eventId?: string;
-  }): Promise<{
+  async resolvePublicEvent(input: { slug?: string; eventId?: string }): Promise<{
     id: string;
     slug: string;
     name: string;

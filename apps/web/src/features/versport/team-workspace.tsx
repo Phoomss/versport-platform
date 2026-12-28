@@ -57,14 +57,7 @@ import { matchTeamIdentity, TeamMatchCard, teamMatchLabel } from './team-match';
 import { ThemeScope } from './theme-scope';
 import { matchStatusLabels } from './ui';
 
-type View =
-  | 'home'
-  | 'matches'
-  | 'match'
-  | 'sports'
-  | 'placements'
-  | 'preview'
-  | TeamOperationTab;
+type View = 'home' | 'matches' | 'match' | 'sports' | 'placements' | 'preview' | TeamOperationTab;
 
 const validUrlViews = new Set<View>([
   'home',
@@ -225,22 +218,19 @@ export function TeamWorkspace({
   const entryIds = new Set(data.entries.map(({ divisionId }) => divisionId));
 
   // Sync view to URL (?view=...) so refresh and browser Back/Forward work naturally.
-  const setView = useCallback(
-    (next: View, push = true) => {
-      setViewState(next);
-      if (typeof window === 'undefined') return;
-      const url = new URL(window.location.href);
-      if (next === 'home' || next === 'match') {
-        url.searchParams.delete('view');
-      } else {
-        url.searchParams.set('view', next);
-      }
-      const nextUrl = `${url.pathname}${url.search}${url.hash}`;
-      if (push) window.history.pushState({ teamView: next }, '', nextUrl);
-      else window.history.replaceState({ teamView: next }, '', nextUrl);
-    },
-    [],
-  );
+  const setView = useCallback((next: View, push = true) => {
+    setViewState(next);
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (next === 'home' || next === 'match') {
+      url.searchParams.delete('view');
+    } else {
+      url.searchParams.set('view', next);
+    }
+    const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+    if (push) window.history.pushState({ teamView: next }, '', nextUrl);
+    else window.history.replaceState({ teamView: next }, '', nextUrl);
+  }, []);
 
   useEffect(() => {
     const onPopState = () => {
@@ -330,7 +320,9 @@ export function TeamWorkspace({
                 : summary && summary.athletesTotal > 0
                   ? `ลงทะเบียนแล้ว ${summary.athletesTotal} คน · รับรองแล้ว ${summary.athletesVerified} คน`
                   : 'เพิ่มรายชื่อนักกีฬาทีละคน หรือนำเข้าหลายคนจาก Excel / Sheets',
-            complete: Boolean(summary && summary.athletesTotal > 0 && summary.athletesNeedsFix === 0),
+            complete: Boolean(
+              summary && summary.athletesTotal > 0 && summary.athletesNeedsFix === 0,
+            ),
             warning: Boolean(summary && summary.athletesNeedsFix > 0),
             statusText:
               summary && summary.athletesNeedsFix > 0
@@ -381,8 +373,8 @@ export function TeamWorkspace({
                   : 'ตรวจสอบตารางแข่ง อันดับเหรียญ และดาวน์โหลดเกียรติบัตรเมื่อจบการแข่งขัน',
             complete: Boolean(
               (summary && summary.certificatesReady > 0) ||
-                resultsAll.length > 0 ||
-                upcomingAll.length > 0,
+              resultsAll.length > 0 ||
+              upcomingAll.length > 0,
             ),
             warning: false,
             statusText:
@@ -618,10 +610,7 @@ export function TeamWorkspace({
             { label: 'การแข่งขันของทีม', onClick: () => setView('matches') },
             { label: match ? teamMatchLabel(match) : 'รายละเอียดแมตช์' },
           ]
-        : [
-            { label: 'ภาพรวมทีม', onClick: () => setView('home') },
-            { label: viewMeta[view].title },
-          ];
+        : [{ label: 'ภาพรวมทีม', onClick: () => setView('home') }, { label: viewMeta[view].title }];
 
   const matchGroups = [
     { value: 'upcoming', title: 'ตารางแข่งขันของทีม', rows: upcoming },
@@ -1026,11 +1015,7 @@ export function TeamWorkspace({
           />
         )}
       >
-        {restricted && (
-          <TeamAlert variant="warning">
-            {restricted} · พื้นที่นี้เปิดให้อ่านอย่างเดียว
-          </TeamAlert>
-        )}
+        {restricted && <TeamAlert variant="warning">{restricted} · พื้นที่นี้เปิดให้อ่านอย่างเดียว</TeamAlert>}
 
         {view === 'home' &&
           (team ? (
@@ -1231,9 +1216,7 @@ export function TeamWorkspace({
                         <Card>
                           <CardHeader className="pb-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <CardTitle className="text-base">
-                                ขั้นตอนเตรียมความพร้อมของทีม
-                              </CardTitle>
+                              <CardTitle className="text-base">ขั้นตอนเตรียมความพร้อมของทีม</CardTitle>
                               <span className="text-xs font-semibold text-[var(--color-status-live-fg)]">
                                 พร้อมแล้ว {readyCount} จาก {readinessSteps.length} ขั้นตอน ({readyPct}
                                 %)
@@ -1431,11 +1414,7 @@ export function TeamWorkspace({
                       <Card>
                         <CardHeader className="pb-3">
                           <CardTitle className="flex items-center gap-2 text-base">
-                            <Zap
-                              size={17}
-                              aria-hidden="true"
-                              className="text-accent-foreground"
-                            />
+                            <Zap size={17} aria-hidden="true" className="text-accent-foreground" />
                             ทางลัดจัดการทีม
                           </CardTitle>
                         </CardHeader>
@@ -1511,9 +1490,7 @@ export function TeamWorkspace({
                   aria-label="กรองตามชนิดกีฬา"
                   className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3"
                 >
-                  <span className="px-1 text-xs font-semibold text-muted-foreground">
-                    ชนิดกีฬา:
-                  </span>
+                  <span className="px-1 text-xs font-semibold text-muted-foreground">ชนิดกีฬา:</span>
                   <ShadcnButton
                     type="button"
                     size="sm"
@@ -1590,10 +1567,7 @@ export function TeamWorkspace({
                               ))}
                             </div>
                           ) : (
-                            <EmptyPanel
-                              icon={CalendarDays}
-                              title={`ยังไม่มีรายการใน${title}`}
-                            />
+                            <EmptyPanel icon={CalendarDays} title={`ยังไม่มีรายการใน${title}`} />
                           )}
                         </section>
                       ))}

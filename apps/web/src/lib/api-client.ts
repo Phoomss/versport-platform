@@ -19,7 +19,16 @@ export interface ApiFetchOptions<T> extends Pick<
 const publicEventPrefix = '/public/e/';
 const publicEventsCatalogPath = '/public/events';
 const anonymousHeaders = new Set(['accept', 'accept-language', 'x-request-id']);
-const publicCollections = ['news', 'tickers', 'sports', 'teams', 'venues', 'matches', 'medals', 'media'];
+const publicCollections = [
+  'news',
+  'tickers',
+  'sports',
+  'teams',
+  'venues',
+  'matches',
+  'medals',
+  'media',
+];
 const matchFilterIds = new Set(['sportId', 'divisionId', 'teamId', 'venueId']);
 const matchStatuses = new Set(['scheduled', 'live', 'finished', 'postponed', 'cancelled']);
 
@@ -78,8 +87,11 @@ function allowedPublicPath(path: string) {
     return params.size > 0;
   }
   if (child !== undefined)
-    return resource === 'divisions' && uuidSchema.safeParse(id).success &&
-      ['entries', 'bracket', 'standings', 'placements'].includes(child);
+    return (
+      resource === 'divisions' &&
+      uuidSchema.safeParse(id).success &&
+      ['entries', 'bracket', 'standings', 'placements'].includes(child)
+    );
   if (id !== undefined)
     return (resource === 'news' || resource === 'sports') && slugSchema.safeParse(id).success;
   return resource === undefined || publicCollections.includes(resource);

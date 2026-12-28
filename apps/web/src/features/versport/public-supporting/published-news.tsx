@@ -147,7 +147,11 @@ function NewsList({
                     className="rounded-xl border-border bg-card text-sm font-semibold text-foreground shadow-none hover:bg-accent"
                   >
                     <Link
-                      href={newsPath(base, Math.min(page - 1, pagination.totalPages || 1), category)}
+                      href={newsPath(
+                        base,
+                        Math.min(page - 1, pagination.totalPages || 1),
+                        category,
+                      )}
                     >
                       หน้าก่อนหน้า
                     </Link>

@@ -100,11 +100,13 @@ test('keeps the Homepage news link above the fixed navigation during keyboard tr
   await results.focus();
   await page.keyboard.press('Tab');
   await expect(news).toBeFocused();
-  await expect.poll(async () => {
-    const box = await news.boundingBox();
-    const navigation = await page.getByRole('navigation', { name: 'เมนูงานกีฬา' }).boundingBox();
-    return !!box && !!navigation && box.y >= 0 && box.y + box.height <= navigation.y;
-  }).toBe(true);
+  await expect
+    .poll(async () => {
+      const box = await news.boundingBox();
+      const navigation = await page.getByRole('navigation', { name: 'เมนูงานกีฬา' }).boundingBox();
+      return !!box && !!navigation && box.y >= 0 && box.y + box.height <= navigation.y;
+    })
+    .toBe(true);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(`${event}/news`);
 });

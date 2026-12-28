@@ -344,10 +344,7 @@ export function Scorekeeper({
                     ))}
                   </Select>
                 </div>
-                <Button
-                  className="justify-self-start"
-                  onClick={() => setFilters(initialFilters)}
-                >
+                <Button className="justify-self-start" onClick={() => setFilters(initialFilters)}>
                   ล้างตัวกรอง
                 </Button>
               </section>

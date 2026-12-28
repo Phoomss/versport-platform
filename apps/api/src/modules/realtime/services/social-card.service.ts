@@ -357,9 +357,12 @@ function backgroundSvg(options: {
   const topOpacity = Math.min(0.95, midOpacity + 0.1);
   const bottomOpacity = Math.min(0.95, midOpacity + 0.14);
   const solidMid =
-    baseBgColor.toUpperCase() === DEFAULT_BG_COLOR ? '#131B11' : mixHex(baseBgColor, '#FFFFFF', 0.08);
+    baseBgColor.toUpperCase() === DEFAULT_BG_COLOR
+      ? '#131B11'
+      : mixHex(baseBgColor, '#FFFFFF', 0.08);
   const solidGlow =
-    baseBgColor.toUpperCase() === DEFAULT_BG_COLOR && accentColor.toUpperCase() === DEFAULT_WIRE_COLOR
+    baseBgColor.toUpperCase() === DEFAULT_BG_COLOR &&
+    accentColor.toUpperCase() === DEFAULT_WIRE_COLOR
       ? '#4A6B22'
       : accentColor;
 
@@ -532,9 +535,7 @@ export class SocialCardService {
     }
   }
 
-  private async loadEventLogo(
-    logoUrl: string | null | undefined,
-  ): Promise<LoadedEventLogo | null> {
+  private async loadEventLogo(logoUrl: string | null | undefined): Promise<LoadedEventLogo | null> {
     const rawBuffer = await this.loadRawImage(logoUrl, MAX_LOGO_BYTES);
     if (!rawBuffer) return null;
 

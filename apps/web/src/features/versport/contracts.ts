@@ -39,7 +39,10 @@ export interface EventTheme {
   brand?: string;
   font?: EventFont;
   assets?: Partial<
-    Record<'logo' | 'banner' | 'favicon' | 'socialCardLogo' | 'socialCardBg', { name: string; src: string }>
+    Record<
+      'logo' | 'banner' | 'favicon' | 'socialCardLogo' | 'socialCardBg',
+      { name: string; src: string }
+    >
   >;
   socialCard?: EventSocialCardSettings;
   publishedColors?: Pick<

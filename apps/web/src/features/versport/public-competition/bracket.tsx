@@ -167,9 +167,7 @@ export function BracketBoard({
     ),
   );
 
-  const visibleRounds = [...rounds].filter(
-    ([round]) => !selectedRound || selectedRound === round,
-  );
+  const visibleRounds = [...rounds].filter(([round]) => !selectedRound || selectedRound === round);
 
   return (
     <div className="space-y-4" aria-label={list ? 'รายการตามรอบ' : 'สายการแข่งขันตามรอบ'}>
@@ -326,7 +324,13 @@ export function Bracket({ route, data }: { route: ScreenRoute; data: Competition
               <StandingsTable teamLabel={data.event.teamLabel} caption="ทุกทีม" rows={standings} />
             </section>
           ) : rounds.size > 0 ? (
-            <BracketBoard rounds={rounds} slug={slug} list={list} selectedRound={selectedRound} published={data.published} />
+            <BracketBoard
+              rounds={rounds}
+              slug={slug}
+              list={list}
+              selectedRound={selectedRound}
+              published={data.published}
+            />
           ) : (
             <Card className="flex flex-col items-center gap-3 border-dashed border-border bg-card/80 px-6 py-12 text-center shadow-none">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">

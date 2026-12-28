@@ -325,7 +325,10 @@ main()
   .catch((error) => {
     if (process.env.SEED_SCHOOL_SPORTS === 'true') {
       // Prisma can include the failed insert's values in its error message.
-      console.error('[seed] School Sports failed:', error?.constructor === Error ? error.message : error?.code ?? error?.name);
+      console.error(
+        '[seed] School Sports failed:',
+        error?.constructor === Error ? error.message : (error?.code ?? error?.name),
+      );
     } else {
       console.error('[seed] Failed:', error);
     }

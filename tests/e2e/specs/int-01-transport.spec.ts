@@ -1,7 +1,10 @@
 import { mock } from 'node:test';
 import { expect, test } from '@playwright/test';
 import { getPublicEventProfile } from '../../../apps/web/src/features/versport/public-event-api';
-import { readArticle, readNews } from '../../../apps/web/src/features/versport/public-supporting/content-api';
+import {
+  readArticle,
+  readNews,
+} from '../../../apps/web/src/features/versport/public-supporting/content-api';
 import { apiFetch, type ApiFetchOptions } from '../../../apps/web/src/lib/api-client';
 import { sendApiRequest, type ApiRequestOptions } from '../../../apps/web/src/lib/api-http';
 import { apiTransportMode, internalApiOrigin } from '../../../apps/web/transport-config.mjs';

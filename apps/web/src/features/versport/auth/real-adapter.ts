@@ -77,11 +77,15 @@ function toWorkspaces(
     const key = `${membership.eventSlug}:${audience}`;
     if (seen.has(key)) {
       const name = membership.role === 'team_manager' ? membership.team?.name : undefined;
-      const workspace = workspaces.find((item) => item.slug === membership.eventSlug && item.audience === audience);
+      const workspace = workspaces.find(
+        (item) => item.slug === membership.eventSlug && item.audience === audience,
+      );
       if (name && workspace) {
         if (!workspace.teamName) workspace.teamName = name;
         else if (name !== workspace.teamName) {
-          workspace.teamNames = [...new Set([...(workspace.teamNames ?? [workspace.teamName]), name])];
+          workspace.teamNames = [
+            ...new Set([...(workspace.teamNames ?? [workspace.teamName]), name]),
+          ];
         }
       }
       continue;

@@ -100,7 +100,13 @@ export function createSessionStore(adapter: AuthAdapter) {
     patch: Partial<
       Pick<
         Session,
-        'name' | 'isActive' | 'mfaEnabled' | 'isSuperAdmin' | 'lastLoginAt' | 'passwordChangedAt' | 'workspaces'
+        | 'name'
+        | 'isActive'
+        | 'mfaEnabled'
+        | 'isSuperAdmin'
+        | 'lastLoginAt'
+        | 'passwordChangedAt'
+        | 'workspaces'
       >
     >,
   ) {

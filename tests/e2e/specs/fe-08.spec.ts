@@ -1093,13 +1093,19 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   await page.setViewportSize({ width: 768, height: 844 });
   await expect(page.getByRole('heading', { name: 'วิทยาศาสตร์' })).toBeVisible();
   await expect(page.getByRole('table', { name: 'สรุปเหรียญตามทีม' })).toBeVisible();
-  await expect(navigation.getByRole('button', { name: 'ภาพรวมทีม' })).toHaveAttribute('aria-current', 'page');
+  await expect(navigation.getByRole('button', { name: 'ภาพรวมทีม' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   await expect(upcoming.getByRole('button', { name: /\bM02\b/ })).toHaveCount(0);
   const compactMatch = upcoming.getByRole('button', { name: /\bM08\b/ });
-  await expect(compactMatch.getByRole('img', { name: 'วิทยาศาสตร์' }).locator('img'))
-    .toHaveAttribute('src', '/logoBranchFaculty/Science%20and%20Technology.jpg');
-  await expect(compactMatch.getByRole('img', { name: 'วิทยาการจัดการ' }).locator('img'))
-    .toHaveAttribute('src', '/logoBranchFaculty/Management%20Science.jpg');
+  await expect(compactMatch.getByRole('img', { name: 'วิทยาศาสตร์' }).locator('img')).toHaveAttribute(
+    'src',
+    '/logoBranchFaculty/Science%20and%20Technology.jpg',
+  );
+  await expect(
+    compactMatch.getByRole('img', { name: 'วิทยาการจัดการ' }).locator('img'),
+  ).toHaveAttribute('src', '/logoBranchFaculty/Management%20Science.jpg');
   for (const width of [320, 360, 390, 430, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -1120,17 +1126,26 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   await expect(page.getByRole('table', { name: 'สรุปเหรียญตามทีม' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'โหมดมืด' })).toHaveCount(0);
   const safeArea = await page.context().newCDPSession(page);
-  await safeArea.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 24, right: 28, bottom: 34 } });
+  await safeArea.send('Emulation.setSafeAreaInsetsOverride', {
+    insets: { left: 24, right: 28, bottom: 34 },
+  });
   await expect(navigation).toHaveCSS('left', '24px');
   await expect(navigation).toHaveCSS('right', '28px');
   await expect(navigation).toHaveCSS('bottom', '34px');
   await expect(page.locator('html')).toHaveCSS('scroll-padding-bottom', '118px');
-  await safeArea.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 0, right: 0, bottom: 0 } });
+  await safeArea.send('Emulation.setSafeAreaInsetsOverride', {
+    insets: { left: 0, right: 0, bottom: 0 },
+  });
   await safeArea.detach();
   await upcoming.getByRole('button', { name: 'ดูรายละเอียด M04', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'รายละเอียดแมตช์ของทีม', exact: true })).toBeFocused();
+  await expect(
+    page.getByRole('heading', { name: 'รายละเอียดแมตช์ของทีม', exact: true }),
+  ).toBeFocused();
   await expect(page.getByText('สถานะผล คะแนนระหว่างแข่งขัน')).toBeVisible();
-  await expect(navigation.getByRole('button', { name: 'แมตช์' })).toHaveAttribute('aria-current', 'page');
+  await expect(navigation.getByRole('button', { name: 'แมตช์' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   await navigation.getByRole('button', { name: 'ภาพรวมทีม' }).click();
   await matches.focus();
   await page.keyboard.press('Enter');
@@ -1142,23 +1157,31 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   });
   await resultsTab.click();
   await expect(resultsTab).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('tab', { name: 'ผลการแข่งขัน', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'ผลการแข่งขัน', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await expect(page.getByRole('region', { name: 'ตารางแข่งขันของทีม' })).toHaveCount(0);
   await page.getByRole('button', { name: 'ดูรายละเอียด M01', exact: true }).click();
   await expect(resultsTab).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('สถานะผล ตรวจรับรองแล้ว')).toBeVisible();
   const scoreboard = page.getByRole('article');
-  await expect(scoreboard.getByRole('img', { name: 'วิทยาศาสตร์', exact: true }).locator('img'))
-    .toHaveAttribute('src', '/logoBranchFaculty/Science%20and%20Technology.jpg');
-  await expect(scoreboard.getByRole('img', { name: 'ครุศาสตร์', exact: true }).locator('img'))
-    .toHaveAttribute('src', '/logoBranchFaculty/education.png');
+  await expect(
+    scoreboard.getByRole('img', { name: 'วิทยาศาสตร์', exact: true }).locator('img'),
+  ).toHaveAttribute('src', '/logoBranchFaculty/Science%20and%20Technology.jpg');
+  await expect(
+    scoreboard.getByRole('img', { name: 'ครุศาสตร์', exact: true }).locator('img'),
+  ).toHaveAttribute('src', '/logoBranchFaculty/education.png');
   await page.screenshot({
     path: testInfo.outputPath('team-match.png'),
     fullPage: true,
     scale: 'css',
   });
   await page.getByRole('button', { name: 'กลับรายการแข่งขันของทีม' }).click();
-  await expect(page.getByRole('tab', { name: 'ผลการแข่งขัน', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'ผลการแข่งขัน', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await navigation.getByRole('button', { name: 'แมตช์' }).click();
   await page.getByRole('button', { name: 'ดูรายละเอียด B01', exact: true }).click();
   const unassignedCrest = scoreboard.getByRole('img', { name: 'รอคู่แข่งขัน', exact: true });
@@ -1169,7 +1192,10 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   await more.click();
   await expect(more).toHaveAttribute('aria-current', 'page');
   const competition = page.getByRole('region', { name: 'การแข่งขัน', exact: true });
-  await expect(competition.getByRole('link', { name: 'เว็บไซต์สาธารณะของงาน' })).toHaveAttribute('href', `/e/${slug}`);
+  await expect(competition.getByRole('link', { name: 'เว็บไซต์สาธารณะของงาน' })).toHaveAttribute(
+    'href',
+    `/e/${slug}`,
+  );
   await expect(competition.getByLabel('ทีมที่ได้รับมอบหมาย')).toHaveCount(0);
   await competition.getByRole('button', { name: 'กีฬาและรุ่นที่เข้าร่วม' }).click();
   await expect(page.getByRole('heading', { name: 'กีฬาและรุ่นที่เข้าร่วม' })).toBeVisible();
@@ -1194,7 +1220,10 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   await backToMore.click();
   await page.getByRole('button', { name: 'โหมดมืด', exact: true }).click();
   await expect(shell).toHaveAttribute('data-workspace-mode', 'dark');
-  await expect(page.getByRole('link', { name: 'พื้นที่ทำงานของฉัน' })).toHaveAttribute('href', '/me/workspaces');
+  await expect(page.getByRole('link', { name: 'พื้นที่ทำงานของฉัน' })).toHaveAttribute(
+    'href',
+    '/me/workspaces',
+  );
   await page.getByRole('link', { name: 'บัญชีของฉัน' }).click();
   await expect(page).toHaveURL('/me/account');
   const platformNav = page.getByRole('navigation', { name: 'เมนูแพลตฟอร์ม' });
@@ -1202,9 +1231,11 @@ test('FE-08C renders the workspace, matches and readonly theme with keyboard and
   await expect(page.locator('[data-workspace-mode]')).toHaveCount(0);
   await expect(page.locator('[data-versport-theme="Athletic / Light"]')).toBeVisible();
   await expect(page.locator('html')).toHaveCSS('scroll-padding-bottom', '100px');
-  expect(await page.locator('html').evaluate((element) =>
-    getComputedStyle(element).getPropertyValue('--tm-nav-clearance'),
-  )).toBe('');
+  expect(
+    await page
+      .locator('html')
+      .evaluate((element) => getComputedStyle(element).getPropertyValue('--tm-nav-clearance')),
+  ).toBe('');
   await page.getByRole('button', { name: 'มืด', exact: true }).click();
   await expect(page.locator('[data-versport-theme="Athletic / Dark"]')).toBeVisible();
   await expect(navigation).toHaveCount(0);
@@ -1270,7 +1301,9 @@ test('FE-08C filters the match center and captures every view in both workspace 
   async function capture(view: string, mode: string) {
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
       await page.evaluate(() => window.scrollTo(0, 0));
       await expect(navigation).toHaveCSS('position', width < 1280 ? 'fixed' : 'static');
       await expect(navigation.locator('[aria-current="page"]')).toHaveCount(1);
@@ -1279,19 +1312,23 @@ test('FE-08C filters the match center and captures every view in both workspace 
         expect(navBox.y + navBox.height).toBeLessThanOrEqual(884);
         expect(navBox.x).toBeGreaterThanOrEqual(16);
         expect(navBox.x + navBox.width).toBeLessThanOrEqual(width - 16);
-        const targetHeights = await navigation.getByRole('button').evaluateAll((buttons) =>
-          buttons.map((button) => button.getBoundingClientRect().height),
-        );
+        const targetHeights = await navigation
+          .getByRole('button')
+          .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
         expect(targetHeights).toHaveLength(width < 768 ? 4 : 3);
         expect(Math.min(...targetHeights)).toBeGreaterThanOrEqual(44);
         await expect(navigation).toHaveCSS('backdrop-filter', 'blur(12px)');
         if ((view === 'dashboard' && width >= 768) || view === 'more') {
           await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-          const logout = (await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).boundingBox())!;
+          const logout = (await page
+            .getByRole('button', { name: 'ออกจากระบบ', exact: true })
+            .boundingBox())!;
           expect(logout.y + logout.height).toBeLessThan(navBox.y);
-          expect(await page.locator('html').evaluate((element) =>
-            parseFloat(getComputedStyle(element).scrollPaddingBottom),
-          )).toBeGreaterThan(navBox.height);
+          expect(
+            await page
+              .locator('html')
+              .evaluate((element) => parseFloat(getComputedStyle(element).scrollPaddingBottom)),
+          ).toBeGreaterThan(navBox.height);
           await page.evaluate(() => window.scrollTo(0, 0));
         }
       }
@@ -1308,7 +1345,9 @@ test('FE-08C filters the match center and captures every view in both workspace 
       }
     }
     const scan = await new AxeBuilder({ page }).analyze();
-    expect(scan.violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(({ target }) => target) }))).toEqual([]);
+    expect(
+      scan.violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(({ target }) => target) })),
+    ).toEqual([]);
   }
 
   let eventAppearance: { name: string | null; primary: string; background: string } | undefined;
@@ -1319,22 +1358,33 @@ test('FE-08C filters the match center and captures every view in both workspace 
       if (mobile) await navigation.getByRole('button', { name: 'ภาพรวมทีม' }).click();
     }
     await expect(shell).toHaveAttribute('data-workspace-mode', mode);
-    await expect(shell).toHaveCSS('background-color', mode === 'dark' ? 'rgb(17, 17, 19)' : 'rgb(255, 255, 255)');
-    expect(await page.getByRole('main').evaluate((element) =>
-      getComputedStyle(element).getPropertyValue('--tm-ambient').trim(),
-    )).toBe(customColor);
+    await expect(shell).toHaveCSS(
+      'background-color',
+      mode === 'dark' ? 'rgb(17, 17, 19)' : 'rgb(255, 255, 255)',
+    );
+    expect(
+      await page
+        .getByRole('main')
+        .evaluate((element) => getComputedStyle(element).getPropertyValue('--tm-ambient').trim()),
+    ).toBe(customColor);
     const upcomingCard = page.getByRole('article').filter({
       has: page.getByRole('button', { name: 'ดูรายละเอียด M04', exact: true }),
     });
     const recent = page.getByRole('region', { name: 'ผลการแข่งขันล่าสุด' });
     for (const image of await upcomingCard.locator('img[src^="/logoBranchFaculty/"]').all()) {
-      await expect.poll(() => image.evaluate((element: HTMLImageElement) =>
-        element.complete && element.naturalWidth > 0,
-      )).toBe(true);
+      await expect
+        .poll(() =>
+          image.evaluate(
+            (element: HTMLImageElement) => element.complete && element.naturalWidth > 0,
+          ),
+        )
+        .toBe(true);
       await expect(image).toHaveCSS('object-fit', 'contain');
     }
     await expect(upcomingCard.locator('img[src^="/logoBranchFaculty/"]')).toHaveCount(2);
-    await expect(recent.getByRole('article').first().locator('img[src^="/logoBranchFaculty/"]')).toHaveCount(2);
+    await expect(
+      recent.getByRole('article').first().locator('img[src^="/logoBranchFaculty/"]'),
+    ).toHaveCount(2);
     await capture('dashboard', mode);
     await page.getByRole('button', { name: 'ดูการแข่งขันของทีม', exact: true }).click();
     const upcoming = page.getByRole('region', { name: 'ตารางแข่งขันของทีม' });
@@ -1344,14 +1394,18 @@ test('FE-08C filters the match center and captures every view in both workspace 
     await expect(results).toHaveCount(0);
     await page.getByRole('tab', { name: 'ผลการแข่งขัน', exact: true }).click();
     await expect(upcoming).toHaveCount(0);
-    await expect(results.getByRole('button', { name: 'ดูรายละเอียด M10', exact: true })).toBeVisible();
+    await expect(
+      results.getByRole('button', { name: 'ดูรายละเอียด M10', exact: true }),
+    ).toBeVisible();
     await expect(results.getByText('ยกเลิก', { exact: true })).toBeVisible();
     await page.getByRole('tab', { name: 'ทั้งหมด', exact: true }).click();
     await capture('match-center', mode);
     await results.getByRole('button', { name: 'ดูรายละเอียด M07', exact: true }).click();
-    expect(await page.getByRole('article').evaluate((element) =>
-      getComputedStyle(element).backgroundImage,
-    )).toContain('radial-gradient');
+    expect(
+      await page
+        .getByRole('article')
+        .evaluate((element) => getComputedStyle(element).backgroundImage),
+    ).toContain('radial-gradient');
     await expect(matchNav).toHaveAttribute('aria-current', 'page');
     await expect(page.getByText('สถานะผล ผลทางการ', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'ดูผลสาธารณะ' })).toHaveAttribute(
@@ -1372,9 +1426,11 @@ test('FE-08C filters the match center and captures every view in both workspace 
       background: getComputedStyle(element).backgroundColor,
     }));
     expect(appearance.primary).toBe(customColor);
-    expect(await shell.evaluate((element) =>
-      getComputedStyle(element).getPropertyValue('--primary').trim(),
-    )).toBe('#a3e635');
+    expect(
+      await shell.evaluate((element) =>
+        getComputedStyle(element).getPropertyValue('--primary').trim(),
+      ),
+    ).toBe('#a3e635');
     if (eventAppearance) expect(appearance).toEqual(eventAppearance);
     else eventAppearance = appearance;
     await expect(shell).toHaveAttribute('data-workspace-mode', mode);
@@ -1432,7 +1488,9 @@ test('FE-08C selects a second authorized team without showing the first team rec
   await expect(page.getByText('วิทยาศาสตร์ · ครุศาสตร์', { exact: true })).toBeVisible();
   await page.locator(`a[href="${teamWorkspace}"]`).click();
   await page.setViewportSize({ width: 390, height: 844 });
-  const more = page.getByRole('navigation', { name: 'เมนูผู้จัดการทีม' }).getByRole('button', { name: 'เพิ่มเติม' });
+  const more = page
+    .getByRole('navigation', { name: 'เมนูผู้จัดการทีม' })
+    .getByRole('button', { name: 'เพิ่มเติม' });
   await more.click();
   const select = page.getByLabel('ทีมที่ได้รับมอบหมาย');
   await expect(select.locator('option')).toHaveCount(2);
@@ -1440,8 +1498,13 @@ test('FE-08C selects a second authorized team without showing the first team rec
   await expect(page).toHaveURL(`${teamWorkspace}?team=edu`);
   await expect(page.getByRole('heading', { name: 'ครุศาสตร์', exact: true })).toBeVisible();
   await more.click();
-  await expect(select.locator('..').locator('../..').getByRole('img', { name: 'ครุศาสตร์', exact: true }).locator('img'))
-    .toHaveAttribute('src', '/logoBranchFaculty/education.png');
+  await expect(
+    select
+      .locator('..')
+      .locator('../..')
+      .getByRole('img', { name: 'ครุศาสตร์', exact: true })
+      .locator('img'),
+  ).toHaveAttribute('src', '/logoBranchFaculty/education.png');
   await page.getByRole('button', { name: 'อันดับและเหรียญรางวัล' }).click();
   await expect(page.getByRole('table').getByRole('rowheader', { name: 'วิทยาศาสตร์' })).toHaveCount(
     0,
@@ -1470,9 +1533,14 @@ test('FE-08C shows Mock Event Admin logo replacements and falls back when an opp
   const upload = page.getByLabel('โลโก้ทีม', { exact: true });
   const save = page.getByRole('button', { name: 'บันทึก (จำลอง)', exact: true });
   await save.click();
-  await expect(science.locator('img')).toHaveAttribute('src', '/logoBranchFaculty/Science%20and%20Technology.jpg');
+  await expect(science.locator('img')).toHaveAttribute(
+    'src',
+    '/logoBranchFaculty/Science%20and%20Technology.jpg',
+  );
   await science.getByRole('button', { name: 'เปิดรายละเอียด' }).click();
-  await upload.setInputFiles(resolve(__dirname, '../../../apps/web/public/logoBranchFaculty/Science and Technology.jpg'));
+  await upload.setInputFiles(
+    resolve(__dirname, '../../../apps/web/public/logoBranchFaculty/Science and Technology.jpg'),
+  );
   await save.click();
   await expect(science.locator('img')).toHaveAttribute('src', /^data:image\/(jpeg|webp);base64,/);
   const updatedLogo = await science.locator('img').getAttribute('src');
@@ -1485,7 +1553,10 @@ test('FE-08C shows Mock Event Admin logo replacements and falls back when an opp
   await expect(page).toHaveURL('/me/workspaces');
   await page.locator(`a[href="${teamWorkspace}"]`).click();
   await expect(page).toHaveURL(teamWorkspace);
-  const currentTeamLogo = page.getByRole('img', { name: 'วิทยาศาสตร์', exact: true }).first().locator('img');
+  const currentTeamLogo = page
+    .getByRole('img', { name: 'วิทยาศาสตร์', exact: true })
+    .first()
+    .locator('img');
   expect(await currentTeamLogo.getAttribute('src')).toBe(updatedLogo);
   const featured = page.getByRole('article').filter({
     has: page.getByRole('button', { name: 'ดูรายละเอียด M04', exact: true }),

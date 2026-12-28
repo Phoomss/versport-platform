@@ -244,9 +244,11 @@ function RealScreen({
   }
 
   if (route.audience === 'team-manager' && route.slug) {
-    if (!profile.workspaces.some(
-      (item) => item.slug === route.slug && item.audience === 'team-manager',
-    )) {
+    if (
+      !profile.workspaces.some(
+        (item) => item.slug === route.slug && item.audience === 'team-manager',
+      )
+    ) {
       return <SessionGate pathname={pathname} forbidden />;
     }
     return (
@@ -407,9 +409,9 @@ function RealManagementScreen({
   if (result.isError) {
     return (
       <main
-      id="main-content"
-      className="mx-auto grid w-full max-w-[880px] content-start gap-3 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4"
-    >
+        id="main-content"
+        className="mx-auto grid w-full max-w-[880px] content-start gap-3 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4"
+      >
         <header className="mb-2 flex flex-wrap items-center justify-between gap-2.5">
           <Brand />
         </header>

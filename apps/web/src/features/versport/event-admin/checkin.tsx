@@ -210,7 +210,10 @@ function CheckinWorkspace({
           )}
 
           {!readOnly && (
-            <form className="grid content-start gap-3 border-t border-border pt-4" onSubmit={handleVerify}>
+            <form
+              className="grid content-start gap-3 border-t border-border pt-4"
+              onSubmit={handleVerify}
+            >
               <h2 className="text-base font-bold text-foreground">
                 ตรวจสอบและเช็กชื่อด้วย Digital E-ID QR
               </h2>

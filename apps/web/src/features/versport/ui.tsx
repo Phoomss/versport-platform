@@ -435,7 +435,9 @@ export function MatchCard({
         featured && 'relative min-h-[146px] content-center px-4 py-3',
       )}
     >
-      <article className={cn('grid min-w-0 [overflow-wrap:anywhere]', featured ? 'gap-2' : 'gap-2.5 p-4')}>
+      <article
+        className={cn('grid min-w-0 [overflow-wrap:anywhere]', featured ? 'gap-2' : 'gap-2.5 p-4')}
+      >
         <div className="flex items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
           <span>
             {sport?.name} · {match.round}
@@ -453,7 +455,9 @@ export function MatchCard({
         <div
           className={cn(
             'grid items-center text-center',
-            featured ? 'grid-cols-3 gap-2' : 'grid-cols-[minmax(0,1fr)_minmax(64px,auto)_minmax(0,1fr)] gap-1.5',
+            featured
+              ? 'grid-cols-3 gap-2'
+              : 'grid-cols-[minmax(0,1fr)_minmax(64px,auto)_minmax(0,1fr)] gap-1.5',
           )}
         >
           <span className="grid justify-items-center gap-1.5 text-xs font-semibold [overflow-wrap:anywhere]">

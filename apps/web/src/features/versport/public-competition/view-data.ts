@@ -16,7 +16,9 @@ export type CompetitionMatch = Pick<
   | 'scoreDisplay'
   | 'isBye'
 > &
-  Partial<Pick<Match, 'score' | 'scoreSummary' | 'rankedEntries'>> & { unsupportedParticipants?: boolean };
+  Partial<Pick<Match, 'score' | 'scoreSummary' | 'rankedEntries'>> & {
+    unsupportedParticipants?: boolean;
+  };
 
 export type CompetitionData = Pick<
   EventData,

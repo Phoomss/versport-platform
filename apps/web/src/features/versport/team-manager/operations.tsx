@@ -280,11 +280,7 @@ function EntryRosters({
     return (
       <EmptyPanel
         icon={Users}
-        title={
-          competition
-            ? 'ทีมนี้ยังไม่มีรายการสมัครที่เปิดเผย'
-            : 'รายการสมัครจะแสดงเมื่อเปิดเผยข้อมูลการแข่งขัน'
-        }
+        title={competition ? 'ทีมนี้ยังไม่มีรายการสมัครที่เปิดเผย' : 'รายการสมัครจะแสดงเมื่อเปิดเผยข้อมูลการแข่งขัน'}
         description="เมื่อผู้จัดงานเพิ่มทีมเข้าสู่รุ่นการแข่งขัน คุณจะสามารถจัดรายชื่อนักกีฬาลงรุ่นได้ที่นี่"
       />
     );
@@ -390,9 +386,7 @@ function EntryRosters({
             </TeamField>
           )}
           {scope.registrationClosed && !scope.readOnly && (
-            <TeamAlert variant="warning">
-              ช่วงลงทะเบียนปิดอยู่ ไม่สามารถเพิ่มหรือแก้ไขรายชื่อได้
-            </TeamAlert>
+            <TeamAlert variant="warning">ช่วงลงทะเบียนปิดอยู่ ไม่สามารถเพิ่มหรือแก้ไขรายชื่อได้</TeamAlert>
           )}
         </CardContent>
       </Card>
@@ -477,9 +471,7 @@ function EntryRosters({
                       </form>
                       {/* Fast 1-click Quick-Add Chips */}
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-medium text-muted-foreground">
-                          เพิ่มด่วน:
-                        </span>
+                        <span className="text-xs font-medium text-muted-foreground">เพิ่มด่วน:</span>
                         {options.slice(0, 6).map(({ id, fullName }) => (
                           <ShadcnButton
                             key={id}
@@ -716,7 +708,11 @@ function TeamDisputes({
     if (!match) return undefined;
     const division = competition?.divisions.find(({ id }) => id === match.divisionId);
     const sport = competition?.sports.find(({ id }) => id === division?.sportId);
-    return [sport?.name, division?.name, match.matchNumber ? `แมตช์ ${match.matchNumber}` : match.round]
+    return [
+      sport?.name,
+      division?.name,
+      match.matchNumber ? `แมตช์ ${match.matchNumber}` : match.round,
+    ]
       .filter(Boolean)
       .join(' · ');
   };
@@ -849,15 +845,17 @@ function TeamDisputes({
                   );
                 })}
               </ul>
-              {data && scopedItems.length === data.items.length && data.pagination.totalPages > 1 && (
-                <TableFooter
-                  page={page}
-                  totalPages={data.pagination.totalPages}
-                  totalItems={data.pagination.total}
-                  onPrev={() => setPage(page - 1)}
-                  onNext={() => setPage(page + 1)}
-                />
-              )}
+              {data &&
+                scopedItems.length === data.items.length &&
+                data.pagination.totalPages > 1 && (
+                  <TableFooter
+                    page={page}
+                    totalPages={data.pagination.totalPages}
+                    totalItems={data.pagination.total}
+                    onPrev={() => setPage(page - 1)}
+                    onNext={() => setPage(page + 1)}
+                  />
+                )}
             </>
           ) : (
             <div className="p-4 sm:p-6">

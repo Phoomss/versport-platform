@@ -267,7 +267,9 @@ test('isolates event data and theme when a prior slug responds after navigation'
   );
 });
 
-test('real landing and signed-out management never read public event resources', async ({ page }) => {
+test('real landing and signed-out management never read public event resources', async ({
+  page,
+}) => {
   const apiPaths: string[] = [];
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
