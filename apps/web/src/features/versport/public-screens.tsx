@@ -49,7 +49,7 @@ import {
 } from './public-newsroom';
 import { PublicSupporting } from './public-supporting';
 import { PublicImage, publicImageSource } from './public-supporting/components';
-import { formatThaiEventDateRange } from './public-supporting/directory';
+import { formatThaiEventDateRange } from './public-supporting/date-range';
 import { eventPath, type ScreenRoute } from './routes';
 import { dateLabel } from './ui';
 
@@ -916,6 +916,7 @@ export function PublicEvent({
       theme={theme}
       selected={selected}
       activeSection={route.section}
+      contentIdentity={`${route.section}/${route.resourceId ?? ''}`}
       published={real}
     >
       {real && (

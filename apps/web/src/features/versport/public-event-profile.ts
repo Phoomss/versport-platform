@@ -1,6 +1,7 @@
 import { themeConfigV1Schema } from '@versport/shared';
 import type { EventTheme, SportEvent } from './contracts';
 import type { PublicEventProfile } from './public-event-api';
+import { contrastText } from './theme';
 
 type AssetSlot = Extract<keyof NonNullable<EventTheme['assets']>, 'logo' | 'banner' | 'favicon'>;
 const brandingSlots: Record<AssetSlot, string> = {
@@ -68,9 +69,12 @@ export function mapPublicEvent(profile: PublicEventProfile): PublishedEvent {
     visibility: 'public',
     timezone: profile.timezone,
     theme: {
-      // The public contract has neither a preset nor a light/dark policy.
       preset: 'Athletic',
-      mode: 'light',
+      // Match the existing Event Admin mode derived from the configured background.
+      mode:
+        config.success && contrastText(config.data.background_color) === '#FFFFFF'
+          ? 'dark'
+          : 'light',
       brand: config.success ? config.data.primary_color : undefined,
       font:
         config.success && config.data.font_family === 'Noto Sans Thai'

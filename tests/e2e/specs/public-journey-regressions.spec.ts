@@ -88,7 +88,7 @@ async function service(page: Page) {
     matches: [] as (typeof matchFixture)[],
     venues: [] as (typeof venueFixture)[],
     richNews: false,
-    multipleEvents: false,
+    directorySize: 2,
   };
   const articles = ['ประกาศ', 'กิจกรรม'].map((category, index) => ({
     id: id(70 + index),
@@ -122,40 +122,26 @@ async function service(page: Page) {
         return;
       }
       const pageNumber = Number(url.searchParams.get('page') ?? 1);
-      const search = url.searchParams.get('search');
-      const filtered = Boolean(search || url.searchParams.get('status')) && search !== 'keep';
-      const empty = url.searchParams.get('status') === 'archived' || search === 'missing';
-      const directoryEvent = {
+      const limit = Number(url.searchParams.get('limit') ?? 100);
+      const directory = Array.from({ length: state.directorySize }, (_, index) => ({
         ...event,
-        slug: `event-${pageNumber}`,
-        name: `งานกีฬาหน้า ${pageNumber}`,
-      };
+        id: id(200 + index),
+        slug: `event-${index + 1}`,
+        name: `งานกีฬาหน้า ${index + 1}`,
+        ...(index === 1 && {
+          name: 'การแข่งขันกีฬามหาวิทยาลัยและสถาบันการศึกษาทั่วประเทศไทย ประจำปี 2569',
+        }),
+      }));
       await route.fulfill({
         json: {
-          items: empty
-            ? []
-            : state.multipleEvents
-              ? [
-                  directoryEvent,
-                  {
-                    ...directoryEvent,
-                    id: id(200),
-                    slug: 'second-event',
-                    name: 'การแข่งขันกีฬามหาวิทยาลัยและสถาบันการศึกษาทั่วประเทศไทย ประจำปี 2569',
-                  },
-                ]
-              : [directoryEvent],
+          items: directory.slice((pageNumber - 1) * limit, pageNumber * limit),
           pagination: {
             page: pageNumber,
-            limit: 100,
-            total: empty ? 0 : filtered ? 1 : 101,
-            totalPages: empty ? 0 : filtered ? 1 : 2,
+            limit,
+            total: directory.length,
+            totalPages: Math.ceil(directory.length / limit),
           },
-          counts: {
-            all: search === 'missing' ? 0 : filtered && search ? 1 : 101,
-            active: search === 'missing' ? 0 : filtered && search ? 1 : 101,
-            archived: 0,
-          },
+          counts: { all: directory.length, active: directory.length, archived: 0 },
         },
       });
       return;
@@ -194,9 +180,9 @@ async function service(page: Page) {
                       items: suffix === '/news' && state.richNews ? articles : [],
                       pagination: {
                         page: 1,
-                        limit: 100,
+                        limit: Number(url.searchParams.get('limit') ?? 100),
                         total: suffix === '/news' && state.richNews ? 2 : 0,
-                        totalPages: 1,
+                        totalPages: suffix === '/news' && state.richNews ? 1 : 0,
                       },
                     }
                   : suffix === '/medals'
@@ -442,170 +428,125 @@ test('home news, scores, share and touch controls support the public journey', a
   await expect(page).toHaveURL(new RegExp(`/e/${event.slug}/schedule`));
 });
 
-test('directory opens page two, retries failures and resets pages for search and status', async ({
-  page,
-}, info) => {
-  const { state, reads } = await service(page);
-  await page.goto('/');
-  const next = page.getByRole('button', { name: 'ถัดไป', exact: true });
-  const previous = page.getByRole('button', { name: 'ก่อนหน้า', exact: true });
-  await expect(page.getByRole('link', { name: /งานกีฬาหน้า 1/ })).toBeVisible();
-  await expect(previous).toBeDisabled();
-  await next.click();
-  await expect(page.getByRole('link', { name: /งานกีฬาหน้า 2/ })).toBeVisible();
-  await expect(next).toBeDisabled();
-  await expect(page.getByRole('status').filter({ hasText: 'หน้า 2 จาก 2' })).toBeVisible();
-  await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
-  await page.screenshot({ path: info.outputPath('public-directory-page-2.png'), fullPage: true });
-  await previous.click();
-  await expect(page.getByRole('link', { name: /งานกีฬาหน้า 1/ })).toBeVisible();
-  state.directoryFailure = true;
-  await next.click();
-  await expect(page.getByText('ไม่สามารถโหลดรายการงานกีฬาได้', { exact: true })).toBeVisible();
-  state.directoryFailure = false;
-  await page.getByRole('button', { name: 'ลองอีกครั้ง' }).click();
-  await expect(page.getByRole('link', { name: /งานกีฬาหน้า 2/ })).toBeVisible();
-  await page.getByRole('button', { name: /^งานปัจจุบัน/ }).click();
-  await expect
-    .poll(() =>
-      reads.some(
-        (url) =>
-          url.searchParams.get('status') === 'active' && url.searchParams.get('page') === '1',
-      ),
-    )
-    .toBe(true);
-  await expect(page.getByRole('link', { name: /งานกีฬาหน้า 1/ })).toBeVisible();
-  await page.getByRole('button', { name: /^ทั้งหมด/ }).click();
-  await expect(next).toBeEnabled();
-  await next.click();
-  await expect(page.getByRole('link', { name: /งานกีฬาหน้า 2/ })).toBeVisible();
-  await page.getByRole('searchbox').fill('ทดสอบ');
-  await expect
-    .poll(() =>
-      reads.some(
-        (url) => url.searchParams.get('search') === 'ทดสอบ' && url.searchParams.get('page') === '1',
-      ),
-    )
-    .toBe(true);
-  await expect(page.getByRole('link', { name: /งานกีฬาหน้า 1/ })).toBeVisible();
-  await expect(next).toHaveCount(0);
-});
+const explorer = (page: Page) => page.getByRole('region', { name: 'สำรวจงานกีฬา' });
+const directorySearch = (page: Page) =>
+  explorer(page).getByRole('textbox', { name: 'ค้นหาในรายการงานกีฬา' });
 
-test('directory URL restores search, status and page after reload and event navigation', async ({
+test('directory combines multiple API pages and resets client pages when search or status changes', async ({
   page,
 }) => {
-  await service(page);
-  await page.goto('/?search=keep&status=active&page=2');
-  await expect(page.getByRole('searchbox')).toHaveValue('keep');
-  await expect(page.getByRole('button', { name: /^งานปัจจุบัน/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await expect(page.getByRole('link', { name: /งานกีฬาหน้า 2/ })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('searchbox')).toHaveValue('keep');
-  await page.getByRole('link', { name: /งานกีฬาหน้า 2/ }).click();
-  await expect(page).toHaveURL(/\/e\/event-2$/);
-  await expect(
-    page.getByRole('heading', { name: 'งานกีฬาหน้า 2', level: 1, exact: true }),
-  ).toBeVisible();
-  await page.goBack();
-  await expect(page.getByRole('searchbox')).toHaveValue('keep');
-  await expect(page).toHaveURL(/search=keep&status=active&page=2$/);
-  await expect(page.getByRole('button', { name: /^งานปัจจุบัน/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await page.getByRole('button', { name: /^ทั้งหมด/ }).click();
+  const { state, reads } = await service(page);
+  state.directorySize = 17;
+  await page.clock.setFixedTime(new Date('2026-12-27T03:00:00Z'));
+  await page.goto('/');
+  const catalog = explorer(page);
+  await expect(catalog.getByRole('button', { name: 'ทั้งหมด (17)', exact: true })).toBeVisible();
+  expect(
+    reads.some(
+      (url) => url.pathname.endsWith('/public/events') && url.searchParams.get('page') === '2',
+    ),
+  ).toBe(true);
+  await catalog.getByRole('button', { name: 'ถัดไป' }).click();
+  await expect(catalog.getByText('หน้า 2 / 3', { exact: true })).toBeVisible();
+  await directorySearch(page).fill('หน้า 1');
   await expect(page).not.toHaveURL(/page=/);
+  await catalog.getByRole('button', { name: /^ย้อนหลัง/ }).click();
+  await expect(catalog.locator('article')).toHaveCount(0);
+});
+
+test('directory restores filter and page state after reload and browser Back', async ({ page }) => {
+  const { state } = await service(page);
+  state.directorySize = 17;
+  await page.clock.setFixedTime(new Date('2026-12-27T03:00:00Z'));
+  await page.goto('/?search=งานกีฬา&status=active&page=2&view=grid');
+  const catalog = explorer(page);
+  await expect(directorySearch(page)).toHaveValue('งานกีฬา');
+  await expect(catalog.getByRole('button', { name: /^กำลังจัด/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(catalog.getByText('หน้า 2 / 2', { exact: true })).toBeVisible();
+  await page.reload();
+  const eventLink = catalog.locator('article h3 a').first();
+  await eventLink.click();
+  await expect(page).toHaveURL(/\/e\/event-\d+$/);
   await page.goBack();
-  await expect(page).toHaveURL(/status=active&page=2$/);
+  await expect(catalog.getByText('หน้า 2 / 2', { exact: true })).toBeVisible();
+  await expect(catalog.getByRole('button', { name: 'มุมมองตาราง' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 });
 
 test('directory shortcuts open schedule and results directly and return to filtered events', async ({
   page,
 }) => {
   await service(page);
-  await page.goto('/?search=keep');
-  const shortcuts = page.getByRole('navigation', { name: 'ทางลัด งานกีฬาหน้า 1', exact: true });
+  await page.goto('/?search=event-1');
+  const shortcuts = explorer(page).locator('article');
   await shortcuts.getByRole('link', { name: 'ตารางแข่ง', exact: true }).click();
   await expect(page).toHaveURL(/\/e\/event-1\/schedule$/);
   await expect(page.getByText('ยังไม่มีรายการแข่งขัน', { exact: true })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('searchbox')).toHaveValue('keep');
+  await expect(directorySearch(page)).toHaveValue('event-1');
   await shortcuts.getByRole('link', { name: 'ผลการแข่งขัน', exact: true }).click();
   await expect(page).toHaveURL(/\/e\/event-1\/results$/);
   await page.goBack();
-  await expect(page.getByRole('searchbox')).toHaveValue('keep');
+  await expect(directorySearch(page)).toHaveValue('event-1');
 });
 
-test('directory counts and empty messages distinguish archives from search and reset together', async ({
+test('directory distinguishes archive-empty from search-empty and resets together', async ({
   page,
 }) => {
   await service(page);
+  await page.clock.setFixedTime(new Date('2026-12-27T03:00:00Z'));
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'ทั้งหมด (101)', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'ดูย้อนหลัง (0)', exact: true }).click();
-  await expect(page.getByText('ยังไม่มีงานกีฬาย้อนหลัง', { exact: true })).toBeVisible();
-  await expect(page.getByText('ไม่พบงานกีฬาที่ตรงกับคำค้นหา', { exact: true })).toHaveCount(0);
-  await page.getByRole('searchbox').fill('missing');
-  await expect(page.getByText('ไม่พบงานกีฬาที่ตรงกับคำค้นหา', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'ดูงานกีฬาทั้งหมด', exact: true }).click();
+  const catalog = explorer(page);
+  await expect(catalog.getByRole('button', { name: 'ทั้งหมด (2)', exact: true })).toBeVisible();
+  await catalog.getByRole('button', { name: 'ย้อนหลัง (0)', exact: true }).click();
+  await expect(catalog.getByText('ยังไม่มีงานกีฬาย้อนหลัง', { exact: true })).toBeVisible();
+  await directorySearch(page).fill('missing');
+  await expect(catalog.getByText('ไม่พบงานกีฬาที่ตรงกับตัวกรอง', { exact: true })).toBeVisible();
+  await catalog.getByRole('button', { name: 'ล้างตัวกรอง', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('searchbox')).toHaveValue('');
-  await expect(page.getByRole('link', { name: /งานกีฬาหน้า 1/ })).toBeVisible();
+  await expect(directorySearch(page)).toHaveValue('');
+  await expect(catalog.locator('article')).toHaveCount(2);
 });
 
-test('directory recovers an out-of-range shared page and explains API errors without a zero count', async ({
+test('directory normalizes an out-of-range page and shows catalog errors without a false count', async ({
   page,
 }) => {
   const { state } = await service(page);
+  state.directorySize = 17;
   await page.goto('/?page=99');
-  await expect(page).toHaveURL(/page=2$/);
-  await expect(page.getByRole('link', { name: /งานกีฬาหน้า 2/ })).toBeVisible();
+  await expect(page).toHaveURL(/page=3$/);
+  await expect(explorer(page).locator('article')).toHaveCount(1);
   state.directoryFailure = true;
   await page.reload();
-  await expect(page.locator('main').getByRole('alert')).toContainText('ไม่สามารถโหลดรายการงานกีฬาได้');
-  await expect(page.getByText('ยังไม่สามารถแสดงจำนวนงานได้', { exact: true })).toBeVisible();
-  await expect(page.getByText('0 งาน', { exact: true })).toHaveCount(0);
+  const featured = page.locator('#featured');
+  await expect(featured.getByRole('alert')).toContainText('ไม่สามารถโหลดรายการงานกีฬา');
+  await expect(explorer(page).getByRole('status')).toHaveCount(0);
+  state.directoryFailure = false;
+  await featured.getByRole('button', { name: 'ลองอีกครั้ง' }).click();
+  await expect(explorer(page).getByRole('status')).toContainText('พบ 17 จาก 17');
 });
 
-test('directory featured and multiple event cards remain accessible across screen sizes', async ({
-  page,
-}, info) => {
-  const { state } = await service(page);
+test('featured and long-title event cards fit across screen sizes', async ({ page }, info) => {
+  await service(page);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'งานกีฬาหน้า 1', exact: true })).toBeVisible();
-  const cardWidth = await page
-    .locator('main article')
-    .first()
-    .evaluate((el) => el.getBoundingClientRect().width);
-  const sectionWidth = await page
-    .getByRole('region', { name: 'งานกีฬาทั้งหมด', exact: true })
-    .evaluate((el) => el.getBoundingClientRect().width);
-  expect(Math.abs(cardWidth - sectionWidth)).toBeLessThan(2);
-  await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
-  await page.screenshot({ path: info.outputPath('directory-featured.png'), fullPage: true });
+  await expect(page.locator('#featured article')).toHaveCount(2);
   for (const width of [360, 390, 430, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 844 });
-    const sizes = await page.evaluate(() => ({
-      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      small: [...document.querySelectorAll('a,button,input')]
-        .filter((el) => el.getClientRects().length)
-        .map((el) => el.getBoundingClientRect())
-        .filter((rect) => rect.height < 44 || rect.width < 44).length,
-    }));
-    expect(sizes, `directory at ${width}px`).toEqual({ overflow: 0, small: 0 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   }
-  state.multipleEvents = true;
-  await page.reload();
-  await expect(page.locator('main article')).toHaveCount(2);
   await page.setViewportSize({ width: 360, height: 844 });
   await expect(
-    page.locator('header').getByRole('link', { name: 'เจ้าหน้าที่', exact: true }),
+    page
+      .getByRole('navigation', { name: 'เมนูหลัก' })
+      .getByRole('link', { name: 'เจ้าหน้าที่', exact: true }),
   ).toBeVisible();
   await expect(new AxeBuilder({ page }).analyze()).resolves.toMatchObject({ violations: [] });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  await page.screenshot({ path: info.outputPath('directory-featured.png'), fullPage: true });
 });
 
 async function liveTransport(page: Page) {

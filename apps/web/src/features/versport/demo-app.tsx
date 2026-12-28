@@ -13,7 +13,7 @@ import { ManageBracket } from './event-admin/bracket';
 import { ScheduleManagement } from './event-admin/schedule';
 import mockAdapter, { mockAuth } from './mock-adapter';
 import { PublicEvent } from './public-screens';
-import { Directory } from './public-supporting/directory';
+import { MockLanding } from './homepage/mock-landing';
 import type { ScreenRoute } from './routes';
 import { ScoreEntry } from './score-entry';
 import { TeamWorkspace } from './team-workspace';
@@ -47,9 +47,7 @@ async function loadScreen(route: CompetitionRoute, transport: VersportAdapter, t
     case 'team-manager':
       return { kind: 'team-manager', data: await transport.ownTeam(slug, teamId) } as const;
     case 'public':
-      return slug
-        ? ({ kind: 'public', data: await transport.publicEvent(slug) } as const)
-        : ({ kind: 'directory', data: await transport.directory() } as const);
+      return { kind: 'public', data: await transport.publicEvent(slug) } as const;
   }
 }
 
@@ -110,7 +108,11 @@ function VersportApp({
       )}
       <AuthProvider {...mockAuth}>
         <Suspense fallback={<Loading />}>
-          <VersportScreen key={JSON.stringify(route)} route={route} adapter={adapter} />
+          <VersportScreen
+            key={route.audience === 'public' ? route.slug : JSON.stringify(route)}
+            route={route}
+            adapter={adapter}
+          />
         </Suspense>
       </AuthProvider>
     </QueryClientProvider>
@@ -120,6 +122,7 @@ function VersportApp({
 function VersportScreen({ route, adapter }: { route: ScreenRoute; adapter: VersportAdapter }) {
   const { profile, state } = useAuth();
   const pathname = usePathname();
+  if (route.id === 'UX-PUB-01') return <MockLanding adapter={adapter} />;
   if (route.audience === 'auth') return <AuthScreen route={route} />;
   if (route.audience !== 'public') {
     if (state.status === 'recovering') return <AuthLoading />;
@@ -215,7 +218,6 @@ function ScreenData({
     );
   const screen = result.data;
   if (screen.kind === 'auth') return <AuthScreen route={route} />;
-  if (screen.kind === 'directory') return <Directory events={screen.data} />;
   if (screen.kind === 'public') return <PublicEvent route={route} data={screen.data} />;
   if (screen.kind === 'team-manager')
     return <TeamWorkspace key={teamId ?? ''} data={screen.data} />;

@@ -5,6 +5,15 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --motion-feedback: 140ms;
+  --motion-standard: 200ms;
+  --motion-content: 260ms;
+  --motion-navigation: 350ms;
+  --motion-entrance: 380ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 [data-versport-theme$=' / Light'] {
   --brand-logo-light-display: flex;
   --brand-logo-dark-display: none;
@@ -102,5 +111,12 @@
 
   html:has([data-published-event]) {
     scroll-padding-bottom: calc(80px + max(var(--spacing-20), env(safe-area-inset-bottom)));
+  }
+
+  @media (width < 768px) {
+    html:has([data-glass-bottom-navigation]) {
+      /* Keep keyboard focus and scroll destinations above the fixed navigation. */
+      scroll-padding-bottom: calc(5.5rem + max(var(--spacing-16), env(safe-area-inset-bottom)));
+    }
   }
 }
