@@ -2833,3 +2833,50 @@ allowlist still leaves hard-refresh session restoration on port 3001 blocked.
 See the [frontend specification](VERSPORT_FE_SPEC.md#dev-03-athletic-liquid-public-homepage)
 for public API mappings and the homepage-specific customization requests
 deferred to backend review.
+
+### DEV-04 Unified Glass Bottom Navigation
+
+Fetched and pruned origin. DEV-03 commit `2023483` is an ancestor of
+`origin/dev/frontend` at `0c585aa`. Local `dev/frontend` fast-forwarded to
+`0c585aa` and merged `origin/develop` at `ed90a6f` without conflicts.
+Both remote tips are ancestors of the feature base `37c40bf`. The existing
+untracked homepage prototype was preserved.
+
+The Public Homepage and Event Public Web share `GlassBottomNavigation`.
+The capsule and selected pill follow Team Manager’s glass implementation in
+`0c585aa`, before the Team Manager layout update on `origin/develop`. The
+current Team Manager quick bar remains on its own layout. The Figma DS-C14
+reference (`8:138`) was inspected alongside the source.
+
+Tailwind utilities handle the capsule, responsive grid, translucent surface,
+blur, saturation, layered shadows, selected pill, focus, and motion. The
+component uses inherited foreground and surface tokens, the homepage’s Athletic
+lime, and each event’s primary and accent. The published event frontend now
+derives light or dark mode from the configured background using the same
+contrast rule as Event Admin. The homepage uses native fragment navigation.
+The event dock uses the existing selected route and More links. Safe-area
+insets apply to the dock and footer clearance, with mobile scroll padding for
+focused controls.
+
+| Verification | Evidence |
+|---|---|
+| Focused navigation | **22/22 passed** in `glass-bottom-navigation.spec.ts` across Chromium desktop and Pixel 7 emulation. Covered 320, 375, 390 and 430 px phones, 768 px tablet and 1440 px desktop. Verified 44 px targets, horizontal fit, footer clearance, keyboard focus, reduced motion, forced colors, native fragment history, event route grouping, More destinations and Team Manager’s quick navigation and drawer in both modes. Axe reported no dock violations in the tested themes. |
+| Existing public journeys | **29/29 passed** across `homepage-redesign.spec.ts` and `public-journey-regressions.spec.ts` on Chromium. Mock used port 3104. Real used port 3105 and the live API on port 4000. |
+| Theme evidence | Mock exercised five event presets in both modes. The seeded Real School and university events served different primary colors. A browser-level override of the School event’s published profile exercised a light red/green palette and a dark purple/yellow palette through the Real Mode mapper. The check made no Event Admin writes. |
+| Browser captures | The 390 × 844 comparison set is in the ignored `tests/e2e/test-results/dev04-evidence/` directory. Before images came from `37c40bf`. After images cover both homepage modes, the event dock, the dark Real palette override and Team Manager. Full Playwright artifacts are under `%TEMP%/versport-dev04/`. |
+| Web checks | Web lint, TypeScript typecheck, default production build and the explicitly configured Real Mode production build passed. |
+
+Browser verification used Chromium desktop and Pixel 7 emulation. Safe-area
+insets were injected through CDP. Physical-device and Safari captures were
+outside this run.
+
+To reproduce the focused checks against the local mode servers, set
+`TEAM_MANAGER_PASSWORD` to the local Real Mode seed password and run the suite.
+
+```powershell
+$env:DEV04_MOCK_BASE_URL = 'http://localhost:3104'
+$env:DEV04_REAL_BASE_URL = 'http://localhost:3105'
+pnpm --filter @versport/e2e exec playwright test specs/glass-bottom-navigation.spec.ts
+```
+
+**Decision.** GO for DEV-04 local feature acceptance.

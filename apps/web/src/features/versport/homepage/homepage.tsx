@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { BrandLogo } from '../brand-logo';
+import { GlassBottomNavigation, glassNavigationClearance } from '../glass-bottom-navigation';
 import { ThemeScope } from '../theme-scope';
 import type { ThemeMode } from '../contracts';
 import { Explorer, explorerPageSize, FeaturedEvent, type ExplorerFilters } from './events';
@@ -34,6 +35,9 @@ const navigation = [
   { href: '#matches', name: 'ผลการแข่งขัน', icon: Activity },
   { href: '#news', name: 'ข่าวสาร', icon: Newspaper },
 ];
+const mobileNavigation = [{ href: '#home', name: 'หน้าแรก', icon: House }, ...navigation].map(
+  ({ name, ...item }) => ({ ...item, label: name }),
+);
 const width = 'mx-auto w-[calc(100%-1.75rem)] max-w-[1240px] sm:w-[calc(100%-2.5rem)]';
 const defaultFilters: ExplorerFilters = {
   search: '',
@@ -77,8 +81,18 @@ export function PublicHomepage({
 }) {
   const params = useSearchParams();
   const [mode, setMode] = useState<ThemeMode>('dark');
+  const [activeSection, setActiveSection] = useState('#home');
   const [heroSearch, setHeroSearch] = useState('');
   const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const sync = () => {
+      const hash = window.location.hash;
+      setActiveSection(mobileNavigation.some(({ href }) => href === hash) ? hash : '#home');
+    };
+    sync();
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
   useEffect(() => {
     const preference = window.matchMedia('(prefers-color-scheme: dark)');
     const sync = () => setMode(preference.matches ? 'dark' : 'light');
@@ -231,7 +245,10 @@ export function PublicHomepage({
             </Link>
           </div>
         </nav>
-        <main id="main-content" className={`${width} space-y-9 pb-28 sm:space-y-12 md:pb-7`}>
+        <main
+          id="main-content"
+          className={`${width} ${glassNavigationClearance} space-y-9 sm:space-y-12 md:pb-7`}
+        >
           <header className="relative isolate overflow-hidden rounded-[1.65rem] border border-white/15 bg-[var(--home-ink)] px-5 pb-6 pt-9 text-white sm:rounded-[2.25rem] sm:px-10 sm:pb-8 sm:pt-14 lg:px-12 lg:pt-16">
             <div
               aria-hidden="true"
@@ -387,23 +404,11 @@ export function PublicHomepage({
             </nav>
           </footer>
         </main>
-        <nav
-          aria-label="เมนูมือถือ"
-          className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-4 rounded-[1.65rem] border border-[var(--home-line)] bg-[var(--home-glass)] p-2 shadow-[var(--home-shadow)] backdrop-blur-2xl md:hidden"
-        >
-          {[{ href: '#home', name: 'หน้าแรก', icon: House }, ...navigation].map(
-            ({ href, name, icon: Icon }) => (
-              <Link
-                key={href}
-                className="grid min-h-11 min-w-0 content-center justify-items-center gap-1 rounded-xl px-0.5 text-center text-[0.7rem] font-semibold hover:text-[var(--home-accent)]"
-                href={href}
-              >
-                <Icon className="size-5 text-[var(--home-accent)]" aria-hidden="true" />
-                {name}
-              </Link>
-            ),
-          )}
-        </nav>
+        <GlassBottomNavigation
+          label="เมนูมือถือ"
+          items={mobileNavigation}
+          activeHref={activeSection}
+        />
       </div>
     </ThemeScope>
   );
