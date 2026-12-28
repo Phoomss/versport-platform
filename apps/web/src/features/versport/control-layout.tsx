@@ -17,9 +17,12 @@ import { Brand } from './ui';
 
 export interface NavItem {
   key: string;
-  href: string;
+  href?: string;
+  onClick?: () => void;
   label: string;
+  ariaLabel?: string;
   icon: LucideIcon;
+  badge?: ReactNode;
 }
 
 export type NavGroup = { items: NavItem[] } & (
@@ -30,41 +33,72 @@ export interface QuickNavItem extends NavItem {
   ariaLabel: string;
 }
 
+export interface BreadcrumbItem {
+  label: string;
+  href?: string;
+  onClick?: () => void;
+}
+
 export function ControlPanelNavigation({
   groups,
   selected,
   switcher,
   footer,
   onSelect,
+  ariaLabel = 'เมนูจัดการงาน',
 }: {
   groups: NavGroup[];
   selected: string;
   switcher: ReactNode;
   footer: ReactNode;
   onSelect?: () => void;
+  ariaLabel?: string;
 }) {
   return (
-    <nav className="vs-management-nav flex flex-1 flex-col gap-3" aria-label="เมนูจัดการงาน">
+    <nav className="vs-management-nav flex flex-1 flex-col gap-3" aria-label={ariaLabel}>
       {switcher}
       {groups.map((group) => {
         const items = (
           <ul className="m-0 grid list-none gap-0.5 p-0">
-            {group.items.map(({ key, href, label, icon: Icon }) => (
+            {group.items.map(({ key, href, onClick, label, ariaLabel: itemAriaLabel, icon: Icon, badge }) => (
               <li key={key}>
-                <ShadcnButton
-                  asChild
-                  variant="ghost"
-                  className="min-h-11 w-full justify-start gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold aria-[current=page]:bg-accent aria-[current=page]:font-bold aria-[current=page]:text-accent-foreground aria-[current=page]:shadow-[inset_3px_0_0_var(--accent-foreground)]"
-                >
-                  <Link
-                    href={href}
-                    onClick={onSelect}
+                {href ? (
+                  <ShadcnButton
+                    asChild
+                    variant="ghost"
+                    className="min-h-11 w-full justify-start gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold aria-[current=page]:bg-accent aria-[current=page]:font-bold aria-[current=page]:text-accent-foreground aria-[current=page]:shadow-[inset_3px_0_0_var(--accent-foreground)]"
+                  >
+                    <Link
+                      href={href}
+                      aria-label={itemAriaLabel}
+                      onClick={() => {
+                        onClick?.();
+                        onSelect?.();
+                      }}
+                      aria-current={key === selected ? 'page' : undefined}
+                    >
+                      <Icon size={18} aria-hidden="true" className="vs-nav-icon shrink-0" />
+                      <span className="min-w-0 flex-1 whitespace-normal">{label}</span>
+                      {badge}
+                    </Link>
+                  </ShadcnButton>
+                ) : (
+                  <ShadcnButton
+                    type="button"
+                    variant="ghost"
+                    aria-label={itemAriaLabel}
                     aria-current={key === selected ? 'page' : undefined}
+                    onClick={() => {
+                      onClick?.();
+                      onSelect?.();
+                    }}
+                    className="min-h-11 w-full justify-start gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold aria-[current=page]:bg-accent aria-[current=page]:font-bold aria-[current=page]:text-accent-foreground aria-[current=page]:shadow-[inset_3px_0_0_var(--accent-foreground)]"
                   >
                     <Icon size={18} aria-hidden="true" className="vs-nav-icon shrink-0" />
-                    <span className="whitespace-normal">{label}</span>
-                  </Link>
-                </ShadcnButton>
+                    <span className="min-w-0 flex-1 whitespace-normal">{label}</span>
+                    {badge}
+                  </ShadcnButton>
+                )}
               </li>
             ))}
           </ul>
@@ -117,7 +151,10 @@ export function ControlPanelFrame({
   platform,
   context,
   mobileLabel,
+  drawerTitle = 'เมนูจัดการงาน',
   drawerDescription,
+  menuButtonLabel = 'เปิดเมนูจัดการงาน',
+  quickNavLabel = 'เมนูลัดจัดการงาน',
   topbarTitle,
   scopeLabel,
   drawer,
@@ -137,7 +174,10 @@ export function ControlPanelFrame({
   platform: boolean;
   context: ReactNode;
   mobileLabel: string;
+  drawerTitle?: string;
   drawerDescription: string;
+  menuButtonLabel?: string;
+  quickNavLabel?: string;
   topbarTitle: string;
   scopeLabel: string;
   drawer: boolean;
@@ -150,7 +190,7 @@ export function ControlPanelFrame({
   subtitle?: string;
   headingMeta?: ReactNode;
   headerActions?: ReactNode;
-  breadcrumbs?: { label: string; href?: string }[];
+  breadcrumbs?: BreadcrumbItem[];
   onClickCapture?: MouseEventHandler<HTMLDivElement>;
   children: ReactNode;
 }) {
@@ -193,7 +233,7 @@ export function ControlPanelFrame({
           ref={menuButton}
           size="icon"
           variant="outline"
-          aria-label="เปิดเมนูจัดการงาน"
+          aria-label={menuButtonLabel}
           aria-haspopup="dialog"
           aria-expanded={drawer}
           onClick={() => onDrawerChange(true)}
@@ -220,7 +260,7 @@ export function ControlPanelFrame({
         >
           <SheetHeader>
             <Brand />
-            <SheetTitle>เมนูจัดการงาน</SheetTitle>
+            <SheetTitle>{drawerTitle}</SheetTitle>
             <SheetDescription>{drawerDescription}</SheetDescription>
           </SheetHeader>
           <div className="vs-management-drawer flex flex-1 flex-col overflow-y-auto px-4 pb-6">
@@ -267,6 +307,14 @@ export function ControlPanelFrame({
                       >
                         {crumb.label}
                       </Link>
+                    ) : crumb.onClick ? (
+                      <button
+                        type="button"
+                        onClick={crumb.onClick}
+                        className="inline-flex min-h-11 min-w-11 items-center font-semibold text-accent-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {crumb.label}
+                      </button>
                     ) : (
                       <span aria-current="page">{crumb.label}</span>
                     )}
@@ -306,25 +354,40 @@ export function ControlPanelFrame({
       <nav
         data-menu-open={drawer}
         className="vs-management-bottom-nav fixed inset-x-0 bottom-0 z-[25] grid auto-cols-fr grid-flow-col gap-0.5 border-t border-border bg-[var(--versport-nav-solid)] px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-1.5 shadow-lg data-[menu-open=true]:hidden min-[901px]:hidden"
-        aria-label="เมนูลัดจัดการงาน"
+        aria-label={quickNavLabel}
       >
-        {quickNavItems.map(({ key, href, label, ariaLabel, icon: Icon }) => (
-          <ShadcnButton
-            asChild
-            variant="ghost"
-            key={key}
-            className="grid min-h-[50px] min-w-0 content-center justify-items-center gap-0.5 rounded-xl px-1 py-1 text-[0.72rem] font-semibold text-muted-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
-          >
-            <Link
-              href={href}
+        {quickNavItems.map(({ key, href, onClick, label, ariaLabel, icon: Icon }) =>
+          href ? (
+            <ShadcnButton
+              asChild
+              variant="ghost"
+              key={key}
+              className="grid min-h-[50px] min-w-0 content-center justify-items-center gap-0.5 rounded-xl px-1 py-1 text-[0.72rem] font-semibold text-muted-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
+            >
+              <Link
+                href={href}
+                aria-label={ariaLabel}
+                aria-current={key === selected ? 'page' : undefined}
+              >
+                <Icon size={19} aria-hidden="true" />
+                <span>{label}</span>
+              </Link>
+            </ShadcnButton>
+          ) : (
+            <ShadcnButton
+              type="button"
+              variant="ghost"
+              key={key}
               aria-label={ariaLabel}
               aria-current={key === selected ? 'page' : undefined}
+              onClick={onClick}
+              className="grid min-h-[50px] min-w-0 content-center justify-items-center gap-0.5 rounded-xl px-1 py-1 text-[0.72rem] font-semibold text-muted-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
             >
               <Icon size={19} aria-hidden="true" />
               <span>{label}</span>
-            </Link>
-          </ShadcnButton>
-        ))}
+            </ShadcnButton>
+          ),
+        )}
         <ShadcnButton
           type="button"
           variant="ghost"

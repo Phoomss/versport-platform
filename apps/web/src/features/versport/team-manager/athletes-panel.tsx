@@ -1,6 +1,17 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Download,
+  IdCard,
+  ImageOff,
+  Pencil,
+  QrCode,
+  Search,
+  Upload,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import QRCode from 'qrcode';
 import { useState, type FormEvent } from 'react';
 import { Card } from '@/components/ui/card';
@@ -17,7 +28,14 @@ import {
   tenantUpdateTeamAthleteApi,
   tenantUploadTeamAthletePhotoApi,
 } from '../../../lib/api-event-admin-extended';
-import { SearchField, StatusDotBadge, TableFooter } from '../control-ui';
+import {
+  EmptyPanel,
+  SearchField,
+  StatusDotBadge,
+  TableCard,
+  TableFooter,
+  TableToolbar,
+} from '../control-ui';
 import { Button, FormField, Input, Select } from '../primitives';
 import { Notice } from '../ui';
 import {
@@ -35,16 +53,40 @@ const identifiers = {
   employee_code: 'รหัสบุคลากร',
 } as const;
 
+function AthleteAvatar({ src, large = false }: { src?: string | null; large?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const safeSrc = src ? privateDownloadUrl(src) : undefined;
+  return (
+    <span
+      className={`grid shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-muted text-muted-foreground ${
+        large ? 'h-28 w-24 sm:h-32 sm:w-28' : 'size-11'
+      }`}
+    >
+      {safeSrc && !failed ? (
+        <img
+          src={safeSrc}
+          alt="รูปนักกีฬา"
+          onError={() => setFailed(true)}
+          className="size-full object-cover"
+        />
+      ) : (
+        <ImageOff size={large ? 26 : 18} aria-hidden="true" />
+      )}
+    </span>
+  );
+}
+
 export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
   const client = useQueryClient();
   const [search, setSearch] = useState('');
   const [input, setInput] = useState('');
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState<'create' | 'import'>();
-  const [selected, setSelected] = useState<AthleteItemDto>();
+  const [selected, setSelected] = useState<{ athlete: AthleteItemDto; openEid?: boolean }>();
   const [message, setMessage] = useState('');
   const canWrite = !scope.readOnly && !scope.registrationClosed;
   const queryKey = [...scope.key, 'athletes'];
+
   const query = useQuery({
     queryKey: [...queryKey, search, page],
     queryFn: ({ signal }) =>
@@ -58,65 +100,104 @@ export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
         ),
       ),
   });
+
   const data = query.data;
+  const scopedItems =
+    data?.items.filter(
+      (athlete) => athlete.teamId === scope.teamId && athlete.eventId === scope.eventId,
+    ) ?? [];
+
   function refresh(text: string) {
     setMessage(text);
     void client.invalidateQueries({ queryKey });
   }
+
   return (
     <div className="grid min-w-0 gap-4">
       {scope.registrationClosed && !scope.readOnly && (
-        <Notice>ช่วงลงทะเบียนปิดอยู่ สามารถดูข้อมูลและบัตร E-ID ที่ออกแล้วได้</Notice>
+        <Notice kind="warning">
+          ช่วงลงทะเบียนปิดอยู่ สามารถตรวจสอบข้อมูลและเปิดบัตร E-ID ที่ออกแล้วได้
+        </Notice>
       )}
       {message && <Notice kind="success">{message}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        <form
-          className="flex min-w-0 flex-1 flex-wrap gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setSearch(input.trim());
-            setPage(1);
-          }}
+
+      <TableCard>
+        <TableToolbar
+          countText={
+            data ? `ทั้งหมด ${data.pagination.total} คน` : undefined
+          }
         >
-          <SearchField
-            className="min-w-0 basis-44"
-            label="ค้นหานักกีฬาของทีม"
-            placeholder="ชื่อหรือรหัสประจำตัว"
-            value={input}
-            onChange={setInput}
-            maxLength={100}
-          />
-          <Button type="submit">ค้นหา</Button>
-        </form>
-        {canWrite && (
-          <>
-            <Button primary onClick={() => setDialog('create')}>
-              ลงทะเบียนนักกีฬา
+          <form
+            className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setSearch(input.trim());
+              setPage(1);
+            }}
+          >
+            <SearchField
+              className="min-w-0 basis-52"
+              label="ค้นหานักกีฬาของทีม"
+              placeholder="ค้นหาชื่อหรือรหัสประจำตัว..."
+              value={input}
+              onChange={(value) => {
+                setInput(value);
+                if (!value.trim() && search) {
+                  setSearch('');
+                  setPage(1);
+                }
+              }}
+              maxLength={100}
+            />
+            <Button type="submit">
+              <Search size={15} aria-hidden="true" />
+              ค้นหา
             </Button>
-            <Button onClick={() => setDialog('import')}>นำเข้าหลายคน</Button>
-          </>
-        )}
-      </div>
-      <ReadState query={query}>
-        {data &&
-          (data.items.length ? (
-            <Card className="min-w-0 overflow-hidden">
-              <ul aria-label="นักกีฬาของทีม" className="divide-y">
-                {data.items
-                  .filter(
-                    (athlete) =>
-                      athlete.teamId === scope.teamId && athlete.eventId === scope.eventId,
-                  )
-                  .map((athlete) => (
+          </form>
+          {canWrite && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button primary onClick={() => setDialog('create')}>
+                <UserPlus size={15} aria-hidden="true" />
+                ลงทะเบียนนักกีฬา
+              </Button>
+              <Button onClick={() => setDialog('import')}>
+                <Upload size={15} aria-hidden="true" />
+                นำเข้าหลายคน
+              </Button>
+            </div>
+          )}
+        </TableToolbar>
+
+        <ReadState query={query}>
+          {data &&
+            (scopedItems.length ? (
+              <>
+                <ul aria-label="นักกีฬาของทีม" className="divide-y divide-border">
+                  {scopedItems.map((athlete) => (
                     <li
                       key={athlete.id}
-                      className="grid min-w-0 gap-3 p-3 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:p-4"
+                      className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between sm:px-5"
                     >
-                      <div>
-                        <strong className="block">{athlete.fullName}</strong>
-                        <span className="text-sm text-muted-foreground">{athlete.studentCode}</span>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <AthleteAvatar src={athlete.photoSignedUrl} />
+                        <div className="min-w-0 [overflow-wrap:anywhere]">
+                          <strong className="block text-sm font-semibold text-foreground">
+                            {athlete.fullName}
+                          </strong>
+                          <p className="text-xs text-muted-foreground">
+                            {athlete.studentCode}
+                            {athlete.identifierType in identifiers &&
+                              ` · ${identifiers[athlete.identifierType as keyof typeof identifiers]}`}
+                          </p>
+                          {athlete.rejectionReason && (
+                            <p className="mt-1 text-xs font-medium text-[var(--color-status-danger-fg)]">
+                              หมายเหตุให้แก้ไข: {athlete.rejectionReason}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex flex-wrap gap-2">
+
+                      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                         <StatusDotBadge
                           status={
                             athlete.isVerified
@@ -135,30 +216,72 @@ export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
                         {athlete.hasActiveEid && (
                           <StatusDotBadge status="live">มี E-ID</StatusDotBadge>
                         )}
+                        {athlete.hasActiveEid && (
+                          <Button
+                            onClick={() => setSelected({ athlete, openEid: true })}
+                            className="min-h-[44px] px-3 text-xs"
+                          >
+                            <QrCode size={15} aria-hidden="true" />
+                            บัตร E-ID
+                          </Button>
+                        )}
+                        <Button
+                          onClick={() => setSelected({ athlete })}
+                          className="min-h-[44px] px-3.5 text-xs"
+                        >
+                          รายละเอียด
+                        </Button>
                       </div>
-                      <Button onClick={() => setSelected(athlete)}>รายละเอียด</Button>
                     </li>
                   ))}
-              </ul>
-              <TableFooter
-                {...data.pagination}
-                totalItems={data.pagination.total}
-                unit="คน"
-                onPrev={() => setPage(page - 1)}
-                onNext={() => setPage(page + 1)}
-              />
-            </Card>
-          ) : (
-            <Notice>{search ? 'ไม่พบนักกีฬาตามคำค้น' : 'ทีมนี้ยังไม่มีรายชื่อนักกีฬา'}</Notice>
-          ))}
-      </ReadState>
+                </ul>
+                <TableFooter
+                  {...data.pagination}
+                  totalItems={data.pagination.total}
+                  unit="คน"
+                  onPrev={() => setPage(page - 1)}
+                  onNext={() => setPage(page + 1)}
+                />
+              </>
+            ) : (
+              <div className="p-4 sm:p-6">
+                <EmptyPanel
+                  icon={Users}
+                  title={search ? 'ไม่พบนักกีฬาตามคำค้น' : 'ทีมนี้ยังไม่มีรายชื่อนักกีฬา'}
+                  description={
+                    search
+                      ? 'ลองเปลี่ยนคำค้นหาหรือล้างช่องค้นหาเพื่อดูรายชื่อทั้งหมด'
+                      : canWrite
+                        ? 'เริ่มลงทะเบียนนักกีฬาทีละคน หรือนำเข้าหลายคนพร้อมกันเพื่อนำไปจัดลงรุ่นแข่งขัน'
+                        : 'ยังไม่มีข้อมูลนักกีฬาที่ลงทะเบียนในทีมนี้'
+                  }
+                  action={
+                    canWrite && !search ? (
+                      <div className="flex flex-wrap justify-center gap-2">
+                        <Button primary onClick={() => setDialog('create')}>
+                          <UserPlus size={15} aria-hidden="true" />
+                          ลงทะเบียนนักกีฬา
+                        </Button>
+                        <Button onClick={() => setDialog('import')}>
+                          <Upload size={15} aria-hidden="true" />
+                          นำเข้าหลายคน
+                        </Button>
+                      </div>
+                    ) : undefined
+                  }
+                />
+              </div>
+            ))}
+        </ReadState>
+      </TableCard>
+
       {dialog === 'create' && (
         <AthleteForm
           scope={scope}
           close={() => setDialog(undefined)}
           saved={() => {
             setDialog(undefined);
-            refresh('ลงทะเบียนแล้ว รอผู้ดูแลงานตรวจรับรอง');
+            refresh('ลงทะเบียนนักกีฬาแล้ว รอผู้ดูแลงานตรวจรับรอง');
           }}
         />
       )}
@@ -171,9 +294,10 @@ export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
       )}
       {selected && (
         <AthleteDetail
-          key={selected.id}
+          key={`${selected.athlete.id}:${selected.openEid ? 'eid' : 'detail'}`}
           scope={scope}
-          athleteId={selected.id}
+          athleteId={selected.athlete.id}
+          autoOpenEid={selected.openEid}
           canWrite={canWrite}
           close={() => setSelected(undefined)}
           changed={refresh}
@@ -186,18 +310,22 @@ export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
 function AthleteDetail({
   scope,
   athleteId,
+  autoOpenEid = false,
   canWrite,
   close,
   changed,
 }: {
   scope: TeamScope;
   athleteId: string;
+  autoOpenEid?: boolean;
   canWrite: boolean;
   close(): void;
   changed(message: string): void;
 }) {
   const [edit, setEdit] = useState(false);
   const [card, setCard] = useState<{ data: AthleteEidCardDto; qr: string }>();
+  const [autoTriggered, setAutoTriggered] = useState(false);
+
   const query = useQuery({
     queryKey: [...scope.key, 'athlete', athleteId],
     queryFn: ({ signal }) =>
@@ -205,6 +333,7 @@ function AthleteDetail({
         tenantGetTeamAthleteApi(token, scope.slug, scope.teamId, athleteId, signal),
       ),
   });
+
   const photo = useMutation({
     retry: false,
     mutationFn: (file: File) =>
@@ -216,6 +345,7 @@ function AthleteDetail({
       changed('บันทึกรูปนักกีฬาแล้ว');
     },
   });
+
   const eid = useMutation({
     gcTime: 0,
     mutationFn: async () => {
@@ -232,12 +362,19 @@ function AthleteDetail({
     },
     onSuccess: setCard,
   });
+
   const athlete =
     query.data?.teamId === scope.teamId &&
     query.data.eventId === scope.eventId &&
     query.data.id === athleteId
       ? query.data
       : undefined;
+
+  if (autoOpenEid && athlete?.hasActiveEid && !autoTriggered && !card && !eid.isPending && !eid.error) {
+    setAutoTriggered(true);
+    eid.mutate();
+  }
+
   if (edit && athlete && canWrite)
     return (
       <AthleteForm
@@ -251,6 +388,7 @@ function AthleteDetail({
         }}
       />
     );
+
   if (card)
     return (
       <TeamDialog
@@ -258,64 +396,105 @@ function AthleteDetail({
         close={() => {
           setCard(undefined);
           eid.reset();
+          if (autoOpenEid) close();
         }}
       >
-        <div className="grid justify-items-center gap-3 text-center">
-          <strong>{card.data.fullName}</strong>
-          <img
-            src={card.qr}
-            alt="QR บัตรนักกีฬา"
-            width={264}
-            height={264}
-            className="max-w-full rounded-lg"
-          />
-          <a
-            className="inline-flex min-h-11 items-center underline"
-            href={card.qr}
-            download="athlete-eid.png"
-          >
-            ดาวน์โหลด QR
-          </a>
+        <div className="grid gap-4">
+          <Card className="grid justify-items-center gap-3 border-border bg-background/60 p-5 text-center">
+            <div>
+              <strong className="block text-lg text-foreground">{card.data.fullName}</strong>
+              <p className="text-xs text-muted-foreground">
+                {card.data.teamName} · {card.data.studentCode}
+              </p>
+            </div>
+            <img
+              src={card.qr}
+              alt="QR บัตรนักกีฬา"
+              width={264}
+              height={264}
+              className="max-w-full rounded-xl border border-border bg-white p-2"
+            />
+            <a
+              className="vs-button inline-flex min-h-11 items-center gap-2"
+              href={card.qr}
+              download={`athlete-eid-${athleteId}.png`}
+            >
+              <Download size={16} aria-hidden="true" />
+              ดาวน์โหลด QR
+            </a>
+          </Card>
         </div>
       </TeamDialog>
     );
+
   return (
     <TeamDialog title="ข้อมูลนักกีฬา" pending={photo.isPending || eid.isPending} close={close}>
       <ReadState query={query}>
         {athlete ? (
-          <div className="grid gap-3">
-            <h2 className="text-lg font-semibold">{athlete.fullName}</h2>
-            <p>{athlete.studentCode}</p>
-            {athlete.rejectionReason && <Notice kind="warning">{athlete.rejectionReason}</Notice>}
-            {athlete.photoSignedUrl && privateDownloadUrl(athlete.photoSignedUrl) && (
-              <img
-                src={athlete.photoSignedUrl}
-                alt="รูปนักกีฬา"
-                width={96}
-                height={128}
-                className="rounded-lg object-cover"
-              />
+          <div className="grid gap-4">
+            <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-4 [overflow-wrap:anywhere]">
+              <AthleteAvatar key={athlete.photoSignedUrl} src={athlete.photoSignedUrl} large />
+              <dl className="grid content-start gap-2 text-sm">
+                <div>
+                  <dt className="text-xs text-muted-foreground">ชื่อ-นามสกุล</dt>
+                  <dd className="text-base font-bold text-foreground">{athlete.fullName}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    {identifiers[athlete.identifierType as keyof typeof identifiers] ?? 'รหัสประจำตัว'}
+                  </dt>
+                  <dd className="font-medium text-foreground">{athlete.studentCode}</dd>
+                </div>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <StatusDotBadge
+                    status={
+                      athlete.isVerified
+                        ? 'verified'
+                        : athlete.rejectionReason
+                          ? 'danger'
+                          : 'warning'
+                    }
+                  >
+                    {athlete.isVerified
+                      ? 'รับรองแล้ว'
+                      : athlete.rejectionReason
+                        ? 'ต้องแก้ไข'
+                        : 'รอรับรอง'}
+                  </StatusDotBadge>
+                  {athlete.hasActiveEid && <StatusDotBadge status="live">มี E-ID</StatusDotBadge>}
+                </div>
+              </dl>
+            </div>
+
+            {athlete.rejectionReason && (
+              <Notice kind="warning">เหตุผลที่ต้องแก้ไข: {athlete.rejectionReason}</Notice>
             )}
+
             <div className={formActions}>
-              {canWrite && !athlete.anonymizedAt && (
-                <Button onClick={() => setEdit(true)}>แก้ไขข้อมูล</Button>
-              )}
               {athlete.hasActiveEid && (
                 <Button primary disabled={eid.isPending} onClick={() => eid.mutate()}>
+                  <IdCard size={16} aria-hidden="true" />
                   เปิดบัตร E-ID
                 </Button>
               )}
+              {canWrite && !athlete.anonymizedAt && (
+                <Button onClick={() => setEdit(true)}>
+                  <Pencil size={15} aria-hidden="true" />
+                  แก้ไขข้อมูล
+                </Button>
+              )}
             </div>
+
             {canWrite && !athlete.anonymizedAt && (
               <form
-                className="grid gap-2 border-t pt-3"
+                className="grid gap-3 border-t border-border pt-4"
                 onSubmit={(event) => {
                   event.preventDefault();
                   const file = new FormData(event.currentTarget).get('photo');
                   if (file instanceof File && file.size) photo.mutate(file);
                 }}
               >
-                <FormField label="รูปนักกีฬา">
+                <FormField label="อัปโหลดรูปนักกีฬา (JPG, PNG หรือ WebP)">
                   <Input
                     type="file"
                     name="photo"
@@ -324,10 +503,12 @@ function AthleteDetail({
                   />
                 </FormField>
                 <Button className="justify-self-start" type="submit" disabled={photo.isPending}>
-                  บันทึกรูป
+                  <Upload size={15} aria-hidden="true" />
+                  {photo.isPending ? 'กำลังบันทึก...' : 'บันทึกรูป'}
                 </Button>
               </form>
             )}
+
             {(photo.error || eid.error) && <TeamError error={(photo.error ?? eid.error)!} />}
           </div>
         ) : (
@@ -362,6 +543,7 @@ function AthleteForm({
       ),
     onSuccess: saved,
   });
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -374,16 +556,18 @@ function AthleteForm({
       identifierType: form.get('identifierType') as keyof typeof identifiers,
     });
   }
+
   return (
     <TeamDialog
       title={athlete ? 'แก้ไขข้อมูลนักกีฬา' : 'ลงทะเบียนนักกีฬา'}
       pending={mutation.isPending}
       close={close}
     >
-      <form className="grid gap-3" onSubmit={submit}>
+      <form className="grid gap-3.5" onSubmit={submit}>
         <FormField label="ชื่อ-นามสกุล">
           <Input
             name="fullName"
+            placeholder="เช่น สมชาย ใจดี"
             required
             minLength={2}
             maxLength={255}
@@ -400,19 +584,27 @@ function AthleteForm({
           </Select>
         </FormField>
         <FormField label="รหัสประจำตัว">
-          <Input name="studentCode" required maxLength={64} defaultValue={athlete?.studentCode} />
+          <Input
+            name="studentCode"
+            placeholder="เช่น 654230001"
+            required
+            maxLength={64}
+            defaultValue={athlete?.studentCode}
+          />
         </FormField>
-        {athlete?.isVerified && <Notice>หากเปลี่ยนข้อมูลประจำตัว ผู้ดูแลงานจะต้องรับรองใหม่</Notice>}
+        {athlete?.isVerified && (
+          <Notice kind="warning">หากเปลี่ยนข้อมูลประจำตัว ผู้ดูแลงานจะต้องตรวจรับรองใหม่อีกครั้ง</Notice>
+        )}
         {!athlete && (
-          <label className="flex min-h-11 items-center gap-2 text-sm">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background/60 px-3 py-2 text-sm">
             <Input type="checkbox" name="consent" required />
-            ได้รับความยินยอมจากนักกีฬาแล้ว
+            <span>ยืนยันว่าได้รับความยินยอมจากนักกีฬาในการใช้ข้อมูลแล้ว</span>
           </label>
         )}
         {mutation.error && <TeamError error={mutation.error} />}
         <div className={formActions}>
           <Button primary type="submit" disabled={mutation.isPending}>
-            บันทึกข้อมูล
+            {mutation.isPending ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
           </Button>
           <Button disabled={mutation.isPending} onClick={close}>
             ยกเลิก
@@ -446,10 +638,11 @@ function BulkImport({
     onSuccess: changed,
   });
   const summary = importMutation.data;
+
   return (
     <TeamDialog title="นำเข้านักกีฬาหลายคน" pending={importMutation.isPending} close={close}>
       <form
-        className="grid gap-3"
+        className="grid gap-3.5"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -477,7 +670,7 @@ function BulkImport({
                 fullName.length > 255,
             )
           ) {
-            setFeedback('กรอก 1–200 แถว โดยแต่ละแถวมีรหัสนักศึกษาและชื่อครบ');
+            setFeedback('กรอก 1–200 แถว โดยแต่ละแถวมีรหัสนักศึกษาและชื่อครบ (คั่นด้วย Tab)');
             return;
           }
           setFeedback('');
@@ -487,9 +680,13 @@ function BulkImport({
           });
         }}
       >
+        <p className="rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+          คัดลอก 2 คอลัมน์จาก Excel หรือ Google Sheets (รหัสนักศึกษา [Tab] ชื่อ-นามสกุล) แล้ววางด้านล่าง รองรับสูงสุด 200 คนต่อครั้ง
+        </p>
         <FormField label="รายชื่อนักกีฬา (รหัสนักศึกษาและชื่อ คั่นด้วย Tab)">
           <Textarea
             value={text}
+            placeholder={'654230001\tสมชาย ใจดี\n654230002\tสมหญิง รักเรียน'}
             onChange={(event) => {
               setText(event.target.value);
               importMutation.reset();
@@ -501,25 +698,25 @@ function BulkImport({
         </FormField>
         <FormField label="เมื่อมีรายการผิดพลาด">
           <Select name="mode">
-            <option value="atomic">หยุดนำเข้าทั้งชุด</option>
+            <option value="atomic">หยุดนำเข้าทั้งชุด (ปลอดภัยกว่า)</option>
             <option value="partial">นำเข้าเฉพาะรายการที่ผ่าน</option>
           </Select>
         </FormField>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background/60 px-3 py-2 text-sm">
           <Input type="checkbox" required />
-          ได้รับความยินยอมจากนักกีฬาทุกรายแล้ว
+          <span>ยืนยันว่าได้รับความยินยอมจากนักกีฬาทุกรายแล้ว</span>
         </label>
         {feedback && <Notice kind="error">{feedback}</Notice>}
         {summary && (
           <div className="grid gap-2">
-            <Notice>
-              นำเข้า {summary.importedCount} คน · ข้าม {summary.skippedCount} คน
+            <Notice kind="success">
+              นำเข้าสำเร็จ {summary.importedCount} คน · ข้าม {summary.skippedCount} คน
             </Notice>
             {summary.skipped.length > 0 && (
-              <ul className="grid gap-1 text-sm">
+              <ul className="grid gap-1 rounded-xl border border-border bg-background p-3 text-xs text-muted-foreground">
                 {summary.skipped.map((row) => (
                   <li key={row.rowIndex}>
-                    {row.studentCode} · {row.reason}
+                    แถว {row.rowIndex + 1} · {row.studentCode} · {row.reason}
                   </li>
                 ))}
               </ul>
@@ -529,7 +726,7 @@ function BulkImport({
         {importMutation.error && <TeamError error={importMutation.error} />}
         <div className={formActions}>
           <Button type="submit" primary disabled={importMutation.isPending || !!summary}>
-            นำเข้ารายชื่อ
+            {importMutation.isPending ? 'กำลังนำเข้า...' : 'นำเข้ารายชื่อ'}
           </Button>
           <Button disabled={importMutation.isPending} onClick={close}>
             ปิด

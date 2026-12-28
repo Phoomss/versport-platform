@@ -7,6 +7,7 @@ import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import { AdapterError } from '../contracts';
 import { Button, Skeleton } from '../primitives';
 import { TeamWorkspace } from '../team-workspace';
+import { ThemeScope } from '../theme-scope';
 import { Action, ErrorNotice, Notice } from '../ui';
 import { TeamOperations } from './operations';
 import { loadPublishedTeamCompetition, loadTeamContext } from './real-adapter';
@@ -44,9 +45,14 @@ export function RealTeamManagerWorkspace({
 
   if (context.isPending)
     return (
-      <main id="main-content" className="vs-public">
-        <Skeleton />
-      </main>
+      <ThemeScope
+        theme={{ preset: 'Athletic', mode: 'light' }}
+        className="vs-surface min-h-dvh bg-background text-foreground"
+      >
+        <main id="main-content" className="vs-public">
+          <Skeleton />
+        </main>
+      </ThemeScope>
     );
   if (context.isError) {
     const code = context.error instanceof AdapterError ? context.error.code : undefined;
@@ -54,20 +60,30 @@ export function RealTeamManagerWorkspace({
       return <SessionGate pathname={pathname} forbidden />;
     if (code === 'UNAUTHENTICATED') return <SessionGate pathname={pathname} />;
     return (
-      <main id="main-content" className="vs-public vs-stack">
-        <h1>พื้นที่ผู้จัดการทีม</h1>
-        <ErrorNotice error={context.error} />
-        <Button onClick={() => void context.refetch()}>ลองอีกครั้ง</Button>
-      </main>
+      <ThemeScope
+        theme={{ preset: 'Athletic', mode: 'light' }}
+        className="vs-surface min-h-dvh bg-background text-foreground"
+      >
+        <main id="main-content" className="vs-public vs-stack">
+          <h1>พื้นที่ผู้จัดการทีม</h1>
+          <ErrorNotice error={context.error} />
+          <Button onClick={() => void context.refetch()}>ลองอีกครั้ง</Button>
+        </main>
+      </ThemeScope>
     );
   }
   if (requestedTeam !== null && !memberTeam) {
     return (
-      <main id="main-content" className="vs-public vs-stack">
-        <h1>พื้นที่ผู้จัดการทีม</h1>
-        <Notice kind="error">คุณไม่ได้รับมอบหมายให้จัดการทีมนี้</Notice>
-        <Action href={pathname}>กลับพื้นที่ทีม</Action>
-      </main>
+      <ThemeScope
+        theme={{ preset: 'Athletic', mode: 'light' }}
+        className="vs-surface min-h-dvh bg-background text-foreground"
+      >
+        <main id="main-content" className="vs-public vs-stack">
+          <h1>พื้นที่ผู้จัดการทีม</h1>
+          <Notice kind="error">คุณไม่ได้รับมอบหมายให้จัดการทีมนี้</Notice>
+          <Action href={pathname}>กลับพื้นที่ทีม</Action>
+        </main>
+      </ThemeScope>
     );
   }
 
@@ -97,26 +113,35 @@ export function RealTeamManagerWorkspace({
   const now = Date.now();
   const registrationClosed = Boolean(
     (event.registrationOpenAt && Date.parse(event.registrationOpenAt) > now) ||
-    (event.registrationCloseAt && Date.parse(event.registrationCloseAt) < now),
+      (event.registrationCloseAt && Date.parse(event.registrationCloseAt) < now),
   );
+  const teamScope = memberTeam && {
+    slug,
+    request,
+    eventId: context.data.scope.id,
+    teamId: memberTeam.id,
+    key: [...key, 'operations', memberTeam.id],
+    readOnly: event.status !== 'active',
+    registrationClosed,
+  };
+
   return (
     <TeamWorkspace
       key={teamId}
-      operations={
-        memberTeam && (
-          <TeamOperations
-            scope={{
-              slug,
-              request,
-              eventId: context.data.scope.id,
-              teamId: memberTeam.id,
-              key: [...key, 'operations', memberTeam.id],
-              readOnly: event.status !== 'active',
-              registrationClosed,
-            }}
-            competition={published}
-          />
-        )
+      registrationClosed={registrationClosed}
+      renderOperations={
+        teamScope
+          ? ({ tab, onTabChange, initialDisputeMatchId, clearInitialDisputeMatchId }) => (
+              <TeamOperations
+                scope={teamScope}
+                competition={published}
+                activeTab={tab}
+                onTabChange={onTabChange}
+                initialDisputeMatchId={initialDisputeMatchId}
+                clearInitialDisputeMatchId={clearInitialDisputeMatchId}
+              />
+            )
+          : undefined
       }
       data={{
         event: context.data.event,
