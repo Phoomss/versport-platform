@@ -94,17 +94,21 @@ export function RealLandingPortal() {
     [result.data],
   );
 
+  const hasSingleWorkspace =
+    Boolean(profile) && !profile?.isSuperAdmin && profile?.workspaces.length === 1;
   const staffHref = profile
     ? profile.mustChangePassword
       ? '/me/account?change=1'
-      : profile.isSuperAdmin
-        ? '/super-admin/events'
-        : profile.workspaces[0]
-          ? workspacePath(profile.workspaces[0])
-          : '/me/workspaces'
+      : hasSingleWorkspace && profile.workspaces[0]
+        ? workspacePath(profile.workspaces[0])
+        : '/me/workspaces'
     : '/login';
 
-  const staffLabel = profile ? 'เข้าสู่ระบบจัดการ' : 'เข้าสู่ระบบเจ้าหน้าที่';
+  const staffLabel = profile
+    ? hasSingleWorkspace
+      ? 'เข้าพื้นที่ทำงาน'
+      : 'ศูนย์รวมพื้นที่ทำงาน'
+    : 'เข้าสู่ระบบเจ้าหน้าที่';
 
   const errorMessage = result.isError ? 'การเชื่อมต่ออาจขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง' : null;
 

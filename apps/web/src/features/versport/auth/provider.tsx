@@ -107,6 +107,26 @@ export function useAuthMode(): 'mock' | 'real' {
   return useContext(AuthContext)?.mode ?? 'mock';
 }
 
+const noopSubscribe = () => () => {};
+const anonymousSnapshot = { status: 'anonymous' as const, epoch: 0, grant: null };
+const getAnonymousSnapshot = () => anonymousSnapshot;
+
+export function useOptionalAuth() {
+  const auth = useContext(AuthContext);
+  const snapshot = useSyncExternalStore(
+    auth ? auth.session.subscribe : noopSubscribe,
+    auth ? auth.session.getSnapshot : getAnonymousSnapshot,
+    auth ? auth.session.getServerSnapshot : getAnonymousSnapshot,
+  );
+  if (!auth) return null;
+  return {
+    ...auth,
+    state: snapshot,
+    grant: snapshot.grant,
+    profile: snapshot.grant?.profile,
+  };
+}
+
 export function useAuth() {
   const auth = useContext(AuthContext);
   if (!auth) throw new Error('AuthProvider is missing');

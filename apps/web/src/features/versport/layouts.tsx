@@ -68,9 +68,9 @@ import type { EventData, EventTheme, Session, SportEvent } from './contracts';
 import { getBracketHref, PublicScoreStrip } from './public-newsroom';
 import { adminSections, eventPath, type ScreenRoute } from './routes';
 import { ThemeScope } from './theme-scope';
-import { Action, Brand } from './ui';
-import { useAuth, useAuthMode } from './auth/provider';
-import { ScorekeeperAccountMenu } from './scorekeeper/header-actions';
+import { Brand } from './ui';
+import { workspacePath } from './auth/membership';
+import { useAuth, useAuthMode, useOptionalAuth } from './auth/provider';
 import { ScorekeeperNetworkBadge } from './scorekeeper-status';
 
 function PublicEventShareTrigger({ slug, title }: { slug: string; title: string }) {
@@ -246,6 +246,16 @@ export function PublicLayout({
   children: ReactNode;
 }) {
   const { slug, title } = event;
+  const auth = useOptionalAuth();
+  const profile = auth?.profile;
+  const matchedWorkspace = profile?.workspaces.find((item) => item.slug === slug);
+  const staffReturnHref = profile
+    ? matchedWorkspace
+      ? workspacePath(matchedWorkspace)
+      : profile.isSuperAdmin
+        ? eventPath(slug, '/manage')
+        : '/me/workspaces'
+    : undefined;
   const favicon = event.theme.assets?.favicon?.src;
   const logo = event.theme.assets?.logo?.src;
   const sectionKey = activeSection ?? selected;
@@ -348,8 +358,21 @@ export function PublicLayout({
             </nav>
           )}
 
-          {/* Right: Share / QR */}
-          <div className="flex shrink-0 items-center">
+          {/* Right: Staff Return (when logged in) + Share / QR */}
+          <div className="flex shrink-0 items-center gap-1">
+            {staffReturnHref && (
+              <ShadcnButton
+                asChild
+                variant="outline"
+                size="sm"
+                className="min-h-[44px] gap-1.5 rounded-xl px-2.5 text-xs font-semibold sm:px-3"
+              >
+                <Link href={staffReturnHref}>
+                  <LayoutDashboard className="h-4 w-4 text-accent-foreground" aria-hidden="true" />
+                  <span className="hidden sm:inline">พื้นที่ทำงาน</span>
+                </Link>
+              </ShadcnButton>
+            )}
             <PublicEventShareTrigger slug={slug} title={title} />
           </div>
         </div>
@@ -478,8 +501,11 @@ export function PublicLayout({
                       </Link>
                     </li>
                     <li>
-                      <Link href="/login" className="hover:text-foreground">
-                        เข้าสู่ระบบสำหรับเจ้าหน้าที่
+                      <Link
+                        href={staffReturnHref ?? '/login'}
+                        className="hover:text-foreground"
+                      >
+                        {staffReturnHref ? 'กลับพื้นที่ทำงานเจ้าหน้าที่' : 'เข้าสู่ระบบสำหรับเจ้าหน้าที่'}
                       </Link>
                     </li>
                   </ul>
@@ -649,49 +675,139 @@ export function ScorekeeperLayout({
   headerActions?: ReactNode;
   children: ReactNode;
 }) {
+  const [drawer, setDrawer] = useState(false);
+  const scorekeeperHome = eventPath(event.slug, '/scorekeeper');
+  const isPublic = event.visibility === 'public' && ['active', 'archived'].includes(event.status);
+
+  const navGroups: NavGroup[] = [
+    {
+      title: 'พื้นที่ผู้บันทึกคะแนน',
+      items: [
+        {
+          key: 'assigned',
+          href: scorekeeperHome,
+          label: 'แมตช์ที่ได้รับมอบหมาย',
+          icon: ClipboardCheck,
+        },
+      ],
+    },
+    ...(isPublic
+      ? [
+          {
+            title: 'หน้าสาธารณะ',
+            items: [
+              {
+                key: 'public',
+                href: eventPath(event.slug),
+                label: 'หน้าสาธารณะของงาน',
+                icon: ExternalLink,
+              },
+            ],
+          } satisfies NavGroup,
+        ]
+      : []),
+    workspaceGroup,
+  ];
+
+  const quickNavItems: QuickNavItem[] = [
+    {
+      key: 'assigned',
+      href: scorekeeperHome,
+      label: 'แมตช์',
+      ariaLabel: 'แมตช์ที่ได้รับมอบหมาย',
+      icon: ClipboardCheck,
+    },
+    {
+      key: 'workspace',
+      href: '/me/workspaces',
+      label: 'พื้นที่ทำงาน',
+      ariaLabel: 'ศูนย์รวมพื้นที่ทำงาน',
+      icon: ArrowLeftRight,
+    },
+    {
+      key: 'account',
+      href: '/me/account',
+      label: 'บัญชี',
+      ariaLabel: 'บัญชีและความปลอดภัย',
+      icon: UserCog,
+    },
+  ];
+
+  const breadcrumbs = scoreEntry
+    ? [
+        { label: 'ศูนย์รวมพื้นที่ทำงาน', href: '/me/workspaces' },
+        { label: 'พื้นที่ผู้บันทึกคะแนน', href: scorekeeperHome },
+        { label: title },
+      ]
+    : [
+        { label: 'ศูนย์รวมพื้นที่ทำงาน', href: '/me/workspaces' },
+        { label: 'พื้นที่ผู้บันทึกคะแนน' },
+      ];
+
   return (
-    <ThemeScope className="min-h-dvh bg-background font-sans text-foreground" theme={event.theme}>
-      <main
-        id="main-content"
-        className={`mx-auto grid min-w-0 w-full max-w-6xl content-start gap-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] [overflow-wrap:anywhere] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:gap-6 lg:pt-8 [&>*]:min-w-0 [&>h1]:m-0 [&>h1]:text-2xl [&>h1]:font-bold sm:[&>h1]:text-3xl ${scoreEntry ? 'lg:max-w-5xl' : ''}`}
-      >
-        <header className="mb-3 flex flex-wrap items-center justify-between gap-3 lg:mb-6">
-          <Brand />
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {headerActions}
-            <Action href="/me/workspaces">พื้นที่ทำงานของฉัน</Action>
-            {scorekeeperActions && <ScorekeeperAccountMenu actions={scorekeeperActions} />}
+    <ThemeScope
+      className="min-h-dvh bg-background font-sans text-foreground [overflow-wrap:anywhere]"
+      theme={{ preset: 'Athletic', mode: 'light' }}
+    >
+      <ControlPanelFrame
+        platform={false}
+        drawer={drawer}
+        onDrawerChange={setDrawer}
+        drawerTitle="เมนูผู้บันทึกคะแนน"
+        menuButtonLabel="เปิดเมนูผู้บันทึกคะแนน"
+        quickNavLabel="เมนูลัดผู้บันทึกคะแนน"
+        context={
+          <>
+            <p>{event.title}</p>
+            <small>พื้นที่ผู้บันทึกคะแนน</small>
+          </>
+        }
+        mobileLabel={event.title}
+        drawerDescription={`พื้นที่ผู้บันทึกคะแนน · ${event.title}`}
+        topbarTitle={`พื้นที่ผู้บันทึกคะแนน / ${event.title}`}
+        scopeLabel={
+          scoreEntry
+            ? `ตำแหน่งปัจจุบัน: บันทึกคะแนน · /e/${event.slug}/scorekeeper`
+            : `ตำแหน่งปัจจุบัน: /e/${event.slug}/scorekeeper`
+        }
+        selected="assigned"
+        quickNavItems={quickNavItems}
+        heading={title}
+        headingRef={headingRef}
+        headingMeta={
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>{event.title}</span>
+            <ScorekeeperNetworkBadge />
           </div>
-        </header>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-          <p>
-            {event.title}
-            {scorekeeperActions && ' · ผู้บันทึกคะแนน'}
-          </p>
-          <ScorekeeperNetworkBadge />
-        </div>
-        <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
-          {title}
-        </h1>
-        {children}
-        {scorekeeperActions && (
-          <nav
-            className="mt-4 grid items-center gap-3 border-t pt-4 text-sm text-muted-foreground sm:grid-cols-[1fr_auto_1fr]"
-            aria-label="พื้นที่ผู้บันทึกคะแนน"
-          >
-            {event.visibility === 'public' && ['active', 'archived'].includes(event.status) && (
-              <div className="sm:justify-self-start">
-                <Action href={eventPath(event.slug)}>
-                  <ArrowLeft size={15} aria-hidden="true" />
-                  กลับสู่หน้าสาธารณะ
-                </Action>
-              </div>
-            )}
-            <p className="text-center text-xs">© VERSPORT · ระบบบริหารจัดการแข่งขันกีฬา</p>
-            <div className="grid sm:justify-self-end">{scorekeeperActions}</div>
-          </nav>
+        }
+        headerActions={headerActions}
+        breadcrumbs={breadcrumbs}
+        navigation={(onSelect) => (
+          <ControlPanelNavigation
+            ariaLabel="เมนูผู้บันทึกคะแนน"
+            groups={navGroups}
+            selected="assigned"
+            onSelect={onSelect}
+            switcher={null}
+            footer={
+              scorekeeperActions && (
+                <SidebarLogout>
+                  <LogOut
+                    size={15}
+                    aria-hidden="true"
+                    className="shrink-0 text-muted-foreground"
+                  />
+                  {scorekeeperActions}
+                </SidebarLogout>
+              )
+            }
+          />
         )}
-      </main>
+      >
+        <div className={scoreEntry ? 'mx-auto grid w-full max-w-5xl min-w-0 gap-4' : 'grid min-w-0 gap-4'}>
+          {children}
+        </div>
+      </ControlPanelFrame>
     </ThemeScope>
   );
 }
@@ -1150,46 +1266,46 @@ export function AccountControlLayout({
         context={
           isPlatformAdmin ? (
             <>
-              <p>จัดการแพลตฟอร์ม</p>
+              <p>ศูนย์ควบคุมแพลตฟอร์ม</p>
               <small>Super Admin</small>
             </>
           ) : primaryManage ? (
             <>
               <p>{primaryManageTitle}</p>
-              <small>Event Admin · {slug}</small>
+              <small>ศูนย์จัดการงานกีฬา · {slug}</small>
             </>
           ) : (
             <>
-              <p>VERSPORT CONTROL</p>
+              <p>ศูนย์รวมพื้นที่ทำงาน</p>
               <small>{profile.name}</small>
             </>
           )
         }
         mobileLabel={
-          isPlatformAdmin ? 'Super Admin' : primaryManage ? primaryManageTitle : 'บัญชีผู้ใช้'
+          isPlatformAdmin ? 'ศูนย์ควบคุมแพลตฟอร์ม' : primaryManage ? primaryManageTitle : 'ศูนย์รวมพื้นที่ทำงาน'
         }
         drawerDescription={
           isPlatformAdmin
-            ? 'Super Admin · จัดการแพลตฟอร์ม'
+            ? 'ศูนย์ควบคุมแพลตฟอร์ม · Super Admin'
             : primaryManage
-              ? 'Event Admin · ' + primaryManageTitle
+              ? 'ศูนย์จัดการงานกีฬา · ' + primaryManageTitle
               : profile.email
         }
         topbarTitle={
           isPlatformAdmin
-            ? 'Super Admin / แพลตฟอร์ม'
+            ? 'ศูนย์ควบคุมแพลตฟอร์ม / บัญชีและพื้นที่ทำงาน'
             : primaryManage
-              ? 'Event Admin / ' + primaryManageTitle
-              : 'บัญชีและพื้นที่ทำงาน'
+              ? 'ศูนย์จัดการงานกีฬา / ' + primaryManageTitle
+              : 'ศูนย์รวมพื้นที่ทำงาน'
         }
         scopeLabel={
           isPlatformAdmin
             ? mode === 'real'
-              ? 'สิทธิ์ระดับส่วนกลาง'
-              : 'บัญชีจำลอง · สิทธิ์ระดับส่วนกลาง'
+              ? 'ตำแหน่งปัจจุบัน: ศูนย์ควบคุมแพลตฟอร์ม (Super Admin)'
+              : 'ตำแหน่งปัจจุบัน: ศูนย์ควบคุมแพลตฟอร์ม (จำลอง)'
             : primaryManage
-              ? 'ขอบเขตงาน: ' + slug
-              : profile.email
+              ? 'ตำแหน่งปัจจุบัน: /e/' + slug + '/manage'
+              : 'ตำแหน่งปัจจุบัน: /me/workspaces'
         }
         selected={section}
         quickNavItems={quickNavItems}

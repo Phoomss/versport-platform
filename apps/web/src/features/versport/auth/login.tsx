@@ -22,7 +22,7 @@ import { safeReturnPath } from './membership';
 import { useAuth } from './provider';
 
 export function Login() {
-  const { adapter, session, state } = useAuth();
+  const { adapter, session, state, profile } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
   const [challenge, setChallenge] = useState<{ token: string; epoch: number } | null>(null);
@@ -54,6 +54,21 @@ export function Login() {
       )}
       {params.get('logout') === 'unconfirmed' && (
         <AuthAlert kind="warning">ล้างเซสชันบนอุปกรณ์นี้แล้ว แต่ยังยืนยันผลการออกจากระบบกับเซิร์ฟเวอร์ไม่ได้</AuthAlert>
+      )}
+      {profile && !mfa && (
+        <AuthAlert kind="success">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              เข้าสู่ระบบอยู่แล้วในชื่อ <strong>{profile.name.trim() || profile.email}</strong>
+            </span>
+            <ShadcnButton asChild variant="default" size="sm" className="text-xs">
+              <Link href={safeReturnPath(params.get('returnTo'), profile)}>
+                ไปศูนย์รวมพื้นที่ทำงาน
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </ShadcnButton>
+          </div>
+        </AuthAlert>
       )}
       <noscript>เปิดใช้งาน JavaScript เพื่อเข้าสู่ระบบ</noscript>
       <Card className="rounded-2xl border-border/80 bg-card p-0 shadow-[0_14px_38px_rgba(17,23,16,0.08)]">
