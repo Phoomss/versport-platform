@@ -914,6 +914,7 @@ export function PublicEvent({
       theme={theme}
       selected={selected}
       activeSection={route.section}
+      contentIdentity={`${route.section}/${route.resourceId ?? ''}`}
       published={real}
     >
       {real && (

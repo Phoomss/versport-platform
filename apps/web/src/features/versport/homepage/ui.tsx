@@ -5,7 +5,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 export const panel =
   'rounded-[1.5rem] border border-[var(--home-line)] bg-[var(--home-panel)] shadow-[var(--home-shadow)]';
 const action =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-3.5 py-2 text-sm font-semibold transition motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-3.5 py-2 text-sm font-semibold transition-[color,background-color,border-color,transform] [transition-duration:var(--motion-feedback)] [transition-timing-function:var(--motion-ease)] motion-safe:active:scale-[0.98] motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
 export const button = `${action} border-[var(--home-line)] bg-[var(--home-panel)] hover:border-[var(--home-accent)]`;
 export const primary = `${action} border-transparent bg-[var(--home-lime)] text-[var(--home-ink)] hover:shadow-[0_0_20px_#c6f43250]`;
 

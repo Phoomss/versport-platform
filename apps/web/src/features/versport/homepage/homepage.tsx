@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { BrandLogo } from '../brand-logo';
 import { GlassBottomNavigation, glassNavigationClearance } from '../glass-bottom-navigation';
 import { ThemeScope } from '../theme-scope';
@@ -50,6 +50,7 @@ const defaultFilters: ExplorerFilters = {
   page: 1,
 };
 const featuredPriority = { active: 0, upcoming: 0, archived: 1, undated: 2 };
+const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 function goToCatalog() {
   document.getElementById('events')?.scrollIntoView({ block: 'start' });
@@ -80,11 +81,11 @@ export function PublicHomepage({
   readStandings?: StandingsReader;
 }) {
   const params = useSearchParams();
-  const [mode, setMode] = useState<ThemeMode>('dark');
-  const [activeSection, setActiveSection] = useState('#home');
+  const [mode, setMode] = useState<ThemeMode>();
+  const [activeSection, setActiveSection] = useState('');
   const [heroSearch, setHeroSearch] = useState('');
   const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
+  useBeforePaint(() => {
     const sync = () => {
       const hash = window.location.hash;
       setActiveSection(mobileNavigation.some(({ href }) => href === hash) ? hash : '#home');
@@ -93,7 +94,7 @@ export function PublicHomepage({
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, []);
-  useEffect(() => {
+  useBeforePaint(() => {
     const preference = window.matchMedia('(prefers-color-scheme: dark)');
     const sync = () => setMode(preference.matches ? 'dark' : 'light');
     sync();
@@ -198,7 +199,7 @@ export function PublicHomepage({
   return (
     <ThemeScope
       theme={{ preset: 'Athletic', mode }}
-      data-homepage-mode={mode}
+      data-homepage-mode={mode ?? 'system'}
       className="min-h-dvh bg-[var(--home-base)] font-[Inter,'Noto_Sans_Thai',system-ui,sans-serif] text-[var(--home-text)]"
     >
       <div id="home" className="pt-2 sm:pt-3">
@@ -265,7 +266,7 @@ export function PublicHomepage({
             </p>
             <h1
               lang="en"
-              className="mb-5 mt-4 text-[clamp(2rem,9.6vw,6rem)] font-black italic leading-[1.02] tracking-[-0.055em] motion-safe:animate-[homepage-enter_750ms_ease-out_both] sm:mt-5 sm:text-[clamp(3rem,7vw,6rem)]"
+              className="mb-5 mt-4 text-[clamp(2rem,9.6vw,6rem)] font-black italic leading-[1.02] tracking-[-0.055em] motion-safe:animate-[homepage-enter_var(--motion-entrance)_var(--motion-ease)_both] sm:mt-5 sm:text-[clamp(3rem,7vw,6rem)]"
             >
               EVERY SPORT.
               <br />

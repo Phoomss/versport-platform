@@ -28,6 +28,7 @@ import { ShadcnButton } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ShadcnSelect } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { navigationFeedback, SlidingIndicator } from './navigation-motion';
 import { LogoutActions } from './auth/account';
 import {
   ControlPanelFrame,
@@ -732,6 +733,10 @@ export function TeamWorkspace({
         topbarTitle={`ผู้จัดการทีม / ${event.title}`}
         scopeLabel={team ? `ทีมที่ดูแล: ${team.name}` : `ขอบเขตงาน: ${event.slug}`}
         selected={selectedNav}
+        viewMotion={{
+          identity: view === 'match' ? `match/${matchId}` : view,
+          order: quickNavItems.findIndex(({ key }) => key === view),
+        }}
         quickNavItems={quickNavItems}
         heading={viewMeta[view].title}
         headingRef={heading}
@@ -1044,13 +1049,15 @@ export function TeamWorkspace({
               <Tabs value={filter} onValueChange={setFilter}>
                 <TabsList
                   aria-label="กรองการแข่งขัน"
-                  className="grid w-full min-w-0 grid-cols-3 rounded-xl border border-border bg-card p-1 sm:inline-grid sm:w-auto"
+                  className="relative grid w-full min-w-0 grid-cols-3 rounded-xl border border-border bg-card p-1 sm:inline-grid sm:w-auto"
                 >
+                  <SlidingIndicator activeKey={filter} underline />
                   {filters.map(({ value, label }) => (
                     <TabsTrigger
                       key={value}
                       value={value}
-                      className="min-h-11 min-w-0 whitespace-normal rounded-lg px-2 text-xs font-semibold sm:px-5 sm:text-sm"
+                      data-motion-tab=""
+                      className={`${navigationFeedback} min-h-11 min-w-0 whitespace-normal rounded-lg px-2 text-xs font-semibold data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none sm:px-5 sm:text-sm`}
                     >
                       {label} ({filterCounts[value]})
                     </TabsTrigger>

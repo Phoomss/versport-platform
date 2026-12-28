@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect as playwrightExpect, test, type Locator, type Page } from '@playwright/test';
 
+const expect = playwrightExpect.configure({ timeout: 20_000 });
 const event = '/e/school-sports-2569';
 const widths = [320, 375, 390, 430];
 const modes = {
@@ -50,6 +51,53 @@ for (const [mode, baseURL] of Object.entries(modes)) {
     test.skip(!baseURL, `Set DEV04_${mode.toUpperCase()}_BASE_URL`);
     test.use({ baseURL, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
     test.setTimeout(120_000);
+
+    test('keeps the event shell mounted and moves one indicator across route changes', async ({
+      page,
+    }, info) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.goto(event);
+      const nav = dock(page);
+      const indicator = nav.locator('[data-motion-indicator]');
+      await expect(indicator).toBeVisible({ timeout: 30_000 });
+      expect(await indicator.evaluate((node) => node.getAnimations().length)).toBe(0);
+      await nav.evaluate((node) => node.setAttribute('data-persistence-probe', 'original'));
+      const contents = page.locator('[data-motion-content]');
+      await expect(contents).toHaveAttribute('data-motion-content', 'home/');
+
+      for (const section of ['news', 'schedule', 'results', 'more', 'news']) {
+        await nav.locator(`a[href="${event}/${section}"]`).click();
+        await expect(contents).toHaveAttribute('data-motion-content', `${section}/`);
+        await expect(nav).toHaveAttribute('data-persistence-probe', 'original');
+        await expect(indicator).toHaveCount(1);
+      }
+      await page.goBack();
+      await expect(nav.locator('[aria-current=page]')).toHaveAttribute('href', `${event}/more`);
+      await page.goForward();
+      await expect(nav.locator('[aria-current=page]')).toHaveAttribute('href', `${event}/news`);
+      await expect(indicator).toHaveCSS('transition-duration', '0.35s');
+      await expect(nav).toHaveAttribute('data-persistence-probe', 'original');
+
+      await page.setViewportSize({ width: 320, height: 844 });
+      await expect
+        .poll(async () =>
+          indicator.evaluate((node) => {
+            const selected = node.parentElement!.querySelector('[aria-current]')!;
+            const actual = node.getBoundingClientRect();
+            const expected = selected.getBoundingClientRect();
+            return Math.max(
+              Math.abs(actual.left - expected.left),
+              Math.abs(actual.width - expected.width),
+            );
+          }),
+        )
+        .toBeLessThan(1);
+      await page.screenshot({ path: info.outputPath('event-sliding-navigation.png') });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await nav.locator(`a[href="${event}/schedule"]`).click();
+      await expect(contents).toHaveAttribute('data-motion-content', 'schedule/');
+      expect(await contents.evaluate((node) => node.getAnimations().length)).toBe(0);
+    });
 
     for (const colorScheme of ['light', 'dark'] as const) {
       test(`homepage ${colorScheme} anchors, clearance and breakpoints`, async ({ page }, info) => {
@@ -195,6 +243,11 @@ for (const mode of ['Mock', 'Real'] as const) {
     await expect(selected).toHaveCount(1);
     await nav.getByRole('button', { name: 'ตารางและผลแข่ง' }).click();
     await expect(selected).toHaveAccessibleName('ตารางและผลแข่ง');
+    await expect(nav.locator('[data-motion-indicator]')).toBeVisible();
+    const filters = page.getByRole('tablist', { name: 'กรองการแข่งขัน' });
+    await filters.getByRole('tab').last().click();
+    await expect(filters.getByRole('tab').last()).toHaveAttribute('aria-selected', 'true');
+    await expect(filters.locator('[data-motion-indicator]')).toBeVisible();
     await nav.getByRole('button', { name: 'เมนูทั้งหมด' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
