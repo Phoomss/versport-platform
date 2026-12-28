@@ -5,12 +5,22 @@ import { RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ShadcnButton } from '@/components/ui/button';
+import {
+  tenantListCertificatesApi,
+  tenantListDisputesApi,
+  tenantListTeamAthletesApi,
+} from '../../../lib/api-event-admin-extended';
 import { SessionGate } from '../auth/account';
 import type { AuthorizedRequestFn } from '../auth/real-adapter';
 import { AdapterError } from '../contracts';
 import { TeamWorkspace } from '../team-workspace';
 import { ThemeScope } from '../theme-scope';
-import { TeamAlert, TeamError, TeamSkeleton } from './operation-ui';
+import {
+  TeamAlert,
+  TeamError,
+  TeamSkeleton,
+  type TeamOperationalSummary,
+} from './operation-ui';
 import { TeamOperations } from './operations';
 import { loadPublishedTeamCompetition, loadTeamContext } from './real-adapter';
 
@@ -43,6 +53,61 @@ export function RealTeamManagerWorkspace({
       workspace && memberTeam && isPublished
         ? ({ signal }) => loadPublishedTeamCompetition(workspace.scope, memberTeam.id, signal)
         : skipToken,
+  });
+
+  const opsKey = memberTeam ? [...key, 'operations', memberTeam.id] : [...key, 'operations'];
+  const summaryEnabled = Boolean(workspace && memberTeam);
+
+  const athletesSummary = useQuery({
+    queryKey: [...opsKey, 'athletes', 'summary'],
+    queryFn:
+      workspace && memberTeam
+        ? ({ signal }) =>
+            request((token) =>
+              tenantListTeamAthletesApi(
+                token,
+                slug,
+                memberTeam.id,
+                { page: 1, limit: 100 },
+                signal,
+              ),
+            )
+        : skipToken,
+    enabled: summaryEnabled,
+  });
+
+  const disputesSummary = useQuery({
+    queryKey: [...opsKey, 'disputes', 'summary'],
+    queryFn:
+      workspace && memberTeam
+        ? ({ signal }) =>
+            request((token) =>
+              tenantListDisputesApi(
+                token,
+                slug,
+                { teamId: memberTeam.id, page: 1, limit: 50 },
+                signal,
+              ),
+            )
+        : skipToken,
+    enabled: summaryEnabled,
+  });
+
+  const certsSummary = useQuery({
+    queryKey: [...opsKey, 'certificates', 'summary'],
+    queryFn:
+      workspace && memberTeam
+        ? ({ signal }) =>
+            request((token) =>
+              tenantListCertificatesApi(
+                token,
+                slug,
+                { teamId: memberTeam.id, page: 1, limit: 50 },
+                signal,
+              ),
+            )
+        : skipToken,
+    enabled: summaryEnabled,
   });
 
   if (context.isPending)
@@ -129,6 +194,7 @@ export function RealTeamManagerWorkspace({
     ) : competition.isPending ? (
       <TeamSkeleton label="กำลังโหลดข้อมูลการแข่งขันของทีม…" />
     ) : undefined);
+
   const event = context.data.event;
   const now = Date.now();
   const registrationClosed = Boolean(
@@ -140,23 +206,65 @@ export function RealTeamManagerWorkspace({
     request,
     eventId: context.data.scope.id,
     teamId: memberTeam.id,
-    key: [...key, 'operations', memberTeam.id],
+    key: opsKey,
     readOnly: event.status !== 'active',
     registrationClosed,
   };
+
+  const scopedAthletes =
+    athletesSummary.data?.items.filter(
+      (a) => a.teamId === memberTeam?.id && a.eventId === context.data.scope.id,
+    ) ?? [];
+  const scopedDisputes =
+    disputesSummary.data?.items.filter(
+      (d) => d.teamId === memberTeam?.id && d.eventId === context.data.scope.id,
+    ) ?? [];
+  const scopedCerts =
+    certsSummary.data?.items.filter(
+      (c) => c.teamId === memberTeam?.id && c.eventId === context.data.scope.id,
+    ) ?? [];
+
+  const summary: TeamOperationalSummary | undefined = memberTeam
+    ? {
+        athletesTotal: athletesSummary.data?.pagination.total ?? scopedAthletes.length,
+        athletesVerified: scopedAthletes.filter((a) => a.isVerified).length,
+        athletesNeedsFix: scopedAthletes.filter((a) => !a.isVerified && Boolean(a.rejectionReason))
+          .length,
+        athletesPending: scopedAthletes.filter((a) => !a.isVerified && !a.rejectionReason).length,
+        athletesActiveEid: scopedAthletes.filter((a) => a.hasActiveEid).length,
+        disputesOpen: scopedDisputes.filter((d) => ['open', 'under_review'].includes(d.status))
+          .length,
+        disputesTotal: disputesSummary.data?.pagination.total ?? scopedDisputes.length,
+        certificatesReady: scopedCerts.filter((c) => c.status === 'active' && c.pdfReady).length,
+        certificatesTotal: certsSummary.data?.pagination.total ?? scopedCerts.length,
+        loading:
+          athletesSummary.isPending || disputesSummary.isPending || certsSummary.isPending,
+      }
+    : undefined;
 
   return (
     <TeamWorkspace
       key={teamId}
       registrationClosed={registrationClosed}
+      summary={summary}
       renderOperations={
         teamScope
-          ? ({ tab, onTabChange, initialDisputeMatchId, clearInitialDisputeMatchId }) => (
+          ? ({
+              tab,
+              onTabChange,
+              initialEntryId,
+              clearInitialEntryId,
+              initialDisputeMatchId,
+              clearInitialDisputeMatchId,
+            }) => (
               <TeamOperations
                 scope={teamScope}
                 competition={published}
                 activeTab={tab}
                 onTabChange={onTabChange}
+                summary={summary}
+                initialEntryId={initialEntryId}
+                clearInitialEntryId={clearInitialEntryId}
                 initialDisputeMatchId={initialDisputeMatchId}
                 clearInitialDisputeMatchId={clearInitialDisputeMatchId}
               />

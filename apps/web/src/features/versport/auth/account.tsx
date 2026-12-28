@@ -171,12 +171,18 @@ export function Account({ profile }: { profile: Session }) {
   return (
     <PlatformLayout
       heading="เปลี่ยนรหัสผ่าน"
+      sectionLabel="เปลี่ยนรหัสผ่าน"
       subtitle="หลังเปลี่ยนรหัสผ่าน ระบบจะออกจากระบบทุกอุปกรณ์เพื่อให้คุณเข้าสู่ระบบใหม่"
+      breadcrumbs={[
+        { label: 'ศูนย์รวมพื้นที่ทำงาน', href: '/me/workspaces' },
+        { label: 'บัญชีและความปลอดภัย', href: '/me/account' },
+        { label: 'เปลี่ยนรหัสผ่าน' },
+      ]}
       actions={
         <ShadcnButton asChild variant="outline">
           <Link href="/me/account">
             <ArrowLeft size={15} aria-hidden="true" />
-            กลับบัญชีของฉัน
+            กลับบัญชีและความปลอดภัย
           </Link>
         </ShadcnButton>
       }

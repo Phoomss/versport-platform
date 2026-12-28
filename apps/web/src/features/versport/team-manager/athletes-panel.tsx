@@ -2,18 +2,21 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertCircle,
+  CheckCircle2,
   Download,
   IdCard,
   ImageOff,
   Pencil,
   QrCode,
   Search,
+  Sparkles,
   Upload,
   UserPlus,
   Users,
 } from 'lucide-react';
 import QRCode from 'qrcode';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ShadcnButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ShadcnInput } from '@/components/ui/input';
@@ -34,6 +37,7 @@ import {
 import {
   EmptyPanel,
   SearchField,
+  StatStrip,
   StatusDotBadge,
   TableCard,
   TableFooter,
@@ -48,6 +52,7 @@ import {
   TeamDialog,
   TeamError,
   TeamField,
+  type TeamOperationalSummary,
   type TeamScope,
 } from './operation-ui';
 
@@ -57,9 +62,11 @@ const identifiers = {
   employee_code: 'รหัสบุคลากร',
 } as const;
 
+type StatusFilter = 'all' | 'verified' | 'pending' | 'rejected' | 'eid';
+
 function AthleteAvatar({ src, large = false }: { src?: string | null; large?: boolean }) {
   const [failed, setFailed] = useState(false);
-  const safeSrc = src ? privateDownloadUrl(src) : undefined;
+  const safeSrc = src?.startsWith('blob:') ? src : src ? privateDownloadUrl(src) : undefined;
   return (
     <span
       className={`grid shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-muted text-muted-foreground ${
@@ -80,10 +87,17 @@ function AthleteAvatar({ src, large = false }: { src?: string | null; large?: bo
   );
 }
 
-export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
+export function TeamAthletesPanel({
+  scope,
+  summary,
+}: {
+  scope: TeamScope;
+  summary?: TeamOperationalSummary;
+}) {
   const client = useQueryClient();
   const [search, setSearch] = useState('');
   const [input, setInput] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState<'create' | 'import'>();
   const [selected, setSelected] = useState<{ athlete: AthleteItemDto; openEid?: boolean }>();
@@ -111,6 +125,26 @@ export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
       (athlete) => athlete.teamId === scope.teamId && athlete.eventId === scope.eventId,
     ) ?? [];
 
+  const filteredItems = scopedItems.filter((athlete) => {
+    if (statusFilter === 'verified') return athlete.isVerified;
+    if (statusFilter === 'rejected') return !athlete.isVerified && Boolean(athlete.rejectionReason);
+    if (statusFilter === 'pending') return !athlete.isVerified && !athlete.rejectionReason;
+    if (statusFilter === 'eid') return athlete.hasActiveEid;
+    return true;
+  });
+
+  const totalCount = summary?.athletesTotal ?? data?.pagination.total ?? scopedItems.length;
+  const verifiedCount =
+    summary?.athletesVerified ?? scopedItems.filter((a) => a.isVerified).length;
+  const needsFixCount =
+    summary?.athletesNeedsFix ??
+    scopedItems.filter((a) => !a.isVerified && Boolean(a.rejectionReason)).length;
+  const pendingCount =
+    summary?.athletesPending ??
+    scopedItems.filter((a) => !a.isVerified && !a.rejectionReason).length;
+  const eidCount =
+    summary?.athletesActiveEid ?? scopedItems.filter((a) => a.hasActiveEid).length;
+
   function refresh(text: string) {
     setMessage(text);
     void client.invalidateQueries({ queryKey });
@@ -125,8 +159,72 @@ export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
       )}
       {message && <TeamAlert variant="success">{message}</TeamAlert>}
 
+      {/* Clickable KPI StatStrip for quick status filtering */}
+      <StatStrip
+        label="สรุปสถานะนักกีฬาของทีม"
+        items={[
+          {
+            key: 'all',
+            label: 'นักกีฬาทั้งหมด',
+            value: totalCount,
+            caption: 'คลิกเพื่อดูทุกคน',
+            icon: Users,
+            tone: 'default',
+            active: statusFilter === 'all',
+            onClick: () => setStatusFilter('all'),
+          },
+          {
+            key: 'verified',
+            label: 'รับรองแล้ว',
+            value: verifiedCount,
+            caption: 'ผ่านการตรวจจากผู้จัด',
+            icon: CheckCircle2,
+            tone: verifiedCount > 0 ? 'live' : 'default',
+            active: statusFilter === 'verified',
+            onClick: () =>
+              setStatusFilter((current) => (current === 'verified' ? 'all' : 'verified')),
+          },
+          {
+            key: 'pending',
+            label: needsFixCount > 0 ? 'ต้องแก้ไขข้อมูล' : 'รอผู้จัดรับรอง',
+            value: needsFixCount > 0 ? needsFixCount : pendingCount,
+            caption:
+              needsFixCount > 0
+                ? `และรอรับรองอีก ${pendingCount} คน`
+                : 'อยู่ระหว่างตรวจรับรอง',
+            icon: AlertCircle,
+            tone: needsFixCount > 0 ? 'danger' : pendingCount > 0 ? 'warning' : 'default',
+            active:
+              needsFixCount > 0 ? statusFilter === 'rejected' : statusFilter === 'pending',
+            onClick: () =>
+              setStatusFilter((current) => {
+                const target: StatusFilter = needsFixCount > 0 ? 'rejected' : 'pending';
+                return current === target ? 'all' : target;
+              }),
+          },
+          {
+            key: 'eid',
+            label: 'มีบัตร E-ID พร้อมใช้',
+            value: eidCount,
+            caption: 'เปิด QR เช็กชื่อข้างสนาม',
+            icon: QrCode,
+            tone: eidCount > 0 ? 'finished' : 'default',
+            active: statusFilter === 'eid',
+            onClick: () => setStatusFilter((current) => (current === 'eid' ? 'all' : 'eid')),
+          },
+        ]}
+      />
+
       <TableCard>
-        <TableToolbar countText={data ? `ทั้งหมด ${data.pagination.total} คน` : undefined}>
+        <TableToolbar
+          countText={
+            data
+              ? statusFilter === 'all'
+                ? `ทั้งหมด ${data.pagination.total} คน`
+                : `แสดง ${filteredItems.length} จาก ${scopedItems.length} คนในหน้านี้`
+              : undefined
+          }
+        >
           <form
             className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
             onSubmit={(event) => {
@@ -168,12 +266,43 @@ export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
           )}
         </TableToolbar>
 
+        {/* Quick 1-click Status Filter Pills */}
+        {scopedItems.length > 0 && (
+          <div
+            role="group"
+            aria-label="กรองสถานะนักกีฬา"
+            className="flex flex-wrap items-center gap-1.5 border-b border-border bg-muted/20 px-4 py-2.5 sm:px-5"
+          >
+            {(
+              [
+                ['all', 'ทั้งหมด'],
+                ['verified', 'รับรองแล้ว'],
+                ['pending', 'รอรับรอง'],
+                ['rejected', 'ต้องแก้ไข'],
+                ['eid', 'มี E-ID'],
+              ] as const
+            ).map(([key, label]) => (
+              <ShadcnButton
+                key={key}
+                type="button"
+                size="sm"
+                variant={statusFilter === key ? 'default' : 'ghost'}
+                aria-pressed={statusFilter === key}
+                onClick={() => setStatusFilter(key)}
+                className="h-auto min-h-11 px-3 text-xs"
+              >
+                {label}
+              </ShadcnButton>
+            ))}
+          </div>
+        )}
+
         <ReadState query={query}>
           {data &&
-            (scopedItems.length ? (
+            (filteredItems.length ? (
               <>
                 <ul aria-label="นักกีฬาของทีม" className="divide-y divide-border">
-                  {scopedItems.map((athlete) => (
+                  {filteredItems.map((athlete) => (
                     <li
                       key={athlete.id}
                       className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between sm:px-5"
@@ -230,12 +359,12 @@ export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
                         )}
                         <ShadcnButton
                           type="button"
-                          variant="outline"
+                          variant={athlete.rejectionReason ? 'default' : 'outline'}
                           size="sm"
                           onClick={() => setSelected({ athlete })}
                           className="px-3.5 text-xs"
                         >
-                          รายละเอียด
+                          {athlete.rejectionReason ? 'แก้ไข' : 'รายละเอียด'}
                         </ShadcnButton>
                       </div>
                     </li>
@@ -253,16 +382,32 @@ export function TeamAthletesPanel({ scope }: { scope: TeamScope }) {
               <div className="p-4 sm:p-6">
                 <EmptyPanel
                   icon={Users}
-                  title={search ? 'ไม่พบนักกีฬาตามคำค้น' : 'ทีมนี้ยังไม่มีรายชื่อนักกีฬา'}
+                  title={
+                    statusFilter !== 'all'
+                      ? 'ไม่พบนักกีฬาในสถานะที่เลือก'
+                      : search
+                        ? 'ไม่พบนักกีฬาตามคำค้น'
+                        : 'ทีมนี้ยังไม่มีรายชื่อนักกีฬา'
+                  }
                   description={
-                    search
-                      ? 'ลองเปลี่ยนคำค้นหาหรือล้างช่องค้นหาเพื่อดูรายชื่อทั้งหมด'
-                      : canWrite
-                        ? 'เริ่มลงทะเบียนนักกีฬาทีละคน หรือนำเข้าหลายคนพร้อมกันเพื่อนำไปจัดลงรุ่นแข่งขัน'
-                        : 'ยังไม่มีข้อมูลนักกีฬาที่ลงทะเบียนในทีมนี้'
+                    statusFilter !== 'all'
+                      ? 'กดแสดงทั้งหมดเพื่อกลับไปดูรายชื่อนักกีฬาทุกคนของทีม'
+                      : search
+                        ? 'ลองเปลี่ยนคำค้นหาหรือล้างช่องค้นหาเพื่อดูรายชื่อทั้งหมด'
+                        : canWrite
+                          ? 'เริ่มลงทะเบียนนักกีฬาทีละคน หรือนำเข้าหลายคนพร้อมกันเพื่อนำไปจัดลงรุ่นแข่งขัน'
+                          : 'ยังไม่มีข้อมูลนักกีฬาที่ลงทะเบียนในทีมนี้'
                   }
                   action={
-                    canWrite && !search ? (
+                    statusFilter !== 'all' ? (
+                      <ShadcnButton
+                        type="button"
+                        variant="outline"
+                        onClick={() => setStatusFilter('all')}
+                      >
+                        แสดงนักกีฬาทั้งหมด
+                      </ShadcnButton>
+                    ) : canWrite && !search ? (
                       <div className="flex flex-wrap justify-center gap-2">
                         <ShadcnButton
                           type="button"
@@ -339,6 +484,18 @@ function AthleteDetail({
   const [edit, setEdit] = useState(false);
   const [card, setCard] = useState<{ data: AthleteEidCardDto; qr: string }>();
   const [autoTriggered, setAutoTriggered] = useState(false);
+  const [pendingPhotoFile, setPendingPhotoFile] = useState<File | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pendingPhotoFile) {
+      setPhotoPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(pendingPhotoFile);
+    setPhotoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [pendingPhotoFile]);
 
   const query = useQuery({
     queryKey: [...scope.key, 'athlete', athleteId],
@@ -355,6 +512,7 @@ function AthleteDetail({
         tenantUploadTeamAthletePhotoApi(token, scope.slug, scope.teamId, athleteId, file),
       ),
     onSuccess: () => {
+      setPendingPhotoFile(null);
       void query.refetch();
       changed('บันทึกรูปนักกีฬาแล้ว');
     },
@@ -452,7 +610,11 @@ function AthleteDetail({
         {athlete ? (
           <div className="grid gap-4">
             <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-4 [overflow-wrap:anywhere]">
-              <AthleteAvatar key={athlete.photoSignedUrl} src={athlete.photoSignedUrl} large />
+              <AthleteAvatar
+                key={photoPreviewUrl ?? athlete.photoSignedUrl}
+                src={photoPreviewUrl ?? athlete.photoSignedUrl}
+                large
+              />
               <dl className="grid content-start gap-2 text-sm">
                 <div>
                   <dt className="text-xs text-muted-foreground">ชื่อ-นามสกุล</dt>
@@ -527,11 +689,17 @@ function AthleteDetail({
                     name="photo"
                     accept="image/jpeg,image/png,image/webp"
                     required
+                    onChange={(event) => setPendingPhotoFile(event.target.files?.[0] ?? null)}
                   />
                 </TeamField>
+                {photoPreviewUrl && (
+                  <p className="text-xs font-medium text-accent-foreground">
+                    แสดงตัวอย่างรูปใหม่ด้านบนแล้ว กด “บันทึกรูป” เพื่อยืนยันการอัปโหลด
+                  </p>
+                )}
                 <ShadcnButton
                   type="submit"
-                  variant="outline"
+                  variant={photoPreviewUrl ? 'default' : 'outline'}
                   className="justify-self-start"
                   disabled={photo.isPending}
                 >
@@ -657,6 +825,31 @@ function AthleteForm({
   );
 }
 
+function parseBulkRows(text: string) {
+  const lines = text
+    .trim()
+    .split(/\r?\n/)
+    .filter((line) => line.trim());
+  const parsed = lines.map((line, index) => {
+    const parts = line.includes('\t') ? line.split('\t') : line.split(',');
+    const [studentCode = '', ...name] = parts;
+    const code = studentCode.trim();
+    const fullName = name.join(' ').trim();
+    const valid =
+      Boolean(code) && code.length <= 64 && fullName.length >= 2 && fullName.length <= 255;
+    return {
+      index,
+      studentCode: code,
+      fullName,
+      valid,
+    };
+  });
+  return {
+    rows: parsed,
+    invalidCount: parsed.filter((row) => !row.valid).length,
+  };
+}
+
 function BulkImport({
   scope,
   close,
@@ -680,6 +873,7 @@ function BulkImport({
     onSuccess: changed,
   });
   const summary = importMutation.data;
+  const preview = parseBulkRows(text);
 
   return (
     <TeamDialog title="นำเข้านักกีฬาหลายคน" pending={importMutation.isPending} close={close}>
@@ -688,50 +882,49 @@ function BulkImport({
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
-          const rows = text
-            .trim()
-            .split(/\r?\n/)
-            .filter((line) => line.trim());
-          const athletes = rows.map((row) => {
-            const [studentCode = '', ...name] = row.split('\t');
-            return {
-              studentCode: studentCode.trim(),
-              fullName: name.join(' ').trim(),
-              identifierType: 'student_code' as const,
-              consentAccepted: true as const,
-            };
-          });
-          if (
-            athletes.length < 1 ||
-            athletes.length > 200 ||
-            athletes.some(
-              ({ studentCode, fullName }) =>
-                !studentCode ||
-                studentCode.length > 64 ||
-                fullName.length < 2 ||
-                fullName.length > 255,
-            )
-          ) {
-            setFeedback('กรอก 1–200 แถว โดยแต่ละแถวมีรหัสนักศึกษาและชื่อครบ (คั่นด้วย Tab)');
+          const { rows, invalidCount } = parseBulkRows(text);
+          if (rows.length < 1 || rows.length > 200 || invalidCount > 0) {
+            setFeedback(
+              'กรอก 1–200 แถว โดยแต่ละแถวมีรหัสนักศึกษาและชื่อครบ (คั่นด้วย Tab หรือเครื่องหมายจุลภาค ,)',
+            );
             return;
           }
           setFeedback('');
           importMutation.mutate({
             mode: form.get('mode') === 'partial' ? 'partial' : 'atomic',
-            athletes,
+            athletes: rows.map(({ studentCode, fullName }) => ({
+              studentCode,
+              fullName,
+              identifierType: 'student_code' as const,
+              consentAccepted: true as const,
+            })),
           });
         }}
       >
-        <p className="rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
-          คัดลอก 2 คอลัมน์จาก Excel หรือ Google Sheets (รหัสนักศึกษา [Tab] ชื่อ-นามสกุล) แล้ววางด้านล่าง
-          รองรับสูงสุด 200 คนต่อครั้ง
-        </p>
-        <TeamField label="รายชื่อนักกีฬา (รหัสนักศึกษาและชื่อ คั่นด้วย Tab)">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+          <span>
+            วาง 2 คอลัมน์จาก Excel / Google Sheets (คั่นด้วย Tab หรือจุลภาค) ได้สูงสุด 200 คนต่อครั้ง
+          </span>
+          {!text.trim() && (
+            <ShadcnButton
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-auto min-h-9 px-2.5 text-xs"
+              onClick={() => setText('654230001\tสมชาย ใจดี\n654230002\tสมหญิง รักเรียน')}
+            >
+              <Sparkles size={13} aria-hidden="true" />
+              ใส่ตัวอย่าง
+            </ShadcnButton>
+          )}
+        </div>
+        <TeamField label="รายชื่อนักกีฬา (รหัสนักศึกษาและชื่อ คั่นด้วย Tab หรือจุลภาค)">
           <ShadcnTextarea
             value={text}
             placeholder={'654230001\tสมชาย ใจดี\n654230002\tสมหญิง รักเรียน'}
             onChange={(event) => {
               setText(event.target.value);
+              setFeedback('');
               importMutation.reset();
             }}
             rows={6}
@@ -739,6 +932,16 @@ function BulkImport({
             maxLength={66_000}
           />
         </TeamField>
+        {preview.rows.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <StatusDotBadge status={preview.invalidCount > 0 ? 'warning' : 'live'}>
+              ตรวจพบ {preview.rows.length} แถว
+              {preview.invalidCount > 0
+                ? ` · รูปแบบไม่ครบ ${preview.invalidCount} แถว`
+                : ' · พร้อมนำเข้า'}
+            </StatusDotBadge>
+          </div>
+        )}
         <TeamField label="เมื่อมีรายการผิดพลาด">
           <ShadcnSelect name="mode">
             <option value="atomic">หยุดนำเข้าทั้งชุด (ปลอดภัยกว่า)</option>

@@ -712,20 +712,20 @@ const adminSectionIcons: Record<keyof typeof adminSections, LucideIcon> = {
 
 const workspaceItem: NavItem = {
   key: 'workspace',
-  href: '/workspace',
-  label: 'เลือกพื้นที่ทำงาน',
+  href: '/me/workspaces',
+  label: 'ศูนย์รวมพื้นที่ทำงาน',
   icon: ArrowLeftRight,
 };
 
 const accountItem: NavItem = {
   key: 'account',
-  href: '/account',
-  label: 'บัญชีของฉัน',
+  href: '/me/account',
+  label: 'บัญชีและความปลอดภัย',
   icon: UserCog,
 };
 
 const workspaceGroup: NavGroup = {
-  title: 'บัญชีและพื้นที่ทำงาน',
+  title: 'หน้าหลักผู้ใช้งานและบัญชี',
   items: [workspaceItem, accountItem],
 };
 
@@ -1035,21 +1035,21 @@ export function ManagementLayout({
       navigation={navigation}
       context={
         <>
-          <p>{platform ? 'จัดการแพลตฟอร์ม' : title}</p>
-          <small>{roleLabel}</small>
+          <p>{platform ? 'ศูนย์ควบคุมแพลตฟอร์ม' : title}</p>
+          <small>{platform ? 'Super Admin · จัดการแพลตฟอร์ม' : `ศูนย์จัดการงานกีฬา · ${roleLabel}`}</small>
         </>
       }
-      mobileLabel={platform ? 'Super Admin' : title}
-      drawerDescription={platform ? 'Super Admin · จัดการแพลตฟอร์ม' : `${roleLabel} · ${title}`}
-      topbarTitle={platform ? title : `${roleLabel} / ${title}`}
+      mobileLabel={platform ? 'ศูนย์ควบคุมแพลตฟอร์ม' : title}
+      drawerDescription={platform ? 'ศูนย์ควบคุมแพลตฟอร์ม · Super Admin' : `ศูนย์จัดการงานกีฬา · ${title}`}
+      topbarTitle={platform ? `ศูนย์ควบคุมแพลตฟอร์ม / ${heading}` : `ศูนย์จัดการงานกีฬา / ${title}`}
       scopeLabel={
         platform
           ? mode === 'real'
-            ? 'สิทธิ์ระดับส่วนกลาง'
-            : 'บัญชีจำลอง · สิทธิ์ระดับส่วนกลาง'
+            ? 'ตำแหน่งปัจจุบัน: ศูนย์ควบคุมแพลตฟอร์ม (Super Admin)'
+            : 'ตำแหน่งปัจจุบัน: ศูนย์ควบคุมแพลตฟอร์ม (จำลอง)'
           : mode === 'real'
-            ? 'ขอบเขตงาน: ' + slug
-            : 'ขอบเขตงาน: ' + slug + ' · จำลอง'
+            ? `ตำแหน่งปัจจุบัน: /e/${slug}/manage`
+            : `ตำแหน่งปัจจุบัน: /e/${slug}/manage · จำลอง`
       }
       selected={route.section ?? ''}
       quickNavItems={quickNavItems}

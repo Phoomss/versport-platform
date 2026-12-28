@@ -18,6 +18,19 @@ import type { AuthorizedRequestFn } from '../auth/real-adapter';
 
 export type TeamOperationTab = 'athletes' | 'rosters' | 'disputes' | 'certificates';
 
+export type TeamOperationalSummary = {
+  athletesTotal: number;
+  athletesVerified: number;
+  athletesNeedsFix: number;
+  athletesPending: number;
+  athletesActiveEid: number;
+  disputesOpen: number;
+  disputesTotal: number;
+  certificatesReady: number;
+  certificatesTotal: number;
+  loading: boolean;
+};
+
 export type TeamScope = {
   slug: string;
   eventId: string;

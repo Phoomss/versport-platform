@@ -60,8 +60,13 @@ export function AccountOverview({ profile }: { profile: Session }) {
 
   return (
     <PlatformLayout
-      heading="บัญชีของฉัน"
-      subtitle="จัดการโปรไฟล์ ดูสิทธิ์ และตั้งค่าความปลอดภัยของบัญชี"
+      heading="บัญชีและความปลอดภัย"
+      sectionLabel="บัญชีและความปลอดภัย"
+      subtitle="จัดการโปรไฟล์ ดูสิทธิ์การเข้าถึง และตั้งค่าความปลอดภัยของบัญชี"
+      breadcrumbs={[
+        { label: 'ศูนย์รวมพื้นที่ทำงาน', href: '/me/workspaces' },
+        { label: 'บัญชีและความปลอดภัย' },
+      ]}
     >
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
         <div className="grid min-w-0 gap-4 lg:gap-6">
