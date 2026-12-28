@@ -94,8 +94,9 @@ async function main() {
   const sportsRes = await apiJson(`/api/v1/e/${EVENT_SLUG}/sports`, { token });
   assert.equal(sportsRes.status, 200);
   const sportsList = sportsRes.body.items ?? sportsRes.body;
-  const sport = sportsList[0];
-  assert.ok(sport, 'Seeded sport missing');
+  // This journey creates team entries and assigns athletes to the roster later.
+  const sport = sportsList.find((item) => item.isActive && item.sportCategory === 'team');
+  assert.ok(sport, 'An active team sport is required for the seeded roster journey');
 
   // Create a dedicated isolated division for this smoke run so reruns never collide
   const runSuffix = String(Date.now()).slice(-6);
