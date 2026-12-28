@@ -356,14 +356,10 @@ export function ControlPanelFrame({
       </div>
       <nav
         data-menu-open={drawer}
-<<<<<<< HEAD
         className={cn(
           'vs-management-bottom-nav fixed inset-x-0 bottom-0 z-[25] grid auto-cols-fr grid-flow-col gap-0.5 border-t border-border bg-[var(--versport-nav-solid)] px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-1.5 shadow-lg data-[menu-open=true]:hidden min-[901px]:hidden',
           viewMotion && 'rounded-t-xl',
         )}
-=======
-        className="fixed inset-x-0 bottom-0 z-[25] grid auto-cols-fr grid-flow-col gap-0.5 border-t border-border bg-[var(--versport-nav-solid)] px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-1.5 shadow-lg data-[menu-open=true]:hidden min-[901px]:hidden"
->>>>>>> origin/develop
         aria-label={quickNavLabel}
       >
         {viewMotion && <SlidingIndicator activeKey={selected} />}

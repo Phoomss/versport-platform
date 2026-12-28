@@ -49,12 +49,7 @@ import {
 } from './public-newsroom';
 import { PublicSupporting } from './public-supporting';
 import { PublicImage, publicImageSource } from './public-supporting/components';
-<<<<<<< HEAD
 import { formatThaiEventDateRange } from './public-supporting/date-range';
-import './public-supporting/screens.css';
-=======
-import { formatThaiEventDateRange } from './public-supporting/directory';
->>>>>>> origin/develop
 import { eventPath, type ScreenRoute } from './routes';
 import { dateLabel } from './ui';
 

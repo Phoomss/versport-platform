@@ -539,7 +539,6 @@ export function PublicLayout({
 
       {/* Mobile Bottom Navigation */}
       {navigation && (
-<<<<<<< HEAD
         <GlassBottomNavigation
           label="เมนูงานกีฬามือถือ"
           items={PUBLIC_NAV_ITEMS.map(({ label, tail, Icon }) => ({
@@ -550,38 +549,6 @@ export function PublicLayout({
           activeHref={eventPath(slug, PUBLIC_NAV_ITEMS.find(({ key }) => key === selected)?.tail)}
           accent={theme.publishedColors?.accent_color}
         />
-=======
-        <nav
-          aria-label="เมนูงานกีฬามือถือ"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-popover/95 px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur-md md:hidden"
-        >
-          <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
-            {PUBLIC_NAV_ITEMS.map(({ key, label, tail, Icon }) => {
-              const active = key === selected;
-              return (
-                <Link
-                  key={key}
-                  href={eventPath(slug, tail)}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1.5 text-[0.7rem] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    active
-                      ? 'bg-primary font-bold text-primary-foreground'
-                      : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground',
-                  )}
-                >
-                  <Icon
-                    className="h-5 w-5 shrink-0"
-                    strokeWidth={active ? 2.1 : 1.75}
-                    aria-hidden="true"
-                  />
-                  <span className="leading-none">{label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </nav>
->>>>>>> origin/develop
       )}
     </ThemeScope>
   );
