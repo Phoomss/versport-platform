@@ -123,10 +123,17 @@ test('real Scorekeeper cancels logout without losing an unsaved draft', async ({
   const transport = await service(page);
   await page.getByRole('link', { name: 'ไปบันทึกแมตช์นี้', exact: true }).click();
   await page.getByRole('spinbutton').first().fill('3');
+  const menu = page.getByRole('button', { name: 'เปิดเมนูผู้บันทึกคะแนน' });
+  const mobile = await menu.isVisible();
+  if (mobile) await menu.click();
   await page.getByRole('button', { name: 'ออกจากระบบ', exact: true }).click();
   const warning = page.getByRole('dialog', { name: 'ออกจากหน้าบันทึกคะแนน?' });
   await expect(warning).toContainText('คะแนนร่าง');
   await warning.getByRole('button', { name: 'อยู่หน้านี้ต่อ' }).click();
+  if (mobile) {
+    const drawer = page.getByRole('dialog', { name: 'เมนูผู้บันทึกคะแนน' });
+    await drawer.getByRole('button', { name: 'ปิด', exact: true }).click();
+  }
   await expect(page).toHaveURL(`${workspace}/matches/${matchId}`);
   await expect(page.getByRole('spinbutton').first()).toHaveValue('3');
   expect(transport.writes).toHaveLength(0);

@@ -12,6 +12,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { connectSocketIoLive } from './live-socket.mjs';
 
 const require = createRequire(import.meta.url);
 const sharp = require('../../apps/api/node_modules/sharp');
@@ -54,93 +55,6 @@ async function apiJson(path, { method = 'GET', token, body, headers = {} } = {})
   return { status: res.status, headers: res.headers, body: json };
 }
 
-function connectSocketIoLive() {
-  return new Promise((resolve, reject) => {
-    const ws = new WebSocket(WS_URL);
-    let ackSeq = 1;
-    const pendingAcks = new Map();
-    const listeners = new Map();
-    let closed = false;
-
-    const client = {
-      get isClosed() {
-        return closed;
-      },
-      on(eventName, fn) {
-        if (!listeners.has(eventName)) listeners.set(eventName, []);
-        listeners.get(eventName).push(fn);
-      },
-      emitWithAck(eventName, payload) {
-        return new Promise((resAck, rejAck) => {
-          const id = ackSeq++;
-          const timer = setTimeout(() => {
-            pendingAcks.delete(id);
-            rejAck(new Error(`Socket.IO ack timeout for ${eventName}`));
-          }, 5000);
-          pendingAcks.set(id, (data) => {
-            clearTimeout(timer);
-            resAck(data);
-          });
-          ws.send(`42/live,${id}${JSON.stringify([eventName, payload])}`);
-        });
-      },
-      close() {
-        ws.close();
-      },
-    };
-
-    const connectTimer = setTimeout(() => reject(new Error('Socket.IO connect timeout')), 5000);
-
-    ws.onmessage = (evt) => {
-      const msg = String(evt.data);
-      if (msg === '2') {
-        ws.send('3'); // Engine.IO pong
-        return;
-      }
-      if (msg.startsWith('0')) {
-        ws.send('40/live,'); // Connect to /live namespace
-        return;
-      }
-      if (msg.startsWith('40/live')) {
-        clearTimeout(connectTimer);
-        resolve(client);
-        return;
-      }
-      if (msg.startsWith('43/live,')) {
-        const rest = msg.slice('43/live,'.length);
-        const bracketIdx = rest.indexOf('[');
-        const id = Number(rest.slice(0, bracketIdx));
-        const parsed = JSON.parse(rest.slice(bracketIdx));
-        const cb = pendingAcks.get(id);
-        if (cb) {
-          pendingAcks.delete(id);
-          cb(parsed[0]);
-        }
-        return;
-      }
-      if (msg.startsWith('42/live,')) {
-        const parsed = JSON.parse(msg.slice('42/live,'.length));
-        const [eventName, payload] = parsed;
-        for (const fn of listeners.get(eventName) ?? []) {
-          fn(payload);
-        }
-      }
-    };
-
-    ws.onclose = () => {
-      closed = true;
-      for (const fn of listeners.get('__close') ?? []) {
-        fn();
-      }
-    };
-
-    ws.onerror = (err) => {
-      clearTimeout(connectTimer);
-      reject(err);
-    };
-  });
-}
-
 async function pollUntil(fn, { timeoutMs = 15000, intervalMs = 300, label = 'condition' } = {}) {
   const deadline = Date.now() + timeoutMs;
   let lastErr;
@@ -171,7 +85,7 @@ async function main() {
     method: 'POST',
     body: { identifier: ADMIN_USERNAME, password: ADMIN_PASSWORD },
   });
-  assert.equal(login.status, 200, `Login failed: ${JSON.stringify(login.body)}`);
+  assert.equal(login.status, 200, `Login failed`);
   const token = login.body.accessToken;
   assert.ok(token, 'Expected JWT accessToken');
   console.log('[PASS] 2. POST /api/v1/auth/login -> 200 JWT issued');
@@ -239,14 +153,12 @@ async function main() {
       ],
     },
   });
-  assert.equal(createMatch.status, 201, `Create match failed: ${JSON.stringify(createMatch.body)}`);
+  assert.equal(createMatch.status, 201, `Create match failed`);
   const match = createMatch.body;
-  console.log(
-    `[PASS] 3. Created live match ${match.id} (obsToken=${match.obsOverlayToken.slice(0, 12)}...)`,
-  );
+  console.log(`[PASS] 3. Created live match ${match.id}`);
 
   // 4. Real Socket.IO + Redis Adapter Broadcast Latency Test (NFR-02 <= 1000ms)
-  const spectatorSocket = await connectSocketIoLive();
+  const spectatorSocket = await connectSocketIoLive(WS_URL);
   const joinAck = await spectatorSocket.emitWithAck('join:match', {
     slug: EVENT_SLUG,
     matchId: match.id,
@@ -288,9 +200,9 @@ async function main() {
   );
 
   // 5. Real OBS Overlay WebSocket Disconnect on Token Rotation (PERM-OBS-01)
-  const obsSocket = await connectSocketIoLive();
+  const obsSocket = await connectSocketIoLive(WS_URL);
   const obsJoinAck = await obsSocket.emitWithAck('join:obs', { token: match.obsOverlayToken });
-  assert.equal(obsJoinAck.ok, true, `join:obs failed: ${JSON.stringify(obsJoinAck)}`);
+  assert.equal(obsJoinAck.ok, true, `join:obs failed`);
 
   const obsRevokedPromise = new Promise((resolve, reject) => {
     const t = setTimeout(
@@ -311,7 +223,7 @@ async function main() {
     method: 'POST',
     token,
   });
-  assert.equal(rotRes.status, 200, `OBS token rotate failed: ${JSON.stringify(rotRes.body)}`);
+  assert.equal(rotRes.status, 200, `OBS token rotate failed`);
   const newObsToken = rotRes.body.obsOverlayToken;
   const obsRevokeResult = await obsRevokedPromise;
   assert.equal(obsRevokeResult.closed, true);
@@ -407,14 +319,14 @@ async function main() {
     token,
     body: { version: submitRes.body.version, client_request_id: `p3-verify-${Date.now()}` },
   });
-  assert.equal(verifyRes.status, 200, `Verify failed: ${JSON.stringify(verifyRes.body)}`);
+  assert.equal(verifyRes.status, 200, `Verify failed`);
 
   const officialRes = await apiJson(`/api/v1/e/${EVENT_SLUG}/matches/${match.id}/officialize`, {
     method: 'POST',
     token,
     body: { version: verifyRes.body.version, client_request_id: `p3-official-${Date.now()}` },
   });
-  assert.equal(officialRes.status, 200, `Officialize failed: ${JSON.stringify(officialRes.body)}`);
+  assert.equal(officialRes.status, 200, `Officialize failed`);
 
   // Register + Verify a Thai-named athlete on Team 1 and assign to Entry 1 for E-Certificate
   const studentCode = `6699${String(Date.now()).slice(-5)}`;
@@ -537,7 +449,6 @@ async function main() {
     EVENT_SLUGS: EVENT_SLUG,
     DIVISION_ID: division.id,
     MATCH_ID: match.id,
-    OBS_TOKEN: newObsToken,
   };
   writeFileSync('/tmp/versport-p3-targets.json', JSON.stringify(envOut, null, 2));
 

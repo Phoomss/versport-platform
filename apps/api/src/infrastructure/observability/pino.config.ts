@@ -1,5 +1,6 @@
 import type { Params } from 'nestjs-pino';
 import type { ApiEnv } from '../../config/env.schema';
+import { redactObsUrl } from './obs-redaction';
 
 /**
  * Redaction paths enforced across all structured JSON logs (NFR-11, AC-NFR-11).
@@ -22,6 +23,7 @@ export const PINO_REDACT_PATHS: string[] = [
   '*.accessToken',
   '*.access_token',
   '*.token',
+  '*.obsOverlayToken',
   '*.secret',
 ];
 
@@ -46,7 +48,7 @@ export function buildPinoHttpConfig(nodeEnv: ApiEnv['NODE_ENV'], logLevel: strin
         }) {
           return {
             method: req.method,
-            url: req.url,
+            url: req.url && redactObsUrl(req.url),
             request_id: req.headers?.['x-request-id'],
           };
         },

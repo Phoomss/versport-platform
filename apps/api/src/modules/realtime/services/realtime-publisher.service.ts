@@ -6,6 +6,7 @@ import {
   matchRoom,
   type MedalUpdatedPayload,
   obsRoom,
+  publicAudienceRoom,
   REALTIME_EVENTS,
   type TickerUpdatedPayload,
 } from '../interfaces/realtime.interfaces';
@@ -24,6 +25,10 @@ export class RealtimePublisherService {
   attachServer(server: Server): void {
     this.server = server;
     this.logger.log('RealtimePublisherService attached to Socket.IO /live server');
+  }
+
+  revokePublicAudience(eventId: string): void {
+    this.server?.in(publicAudienceRoom(eventId)).disconnectSockets(true);
   }
 
   emitMatchScoreUpdated(payload: MatchRealtimeEventPayload): void {
@@ -67,9 +72,8 @@ export class RealtimePublisherService {
   private emitToMatchRooms(eventName: string, payload: MatchRealtimeEventPayload): void {
     if (!this.server) return;
     const targets = [eventRoom(payload.eventId), matchRoom(payload.matchId)];
-    if (payload.obsOverlayToken) {
-      targets.push(obsRoom(payload.obsOverlayToken));
-    }
-    this.server.to(targets).emit(eventName, payload);
+    const { obsOverlayToken, ...update } = payload;
+    if (obsOverlayToken) targets.push(obsRoom(obsOverlayToken));
+    this.server.to(targets).emit(eventName, update);
   }
 }

@@ -66,19 +66,20 @@ test.describe('Scorekeeper verified API contracts', () => {
             ? []
             : [{ ...member, assignedSports: options.empty ? [] : member.assignedSports }],
         });
-      if (path === `/api/v1/public/e/${profile.slug}`)
-        return options.private ? Response.json({}, { status: 404 }) : Response.json(profile);
-      if (path.endsWith('/sports'))
-        return Response.json([
-          {
-            ...sport,
-            divisions: sport.divisions.map((division) => ({
-              ...division,
-              scoreType: options.scoreType ?? division.scoreType,
-            })),
-          },
-        ]);
-      if (path.endsWith('/venues')) return Response.json([venue]);
+      if (path === `/api/v1/e/${profile.slug}/competition/scorekeeper`)
+        return Response.json({
+          profile: { ...profile, isPublic: !options.private },
+          venues: [venue],
+          sports: [
+            {
+              ...sport,
+              divisions: sport.divisions.map((division) => ({
+                ...division,
+                scoreType: options.scoreType ?? division.scoreType,
+              })),
+            },
+          ],
+        });
       if (path.endsWith('/matches'))
         return Response.json([
           currentMatch,
@@ -174,13 +175,22 @@ test.describe('Scorekeeper verified API contracts', () => {
     expect(uncertain.calls).toHaveLength(1);
   });
 
-  test('shows the private-event contract gap without inventing data or calling admin settings', async () => {
-    const { adapter, calls } = setup({ private: true });
-    await expect(adapter.assigned(profile.slug)).rejects.toMatchObject({
-      code: 'UNAVAILABLE',
-      message: expect.stringContaining('เปิดการเข้าถึงข้อมูล'),
+  test('uses only authenticated reads for private scoring metadata and detail', async () => {
+    const { adapter, calls } = setup({
+      private: true,
+      matchOverride: { obsOverlayToken: 'legacy-secret' },
     });
-    expect(calls).toHaveLength(2);
+    const data = await adapter.assigned(profile.slug, matchId);
+    expect(data.event.visibility).toBe('private');
+    expect(data.matches[0]?.id).toBe(matchId);
+    expect(data.matches[0]).not.toHaveProperty('obsOverlayToken');
+    expect(data.venues[0]?.qrCodeToken).toBeUndefined();
+    expect(
+      calls.every(
+        ({ url, init }) =>
+          !/public|settings/.test(url.pathname) && new Headers(init?.headers).has('Authorization'),
+      ),
+    ).toBe(true);
   });
 
   test('marks downstream locks in list and detail using server match states', async () => {

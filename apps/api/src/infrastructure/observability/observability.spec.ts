@@ -21,6 +21,7 @@ import { QueueProducerService } from '../queue/queue-producer.service';
 import { RedisModule } from '../redis/redis.module';
 import { RedisService } from '../redis/redis.service';
 import { RedisThrottlerStorage } from '../redis/redis-throttler.storage';
+import { redactObsUrl } from './obs-redaction';
 import { buildPinoHttpConfig, PINO_REDACT_PATHS } from './pino.config';
 
 describe('Core Infrastructure Observability, Health, Metrics, Throttler & Shared Utils', () => {
@@ -120,6 +121,14 @@ describe('Core Infrastructure Observability, Health, Metrics, Throttler & Shared
     redisHealthy = true;
     redisCounters.clear();
     redisStrings.clear();
+  });
+
+  it('redacts OBS paths from HTTP URLs and trace descriptions without changing ordinary routes', () => {
+    expect(PINO_REDACT_PATHS).toContain('*.obsOverlayToken');
+    expect(redactObsUrl('GET https://example.test/obs/overlay/sample-only?scale=1')).toBe(
+      'GET https://example.test/obs/overlay/[REDACTED]?scale=1',
+    );
+    expect(redactObsUrl('/api/v1/e/demo/matches')).toBe('/api/v1/e/demo/matches');
   });
 
   it('reports PostgreSQL and Redis status on GET /health (200 healthy, 503 degraded)', async () => {

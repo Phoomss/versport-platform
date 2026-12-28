@@ -711,6 +711,27 @@ export class SportsDivisionsService {
   // Public Zero-Login Read APIs (PERM-PUB-01)
   // ===========================================================================
 
+  async listCompetitionSports(
+    eventId: string,
+    scope: { sportIds: string[] } | { divisionIds: string[] },
+  ) {
+    const divisionFilter = 'divisionIds' in scope ? { id: { in: scope.divisionIds } } : {};
+    const rows = await this.prisma.withTenant(eventId, (tx) =>
+      tx.sport.findMany({
+        where: {
+          eventId,
+          deletedAt: null,
+          ...('sportIds' in scope
+            ? { id: { in: scope.sportIds } }
+            : { divisions: { some: divisionFilter } }),
+        },
+        include: { divisions: { where: divisionFilter, orderBy: { name: 'asc' } } },
+        orderBy: { name: 'asc' },
+      }),
+    );
+    return rows.map((row) => this.mapSport(row, row.divisions));
+  }
+
   async listPublicSports(slug: string): Promise<SportItem[]> {
     const event = await this.resolvePublicEvent(slug);
     const rows = await this.prisma.withTenant(event.id, (tx) =>

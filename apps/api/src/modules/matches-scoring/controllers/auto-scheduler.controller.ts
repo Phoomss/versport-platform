@@ -21,12 +21,17 @@ import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
 import {
   AllowSuperAdmin,
   CurrentEvent,
+  CurrentEventMemberships,
   EventRoles,
 } from '../../tenant-context/decorators/tenant-context.decorators';
 import { EventLifecycleGuard } from '../../tenant-context/guards/event-lifecycle.guard';
 import { EventRoleGuard } from '../../tenant-context/guards/event-role.guard';
 import { EventSlugGuard } from '../../tenant-context/guards/event-slug.guard';
-import type { ResolvedEventContext } from '../../tenant-context/interfaces/tenant-context.interfaces';
+import { resultAccess } from '../../tenant-context/competition-access';
+import type {
+  EventMembershipContext,
+  ResolvedEventContext,
+} from '../../tenant-context/interfaces/tenant-context.interfaces';
 import {
   type AutoScheduleInput,
   AutoScheduleSwaggerDto,
@@ -107,11 +112,17 @@ export class AutoSchedulerController {
   @AllowSuperAdmin()
   @ApiOperation({ summary: 'Get live division standings with Multi-Way Tie-Breaker flags' })
   async getTenantStandings(
+    @CurrentUser() actor: AuthenticatedUser,
+    @CurrentEventMemberships() memberships: EventMembershipContext[],
     @CurrentEvent() event: ResolvedEventContext,
     @Param('divisionId', new ZodValidationPipe(matchUuidParamSchema)) divisionId: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<DivisionStandingsResponse> {
     applyNoStoreHeaders(response);
-    return this.standingsService.getDivisionStandings(event.id, divisionId);
+    return this.standingsService.getTenantStandings(
+      event.id,
+      divisionId,
+      resultAccess(event, actor, memberships),
+    );
   }
 }

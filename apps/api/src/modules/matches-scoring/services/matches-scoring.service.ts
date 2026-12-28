@@ -34,6 +34,7 @@ import { SportsDivisionsService } from '../../sports-divisions/services/sports-d
 import { NotificationsService } from '../../notifications/services/notifications.service';
 import type { MatchRealtimeEventPayload } from '../../realtime/interfaces/realtime.interfaces';
 import { RealtimePublisherService } from '../../realtime/services/realtime-publisher.service';
+import { competitionAccess } from '../../tenant-context/competition-access';
 import type { EventMembershipContext } from '../../tenant-context/interfaces/tenant-context.interfaces';
 import { VenuesService } from '../../venues/services/venues.service';
 import {
@@ -98,21 +99,49 @@ export class MatchesScoringService {
   // Manual Schedule, Bracket Builder & Conflict Detection (FR-05.2, FR-14.2)
   // ===========================================================================
 
-  async listTenantMatches(eventId: string, query: ListMatchesQuery): Promise<MatchItem[]> {
+  async listTenantMatches(
+    eventId: string,
+    query: ListMatchesQuery,
+    actor: AuthenticatedUser,
+    memberships: EventMembershipContext[],
+  ): Promise<MatchItem[]> {
+    const access = competitionAccess(eventId, actor, memberships);
+    return this.listMatches(
+      eventId,
+      { ...this.buildMatchWhere(eventId, query), ...access.where },
+      access.admin,
+    );
+  }
+
+  async listTeamMatches(eventId: string, teamId: string): Promise<MatchItem[]> {
+    return this.listMatches(eventId, this.buildMatchWhere(eventId, { teamId }), false);
+  }
+
+  private async listMatches(
+    eventId: string,
+    where: Prisma.MatchWhereInput,
+    includeSecrets: boolean,
+  ) {
     const rows = await this.prisma.withTenant(eventId, (tx) =>
       tx.match.findMany({
-        where: this.buildMatchWhere(eventId, query),
+        where,
         include: this.matchInclude(),
         orderBy: [{ startAt: 'asc' }, { roundNumber: 'asc' }, { matchNumber: 'asc' }],
       }),
     );
-    return rows.map((row) => this.mapMatch(row as MatchWithRelations, true));
+    return rows.map((row) => this.mapMatch(row as MatchWithRelations, includeSecrets));
   }
 
-  async getTenantMatchById(eventId: string, matchId: string): Promise<MatchItem> {
+  async getTenantMatchById(
+    eventId: string,
+    matchId: string,
+    actor: AuthenticatedUser,
+    memberships: EventMembershipContext[],
+  ): Promise<MatchItem> {
+    const access = competitionAccess(eventId, actor, memberships);
     const match = await this.prisma.withTenant(eventId, (tx) =>
       tx.match.findFirst({
-        where: { id: matchId, eventId },
+        where: { id: matchId, eventId, ...access.where },
         include: this.matchInclude(),
       }),
     );
@@ -122,7 +151,7 @@ export class MatchesScoringService {
         message: 'Match not found in this event',
       });
     }
-    return this.mapMatch(match as MatchWithRelations, true);
+    return this.mapMatch(match as MatchWithRelations, access.admin);
   }
 
   async createMatch(
@@ -458,7 +487,9 @@ export class MatchesScoringService {
         },
         async () => ({ statusCode: 200, body: await run() }),
       );
-      return res.body;
+      return res.replayed
+        ? this.scoreResponse(res.body, eventId, matchId, actor, memberships)
+        : res.body;
     }
 
     return run();
@@ -487,7 +518,9 @@ export class MatchesScoringService {
         },
         async () => ({ statusCode: 200, body: await run() }),
       );
-      return res.body;
+      return res.replayed
+        ? this.scoreResponse(res.body, eventId, matchId, actor, memberships)
+        : res.body;
     }
 
     return run();
@@ -611,7 +644,9 @@ export class MatchesScoringService {
 
     if (!latestMatch) {
       try {
-        latestMatch = await this.getTenantMatchById(eventId, matchId);
+        const scoringRoles = memberships.filter((m) => m.role !== EVENT_ROLES.TEAM_MANAGER);
+        const latest = await this.getTenantMatchById(eventId, matchId, actor, scoringRoles);
+        latestMatch = this.scoreResponse(latest, eventId, matchId, actor, scoringRoles);
       } catch {
         latestMatch = null;
       }
@@ -734,7 +769,7 @@ export class MatchesScoringService {
       const mapped = this.mapMatch(verified as MatchWithRelations, true);
       await this.invalidateDivisionCaches(eventId, mapped.divisionId);
       this.realtimePublisher?.emitMatchResultVerified(this.toRealtimePayload(mapped));
-      return mapped;
+      return this.withoutObsToken(mapped);
     };
 
     if (idempotencyKey) {
@@ -748,7 +783,7 @@ export class MatchesScoringService {
         },
         async () => ({ statusCode: 200, body: await run() }),
       );
-      return res.body;
+      return this.withoutObsToken(res.body);
     }
 
     return run();
@@ -842,7 +877,7 @@ export class MatchesScoringService {
       const mapped = this.mapMatch(officialized as MatchWithRelations, true);
       await this.invalidateDivisionCaches(eventId, mapped.divisionId);
       this.realtimePublisher?.emitMatchResultVerified(this.toRealtimePayload(mapped));
-      return mapped;
+      return this.withoutObsToken(mapped);
     };
 
     if (idempotencyKey) {
@@ -856,7 +891,7 @@ export class MatchesScoringService {
         },
         async () => ({ statusCode: 200, body: await run() }),
       );
-      return res.body;
+      return this.withoutObsToken(res.body);
     }
 
     return run();
@@ -1212,15 +1247,7 @@ export class MatchesScoringService {
 
   async listPublicMatches(slug: string, query: ListMatchesQuery): Promise<MatchItem[]> {
     const event = await this.resolvePublicEvent(slug);
-    const rows = await this.prisma.withTenant(event.id, (tx) =>
-      tx.match.findMany({
-        where: this.buildMatchWhere(event.id, query),
-        include: this.matchInclude(),
-        orderBy: [{ startAt: 'asc' }, { roundNumber: 'asc' }, { matchNumber: 'asc' }],
-      }),
-    );
-
-    return rows.map((row) => this.mapMatch(row as MatchWithRelations, false));
+    return this.listMatches(event.id, this.buildMatchWhere(event.id, query), false);
   }
 
   async getPublicDivisionBracket(slug: string, divisionId: string): Promise<MatchItem[]> {
@@ -1274,18 +1301,9 @@ export class MatchesScoringService {
       }
 
       // Layer 4 Sport Scope + Layer 4.5 + RULE-03 Lock Check
-      const isAdmin =
-        actor.isSuperAdmin ||
-        memberships.some((m) => m.isActive && m.role === EVENT_ROLES.EVENT_ADMIN);
-
-      if (!isAdmin) {
-        const hasSportScope = memberships.some(
-          (m) =>
-            m.isActive &&
-            m.role === EVENT_ROLES.SCOREKEEPER &&
-            m.assignedSportIds.includes(existing.division!.sportId),
-        );
-        if (!hasSportScope) {
+      const access = competitionAccess(eventId, actor, memberships);
+      if (!access.admin) {
+        if (!access.sportIds.includes(existing.division.sportId)) {
           throw new ForbiddenException({
             code: ERROR_CODES.FORBIDDEN,
             message: 'You are not assigned as a scorekeeper for this sport',
@@ -1440,7 +1458,36 @@ export class MatchesScoringService {
     } else {
       this.realtimePublisher?.emitMatchScoreUpdated(realtimePayload);
     }
-    return mapped;
+    // Route the live update before removing credentials from the response and replay store.
+    return this.withoutObsToken(mapped);
+  }
+
+  private scoreResponse(
+    match: MatchItem,
+    eventId: string,
+    matchId: string,
+    actor: AuthenticatedUser,
+    memberships: EventMembershipContext[],
+  ): MatchItem {
+    // Legacy replay bodies predate the credential filter. Assignment may have changed too.
+    const access = competitionAccess(eventId, actor, memberships);
+    if (
+      match.eventId !== eventId ||
+      match.id !== matchId ||
+      (!access.admin && (!match.sportId || !access.sportIds.includes(match.sportId)))
+    ) {
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'Match outside scoring scope',
+      });
+    }
+    return this.withoutObsToken(match);
+  }
+
+  private withoutObsToken(match: MatchItem): MatchItem {
+    const result = { ...match };
+    delete result.obsOverlayToken;
+    return result;
   }
 
   private toRealtimePayload(match: MatchItem): MatchRealtimeEventPayload {

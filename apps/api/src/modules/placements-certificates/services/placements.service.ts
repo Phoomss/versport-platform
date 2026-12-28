@@ -20,6 +20,7 @@ import { TenantPrismaService } from '../../../infrastructure/database/tenant-pri
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { AuditService } from '../../audit/services/audit.service';
 import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
+import type { resultAccess } from '../../tenant-context/competition-access';
 import { MEDAL_CACHE_KEY } from '../../matches-scoring/constants/matches-scoring.constants';
 import { RealtimePublisherService } from '../../realtime/services/realtime-publisher.service';
 import { SportsDivisionsService } from '../../sports-divisions/services/sports-divisions.service';
@@ -52,12 +53,22 @@ export class PlacementsService {
     @Optional() private readonly realtimePublisher?: RealtimePublisherService,
   ) {}
 
-  async listDivisionPlacements(eventId: string, divisionId: string): Promise<PlacementItem[]> {
-    await this.sportsDivisionsService.getDivisionById(eventId, divisionId);
+  async listDivisionPlacements(
+    eventId: string,
+    divisionId: string,
+    access?: ReturnType<typeof resultAccess>,
+  ): Promise<PlacementItem[]> {
+    const division = await this.sportsDivisionsService.getDivisionById(eventId, divisionId);
+    const restrictTeams =
+      access && !access.fullResults && !access.sportIds.includes(division.sportId);
 
     const rows = await this.prisma.withTenant(eventId, (tx) =>
       tx.placement.findMany({
-        where: { eventId, divisionId },
+        where: {
+          eventId,
+          divisionId,
+          ...(restrictTeams ? { entry: { teamId: { in: access.teamIds } } } : {}),
+        },
         include: { entry: { include: { team: true } } },
         orderBy: [{ rank: 'asc' }, { createdAt: 'asc' }],
       }),
