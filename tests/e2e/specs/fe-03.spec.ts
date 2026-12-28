@@ -7,28 +7,24 @@ test('UX-PUB-01 directory scopes active and archived public events', async ({ pa
   const serverMarkup = await browser.newPage({ javaScriptEnabled: false });
   try {
     await serverMarkup.goto('/');
-    await expect(serverMarkup.getByRole('status')).toContainText('กำลังโหลด');
+    await expect(serverMarkup.locator('#featured').getByRole('status')).toContainText('กำลังโหลด');
   } finally {
     await serverMarkup.close();
   }
   await page.goto('/');
-  await expect(
-    page
-      .getByRole('region', { name: 'เปิดให้เข้าชม' })
-      .getByRole('link', { name: /NPRU Sport Games/ }),
-  ).toBeVisible();
-  const archived = page.getByRole('region', { name: 'เก็บถาวร · อ่านได้' });
-  await expect(archived.getByRole('link', { name: /NPRU Games 2568/ })).toHaveAttribute(
-    'href',
-    '/e/npru-games-2568',
-  );
+  const catalog = page.locator('#events');
+  const university = catalog.getByRole('link', { name: 'NPRU Sport Games', exact: true });
+  await expect(university).toHaveAttribute('href', event);
+  await catalog.getByRole('button', { name: /^ย้อนหลัง/ }).click();
+  const archived = catalog.getByRole('link', { name: 'NPRU Games 2568', exact: true });
+  await expect(archived).toHaveAttribute('href', '/e/npru-games-2568');
   for (const slug of ['draft-demo', 'private-demo', 'suspended-demo']) {
     await expect(page.locator(`a[href="/e/${slug}"]`)).toHaveCount(0);
   }
-  await archived.getByRole('link').click();
+  await archived.click();
   await expect(page.getByRole('heading', { name: 'NPRU Games 2568' })).toHaveCount(1);
-  await page.getByRole('link', { name: 'versport', exact: true }).click();
-  await page.getByRole('link', { name: /NPRU Sport Games/ }).click();
+  await page.goto('/');
+  await university.click();
   await expect(page).toHaveURL(new RegExp(event + '$'));
   for (const slug of ['draft-demo', 'private-demo', 'suspended-demo']) {
     await page.goto(`/e/${slug}/news`);

@@ -1,79 +1,27 @@
-'use client';
+﻿'use client';
 
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import { workspacePath } from './auth/membership';
 import { useAuth } from './auth/provider';
-import { listPublicEvents } from './public-event-api';
-import { PublicDirectoryView, type PublicDirectoryFilter } from './public-supporting/directory';
-import { eventFromThemeDto } from './theme';
-
-function useDebouncedValue<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = useState(value);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-
-  return debounced;
-}
+import { PublicHomepage } from './homepage/homepage';
+import { readHomeCatalog, readHomeDetails, readHomeStandings } from './homepage/real-data';
 
 export function RealLandingPortal() {
   const { profile } = useAuth();
-  const params = useSearchParams();
-  const searchQuery = (params.get('search') ?? '').slice(0, 100);
-  const statusParam = params.get('status');
-  const statusFilter: PublicDirectoryFilter =
-    statusParam === 'active' || statusParam === 'archived' ? statusParam : 'all';
-  const debouncedSearch = useDebouncedValue(searchQuery.trim(), 250);
-  const pageParam = params.get('page') ?? '';
-  const page =
-    /^[1-9]\d*$/.test(pageParam) && Number.isSafeInteger(Number(pageParam)) ? Number(pageParam) : 1;
-  const debouncing = searchQuery.trim() !== debouncedSearch;
-
-  function updateFilters(
-    changes: { search?: string; status?: PublicDirectoryFilter; page?: number },
-    replace = false,
-  ) {
-    const next = new URLSearchParams(window.location.search);
-    for (const [key, value] of Object.entries(changes)) {
-      if (value === '' || (key === 'status' && value === 'all') || (key === 'page' && value === 1))
-        next.delete(key);
-      else next.set(key, String(value));
-    }
-    const href = `${window.location.pathname}${next.size ? `?${next}` : ''}${window.location.hash}`;
-    if (replace) window.history.replaceState(null, '', href);
-    else window.history.pushState(null, '', href);
-  }
-
-  const queryStatus = statusFilter === 'all' ? undefined : statusFilter;
-
-  const result = useQuery({
-    queryKey: [
-      'versport',
-      'public',
-      'events-directory',
-      queryStatus ?? 'all',
-      debouncedSearch,
-      page,
-    ],
-    queryFn: ({ signal }) =>
-      listPublicEvents(
-        {
-          status: queryStatus,
-          search: debouncedSearch || undefined,
-          page,
-          limit: 100,
-        },
-        signal,
-      ),
-    placeholderData: keepPreviousData,
-    enabled: !debouncing,
+  const catalog = useQuery({
+    queryKey: ['versport', 'public', 'home-catalog'],
+    queryFn: ({ signal }) => readHomeCatalog(signal),
     staleTime: 30_000,
-    retry: false,
   });
+  const events = catalog.isError ? [] : (catalog.data ?? []);
+  const details = useQuery({
+    queryKey: ['versport', 'public', 'home-details', events.map(({ id, slug }) => [id, slug])],
+    queryFn: ({ signal }) => readHomeDetails(events, signal),
+    enabled: events.length > 0,
+    staleTime: 30_000,
+  });
+<<<<<<< HEAD
+=======
 
   useEffect(() => {
     if (!result.data || result.isPlaceholderData || debouncing) return;
@@ -96,6 +44,7 @@ export function RealLandingPortal() {
 
   const hasSingleWorkspace =
     Boolean(profile) && !profile?.isSuperAdmin && profile?.workspaces.length === 1;
+>>>>>>> origin/develop
   const staffHref = profile
     ? profile.mustChangePassword
       ? '/me/account?change=1'
@@ -104,6 +53,8 @@ export function RealLandingPortal() {
         : '/me/workspaces'
     : '/login';
 
+<<<<<<< HEAD
+=======
   const staffLabel = profile
     ? hasSingleWorkspace
       ? 'เข้าพื้นที่ทำงาน'
@@ -112,32 +63,26 @@ export function RealLandingPortal() {
 
   const errorMessage = result.isError ? 'การเชื่อมต่ออาจขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง' : null;
 
+>>>>>>> origin/develop
   return (
-    <PublicDirectoryView
+    <PublicHomepage
       events={events}
-      totalCount={result.data?.pagination.total ?? events.length}
-      searchQuery={searchQuery}
-      onSearchQueryChange={(value) => updateFilters({ search: value, page: 1 }, true)}
-      statusFilter={statusFilter}
-      onStatusFilterChange={(value) => updateFilters({ status: value, page: 1 })}
-      onResetFilters={() => updateFilters({ search: '', status: 'all', page: 1 })}
-      counts={
-        !debouncing && !result.isPlaceholderData && !result.isError
-          ? result.data?.counts
-          : undefined
-      }
-      pagination={{
-        page,
-        totalPages: result.data?.pagination.totalPages ?? 0,
-        disabled: result.isFetching || debouncing,
-        onPageChange: (nextPage) => updateFilters({ page: nextPage }),
-      }}
-      loading={result.isPending && !result.data}
-      fetching={result.isFetching || debouncing}
-      error={errorMessage}
-      onRetry={() => void result.refetch()}
+      details={details.data ?? {}}
+      loading={catalog.isPending}
+      loadingDetails={events.length > 0 && details.isPending}
+      catalogError={catalog.isError}
+      detailsError={details.isError}
       staffHref={staffHref}
-      staffLabel={staffLabel}
+      staffLabel={profile ? 'เข้าสู่ระบบจัดการ' : 'เข้าสู่ระบบเจ้าหน้าที่'}
+      retry={() => {
+        void catalog.refetch();
+        if (events.length) void details.refetch();
+      }}
+      readStandings={(slug, divisionId, signal) => {
+        const event = events.find((item) => item.slug === slug);
+        if (!event) throw new Error('ไม่พบงานกีฬาที่เผยแพร่');
+        return readHomeStandings(event, divisionId, signal);
+      }}
     />
   );
 }
