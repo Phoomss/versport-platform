@@ -18,7 +18,9 @@ versport-platform/
 ├── packages/
 │   ├── shared/         # Zod Schemas (schema_version), TS Types, Error Codes, RBAC, วันที่ พ.ศ. (dayjs)
 │   └── database/       # Prisma ORM (PostgreSQL 16, 25 ตาราง, UUID v7, RLS + TenantPrismaService)
-├── infra/              # Docker Compose (prod/dev), Caddyfile, PostgreSQL RLS Init Scripts
+├── infra/              # Docker Compose (prod/dev), Caddyfile, PostgreSQL Init, Kubernetes & Ops
+│   ├── k8s/            # Kubernetes Manifests (Kustomize base, db-migrate Job, dev/staging/prod)
+│   └── ops/            # Operations/DevOps (CI Release Template, Prometheus/Alerts, Scripts, Runbooks)
 ├── tests/              # E2E / PWA / WCAG 2.1 AA (Playwright + axe-core) และ Load Test (k6)
 ├── docs/               # เอกสาร SRS v1.1.0, Baseline v1.0.0, Audit, Remediation และ Architecture
 └── .github/workflows/  # CI Pipeline (ESLint, Prettier, Typecheck, Build, Tests)
@@ -144,6 +146,28 @@ pnpm db:seed
 เข้า `/e/versport-demo` ผ่านเว็บโหมด Real API หลัง seed เสร็จ รันซ้ำได้เพื่อเติมรายการที่ยังไม่มี ข้อมูลที่มีอยู่และผลที่เจ้าหน้าที่แก้ไว้จะไม่ถูกเขียนทับ ชุดข้อมูลนี้กำหนดวันแข่งขันไว้ที่ 24–26 ธันวาคม 2569 และสถานะแมตช์เป็นส่วนหนึ่งของตัวอย่าง
 
 ก่อนทดสอบ QR ให้เปิด **นักกีฬาและ E-ID** แล้วกด **ออก E-ID** สำหรับผู้เข้าแข่งขันในแมตช์ที่ต้องการ บัตรออกจาก API ของฐานข้อมูลที่ใช้งานอยู่ ส่วนรายชื่อสำหรับเช็กชื่อด้วยมือมีพร้อมหลัง seed แล้ว
+
+## Deploy บน Kubernetes และเครื่องมือ Operations (`infra/k8s/` และ `infra/ops/`)
+
+ชุด Manifest และสคริปต์สำหรับ Deploy **Versport Platform** (`api`, `web`, `worker`, `db-migrate`) บน Kubernetes ด้วย **Kustomize**:
+
+- **`infra/k8s/`** — `base/` (Deployment, Service, HPA, PDB, Ingress, NetworkPolicy, `secret.template.yaml`), `components/in-cluster-data/` (PostgreSQL/Redis สำหรับ dev), `jobs/db-migrate.yaml` และ `overlays/{dev,staging,prod}` (ดูรายละเอียดใน [คู่มือ Kubernetes](./infra/k8s/README.md))
+- **`infra/ops/`** — `ci/` (ตัวอย่าง GitHub Actions release workflow), `monitoring/` (`ServiceMonitor`, `PrometheusRule`, Grafana notes), `scripts/` และ `runbooks/` (ดูรายละเอียดใน [คู่มือ Operations](./infra/ops/README.md))
+
+```bash
+# ตรวจสอบและ render Kustomize manifests (base + dev/staging/prod)
+./infra/ops/scripts/k8s-validate.sh
+
+# Build (และ push) container images ทั้ง 4 ตัว (api, migrate, web, worker)
+PUSH=true TAG=v0.1.0 ./infra/ops/scripts/build-images.sh
+
+# สำรองฐานข้อมูลก่อนรัน migration และ deploy
+./infra/ops/scripts/db-backup.sh
+./infra/ops/scripts/k8s-deploy.sh staging v0.1.0
+```
+
+- เช็กลิสต์การปล่อยเวอร์ชันและคำสั่ง Rollback: [Deployment Checklist](./infra/ops/runbooks/deployment-checklist.md)
+- คู่มือรับมือเหตุฉุกเฉิน: [Incident Response Runbook](./infra/ops/runbooks/incident-response.md)
 
 ## คำสั่งหลัก (Workspace Scripts)
 

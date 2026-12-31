@@ -160,10 +160,12 @@ flowchart TD
 | หน้าที่ | เทคโนโลยีและเครื่องมือมาตรฐาน | เกณฑ์การตรวจสอบ |
 |---|---|---|
 | **Container & Reverse Proxy** | **`Docker Compose` + `Caddy`** *(Auto-HTTPS/TLS + HTTP/2 + WS)* หรือ **`Nginx`** | ชุด Service มาตรฐาน: `caddy`, `web`, `api`, `worker`, `postgres:16`, `redis:7` (+ `minio` ใน dev/staging) ติดตั้งเครื่องเปล่า (`2 vCPU / 4 GB RAM / >= 50 Mbps`) รวม Build + Migrate + Seed + Smoke Test เสร็จใน **`<= 15 นาที`** ทั้ง 2 รอบ (`NFR-07`, `T08`) |
+| **Cluster Deployment (ทางเลือกเสริม)** | **`Kubernetes` (`Kustomize` — `infra/k8s/`)** | รองรับการขยายแนวนอน (`HPA`, `PDB`, `Ingress` พร้อม Sticky Cookie สำหรับ Socket.IO, `NetworkPolicy`) แยก Secret ระหว่าง `versport_app` (`NOBYPASSRLS`) กับ `db-migrate` Job (`versport_owner` — `DEC-DB-001`) และคง `versport-worker` ที่ `1` replica โดยไม่แทนที่เกณฑ์ติดตั้ง `Docker Compose` (`NFR-06`, `NFR-07`) |
+| **Operations & Monitoring** | **`infra/ops/` (`ServiceMonitor`, `PrometheusRule`, Scripts, Runbooks)** | ชุดสคริปต์ตรวจ Manifest (`k8s-validate.sh`), Build/Deploy (`build-images.sh`, `k8s-deploy.sh`), สำรองข้อมูล (`db-backup.sh`), กฎแจ้งเตือน Prometheus (`/metrics` ผ่าน `METRICS_TOKEN`) และคู่มือ Release/Incident (`NFR-08`, `NFR-09`, `NFR-11`) |
 | **Unit & Integration Test** | **`Jest` + `@nestjs/testing` + `Supertest`** | Coverage **`>= 70%`** บน Core Logic (Bracket, RBAC, Tenant Isolation, Cascade — `NFR-13`, `T06`) |
 | **E2E, PWA & Accessibility** | **`Playwright` + `@axe-core/playwright`** | ทดสอบ Flow หลัก, Offline Queue, และตรวจสอบ `WCAG 2.1 Level AA` อัตโนมัติ (`NFR-05`, `T04`, `T09`, `T10`) |
 | **Load & Stress Test** | **`k6`** | จำลอง `500` concurrent users, `100+` WebSocket/แมตช์, `p95 <= 500ms`, Error Rate `< 1%` (`NFR-02`, `NFR-06`, `T30`) |
-| **CI/CD Pipeline** | **`GitHub Actions`** | บังคับผ่าน ESLint + Prettier + `tsc --noEmit` + Unit/Integration Tests + Docker Build (`NFR-13`) |
+| **CI/CD Pipeline** | **`GitHub Actions` (`.github/workflows/` + `infra/ops/ci/`)** | บังคับผ่าน ESLint + Prettier + `tsc --noEmit` + Unit/Integration Tests + Docker Build และมีเทมเพลต Release Workflow (`docker-release.workflow.example.yml`) สำหรับ Build/Push GHCR และตรวจ Kustomize (`NFR-13`) |
 
 ### 2.3 ข้อจำกัดด้านการออกแบบและสมมติฐานที่ยืนยันแล้ว
 1. **การแยกข้อมูลข้ามสถาบันอย่างเด็ดขาด (`DEC-DB-001 Option A`, `DEC-SEC-006`):** ทุกคำขอภายใต้ `/e/:slug` ต้องตั้งค่า `app.current_event_id` ใน PostgreSQL Session ผ่าน **`TenantPrismaService`** หลังผ่าน NestJS Guard ชั้นที่ 2 และตรวจสอบ `resource.event_id === req.event.id` ในทุก Service/Repository

@@ -13,7 +13,7 @@
 | `apps/worker` | `@versport/worker` | NestJS Standalone (`createApplicationContext`), BullMQ, Schedule, pdf-lib, sharp, exceljs | ประมวลผล Outbox Notifications (LINE Messaging API / Web Push), สร้าง E-Certificate PDF, บีบอัดภาพ WebP, Export XLSX, ส่งอีเมล และ Cron PDPA 365 วัน |
 | `packages/shared` | `@versport/shared` | TypeScript, Zod, dayjs (`buddhistEra`) | แชร์ JSONB Schemas (`schema_version`), Error Codes (`SRS-ERR-01..12`), สิทธิ์ RBAC 23 รายการ, ชื่อคิว BullMQ และฟังก์ชันวันที่ พ.ศ. |
 | `packages/database` | `@versport/database` | Prisma ORM (PostgreSQL 16), `uuidv7` | Schema 25 ตาราง, Migrations, RLS SQL Scripts, Idempotent Seed และ `TenantPrismaClient` (`SET LOCAL app.current_event_id`) |
-| `infra` | — | Docker Compose, Caddy, PostgreSQL Init | ชุด Deploy มาตรฐาน (`2 vCPU / 4 GB RAM`, ติดตั้ง `<= 15 นาที`), ชุด Dev (MinIO/Mailpit), Reverse Proxy และ Role `versport_app` (`NOBYPASSRLS`) |
+| `infra` | — | Docker Compose, Caddy, PostgreSQL Init, Kustomize (K8s), Ops Scripts & Monitoring | ชุด Deploy มาตรฐาน (`2 vCPU / 4 GB RAM`, ติดตั้ง `<= 15 นาที`), ชุด Dev (MinIO/Mailpit), Reverse Proxy, Role `versport_app` (`NOBYPASSRLS`), Kubernetes Manifests (`infra/k8s/`) และ Operations Tooling (`infra/ops/`) |
 | `tests` | `@versport/e2e` + k6 | Playwright, `@axe-core/playwright`, k6 | ทดสอบ E2E, Offline Queue, WCAG 2.1 Level AA และ Stress Test `500` concurrent users |
 | `docs` | — | Markdown + Excel Source | เอกสาร SRS v1.1.0, SRS Baseline v1.0.0, Audit, Remediation และ Architecture |
 
@@ -50,3 +50,16 @@
 - `(platform)/admin` — แอดมินกลาง (จัดการงานกีฬา, บัญชีกลาง, รายงานรวม, Break-Glass)
 - `obs/overlay/[token]` — หน้าซ้อนทับโปร่งใสสำหรับ OBS Browser Source (อนุญาต Framing เฉพาะ Route นี้)
 - `verify/[verifyCode]` — หน้าตรวจสอบ E-Certificate แบบ Zero-Login (PDPA Whitelist)
+
+---
+
+## 4. โครงสร้างพื้นฐานและปฏิบัติการใน `infra/`
+
+| พาธ | บทบาทความรับผิดชอบ |
+|---|---|
+| `infra/docker-compose.yml` และ `infra/docker-compose.dev.yml` | Docker Compose สำหรับ Full-Stack และ Local Development |
+| `infra/caddy/` | Reverse Proxy (`Caddyfile`) สำหรับ HTTP/HTTPS, API และ Socket.IO |
+| `infra/minio/` | สคริปต์สร้าง Bucket เริ่มต้น (`init-buckets.mjs`) สำหรับ S3-Compatible Dev |
+| `infra/postgres/` | สคริปต์ Init PostgreSQL 16 (`citext` และ Role `versport_app` `NOBYPASSRLS`) |
+| `infra/k8s/` | Kubernetes Manifests แบบ Kustomize (`base/`, `components/in-cluster-data/`, `jobs/db-migrate.yaml`, `overlays/{dev,staging,prod}`) |
+| `infra/ops/` | Operations & DevOps Tooling (`ci/` workflow example, `monitoring/` ServiceMonitor/Alerts/Grafana notes, `scripts/`, `runbooks/`) |
