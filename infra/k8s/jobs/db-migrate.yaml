@@ -1,0 +1,72 @@
+# ==============================================================================
+# Standalone Prisma Migration Job (invoked via `kubectl create -n <ns> -f`)
+# Intentionally kept outside `base/kustomization.yaml` and uses `generateName`
+# so every deployment creates a fresh immutable Job without conflicts.
+#
+# DEC-DB-001: Uses `versport-db-migration-secrets` (`DATABASE_MIGRATION_URL`
+# with table-owner `versport_owner`), NEVER mounted by api/worker pods.
+# ==============================================================================
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: versport-db-migrate-
+  labels:
+    app.kubernetes.io/name: versport-db-migrate
+    app.kubernetes.io/component: migration
+    app.kubernetes.io/part-of: versport
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: versport-db-migrate
+        app.kubernetes.io/component: migration
+    spec:
+      serviceAccountName: versport-app
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: ghcr.io/versport/versport-migrate:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - node
+            - packages/database/node_modules/prisma/build/index.js
+            - migrate
+            - deploy
+            - --schema=packages/database/prisma/schema.prisma
+          env:
+            - name: TZ
+              value: 'Asia/Bangkok'
+            - name: NODE_OPTIONS
+              value: '--max-old-space-size=384'
+          envFrom:
+            - secretRef:
+                name: versport-db-migration-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        - name: tmp
+          emptyDir: {}

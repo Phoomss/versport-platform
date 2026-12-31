@@ -41,3 +41,7 @@ Thumbs.db
 apps/web/public/sw.js
 apps/web/public/sw.js.map
 apps/web/public/swe-worker-*.js
+
+# Local Kubernetes secrets (keep *.template.yaml and *.example tracked)
+infra/k8s/**/secret.local.yaml
+infra/k8s/**/*.secret.env

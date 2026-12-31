@@ -37,6 +37,8 @@ logs
 # Non-runtime directories & root files
 docs
 tests
+infra/k8s
+infra/ops
 playwright-report
 test-results
 blob-report

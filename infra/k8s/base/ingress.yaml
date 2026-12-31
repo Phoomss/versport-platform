@@ -1,0 +1,53 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: versport-ingress
+  labels:
+    app.kubernetes.io/name: versport-ingress
+    app.kubernetes.io/component: ingress
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: '20m'
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '3600'
+    nginx.ingress.kubernetes.io/affinity: 'cookie'
+    nginx.ingress.kubernetes.io/session-cookie-name: 'versport_ws_affinity'
+    nginx.ingress.kubernetes.io/session-cookie-samesite: 'Lax'
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - versport.example.com
+      secretName: versport-tls
+  rules:
+    - host: versport.example.com
+      http:
+        paths:
+          # Note: `/metrics` is intentionally NOT exposed via public Ingress (scraped internally with METRICS_TOKEN).
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: versport-api
+                port:
+                  number: 4000
+          - path: /socket.io
+            pathType: Prefix
+            backend:
+              service:
+                name: versport-api
+                port:
+                  number: 4000
+          - path: /health
+            pathType: Exact
+            backend:
+              service:
+                name: versport-api
+                port:
+                  number: 4000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: versport-web
+                port:
+                  number: 3000

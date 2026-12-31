@@ -1,0 +1,71 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: versport-alerts
+  labels:
+    app.kubernetes.io/part-of: versport
+spec:
+  groups:
+    - name: versport.api
+      rules:
+        - alert: VersportApiDown
+          expr: up{job=~".*versport-api.*"} == 0
+          for: 2m
+          labels:
+            severity: critical
+            service: versport-api
+          annotations:
+            summary: 'Versport API target is down'
+            description: 'Prometheus cannot scrape {{ $labels.instance }} in namespace {{ $labels.namespace }} for more than 2 minutes.'
+
+        - alert: VersportApiHigh5xxRate
+          expr: |
+            sum(rate(http_requests_total{app="versport-api",status_code=~"5.."}[5m])) by (namespace)
+            /
+            clamp_min(sum(rate(http_requests_total{app="versport-api"}[5m])) by (namespace), 1)
+            > 0.02
+          for: 5m
+          labels:
+            severity: critical
+            service: versport-api
+          annotations:
+            summary: 'Versport API 5xx error rate > 2%'
+            description: 'API 5xx ratio in {{ $labels.namespace }} has exceeded 2% for 5 minutes.'
+
+        - alert: VersportApiHighLatencyP95
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum(rate(http_request_duration_seconds_bucket{app="versport-api"}[5m])) by (le, namespace)
+            ) > 1.0
+          for: 5m
+          labels:
+            severity: warning
+            service: versport-api
+          annotations:
+            summary: 'Versport API p95 latency > 1s'
+            description: 'p95 request duration in {{ $labels.namespace }} exceeded 1 second for 5 minutes.'
+
+    - name: versport.workloads
+      rules:
+        - alert: VersportPodCrashLooping
+          expr: rate(kube_pod_container_status_restarts_total{namespace=~"versport-.*"}[15m]) * 60 > 0.2
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Versport pod is restarting repeatedly'
+            description: 'Pod {{ $labels.pod }} in {{ $labels.namespace }} is restarting frequently.'
+
+        - alert: VersportHighMemoryUsage
+          expr: |
+            container_memory_working_set_bytes{namespace=~"versport-.*",container=~"api|web|worker"}
+            /
+            container_spec_memory_limit_bytes{namespace=~"versport-.*",container=~"api|web|worker"}
+            > 0.85
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Versport container memory > 85% of limit'
+            description: 'Container {{ $labels.container }} in {{ $labels.pod }} ({{ $labels.namespace }}) is above 85% memory limit.'
