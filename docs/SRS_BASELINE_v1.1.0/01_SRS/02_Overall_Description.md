@@ -33,7 +33,7 @@ flowchart TD
     MAIL["ระบบส่งอีเมล: nodemailer / Resend (One-Time Token อายุไม่เกิน 24 ชั่วโมง)"]
 
     PUB -->|"HTTPS /e/:slug"| RP
-    SK -->|"HTTPS + คิว Dexie.js"| RP
+    SK -->|"HTTPS บันทึกคะแนนและเช็กอิน QR"| RP
     TM -->|"HTTPS"| RP
     EA -->|"HTTPS"| RP
     SA -->|"HTTPS"| RP
@@ -50,6 +50,10 @@ flowchart TD
     API --> RD
     API --> S3
     RD -->|"BullMQ Jobs"| WRK
+    FE -->|"เก็บคะแนนเมื่อออฟไลน์"| LOCAL["คิวในอุปกรณ์"]
+    LOCAL -->|"ซิงก์เมื่อเชื่อมต่อ ตรวจเวอร์ชันและคำขอซ้ำ"| API
+    DB -->|"อ่าน notification_logs ที่รอส่ง"| POLL["Outbox Poller ใน apps/worker"]
+    POLL -->|"เพิ่มงานแจ้งเตือน"| RD
     WRK --> DB
     WRK --> S3
     WRK --> OUT

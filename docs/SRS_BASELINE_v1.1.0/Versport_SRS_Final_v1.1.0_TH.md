@@ -140,7 +140,7 @@ flowchart TD
     MAIL["ระบบส่งอีเมล: nodemailer / Resend (One-Time Token อายุไม่เกิน 24 ชั่วโมง)"]
 
     PUB -->|"HTTPS /e/:slug"| RP
-    SK -->|"HTTPS + คิว Dexie.js"| RP
+    SK -->|"HTTPS บันทึกคะแนนและเช็กอิน QR"| RP
     TM -->|"HTTPS"| RP
     EA -->|"HTTPS"| RP
     SA -->|"HTTPS"| RP
@@ -157,6 +157,10 @@ flowchart TD
     API --> RD
     API --> S3
     RD -->|"BullMQ Jobs"| WRK
+    FE -->|"เก็บคะแนนเมื่อออฟไลน์"| LOCAL["คิวในอุปกรณ์"]
+    LOCAL -->|"ซิงก์เมื่อเชื่อมต่อ ตรวจเวอร์ชันและคำขอซ้ำ"| API
+    DB -->|"อ่าน notification_logs ที่รอส่ง"| POLL["Outbox Poller ใน apps/worker"]
+    POLL -->|"เพิ่มงานแจ้งเตือน"| RD
     WRK --> DB
     WRK --> S3
     WRK --> OUT
@@ -1270,35 +1274,108 @@ flowchart TD
 
 ### 6.2 แผนภาพความสัมพันธ์ข้อมูล (25 ตาราง)
 
+อ่านจากซ้ายไปขวา โดยตารางด้านขวาเก็บ Foreign Key (FK) ตามชื่อคอลัมน์บนเส้นเชื่อม เครื่องหมาย `||` หมายถึงต้องอ้างถึงหนึ่งแถว ส่วน `|o` หมายถึงอ้างถึงได้ศูนย์หรือหนึ่งแถว และ `o{` หมายถึงมีได้ตั้งแต่ศูนย์ถึงหลายแถว ตารางที่ปรากฏซ้ำข้ามภาพคือตารางเดียวกัน
+
+ตาม CR-002 ตาราง `sports` ใช้ `competition_track` แยกกีฬา (`sport`) กับทักษะวิชาการ (`academic`) โดยทั้งสองหมวดใช้รุ่นแข่งขันและระบบสมัครร่วมกัน
+
+**บัญชี สิทธิ์ และประวัติการใช้งาน**
+
 ```mermaid
 erDiagram
-    events ||--o{ event_memberships : "ขอบเขตงาน"
-    users ||--o{ event_memberships : "ถือสิทธิ์"
-    users ||--o{ refresh_tokens : "เซสชัน"
-    events ||--o{ venues : "มีสนาม"
-    events ||--o{ sports : "มีกีฬา"
-    sports ||--o{ divisions : "มีรุ่นแข่ง"
-    events ||--o{ teams : "มีทีม"
-    teams ||--o{ athletes : "มีนักกีฬา"
-    divisions ||--o{ entries : "รับสมัคร"
-    teams ||--o{ entries : "ส่งทีมเข้าแข่ง"
-    entries ||--o{ entry_athletes : "ผูกนักกีฬา"
-    athletes ||--o{ entry_athletes : "ลงรุ่นแข่ง"
-    divisions ||--o{ matches : "จัดแมตช์"
-    venues ||--o{ matches : "ใช้สนาม"
-    matches ||--o{ match_entries : "บันทึกคะแนน"
-    matches ||--o{ match_rosters : "เช็กอินสนาม"
-    matches ||--o{ disputes : "คำร้องทักท้วง"
-    disputes ||--o{ dispute_attachments : "หลักฐานแนบ"
-    divisions ||--o{ placements : "สรุปอันดับ"
-    placements ||--o{ certificates : "ออกเกียรติบัตร"
-    events ||--o{ news : "ประกาศข่าว"
-    events ||--o{ media_assets : "คลังสื่อ"
-    event_memberships ||--o{ scorekeeper_assignments : "มอบหมายกีฬา"
-    events ||--o{ audit_logs : "บันทึกประวัติ"
-    events ||--o{ push_subscriptions : "ผู้ติดตาม"
-    push_subscriptions ||--o{ notification_logs : "คิวแจ้งเตือน"
-    users ||--o{ idempotency_keys : "กันส่งซ้ำ"
+    users |o--o{ events : "approved_by"
+    events |o--o{ events : "cloned_from_event_id"
+    users ||--o{ event_memberships : "user_id"
+    events ||--o{ event_memberships : "event_id"
+    teams |o--o{ event_memberships : "team_id, event_id"
+    users ||--o{ refresh_tokens : "user_id"
+    refresh_tokens |o--o{ refresh_tokens : "replaced_by_id"
+    events ||--o{ scorekeeper_assignments : "event_id"
+    event_memberships ||--o{ scorekeeper_assignments : "membership_id, event_id"
+    sports ||--o{ scorekeeper_assignments : "sport_id, event_id"
+    events |o--o{ audit_logs : "event_id"
+    users |o--o{ audit_logs : "user_id"
+    events |o--o{ idempotency_keys : "event_id"
+    users ||--o{ idempotency_keys : "user_id"
+```
+
+**สนาม รายการแข่งขัน และการสมัคร**
+
+```mermaid
+erDiagram
+    events ||--o{ venues : "event_id"
+    events ||--o{ sports : "event_id"
+    venues |o--o{ sports : "default_venue_id, event_id"
+    events ||--o{ divisions : "event_id"
+    sports ||--o{ divisions : "sport_id, event_id"
+    events ||--o{ teams : "event_id"
+    events ||--o{ athletes : "event_id"
+    teams ||--o{ athletes : "team_id, event_id"
+    events ||--o{ entries : "event_id"
+    divisions ||--o{ entries : "division_id, event_id"
+    teams ||--o{ entries : "team_id, event_id"
+    athletes |o--o{ entries : "athlete_id, event_id"
+    events ||--o{ entry_athletes : "event_id"
+    entries ||--o{ entry_athletes : "entry_id, event_id"
+    athletes ||--o{ entry_athletes : "athlete_id, event_id"
+```
+
+**สายการแข่งขัน คะแนน และการเช็กอิน**
+
+```mermaid
+erDiagram
+    events ||--o{ matches : "event_id"
+    divisions ||--o{ matches : "division_id, event_id"
+    venues |o--o{ matches : "venue_id, event_id"
+    matches |o--o{ matches : "next_match_id, event_id"
+    matches |o--o{ matches : "loser_next_match_id, event_id"
+    users |o--o{ matches : "reported_by"
+    users |o--o{ matches : "verified_by"
+    users |o--o{ matches : "unlocked_by"
+    events ||--o{ match_entries : "event_id"
+    matches ||--o{ match_entries : "match_id, event_id"
+    entries ||--o{ match_entries : "entry_id, event_id"
+    events ||--o{ match_rosters : "event_id"
+    matches ||--o{ match_rosters : "match_id, event_id"
+    athletes ||--o{ match_rosters : "athlete_id, event_id"
+    entries ||--o{ match_rosters : "entry_id, event_id"
+    users |o--o{ match_rosters : "checked_in_by"
+```
+
+**คำทักท้วง อันดับ และเกียรติบัตร**
+
+```mermaid
+erDiagram
+    events ||--o{ disputes : "event_id"
+    matches ||--o{ disputes : "match_id, event_id"
+    teams ||--o{ disputes : "team_id, event_id"
+    users ||--o{ disputes : "submitted_by"
+    users |o--o{ disputes : "reviewed_by"
+    events ||--o{ dispute_attachments : "event_id"
+    disputes ||--o{ dispute_attachments : "dispute_id, event_id"
+    users ||--o{ dispute_attachments : "uploaded_by"
+    events ||--o{ placements : "event_id"
+    divisions ||--o{ placements : "division_id, event_id"
+    entries ||--o{ placements : "entry_id, event_id"
+    events ||--o{ certificates : "event_id"
+    placements ||--o{ certificates : "placement_id, event_id"
+    athletes |o--o{ certificates : "athlete_id, event_id"
+```
+
+**ข่าว สื่อ และการแจ้งเตือน**
+
+```mermaid
+erDiagram
+    events ||--o{ news : "event_id"
+    users ||--o{ news : "author_id"
+    events ||--o{ media_assets : "event_id"
+    matches |o--o{ media_assets : "match_id, event_id"
+    news |o--o{ media_assets : "news_id, event_id"
+    users ||--o{ media_assets : "uploaded_by"
+    events ||--o{ push_subscriptions : "event_id"
+    teams |o--o{ push_subscriptions : "team_id, event_id"
+    events ||--o{ notification_logs : "event_id"
+    push_subscriptions ||--o{ notification_logs : "subscription_id, event_id"
+    matches |o--o{ notification_logs : "match_id, event_id"
 ```
 
 ### 6.3 ตารางต้นฉบับ 20 ตาราง (รักษาครบ 162 คอลัมน์เดิม + ส่วนเพิ่มเติมที่อนุมัติ)
@@ -1369,16 +1446,35 @@ erDiagram
 
 ```mermaid
 flowchart TD
-    A["ผู้บันทึกคะแนนส่งผลการแข่งขันผ่าน Next.js PWA"] --> B["NestJS บันทึก result_status = submitted และแสดงป้ายผลไม่เป็นทางการบน Live/OBS"]
-    B --> C["แอดมินสถาบันตรวจสอบและกดยืนยันผล FR-15.1 (หากยืนยันเองระบบบันทึก audit_logs)"]
-    C --> D["result_status = verified -> เลื่อนผู้ชนะอัตโนมัติใน ACID TX และเปิดหน้าต่างทักท้วง 30 นาที"]
-    D --> Eมีการยื่นคำร้องทักท้วงภายใน 30 นาทีหรือไม่?
-    E -->|"มีคำร้อง"| F["result_status = disputed -> ระงับการออก E-Certificate จนกว่าแอดมินจะตัดสิน FR-15.3"]
-    E -->|"ไม่มีคำร้อง"| G["result_status = official -> คำนวณตารางเหรียญสด RULE-02 และเปิดออกเกียรติบัตรได้"]
-    G --> Hแอดมินสถาบันปลดล็อกแก้ผู้ชนะย้อนหลังหรือไม่?
-    H -->|"ใช่"| I["แสดงรายการผลกระทบ + ยืนยันสองชั้น + บังคับกรอกเหตุผลลง audit_logs"]
-    I --> J["ACID Transaction เดียว: รีเซ็ตแมตช์ปลายทาง + คำนวณเหรียญใหม่ + เพิกถอน E-Certificate เดิมอัตโนมัติ"]
+    A{"ได้ผ่านรอบโดยไม่ต้องแข่ง (Bye) หรือไม่?"}
+    A -->|ใช่| BYE["official และส่งผู้เข้าแข่งขันไปยังรอบถัดไปถ้ามี"]
+    A -->|ไม่| P["pending รอแข่งขัน"]
+    P --> L["live_provisional แสดงคะแนนสดบน Live และ OBS"]
+    L --> S["ผู้บันทึกส่งผลออนไลน์หรือซิงก์คิวออฟไลน์สำเร็จ"]
+    P --> S
+    S --> B["submitted ผลยังไม่เป็นทางการ"]
+    B --> C["แอดมินตรวจและยืนยันผล FR-15.1 บันทึก audit_logs หากยืนยันเอง"]
+    C --> D["verified เลื่อนผู้ชนะในธุรกรรมเดียวและเริ่มนับ 30 นาที"]
+    D --> E{"มีคำทักท้วงใหม่ก่อนหมดเวลา 30 นาทีหรือไม่?"}
+    E -->|มี| F["disputed ระงับการออกเกียรติบัตร FR-15.3"]
+    F --> R{"ผลพิจารณาคำร้อง"}
+    R -->|under_review| F
+    R -->|dismissed| Q{"ยังมีคำร้องเปิดอยู่หรือไม่?"}
+    Q -->|มี| F
+    Q -->|ไม่มี| V["กลับเป็น verified ใช้เวลายืนยันเดิม"]
+    V --> E
+    E -->|ครบเวลาและไม่มีคำร้องค้าง| G["แอดมินประกาศ official คำนวณเหรียญตาม RULE-02 และเปิดออกเกียรติบัตร"]
+    G --> H{"ต้องแก้ผู้ชนะย้อนหลังหรือไม่?"}
+    H -->|ไม่| K["คงผลทางการ"]
+    H -->|ใช่| I["ดูผลกระทบ ยืนยันสองชั้น และระบุเหตุผลใน audit_logs"]
+    R -->|upheld ต้องแก้ผล| I
+    I --> T{"เวอร์ชันและผลกระทบยังตรงกันหรือไม่?"}
+    T -->|ไม่| I
+    T -->|ใช่| J["ธุรกรรมเดียว รีเซ็ตแมตช์ปลายทาง เพิกถอนใบเดิมที่ได้รับผลกระทบ และล้างอันดับเพื่อคำนวณเหรียญใหม่"]
+    J --> L
 ```
+
+> **ข้อสังเกตจากการตรวจโค้ด** กติกากำหนดให้เปิดรับคำทักท้วง 30 นาทีหลังยืนยันผล โดย `DisputesService` ตรวจเวลาตอนยื่นคำร้อง แต่ `officializeMatchResult` ใน `MatchesScoringService` ตรวจสถานะ verified และคำร้องค้างโดยไม่ได้ตรวจว่าครบ 30 นาทีแล้ว การรับคำร้อง (upheld) ต้องให้แอดมินดำเนินการแก้ผลแยกต่างหาก
 
 ---
 

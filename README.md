@@ -1,7 +1,9 @@
 # Versport Platform
 
+[เอกสาร SRS v1.2.0-RC ฉบับทบทวน รอรับรอง](docs/SRS_v1.2.0-RC/README.md)
+
 **ระบบบริหารจัดการการแข่งขันกีฬาส่วนกลาง (Central Sports Competition Management System)**
-พัฒนาตามข้อกำหนด **SRS Baseline v1.1.0 (`CR-001`)** ภายใต้โครงสร้าง **`pnpm` + `Turborepo` Monorepo** แบบ **NestJS Modular Monolith + Standalone Worker + Next.js App Router PWA**
+พัฒนาตามข้อกำหนด **SRS v1.1.0-RC (`CR-001`)** ภายใต้โครงสร้าง **`pnpm` + `Turborepo` Monorepo** แบบ **NestJS Modular Monolith + Standalone Worker + Next.js App Router PWA**
 
 ---
 

@@ -20,35 +20,108 @@
 
 ## 6.2 แผนภาพความสัมพันธ์ข้อมูล (25 ตาราง)
 
+อ่านจากซ้ายไปขวา โดยตารางด้านขวาเก็บ Foreign Key (FK) ตามชื่อคอลัมน์บนเส้นเชื่อม เครื่องหมาย `||` หมายถึงต้องอ้างถึงหนึ่งแถว ส่วน `|o` หมายถึงอ้างถึงได้ศูนย์หรือหนึ่งแถว และ `o{` หมายถึงมีได้ตั้งแต่ศูนย์ถึงหลายแถว ตารางที่ปรากฏซ้ำข้ามภาพคือตารางเดียวกัน
+
+ตาม CR-002 ตาราง `sports` ใช้ `competition_track` แยกกีฬา (`sport`) กับทักษะวิชาการ (`academic`) โดยทั้งสองหมวดใช้รุ่นแข่งขันและระบบสมัครร่วมกัน
+
+**บัญชี สิทธิ์ และประวัติการใช้งาน**
+
 ```mermaid
 erDiagram
-    events ||--o{ event_memberships : "ขอบเขตงาน"
-    users ||--o{ event_memberships : "ถือสิทธิ์"
-    users ||--o{ refresh_tokens : "เซสชัน"
-    events ||--o{ venues : "มีสนาม"
-    events ||--o{ sports : "มีกีฬา"
-    sports ||--o{ divisions : "มีรุ่นแข่ง"
-    events ||--o{ teams : "มีทีม"
-    teams ||--o{ athletes : "มีนักกีฬา"
-    divisions ||--o{ entries : "รับสมัคร"
-    teams ||--o{ entries : "ส่งทีมเข้าแข่ง"
-    entries ||--o{ entry_athletes : "ผูกนักกีฬา"
-    athletes ||--o{ entry_athletes : "ลงรุ่นแข่ง"
-    divisions ||--o{ matches : "จัดแมตช์"
-    venues ||--o{ matches : "ใช้สนาม"
-    matches ||--o{ match_entries : "บันทึกคะแนน"
-    matches ||--o{ match_rosters : "เช็กอินสนาม"
-    matches ||--o{ disputes : "คำร้องทักท้วง"
-    disputes ||--o{ dispute_attachments : "หลักฐานแนบ"
-    divisions ||--o{ placements : "สรุปอันดับ"
-    placements ||--o{ certificates : "ออกเกียรติบัตร"
-    events ||--o{ news : "ประกาศข่าว"
-    events ||--o{ media_assets : "คลังสื่อ"
-    event_memberships ||--o{ scorekeeper_assignments : "มอบหมายกีฬา"
-    events ||--o{ audit_logs : "บันทึกประวัติ"
-    events ||--o{ push_subscriptions : "ผู้ติดตาม"
-    push_subscriptions ||--o{ notification_logs : "คิวแจ้งเตือน"
-    users ||--o{ idempotency_keys : "กันส่งซ้ำ"
+    users |o--o{ events : "approved_by"
+    events |o--o{ events : "cloned_from_event_id"
+    users ||--o{ event_memberships : "user_id"
+    events ||--o{ event_memberships : "event_id"
+    teams |o--o{ event_memberships : "team_id, event_id"
+    users ||--o{ refresh_tokens : "user_id"
+    refresh_tokens |o--o{ refresh_tokens : "replaced_by_id"
+    events ||--o{ scorekeeper_assignments : "event_id"
+    event_memberships ||--o{ scorekeeper_assignments : "membership_id, event_id"
+    sports ||--o{ scorekeeper_assignments : "sport_id, event_id"
+    events |o--o{ audit_logs : "event_id"
+    users |o--o{ audit_logs : "user_id"
+    events |o--o{ idempotency_keys : "event_id"
+    users ||--o{ idempotency_keys : "user_id"
+```
+
+**สนาม รายการแข่งขัน และการสมัคร**
+
+```mermaid
+erDiagram
+    events ||--o{ venues : "event_id"
+    events ||--o{ sports : "event_id"
+    venues |o--o{ sports : "default_venue_id, event_id"
+    events ||--o{ divisions : "event_id"
+    sports ||--o{ divisions : "sport_id, event_id"
+    events ||--o{ teams : "event_id"
+    events ||--o{ athletes : "event_id"
+    teams ||--o{ athletes : "team_id, event_id"
+    events ||--o{ entries : "event_id"
+    divisions ||--o{ entries : "division_id, event_id"
+    teams ||--o{ entries : "team_id, event_id"
+    athletes |o--o{ entries : "athlete_id, event_id"
+    events ||--o{ entry_athletes : "event_id"
+    entries ||--o{ entry_athletes : "entry_id, event_id"
+    athletes ||--o{ entry_athletes : "athlete_id, event_id"
+```
+
+**สายการแข่งขัน คะแนน และการเช็กอิน**
+
+```mermaid
+erDiagram
+    events ||--o{ matches : "event_id"
+    divisions ||--o{ matches : "division_id, event_id"
+    venues |o--o{ matches : "venue_id, event_id"
+    matches |o--o{ matches : "next_match_id, event_id"
+    matches |o--o{ matches : "loser_next_match_id, event_id"
+    users |o--o{ matches : "reported_by"
+    users |o--o{ matches : "verified_by"
+    users |o--o{ matches : "unlocked_by"
+    events ||--o{ match_entries : "event_id"
+    matches ||--o{ match_entries : "match_id, event_id"
+    entries ||--o{ match_entries : "entry_id, event_id"
+    events ||--o{ match_rosters : "event_id"
+    matches ||--o{ match_rosters : "match_id, event_id"
+    athletes ||--o{ match_rosters : "athlete_id, event_id"
+    entries ||--o{ match_rosters : "entry_id, event_id"
+    users |o--o{ match_rosters : "checked_in_by"
+```
+
+**คำทักท้วง อันดับ และเกียรติบัตร**
+
+```mermaid
+erDiagram
+    events ||--o{ disputes : "event_id"
+    matches ||--o{ disputes : "match_id, event_id"
+    teams ||--o{ disputes : "team_id, event_id"
+    users ||--o{ disputes : "submitted_by"
+    users |o--o{ disputes : "reviewed_by"
+    events ||--o{ dispute_attachments : "event_id"
+    disputes ||--o{ dispute_attachments : "dispute_id, event_id"
+    users ||--o{ dispute_attachments : "uploaded_by"
+    events ||--o{ placements : "event_id"
+    divisions ||--o{ placements : "division_id, event_id"
+    entries ||--o{ placements : "entry_id, event_id"
+    events ||--o{ certificates : "event_id"
+    placements ||--o{ certificates : "placement_id, event_id"
+    athletes |o--o{ certificates : "athlete_id, event_id"
+```
+
+**ข่าว สื่อ และการแจ้งเตือน**
+
+```mermaid
+erDiagram
+    events ||--o{ news : "event_id"
+    users ||--o{ news : "author_id"
+    events ||--o{ media_assets : "event_id"
+    matches |o--o{ media_assets : "match_id, event_id"
+    news |o--o{ media_assets : "news_id, event_id"
+    users ||--o{ media_assets : "uploaded_by"
+    events ||--o{ push_subscriptions : "event_id"
+    teams |o--o{ push_subscriptions : "team_id, event_id"
+    events ||--o{ notification_logs : "event_id"
+    push_subscriptions ||--o{ notification_logs : "subscription_id, event_id"
+    matches |o--o{ notification_logs : "match_id, event_id"
 ```
 
 ## 6.3 ตารางต้นฉบับ 20 ตาราง (รักษาครบ 162 คอลัมน์เดิม + ส่วนเพิ่มเติมที่อนุมัติ)
